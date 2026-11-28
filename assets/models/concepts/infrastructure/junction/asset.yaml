@@ -1,6 +1,6 @@
 slug: junction
 issue: 927
-stage: concept
+stage: locked
 description: 'Raindrop power and data junctions: unmanned nodes of the seabed cable
   network, in three sizes (a small field junction, a trunk junction, a major hub junction).
   Each site is ONLY this: a low, heavy, monolithic concrete vault half-sunk into the
@@ -623,8 +623,20 @@ lineage:
   views: []
   options: {}
   source: {}
-locked: null
-decisions: []
+locked:
+  variant: v3
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: along a dead line toward a trunk junction. Companions v6 (hub overview),
+    v1 (field junction), v4 (diver at the breaker hatch).'
+  at: '2026-11-28T21:09:24Z'
+decisions:
+- variant: v3
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: along a dead line toward a trunk junction. Companions v6 (hub overview),
+    v1 (field junction), v4 (diver at the breaker hatch).'
+  at: '2026-11-28T21:09:24Z'
 brief: null
 cleanups: []
 checks: []
