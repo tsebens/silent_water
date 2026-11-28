@@ -41,7 +41,10 @@ static func body_yaw(t: SwimTuning, index: int, phase: float, speed: float, turn
 
 
 ## Pectoral flap yaw (left fin; negate for the right). Harder with a big turn or near speed 0.
-static func pectoral_yaw(t: SwimTuning, flap_phase: float, speed: float, turn: float) -> float:
+## `drive` >= 0 overrides that automatic gain with a plain multiplier of `pectoral_deg` (0 holds the fins).
+static func pectoral_yaw(t: SwimTuning, flap_phase: float, speed: float, turn: float, drive: float = -1.0) -> float:
+	if drive >= 0.0:
+		return deg_to_rad(t.pectoral_deg) * drive * sin(flap_phase)
 	var gain: float = 1.0 + t.pectoral_turn_gain * absf(clampf(turn, -1.0, 1.0)) \
 		+ t.pectoral_idle_gain * (1.0 - clampf(speed, 0.0, 1.0))
 	return deg_to_rad(t.pectoral_deg) * gain * sin(flap_phase)
