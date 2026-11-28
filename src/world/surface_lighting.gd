@@ -51,6 +51,12 @@ static func other(p: LightPreset) -> LightPreset:
 	return NIGHT if p == DAY else DAY
 
 
+## Unit drift direction of the clouds on the xz plane: the wave wind direction.
+func wind_vector() -> Vector2:
+	var deg: float = surface.wind_direction_deg if surface != null else 30.0
+	return Vector2(cos(deg_to_rad(deg)), sin(deg_to_rad(deg)))
+
+
 func set_preset(p: LightPreset) -> void:
 	preset = p
 	_apply_surface_colors()
@@ -119,6 +125,8 @@ func _apply_sky() -> void:
 	m.set_shader_parameter(&"sun_direction", preset.sun_direction.normalized())
 	m.set_shader_parameter(&"sun_disc_size", preset.sun_disc_size)
 	m.set_shader_parameter(&"sun_glow", preset.sun_glow)
+	m.set_shader_parameter(&"cloud_amount", preset.cloud_amount)
+	m.set_shader_parameter(&"wind_direction", wind_vector())
 
 
 ## Points the directional light along the preset's sun direction (the light

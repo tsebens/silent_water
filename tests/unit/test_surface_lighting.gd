@@ -71,8 +71,13 @@ func test_sky_material_follows_preset() -> void:
 	node.set_preset(SurfaceLighting.DAY)
 	expect(m.get_shader_parameter(&"sky_color") == SurfaceLighting.DAY.sky_color, "day sky colour")
 	expect(float(m.get_shader_parameter(&"sun_disc_size")) > 0.0, "day disc")
+	expect_near(float(m.get_shader_parameter(&"cloud_amount")), SurfaceLighting.DAY.cloud_amount)
+	expect(SurfaceLighting.DAY.cloud_amount > 0.0, "day has clouds")
+	expect(m.get_shader_parameter(&"wind_direction").is_equal_approx(node.wind_vector()), "wind reaches sky")
 	node.set_preset(SurfaceLighting.NIGHT)
 	expect_near(float(m.get_shader_parameter(&"sun_disc_size")), 0.0)
+	expect(SurfaceLighting.NIGHT.cloud_amount <= 0.05, "night has (almost) no clouds")
+	expect_near(float(m.get_shader_parameter(&"cloud_amount")), SurfaceLighting.NIGHT.cloud_amount)
 	node.free()
 	we.free()
 
