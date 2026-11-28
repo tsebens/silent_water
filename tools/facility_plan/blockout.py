@@ -33,6 +33,7 @@ COL = {
     "objective": (0.95, 0.78, 0.20), "sub": (0.85, 0.48, 0.12), "strut": (0.36, 0.37, 0.38),
     "neon_amber": (1.0, 0.62, 0.20), "window": (1.0, 0.82, 0.52), "frame": (0.16, 0.17, 0.18),
     "beacon": (0.90, 0.15, 0.10), "cable": (0.12, 0.12, 0.13), "tank": (0.62, 0.56, 0.44),
+    "lamp_dead": (0.40, 0.07, 0.05),
 }
 KEEP_ALIVE = {"life_support", "reactor_control", "reactor_hall", "switchgear", "refuge", "lockout", "dock_airlock",
               "workshop", "dive_locker", "spares", "maint_hall", "dock_passage"}
@@ -397,6 +398,11 @@ def build_site(layout: dict) -> None:
                     a = 2 * math.pi * k / 16
                     cylinder(f"{e['id']}_lamp_{k}", cx + r * math.cos(a), cz + r * math.sin(a), 0.11, y0 + 0.1, y1 - 0.1, "neon_amber", "exterior", 6)
                 continue
+            if e.get("role") == "marker":  # a route marker: a short concrete post, a lamp on top (amber live, dim red dead)
+                cylinder(e["id"], cx, cz, r, y0, y1 - 0.25, "concrete_dark", "exterior", 6)
+                lamp = "neon_amber" if "live" in e.get("tags", []) else "lamp_dead"
+                cylinder(f"{e['id']}_lamp", cx, cz, r * 0.8, y1 - 0.25, y1, lamp, "exterior", 6)
+                continue
             if e.get("role") == "light":  # a dark post with a lit head
                 cylinder(e["id"], cx, cz, r, y0, y1 - 0.3, "strut", "exterior", 8)
                 cylinder(f"{e['id']}_head", cx, cz, r * 1.6, y1 - 0.3, y1, "neon_amber", "exterior", 8)
@@ -426,7 +432,8 @@ def build_site(layout: dict) -> None:
                     segs = [((ax, az), (ax + (t - g) * (bx - ax), az + (t - g) * (bz - az))),
                             ((ax + (t + g) * (bx - ax), az + (t + g) * (bz - az)), (bx, bz))]
             for j, (p, q) in enumerate(segs):
-                strut(f"{cb['id']}_{k}_{j}", (p[0], 0.12, p[1]), (q[0], 0.12, q[1]), 0.22, "cable", "exterior")
+                g = float(cb.get("gauge_m", 0.22))
+                strut(f"{cb['id']}_{k}_{j}", (p[0], g * 0.55, p[1]), (q[0], g * 0.55, q[1]), g, "cable", "exterior")
     hv = layout["sub_hover"]
     sub = layout["sub"]
     hx, hz = hv["at"]
