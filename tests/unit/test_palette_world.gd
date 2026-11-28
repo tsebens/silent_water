@@ -38,22 +38,11 @@ func test_presets_store_swatch_names_that_exist() -> void:
 func test_ocean_fog_follows_env_deep() -> void:
 	var pal: Palette = Palette.main()
 	var old: Color = pal.color(&"env_deep")
-	var env: Environment = Environment.new()
-	var node: SurfaceLighting = SurfaceLighting.new()
-	var holder: WorldEnvironment = WorldEnvironment.new()
-	holder.environment = env
-	node.environment_node = holder
-	runner.add_child(node)
 	var deep: Color = Color(0.5, 0.25, 0.125)
 	pal.set_color(&"env_deep", deep)
-	node._apply(500.0)
-	expect(env.fog_light_color.is_equal_approx(deep), "fog follows env_deep")
 	expect(OceanSurface.fog_color().is_equal_approx(deep), "ocean fog colour follows env_deep")
 	pal.set_color(&"env_deep", old)
-	node._apply(500.0)
-	expect(env.fog_light_color.is_equal_approx(old), "fog restored")
-	node.free()
-	holder.free()
+	expect(OceanSurface.fog_color().is_equal_approx(old), "fog colour restored")
 
 
 func test_water_and_floor_follow_the_palette() -> void:

@@ -37,17 +37,24 @@ func test_dives_start_in_day_and_no_key_toggles_it() -> void:
 	expect(SurfaceLighting.other(SurfaceLighting.NIGHT) == SurfaceLighting.DAY, "other of night")
 
 
-func test_sky_fog_affect_ramp() -> void:
-	expect_near(SurfaceLighting.sky_fog_affect(0.0), 0.0)
-	expect_near(SurfaceLighting.sky_fog_affect(SurfaceLighting.RAMP_DEPTH), 1.0)
-	expect_near(SurfaceLighting.sky_fog_affect(500.0), 1.0)
-	var prev: float = -1.0
-	var d: float = -2.0
-	while d <= SurfaceLighting.RAMP_DEPTH + 20.0:
-		var a: float = SurfaceLighting.sky_fog_affect(d)
-		expect(a >= prev - 0.000001, "fog_sky_affect decreased with depth at %.1f" % d)
-		prev = a
-		d += 0.5
+func test_environment_fog_is_the_air_haze_at_every_depth() -> void:
+	var env: Environment = Environment.new()
+	var we: WorldEnvironment = WorldEnvironment.new()
+	we.environment = env
+	var node: SurfaceLighting = SurfaceLighting.new()
+	node.environment_node = we
+	node._sun = DirectionalLight3D.new()
+	for p: LightPreset in [SurfaceLighting.DAY, SurfaceLighting.NIGHT]:
+		node.preset = p
+		expect_near(p.air_fog_density, 0.001, 0.0005)
+		for d: float in [-2.0, 0.0, 20.0, 100.0, 250.0]:
+			node._apply(d)
+			expect_near(env.fog_density, p.air_fog_density)
+			expect(env.fog_light_color.is_equal_approx(p.sky_color), "%s haze is the sky colour at %.0f m" % [p.preset_name, d])
+			expect_near(env.fog_sky_affect, 0.0)
+	node._sun.free()
+	node.free()
+	we.free()
 
 
 func test_presets_use_the_sky_swatch_and_only_day_has_a_sun_disc() -> void:
