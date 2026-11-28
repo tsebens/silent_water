@@ -16,6 +16,7 @@ Silent Water is a first-person co-op submarine stealth game for a crew of four, 
 4. **Fair dread.** Death can be sudden but never unannounced. Every threat telegraphs its escalation.
 5. **Decisions cost at every level.** A choice inside a dive affects the expedition, and expedition choices shape every dive.
 6. **Multiplayer only.** No single-player mode. The game lives in the crew's interactions.
+7. **Never break the facade.** Players grant enormous grace: they will take the world's word for almost anything. Nothing has to be exactly right, but nothing may contradict the world, because one out-of-place detail wakes the part of the mind that checks, and then the whole thing collapses. Ask "would anything here make a player stop and squint?", not "is this realistic?". A few well-chosen signals of a real place matter, and the absence of anything that jars matters more: a station built for ten has toilets, stores and a medical bay even though no objective needs them.
 
 ## Setting and tone
 
@@ -40,6 +41,8 @@ Hull damage and supplies carry from dive to dive within an expedition; repairs a
 ### Dive
 
 One descent, the objectives, and an ascent to the expedition ship. A dive ends when the sub surfaces or is lost.
+
+**Descent target (decision 2026-11-27, #877):** a fully flooded sub with no thrust or planes drops straight to 250 m in roughly 60 s (terminal sink about 4.7 m/s), and a full blow from depth rises in a comparable time (about 60 s from 250 m). Only vertical drag (`drag.y`, now 0.028) changed; buoyancy, tank capacity and forward and sideways drag are as before (top forward speed still about 3 m/s). Tristan expects to retune after play: how the compressed pressure audio sounds, and whether 60 s feels right.
 
 ### Expedition
 
@@ -73,21 +76,22 @@ There are more jobs than people, so the crew keeps moving between stations, and 
 
 | Load | Station | What it involves |
 | --- | --- | --- |
-| Constant | Pilot | Steering, diving planes and engine speed (throttle); rarely leaves the seat |
+| Constant | Pilot | Steering, diving planes, engine speed (throttle) and ballast; rarely leaves the seat |
 | Dominant | Sonar | Hands-on listening and pinging; the only person on the hydrophone |
-| Midway | Engineering | Engine upkeep and power; no longer sets speed (decided in M7) |
-| Rounds | Ballast | Valves that flood and blow the tanks for big depth changes |
-| Rounds | Life support | Scrubber canisters, fans, O2 |
-| Rounds | Bilge and leaks | Pumps and patching |
+| Midway | Electrical | The breaker panel: power management and silent running, the battery and the generator, resetting trips, replacing blown breakers, repairing damaged lines (see *Power and electrics*, #533) |
+| Rounds | Engineering | Staying afloat by hand: the manual ballast backup (flood and blow wheels, for when the pilot's control is lost; the pilot runs ballast directly, #445), the emergency drop-weight release, and the bilge: an electric pump switch and a quiet manual lever pump |
+| Rounds | Life support | Swapping CO2 scrubber canisters, watching O2 (see *Life support* below) |
+| Rounds | Leaks | Finding leaks by ear and patching them |
 | Rounds | Countermeasures | Decoys and noisemakers; replaces the original concept's weapons station |
+| Rounds | Science | Data gathering at three module bays (#529): each bay takes any of four instruments, SCAN, SWEEP, PROBE or CAMERA (default fit SCAN, SWEEP, CAMERA). One operator steps up like at the map table, picks the active module with left/right, works it with mapped keys, and steps back with E or Esc. Each module's screen shows how well it is going, the time left, and what would help |
 
-The original concept also had a charts station. It became the **map table** (M7): a holographic terrain display built into the port wall of midships, with a seated operator who moves the camera and standing observers who drop pins (concept in `assets/models/map_table/concept/`). Countermeasures stands against the starboard wall just aft of the sonar station, across the aisle from the table, so its operator can watch their decoys on the hologram. The pilot has a smaller heading-up hologram of the same shared chart.
+The original concept also had a charts station. It became the **map table** (M7): a holographic terrain display built into the port wall of midships, with a standing operator who moves the camera and standing observers who drop pins. Everyone at the table stands; whoever steps up leans over it, about 0.25 m below the standing eye and 0.15 m further over the table, the same for everyone, and the hologram is tuned for that leaning eye height. Only the operator's console and keys drive the camera; observers step up at two points either side of the operator and place and remove pins (concept in `assets/models/map_table/concept/`). The hologram is a low relief of contour lines lying on the tabletop, with a curved panel of light along the back edge as a backdrop (round 6, #380). The operator pans with a trackball, zooms with a lever and follows the sub with a toggle; rotation is on mouse and keyboard, and the console's knob is decoration. The starboard wall carries the working stations, bow to stern: sonar turned to the hull, the science station (three module bays over a hand ledge), and countermeasures at the aft end against the bulkhead, no longer facing the table (#586). The port side keeps the way out: the lock-out trunk's hatch on the centreline just astern of the table, with the lockers and the tower ladder aft of the table on the port wall. The pilot has a smaller heading-up hologram of the same shared chart, in the same display model.
 
 ### Controls
 
-- **Physical by default:** valves, levers, switches and sliders worked with the mouse.
-- **Keys only for continuous fine control** that a mouse would make clunky. That covers the pilot's steering, diving planes and throttle.
-- **Discrete, occasional actions stay physical**, even ones the pilot needs, like ballast. Big moves take a second person. (Engine speed moved to the pilot's throttle in M7: an order telegraph made driving feel sluggish. Side thrusters let the sub turn in place, at a noise cost.)
+- **Mapped keys for active stations; physical controls mirror them** (#532, 2026-11-26). "Physical by default" felt clunky and disruptive in practice. A station that needs a lot of active input (the pilot) is driven from mapped keys, and its physical controls stay for texture and feel but move with the input rather than carry it: the pilot's joysticks follow W/S, A/D and R/F.
+- **Discrete controls stay physical**, worked with the mouse: switches and breakers are clicked, levers are moved, the ballast valves stay wheels. **Deliberate slow work** is done by occupying a station with a simple held or repeated key (the manual bilge pump), not by fiddly manipulation.
+- **Discrete, occasional actions stay with the station that owns them.** The pilot's own driving is not split across the crew: engine speed moved to the pilot's throttle in M7, because an order telegraph made driving feel sluggish, and ballast followed (#445, 2026-11-25): calling every depth change back to the engineer was too clunky. The pilot blows and floods the tanks from the keyboard; the ballast valves in engineering stay as the manual backup. Side thrusters let the sub turn in place, at a noise cost.
 - **Speed of movement sets noise.** Easing a lever is quiet; slamming it clanks.
 - **No HUD by default.** In-world screens the camera zooms into, like Helldivers 2's map table, are fine where a physical version is impractical. Prefer handling cargo physically over grid inventories.
 
@@ -95,7 +99,7 @@ The original concept also had a charts station. It became the **map table** (M7)
 
 - Everything has weight: the sub, its loadout, cargo, salvage, crew and rescued survivors.
 - Weight limits buoyancy and climb rate. A failed ballast tank can leave an overloaded sub unable to rise.
-- Ways out: ditch salvage, or release emergency drop weights once, as real deep-sea subs like Alvin can.
+- Ways out: ditch salvage, or release emergency drop weights once, as real deep-sea subs like Alvin can. The release is a guarded emergency button at the engineering station, and it **costs** something real, so it is not the default way to end every dive (what it costs is open).
 - Optional: crew position shifts the sub's trim, and the pilot has to correct.
 
 ### Damage and repair
@@ -106,6 +110,175 @@ The original concept also had a charts station. It became the **map table** (M7)
 - **Welded plate:** a permanent fix, but heavy cargo, and welding is loud, so it has to be timed.
 - Hull damage lowers the sub's safe depth, and breakdowns grow more frequent with pressure.
 
+### Power and electrics
+
+Decided 2026-11-26 (#533). The electrical station's design is #534.
+
+- **One electric motor** always drives the propeller. **A battery** (0 to 100%) powers everything; it holds a good charge, but not a whole mission's.
+- **A generator** charges the battery. It is **loud**, an attractant though not map-wide. On the generator the motor has full power. **On the battery alone** the motor's power is capped: drag rises steeply with speed, so a cap near 40% of power still gives about 75% of top speed. That is very quiet, slower, and limited in range. It is a starting model, to be retuned in play.
+- **Noise:** the motor still makes noise, much less than the old engine, so staying still still pays. The generator is the loud part.
+- **Battery empty:** everything electrical stops (motor, ventilation and scrubber fans, lights, the electric bilge pump) until power is back. Small **emergency lights** stay on.
+- **Refills:** O2, ballast air and charge are refilled when docked at powered stations. There is no air compressor: underwater there is no air to compress.
+- **Breakers:** one per powered system, on the electrical station's panel. Switching a breaker off saves power **and** noise, so silent running is working down the panel (see *Hiding*).
+- **Faults:**
+  - Hits, flooding and **overloading a circuit** trip breakers, and the engineer resets them. What an overload looks like in play is still to be designed.
+  - Repeated trips wear a breaker out until it **blows**; it is pulled and replaced from a **spare supply** (a consumable).
+  - A **damaged line** keeps tripping until it is repaired at the break, which sparks and sputters so it can be found.
+  - Tuning must keep this from becoming a chore.
+- **Upkeep:** the only "engine upkeep" is **generator heat**: run hard, it heats and must rest. It is mild, not a recurring chore. The motor needs none.
+
+### Life support: CO2 and O2
+
+The sub's air is two numbers: **CO2 mass** and **O2 level**. Neither is modelled physically; both are one
+variable for the whole hull.
+
+**CO2.** Every crew member breathing the sub's air adds CO2 at a fixed rate. Crew outside the sub, or inside
+but wearing diving gear with its own O2 supply, add nothing. The scrubber removes CO2 from the same pool. The
+level that matters is concentration, computed from the sub's free air volume and the CO2 mass it holds, in
+real-world ppm, so that the effect thresholds below can be taken from the literature and the rates tuned
+for pacing without the thresholds moving.
+
+**Scrubbers.** CO2 is removed by scrubber canisters: cylindrical consumables sitting in the life support
+station's active ports. Each is a perforated cylinder full of absorbent beads.
+
+- A fresh canister starts at 100% effectiveness and has a fixed total CO2 capacity.
+- Its absorption rate holds almost flat as it fills, then falls off steeply near the end: like a battery's
+  voltage under discharge, flat until about 85 to 90% and then dropping fast. Proposed curve, with saturation
+  *s* from 0 to 1: effectiveness is 1 until *s* = 0.85, then follows a smooth S-curve to 0 at *s* = 1. The
+  maximum absorption rate of one fresh canister is at least the full crew's output, so a fresh scrubber holds
+  CO2 steady or draws it down.
+- **Reality check.** This is how real absorbent canisters behave. Soda lime and lithium hydroxide beds
+  remove CO2 almost completely until the reaction front reaches the end of the bed, then the escaping CO2
+  rises along an S-shaped "breakthrough curve"; rebreather and submarine literature defines a canister's
+  useful life by that breakthrough point, which lands at roughly 70 to 90% of the chemical's theoretical
+  capacity depending on flow rate, temperature, humidity and channelling. Cold and high pressure cut both
+  the rate and the usable capacity. Rebreathers even monitor the reaction front with a "temperature stick"
+  down the bed, which is a good real-world cousin of the station's saturation gauge. Anchoring numbers: a
+  resting person produces about 0.9 kg of CO2 a day (about 20 L/h, 38 g/h), more with exertion; soda lime
+  holds about 110 to 140 L of CO2 per kg in practice, lithium hydroxide up to 0.92 kg per kg in theory. In
+  one test a single 3.8 kg soda lime canister fed one person's output let a sealed chamber reach 1% CO2 only
+  after 8 hours and 2% after 22. The game compresses time; the shape is what we keep.
+- The beads darken as they saturate, from pale off-white through brown to near black, so a spent canister
+  looks spent.
+- A ring of lights round the top of the canister (about 300 degrees of it) shows remaining scrubbing power
+  by how many are lit and their colour: all lit and green when fresh, fewer and yellow as it is used, few and
+  red near the end. It must be readable when only the top of the canister shows.
+
+**The life support station.**
+
+- A **wall unit against the port-side hull of engineering**, where the layout puts life support, not against
+  the aft bulkhead. The **O2 tank gauge** is on the same panel. Concept record and the locked art:
+  `assets/models/life_support/concept/`.
+- **Two active ports** side by side in a chamfered alcove at chest height. Each is a **minimal open
+  cradle**: a shallow socket the canister stands in, lifted straight out and dropped back in, with no door and
+  no pivot. Each port has its own **vertical linear gauge** that shows the canister's remaining
+  capacity: a fresh canister is a full green bar that drains, green above 50% remaining, yellow from 50% to 15%,
+  red below 15% (colour coding collapses under stealth red, so the
+  gauge and the canister rings still need the red-light check noted in `docs/palette.md`). The gauge is a
+  new base asset. A pivoting carriage that tilts the canister out toward the player (Tristan's diagrams in
+  the concept folder) is a possible future upgrade to the swap's feel, not part of the design.
+- A **double-needle rate gauge** on the panel, so the crew can see whether they are winning: the
+  **capacity needle** shows the maximum rate at which the scrubbers can currently remove CO2 (the sum of
+  both active ports' rates at their present saturation), and the **production needle** shows the rate at
+  which the crew are producing it (breathing crew times the per-crew rate). Production above capacity means
+  CO2 is rising, however the tank reads now. The capacity needle shows the achievable maximum rather than
+  the actual removal rate, because a fresh scrubber removes exactly what is produced and no more, and a
+  needle that merely tracked the production needle would be confusing. It is the shared gauge's existing
+  two-needle form, in the palette's existing readout colours; no new swatches.
+- **Six storage holes** in the unit's upper panel, above the alcove, in two rows of three. Canisters drop in
+  and leave only their tops and light rings visible, at about head height. Whether the holes angle toward
+  the player so the rings read from the aisle is open.
+- On spawn the two active ports hold fresh canisters and storage holds four fresh spares, leaving two holes
+  empty for the first spent pair. Fresh canisters are a finite supply until resupply at the hub.
+- **Swap:** lift the spent canister out of its cradle, drop it into an empty storage hole, lift a fresh one
+  from storage, drop it into the cradle; the port's gauge resets when a fresh canister seats. All physical,
+  so it takes a person off another job and makes noise.
+- **Pacing target:** a fresh canister lasts a full crew of four about half a dive, roughly 15 minutes, so a
+  dive has one or two swaps and silent running measurably shortens the clock.
+- **Silent running** shuts the scrubber fans down late in the sequence; with the fans off the scrubber
+  absorbs nothing and CO2 climbs, which is the clock on silence (see *Hiding*).
+
+**CO2 effects on the crew.** Thresholds are real ppm values; the rates feeding them are tuned for pacing.
+
+| Concentration | Real-world reference | In the game |
+| --- | --- | --- |
+| 0.04% (400 ppm) | fresh air | baseline |
+| 0.5% (5,000 ppm) | 8-hour occupational limit | nothing yet |
+| 0.7% (7,000 ppm) | submarine 90-day continuous limit | the "get a canister ready" line |
+| 1.5% (15,000 ppm) | faster breathing, mild headache, drowsiness | first effects: brief, rare blur |
+| 2.5% (25,000 ppm) | 1-hour emergency exposure limit | blur periods longer and more frequent; the edges of vision start to close in; movement slows and wanders |
+| 3% (30,000 ppm) | headache, laboured breathing, impaired judgement | clearly impaired |
+| 4% (40,000 ppm) | immediately dangerous to life (IDLH); dizziness, confusion | severe: most of the screen obscured, movement barely controllable |
+| 7% and above | unconsciousness within minutes | incapacitation: the player drops (see *Collapse and rescue*) |
+
+- **Vision blurs** in periods that fade in and out. Escalation raises their frequency and length.
+- **Vision narrows** from the outside in; escalation obscures more of the screen.
+- **Movement slows and goes erratic.** An impairment vector is added to the player's input, pushing their
+  movement around drunkenly. Escalation makes it longer and swings it further from the intended direction.
+
+**O2** is one big tank, drained by each crew member breathing; `o2_level` is its fraction. A tank lasts four
+crew about 45 minutes, and there is no refill in a dive yet.
+
+- **O2 empty:** once the tank is empty the cabin's own oxygen starts to fall. The crew get **the same
+  impairment ladder as high CO2, only faster**. The simulation supplies the falling cabin-O2 value; the
+  effects work implements the ladder.
+- **Incapacitation and rescue:** a crew member who reaches the top of the ladder (7% CO2 and above, or
+  cabin O2 run out) collapses. They are not out of the game for good: they can be **rescued** and recover once
+  the air is fixed (new canisters, fans back on, or surfacing). See *Bad-air effects as built* below.
+- **The sub is lost once every crew member is incapacitated**, through the dive's loss path
+  (`DiveDirector.dive_lost`). A crew member who recovers before the last goes down prevents the loss.
+- **Venting at the surface:** when the sub is surfaced (`SubController.surfaced`), CO2 vents automatically back
+  to the 400 ppm baseline over about 30 seconds, whatever the fans are doing.
+
+**Bad-air effects as built.** Effects are per player and seen only by that player. The host runs one
+`ImpairmentModel` per player (`PlayerImpairment`, a child of the player) against the shared cabin air and
+replicates the strength and the incapacitated flag to every peer. All tunables are in one Resource,
+`ImpairmentParams` (`src/life_support/impairment_params.tres`); the values below are its shipped defaults.
+
+- **The ladder.** An effect strength from 0 to 1 is interpolated linearly between points on the CO2 scale,
+  so effects rise and fall smoothly:
+
+  | CO2 | 1.5% | 2.5% | 3% | 4% | 7% |
+  | --- | --- | --- | --- | --- | --- |
+  | Strength | 0 | 0.35 | 0.55 | 0.85 | 1.0 |
+
+  Below 1.5% there is nothing; above 7% it stays at 1.
+- **What strength drives.** *Blur* (`ImpairmentView`, a full-screen quad on the local camera, with no field-of-view
+  change or lens distortion): periods that fade in and out, with the period shrinking from 40 s to 9 s and
+  each period lengthening from 2 s to 7 s as strength goes 0 to 1; peak blur follows the strength. *Vignette*:
+  narrows from the edges, starting at strength 0.2 (about 2.5%) and reaching 0.9 at full strength.
+  *Movement* (`player.gd`): starting at strength 0.2, walking speed falls by up to 70% and a smooth wander is
+  added to the input, swinging up to 0.8 of its magnitude. A player at a station keeps the visual effects, but
+  station input is not scrambled. A dev toggle (F8) forces each level for tuning.
+- **Low O2 maps onto the same ladder.** Once the tank is empty and cabin O2 falls, the deficit (1 minus cabin
+  O2) is mapped linearly onto the ladder's CO2 axis: nothing up to a 2% deficit, the top of the ladder
+  (equivalent 7%) at a 50% deficit. Strength is the larger of the CO2 and O2 sources, so low oxygen runs the
+  same ladder faster than CO2 alone.
+- **Collapse.** When the equivalent CO2 (the larger of real CO2 and the O2 equivalent) reaches **7%
+  (70,000 ppm)**, the player drops: the camera falls to the floor and the body tilts flat, input is ignored,
+  and they cannot move, interact or operate anything. They can still look about a little and speak on voice.
+  Other players see the body down.
+- **Rescue and hysteresis.** A fallen player recovers only when the equivalent CO2 is below **4% (40,000 ppm)**.
+  The gap between 7% and 4% stops flicker. Recovery stands them up over a short animation and leaves a
+  **lingering blur**, full strength at first and fading to nothing over 12 s. Rescue is by fixing the air: new
+  canisters, fans back on, the breaker restored, or surfacing.
+- **Loss.** `DiveDirector` reads each player's flag through `CrewIncapacitation`; the dive is lost
+  (`dive_lost`) when every crew member is incapacitated, and not if one recovers first.
+
+**Alarm lamps.** The station's lamps have three levels: off, steady, flashing. CO2 goes steady at 7,000 ppm
+and flashes at 25,000 ppm. O2, as a fraction of the tank, goes steady at or below 0.25 and flashes at or
+below 0.10 (placeholders until the simulation is tuned). Thresholds live in a `LifeSupportAlarmLevels` resource.
+
+**Alarm chime.** The alarm sounds are a **quiet, distinct** chime: a gentle repeat while a lamp is steady and
+a faster, more urgent one while it flashes. It is a shared sound type (`src/noise/sound_types/`), played and
+heard, and a small noise source, so it has a small stealth cost. The station's two alarm lamps carry engraved
+**CO2** and **O2** plates, made in the station's build script.
+
+**Air volume.** The hull is about 10 m by 3.8 m by 3.0 m; after walls, bilge and equipment the free air is
+roughly 40 m³, to be measured from the blockout. In that volume 1 kg of CO2 is about 1.3% (13,000 ppm),
+and four resting crew with no scrubbing add about 0.2% per real hour, which is why the game's rates will
+run far faster than life.
+
 ## Noise, stealth and sensing
 
 Noise is the core system, and every other system feeds into it.
@@ -113,7 +286,7 @@ Noise is the core system, and every other system feeds into it.
 ### Noise model
 
 - **Sources:** voices, footsteps, engine speed, pumps, fans, controls moved quickly, repairs (welding is loudest), active sonar, and accidents like dropped tools or hull strikes.
-- **One number for the sub.** The sub is tiny next to the monster, so every source inside it sums to a single noise level at the sub's position. It falls off with distance and is blocked by terrain.
+- **A field of sound events.** Sources inside the sub still sum as intensity, and the sub emits that sum as a combined event about once a second at its position; one-offs (impacts) emit immediately. Each listener receives an event attenuated by distance and terrain, with an uncertain perceived position, and keeps fading memories of what it heard. The continuous gauges (one level for the sub, one for the ocean) are kept.
 - **Sum intensity, not decibels.** Sources add as acoustic intensity (proportional to sound pressure squared). Decibels and raw pascals don't add directly. Convert the total back to a level for gauges and creatures.
 - Creatures build suspicion from what they hear, which drives the escalation ladder (see Threats).
 - **The mix tells the truth.** What the crew hears inside the sub matches what creatures hear outside.
@@ -128,7 +301,7 @@ Two needles: one for the sub's noise, one for the ocean's background noise. When
 - **Masking:** vents, currents, whale calls and rockslides, natural or triggered. Noise works both ways: it hides you and blinds your sonar.
 - **Bottom and walls:** hugging the seafloor or a canyon wall hides the sub from sonar; open water exposes it.
 - **Thermocline (candidate):** temperature layers bend sound, so a sub can hide below one. It can act as a quiet boundary between depth zones.
-- **Silent running:** systems shut down in stages. The scrubber fans are among the last to go; without them, CO2 builds up, so silence has a clock.
+- **Silent running:** systems shut down in stages, breaker by breaker on the electrical panel (see *Power and electrics*). Turning the generator off and running on the battery is the first step. The scrubber fans are among the last to go; without them, CO2 builds up, so silence has a clock.
 
 ### Sonar
 
@@ -136,6 +309,7 @@ This is the highest-risk system. Prototype several versions.
 
 - **Terrain is always known** from the expedition ship's pre-dive survey and shown at the charts station or pin-table. Sonar adds what moves: creatures, vents and objectives.
 - **Passive (default)** is a listening job. The operator hears directional audio in their headphones and turns the hydrophone to locate sounds. It is vague and silent, and only the operator hears it.
+- **Pointing the hydrophone:** a desk trackball on the sonar console, rolled sideways to swing the bearing (decided in #349; the earlier handwheel felt clunky against the modern sub). The handwheel assets stay in the repo.
 - **Bearing display:** the sonar station's main bezel shows a non-interactive heading-up hologram of the chart with a cone on the current hydrophone bearing and fading blobs where the operator has marked contacts. It is a memory aid for the operator, not a sonar picture.
 - **Active** pings paint a 3D cloud of points that fades over a few seconds, similar to Scanner Sombre. It is clear but loud, and gives the sub away.
 - **Wide or narrow:** a wide ping is blurry and announces you everywhere; a narrow beam is sharper and quieter but shows only a slice.
@@ -173,7 +347,7 @@ Nothing that matters can be killed. Diver tools are defensive.
 Each step must be audible or felt, so death is never unannounced.
 
 1. **Unaware:** distant calls, faint sonar traces.
-2. **Curious:** drifts toward noise it heard.
+2. **Curious:** drifts toward noise it heard (the loudest recent memory, not a live read of the sub).
 3. **Hunting:** searches where it last heard the sub.
 4. **Committed:** charges; this is the last window to break contact.
 5. **Contact:** the sub is lost.
@@ -223,13 +397,138 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 - **The final step is loud or bright.** Pumps start, generators kick on, lights flood out, winches haul. Each dive builds to a moment the crew has to plan around.
 - Side objectives can serve the main one. Restore a deterrent buoy first, and it covers you for the rest.
 - **Gear decides what's possible.** A dive can list more objectives than a loadout can complete (a capture net, a drone clamp). The game warns but never blocks, and rewards each completed objective.
-- Rescued survivors and salvage add weight, so bringing things back competes with getting back.
+- Rescued survivors and salvage add weight, so bringing things back competes with getting back. A survivor aboard also breathes: more O2 used and more CO2 made.
+
+### Dive size and the point budget
+
+Every dive has a **point budget**, and every piece of work in it costs points. The budget sets how much there is to do; the costs keep different kinds of work comparable. It is a tuning surface (a dive that feels like too much work gets a smaller budget, not a redesign) and the basis for generating dives and their objectives procedurally while keeping the workload consistent.
+
+- **Dive sizes** (placeholders): light about 50 points, medium about 100, large about 200.
+- **Costs** (placeholders, to tune in play):
+
+| Work | Points |
+| --- | --- |
+| Scan one place from the sub | 10 |
+| Survey a large area with the multibeam | 20 |
+| Repair a sensor station (diver out, fix, retrieve, back aboard) | 30–35 |
+| Restore a facility's power | 15 |
+| Recover a flooded facility | 20–25 |
+| Retrieve a data coil | 10–15 |
+| Set demolition charges | 30 |
+| Rescue crew | 40 |
+
+- A facility's state is part of the budget, not a fixed script: power may already be on, the air may be fine, the place may be dry. Each problem the crew must solve is a line item.
+- Implementing the budget and generated dives: #850.
 
 ### Diving outside the sub
 
 - The diver talks only over the suit radio, is the most exposed crew member, and depends on the sonar operator for warnings.
 - Radio signal degrades with distance and walls, worst inside facilities.
 - Emergencies can force a dive, not just objectives.
+- **Two ways out of the sub** (#843): the **dorsal hatch** in the conning tower (the surface hatch, and the hatch that mates to a station's docking collar; passengers who aren't divers use it) and the **lock-out trunk** in the midships floor (the diver's way out underwater: seal the top hatch, flood, open to the sea). Both are built. The **dorsal hatch** (M18.10) is dry-only, not an airlock: it opens by hand (a wheel on the port wall) only when the sub is at the surface or mated to a collar, refuses underwater, and closes itself with the alarm chime if the sub dives while it is open; the crew climb a ladder up the tower shaft through the roof. The **lock-out trunk** is the only way out while submerged, and also operated by hand.
+
+## Facilities
+
+Raindrop's facilities are the places the crew docks with and goes inside. They follow **form follows function**: decide what a facility is for and who lived there, then build something plausible for that role (pillar 7).
+
+### Classes
+
+Facilities are told apart mainly by the crew they were built for. Each class has its own feel; all share the core systems below.
+
+| Class | Crew | Examples |
+| --- | --- | --- |
+| Unmanned | 0 | Sensor array, automated lab, drone bay |
+| Outpost | about 2 | A small manned post |
+| Research station | 4–10 | The first facility to build: Raindrop's regional research and operations hub |
+| Hub | 30–40 | Large; several power plants or one big one, a larger layout |
+
+### Shared systems
+
+- **Power** comes from a reactor in its own building, set apart from the habitat because it is nuclear. In a manned station a tunnel connects them; elsewhere, or when the tunnel has collapsed, the crew goes out through the water to it, following the power line. The plant is never hidden: it is separate, not a puzzle.
+- **Life support** is its own sealed space beside maintenance. It cleans and replenishes the air.
+- **Bilge pumps** keep water out, started from maintenance. Recovering a flooded station takes three steps: isolate the breach, pump, and re-pressurise from the station's gas stores through life support (water pumped out must be replaced with gas).
+- **Communications** run over a hard line, usually up to a surface buoy with an antenna. The comms room doubles as the station's administration.
+- **The dock** (#842). Deep stations are kept at surface pressure, so they use **closed docks**: a docking collar the sub's dorsal hatch mates to, then an airlock. **Open docks** (a moon pool the sub surfaces into) are a later option for particularly large stations, where crews refit vessels.
+
+### The shape of a facility mission
+
+1. Arrive and dock (or, for an unmanned site, work from outside).
+2. Fix what stands between the crew and the objective, as the budget dictates: restore power (the station lights up as it spins up), recover flooding, restore the air. Until the air is breathable, the crew works in dive suits: narrower view, slower movement.
+3. The objective: retrieve data coils (from the science lab, the comms room), restore communications and test them, rescue survivors and carry them aboard, or decommission the station (shut down the reactor, set charges, get clear, blow it).
+4. Get back to the sub and out.
+
+Thoughts on facility missions collect in #854; the variants have draft concepts (suits indoors #845, flooding #846, survivors #847, decommissioning #848, the power restart #849). Variants come from the station's state and the objective: a routine restart of a hibernated station, a lost-contact investigation, a rescue against a survivor's air supply, a demolition. The crew always knows the shape (a structure, a way in, air to be won, something to fetch) and never quite knows the state.
+
+Decommissioning (#848) uses **carried charges**: the crew shuts down the reactor, carries charges to each charge point and arms them, then leaves before the fuse runs out. Charges cannot arm while the reactor is on; disarming one, or aborting the countdown, fails the objective. A self-destruct variant (a console that arms everything at once) is a possible later arc. The host-side state machine is `DemolitionObjective` (`src/objective/demolition_objective.gd`).
+
+### The research station
+
+A crew of about ten, lately; contact has been lost. Rooms, by what people do there:
+
+| Need | Rooms |
+| --- | --- |
+| Arrive | Docking collar and airlock; dive locker; a lock-out to the sea |
+| Work | Science lab (the largest room); comms and admin; maintenance workshop with the bilge controls |
+| Keep alive | Life support, sealed, beside maintenance; the tunnel to the reactor building |
+| Live | Commons (shared galley, mess, games); two shift dorms; washroom; medical bay; stores |
+| Hooks | An emergency refuge where survivors would hole up; the station chief's office in admin |
+
+The floorplan (#853) is laid out for play first: routes, loops and dead ends, doors that stay shut without power, room for a suited diver and for carrying a survivor, watertight zones for flooding, and where objectives sit. The exterior wraps the plan, and is far bigger than the rooms: thick walls, a plinth, a plant tier cantilevered toward the chasm on splayed struts, buttress fins, a comms mast. The docking arm hangs out over the drop, and the sub docks beneath it. The look follows the style board, and the locked concept art (painted over the greybox built from the floorplan) is in `assets/models/concepts/infrastructure/research_hub/concept/`. The floorplan, its checker and the greybox are in `assets/models/facilities/research_station/` and `tools/facility_plan/`.
+
+### Unmanned infrastructure
+
+Draft (#927). Machines people visit, not places people live: the commonest sites in a dive, and the loneliest. No galley, no bunks, no air inside by default. Everything is built for the crews who come to maintain it: service hatches and panels at a diver's working height, grab rails, mooring points for the sub, work lights, clear labels. Power comes down a cable from a larger station or from a small sealed source on site, so "the power's out" means a cut line to follow or a dead cell to swap. Comms go by cable to a surface buoy, or through a nearby station. The look is the style board's concrete and ribs at a smaller scale: single heavy monoliths, plinths and ribbed housings, little glass, amber running lights and a red beacon, a lone object in the dark. Some sites (the automated lab, the drone bay) may have a small dry interior one or two crew can enter. Sites are not tied to particular terrain: each is laid out in its own frame and declares the flat pad it needs, and a dive places it wherever one fits, at the edge of a chasm or not (Tristan, 2026-11-28). The sensor array's layout is `assets/models/facilities/sensor_array/program.yaml`, checked and drawn by `tools/facility_plan/site.py`; its locked concept art is in `assets/models/concepts/infrastructure/sensor_array/concept/`.
+
+| Site | What it is for | The crew's work there | Restored, it helps by |
+| --- | --- | --- | --- |
+| **Sensor array** (built first) | Listening and measuring: a central node and a field of sensor posts joined by cable | Scan it; a diver swaps a sensor pod, splices a cut cable or resets the node; pull its data coil | Feeding contacts to the sub |
+| **Junction** | Where power and data cables meet and branch: a vault on the seabed, in three sizes | Follow a dead line to its break and splice it; reset or replace a junction breaker (how a station's power is restored from outside) | Powering whatever is downstream |
+| **Deterrent pylon** | Mimics the apex's call, which drives lesser predators off | Swap its cell, reset and arm it; switch it on and off | Scattering mid-tier predators, or drawing the apex where the crew wants it |
+| **Air depot** | Gas stores, battery charge and a small supply cache for visiting subs | Dock under its collar | Topping up O2, ballast air and the battery; a few scrubbers and decoys |
+| **Drone bay** | A hangar for three autonomous survey drones, with a small dry chamber | Haul a lost drone home by hand, swap its battery, relaunch it; dry-space jobs in its chamber | Sweeps that reveal an area to the crew |
+| **Automated lab** | A sealed instrument pod that samples the water | Pull its samples or data | Data and rewards |
+
+#### Restored sites help the crew
+
+"Fixing things gives the crew power" (Setting and tone), and "when the network goes untended, things get worse". Restoring a site is an investment: it costs points, time and usually noise now, and pays back later in the dive. Principles:
+
+- **Help touches what the crew feels most:** air, hearing, safety, knowing where things are. Never a number on a screen: it arrives through the sub's own instruments or the world (a contact on the sonar, a pulse you hear, a gauge that rises).
+- **Help is never free.** Restoring is loud (the final step is loud or bright), help runs out (a cell drains, a creature wrecks the site), and taking help can expose the crew (sitting docked at a depot).
+- **Help is partial.** A feed is delayed and coarse; a deterrent pushes some creatures away and annoys others. The crew still has to listen and decide.
+- **Sites form a network.** Cables join them: restoring a junction can wake several sites downstream, and one dead cable explains why a whole area is dark. The crew reaches the network only by connecting to it at a junction ("The network", below); the map table then shows which sites are live.
+
+How each site could help (to tune in play):
+
+- **Sensor array:** once restored, for the rest of the dive, contacts within its range reach the map table as Raindrop marks while the sub is connected to its subnetwork ("The network"), a few seconds old and only roughly placed, and freeze when it disconnects: an extra pair of ears, which the sonar operator still has to confirm. Its pinger gives a fixed point to navigate by.
+- **Deterrent pylon:** Raindrop's pylons work by mimicking the apex's call (Tristan, 2026-11-28). Lesser predators (the nuisance and mid tiers) flee what sounds like the big one and keep out of the radius, about 100 m; the apex comes to see what is calling in its territory. So the crew uses it two ways: to scatter mid-tier predators from an area they need to work in, or to draw the apex to the pylon and away from themselves. The call is a loud, rhythmic sound event every few seconds at the pylon (the noise model already makes such sounds easy for the apex to pick out), and it lifts the ocean's background near the pylon for a moment, masking the sub's own noise: a crew can time a loud job to the calls. **The crew controls it**: a diver swaps its cell, resets and arms it at the pylon; once armed and networked, it is switched on and off from the sub's **map table** while the sub is connected to the pylon's subnetwork ("The network"; Tristan, 2026-11-28, replacing an earlier coded acoustic command from the countermeasures station), so the crew decides when the apex is called and when it stops. Its help is temporary: the cell gives about 4 minutes of calling (a starting value, to tune in play), shown by a ring of lamps on the pylon going out one by one.
+- **Air depot** (Tristan, 2026-11-28): a little underwater gas station. The sub docks under a collar on a gantry arm (closed dock, as at a station; no hoses for now, they would be hard to build) and takes on O2, ballast air and battery charge at a rate. **The valves are turned by hand:** docking alone fills nothing; a diver goes out through the lock-out trunk, swims to the valve house and opens the fill valves (and throws the charge switch) at its panel, watching the reserve gauges, then closes them again. Refuelling is a two-person job with someone outside, so the depot is how a deep dive buys more time (the sub otherwise refills only at powered stations). The transfer is loud (gas hiss, valve clanks) and the depot's work lights come on: the longer the top-up, the longer the crew sits still beside a lit structure. Up through the collar is a small dry transfer chamber with a locker of critical common supplies only: scrubber canisters, perhaps one or two decoys. Reserves are finite, about three times the sub's capacity, and read on the depot's own gauges, so a depot may be half-drained. A dead depot needs power (a junction cable or a cell) before it pumps.
+- **Junction** (Tristan, 2026-11-28): powers the sites, lights and doors downstream; a station whose own plant is dead can be powered from outside. The network is a hierarchy in three sizes:
+  - a **major hub junction**: 4 to 8 lines, of heavy-gauge trunk cable, feeding smaller junctions;
+  - a **trunk junction**: four or more lines branching from a trunk toward an area;
+  - a **field junction**: two lines out to the sites themselves.
+
+  Each is a low concrete vault half-sunk in the seabed, and each is a place to **connect to the network** ("The network": a hard dock on hub and trunk junctions, a diver's cable connection on field junctions) with a **readout** of the subnetwork's available power and health, cables entering through heavy glands, one heavy hatch at a diver's working height over a bay of **breakers**, one per outgoing line, each with a status lamp, and a short marker mast with an amber strobe. A live junction **hums**, softly: ambience rather than a mechanic, and a satisfying change of state when a dead one comes back. Its breakers work like the sub's (reset when tripped, replace when blown) but are **physically big**: a scaled-up derivative of the sub's breaker module. A junction holds no spares, so replacing one means bringing it down from the sub: a mission in itself, and a heavy one, adding weight to the sub and slowing the diver who carries it.
+
+  **Route markers** stand along every line, about every 25 m: small concrete posts with a lamp. On a live line they glow **amber**; on a dead line, a dim **emergency red**, like emergency lights in a blackout, much fainter and harder to see than the amber but enough to follow the line in the dark. A break sparks; the markers turn red from the break onward. When a line is restored, its markers turn amber one by one toward the site it feeds.
+
+  Lines and junctions are part of the landscape on every dive, mission or not (#993): cables running across the seafloor break up the terrain and show the network the crew serves. Whether a line must be shut down at its live-side junction before a break is spliced is an open idea (#992). The three layouts are `assets/models/facilities/{field,trunk,hub}_junction/program.yaml`; the locked concept art is in `assets/models/concepts/infrastructure/junction/concept/`.
+- **Drone bay** (Tristan, 2026-11-28): a ribbed concrete hangar on a plinth, open at the front, with **three cradles** on a charging spine, and behind them a **small dry chamber** entered through a diver's lock. The chamber holds the bay's control console, its breakers and a data coil reader, so the drone bay is also where **dry-space objectives** happen: resetting computers, recovering data coils, replacing breakers, jobs that cannot be done in the water.
+  - **Usually only one drone is home.** The others are missing or out on patrol; the crew works with the one that is there. A lost drone lies dead or stuck somewhere within a few hundred metres, its beacon pinging faintly, louder as you close in.
+  - **Drones are hauled by hand:** a diver finds a lost drone and pulls it back to a cradle, slowly. (An arm or a tow line on the sub, to handle things from the sub itself, is a possible later upgrade: #998.) Some missions bring replacement drones down from the surface instead.
+  - **The sweep is valuable:** a drone flies an area out from the bay and reveals nearly everything the crew might want there, on the map table: terrain, infrastructure, hidden objective points and organic contacts. Each drone has a limited range and lifetime, so its picture is a snapshot that ages once it is done.
+  - **Launched on command, always from the bay.** Once racked, charged and armed, drones are launched from the sub's **map table** while it is connected to the bay's subnetwork ("The network"; Tristan, 2026-11-28), one at a time, to refresh the picture over the dive. A full bay of three buys three sweeps, but every sweep starts from the bay's own location, so its coverage is centred there. A launch is loud: a thump and the drone's sonar pinging out across the area, which other things hear too. The sweep comes back to the network: the crew sees it while connected, so a drone launched from one junction is read at the next. The layout is `assets/models/facilities/drone_bay/program.yaml`; the locked concept art is in `assets/models/concepts/infrastructure/drone_bay/concept/`.
+
+- **Within one dive** (#949). Dive maps are ephemeral: a dive's map and its sites are built for that dive and torn down after, with no fixed place in the regional map and no state carried between dives. A restored site is not wrecked again mid-dive (that would turn into whack-a-mole). How long help lasts depends on the site: the deterrent's is temporary (its cell drains); the sensor array's feed lasts the rest of the dive. Continuity between dives, if wanted later, would be a points tally of effort and success, not a persistent map.
+
+#### The network
+
+**Confirmed feature** (Tristan, 2026-11-28, #1001). Radio is famously poor underwater, so the crew never commands infrastructure remotely; Raindrop's seabed cables carry the data instead, and the sub reaches the network only by connecting to it at a junction.
+
+- **Connecting.** Major hub and trunk junctions take a **hard dock**: the sub settles onto a dock on the vault. Field junctions take a **cable connection**: a diver plugs a lead into a socket on the vault. Connected, the sub joins the **subnetwork** that junction is on: everything still linked to it through intact lines. Infrastructure cut off by a broken line sends nothing until the line is repaired.
+- **Data.** While connected, the map table shows the subnetwork's picture live: contacts from sensor arrays, drone sweeps, lab data, and which sites are online. On disconnecting, the picture **freezes and dims**: contacts stay at their last known positions, change from solid blips to outlines and fade with time, but never vanish completely; the table shows how old the frozen picture is.
+- **Control.** Networked infrastructure (drones, the deterrent pylon) is commanded from the **map table** while connected: its spatial view is what keeps networked controls organized.
+- **Power.** Connected, the sub **charges its battery**, but only if its subnetwork has a live power source. The network can fragment into several subnetworks, each with its own source of a different strength (a full reactor on one, a station's backup generator on another), and charging speed follows the amperage available on the sub's subnetwork: always slower than the air depot, faster than the sub's own generator. It is not something the crew controls or manages, only a characteristic of the network that the system works out. Each junction carries a **readout** of available power and network health.
+- **Exposure.** Connecting means sitting still beside a lit structure, as at the air depot, and a field junction's connection puts a diver outside. Checking in on the network is a small risk taken often.
 
 ## Audio direction
 
@@ -259,9 +558,9 @@ Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy f
 - **Light is gameplay.** The difference between white and red light should be obvious at a glance.
 - **Infrastructure looks overbuilt:** rivets, heavy hatches, clear labels, backup systems, maintenance logs. Industrial, never sleek. The feel (industrial, utilitarian, competent) matters more than any specific detail.
 - **Brutalist architecture:** Raindrop builds in smooth, angular concrete and steel. Its stations have massive stacked slabs, cantilevered tiers, splayed struts, repeated ribs, and deep-set ribbon windows. Hard angular structures stand against soft, sloping organic terrain.
-- **Soft neon on the architecture:** orange, blue and green light in lines, slots and windows, fading quickly into the dark. It sets the infrastructure apart from nature and shows how vast and isolating the ocean is. The sub's working lights stay white or red.
-- **The sub is modern and utilitarian (M7).** A near-future research sub: matte, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The model is built in Onshape and converted with `tools/convert_sub.py`.
-- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. Ambient and directional light rise over the last 40 m of ascent, so the approach to the surface is visible before the gauge shows it: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), day by default, no cycle. A developer switch (F7) flips the preset.
+- **Soft neon on the architecture:** amber, yellow and red light in lines, slots and windows, fading quickly into the dark. It sets the infrastructure apart from nature and shows how vast and isolating the ocean is. The sub's working lights stay white or red.
+- **The sub is modern and utilitarian (M7).** A near-future research sub: matte, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`.
+- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. Ambient and directional light rise over the last 40 m of ascent, so the approach to the surface is visible before the gauge shows it: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
 - **Terrain reads as real seabed.** Dive sites are continuous heightfields from a site spec (a sculpted profile plus constraints), with eroded-looking analytic detail (smooth-blended profile, strata bands, domain-warped, slope-damped noise), grid erosion passes, tuned in an in-game terrain lab. Not stacked boxes. The macro shape now lives in a `SiteSpec` Resource (`src/site/presets/canyon.tres`, with `SiteConstraint` as the base for rules). `FlatPad`, `Corridor` and `ClearColumn` constraints are applied as soft masks (detail fades inside them, the combined mask protects those cells from erosion), a validator flags conflicts, and the scan objective's position is read from the preset's `FlatPad` rather than hard-coded. Erosion (`ErosionParams`, `TerrainErosion`) samples the analytic generator onto a grid, runs a seeded hydraulic droplet pass (sediment-carrying particles carve gullies, flow diverted around protected cells, sediment conserved), a thermal pass (slump above a talus angle) and a deposition-settle pass (flat ground relaxes, steep cells untouched), never changes cells inside a constraint mask, and serves `height_at` by bilinear sampling; it is seeded and off by default, leaving `height_at` analytic. The terrain lab is a queued concept (#123).
 - Full detail and references are in [Art direction](docs/art_direction.md).
 
@@ -286,6 +585,10 @@ Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy f
 Decide this on day one: the crew moves in the sub's own frame of reference, so the sub's motion never slides players around. Tilt changes the apparent direction of gravity, which also makes trim easy to build.
 
 **Decided:** the interior is a still scene. The sub's hull model moves through the outside world, and the view outside is composed from the sub's transform. Player positions sync in sub-local space, never world space.
+
+### Rendered versus physics surface
+
+Physics puts the surface at world y = 0: `is_surfaced()`, depth gauges, audio, the lighting ramp, the flood vent and leaks all read physics depth. The *drawn* sea sits lower, so that the surfaced sub looks to float with the water a third of the way up the pilot's dome and the pilot sees sky in the upper two thirds. `OceanSurface.render_offset_m()` derives the offset from the empty, fully blown sub's waterline (`SubPhysicsModel` mass and displacement through the hull section from `SubLayout`) and the dome's centre and diameter; `OceanSurface.SURFACE_Y` is the negative of it, computed once at startup, and only the ocean mesh, marine snow, the terrain lab and the dev overlay read it. **Known choice (#165):** seen from outside, the hull would ride high, because the water is drawn below where physics floats it.
 
 ### Interactables
 
@@ -351,9 +654,20 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 - Whether recoveries get a hard cap, or the sub's condition alone ends an expedition
 - Whether the thermocline and rhythmic-detection mechanics make the cut
 - The field patch mini-game
+- **Fuel** (#533): whether the generator burns fuel in dives, as a fourth resource beside air, O2 and scrubbers. Not modelled for now; the hub's soft limits already name fuel for range.
+- Electrics: what an overload trip looks like in play; where lines run and where they can break (one idea: visible cable trays that break only at a few junction boxes); which systems get breakers
+- What the drop-weight release costs
 - ~~Whether charts stays its own station~~ Decided in M7: the map table is a shared holographic chart anyone can use; the pilot has a heading-up copy.
 - Whether to lock out crews of two. The lean is no lock, but no design effort goes toward two-person crews: target four, keep three viable.
 - Distinct sub types and hardware variants
+- Life support: ~~what happens at incapacitating CO2~~ (incapacitation and rescue; the sub is lost when everyone
+  is down), ~~whether CO2 vents when the sub surfaces or docks~~ (it vents at the surface in about 30 s),
+  ~~whether O2 depletion and low-O2 effects are modelled~~ (empty tank leads to the impairment ladder, faster),
+  ~~the alarm chime and the CO2/O2 lamp labels~~ (decided above); still open: whether the storage holes angle
+  toward the player; whether the pivoting canister carriage is worth adding later; where the double-needle rate
+  gauge sits on the panel. Decided in chat: two active ports with open
+  cradles and six storage holes, a canister lasts four crew about 15 minutes, the station is a wall unit on
+  the port-side hull of engineering carrying the O2 gauge.
 
 ### Watch in playtesting
 
@@ -371,3 +685,10 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 - [GameDev.net: Godot 4.7.1 release](https://gamedev.net/news/4477/)
 - [GodotSteam: choosing a version](https://godotsteam.pages.dev/getting_started/what_are_you_making)
 - [Steamworks: ISteamUser and Steam Voice](https://partner.steamgames.com/doc/api/ISteamUser)
+- [Arieli et al., Personal CO2 scrubbing device for use in a disabled submarine (2009)](https://consensus.app/papers/details/w:70a9db96-fdb7-47bc-a3fd-a4b0c995e634/): soda lime canister performance against one person's CO2 output in a sealed chamber
+- [Pollock et al., Storage of partly used rebreather CO2 absorbent canisters (2018)](https://consensus.app/papers/details/w:5095000a-659a-4718-ab87-8f72e6ddea60/): canister life defined by breakthrough
+- [Silvanius et al., Temperature stick CO2 absorbent monitors in diving rebreathers (2019)](https://consensus.app/papers/details/w:a6843d5a-5f2a-4d7f-8270-34defb372c74/): monitoring the reaction front
+- [Rendell et al., Effect of environmental conditions on CO2 absorption using soda lime (2003)](https://consensus.app/papers/details/w:bc914ece-28f4-40b6-a888-d34f87dca18f/): cold and pressure reduce rate and capacity
+- [NIOSH: carbon dioxide IDLH documentation](https://cdc.gov/niosh/idlh/124389.html): 40,000 ppm IDLH, occupational limits
+- [National Research Council: Emergency and continuous exposure guidance levels for selected submarine contaminants, chapter 3 (2007)](https://www.nationalacademies.org/read/11170/chapter/6): submarine CO2 limits and effects
+- [Engineering ToolBox: CO2 emission from the human body vs activity](https://www.engineeringtoolbox.com/co2-persons-d_691.html)

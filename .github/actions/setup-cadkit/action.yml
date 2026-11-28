@@ -1,0 +1,21 @@
+name: Set up cadkit
+description: >
+  Install uv and the cadkit environment (tools/cadkit: build123d and the OCCT kernel, cached), so a job can run
+  `cadkit catalogue|check|build|verify`. Rendering (`cadkit render`, `cadkit sheet`) needs setup-render as well.
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v5
+      with:
+        enable-cache: true
+        cache-dependency-glob: tools/cadkit/uv.lock
+
+    - name: Install the cadkit environment
+      shell: bash
+      working-directory: tools/cadkit
+      run: uv sync --locked
+
+    - name: Put cadkit on PATH
+      shell: bash
+      run: echo "$GITHUB_WORKSPACE/tools/cadkit/.venv/bin" >> "$GITHUB_PATH"

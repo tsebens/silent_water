@@ -75,7 +75,8 @@ func test_table_click_picks_the_real_terrain() -> void:
 	table.holo.focus = Vector3(0, -100, -200)
 	await _frames(3)
 	# A ray straight down through the display over the middle of the canyon.
-	var over: Vector3 = table.holo.to_display(Vector3(0, 0, -200))
+	# Off the exact centre line: a ray along a mesh seam can slip between two triangles.
+	var over: Vector3 = table.holo.to_display(Vector3(1.3, 0, -200.7))
 	var from_r: Vector3 = table.holo.global_transform * Vector3(over.x, table.holo.height + 0.2, over.z)
 	var hit: Variant = table.pick_world_from_ray(from_r, -table.holo.global_basis.y)
 	expect(hit != null, "the ray should find terrain")
@@ -88,7 +89,7 @@ func test_sonar_contact_mark_at_bearing_and_range() -> void:
 	controller.enabled = false
 	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(0, -40, -100)))
 	var seat: SonarSeat = game.get_node("Interior/Stations/Sonar/Seat") as SonarSeat
-	var wheel: HydrophoneWheel = game.get_node("Interior/Stations/Sonar/Wheel") as HydrophoneWheel
+	var wheel: HydrophoneWheel = game.get_node("Interior/Stations/Sonar/Controls/Trackball") as HydrophoneWheel
 	wheel.host_set_value(90.0)  # Starboard beam.
 	seat.contact_range_m = 200.0
 	seat.mark_contact()
@@ -138,8 +139,7 @@ func test_expired_marks_are_pruned_and_host_add_replicates_via_set() -> void:
 
 func test_bearing_display_is_heading_up_and_uses_shared_cone_constant() -> void:
 	await _frames(2)
-	var large: MeshInstance3D = (game.get_node("Interior/Model") as SubModel).part("Bezel")
-	var bezel: FlatChart = large.get_node_or_null("BearingScreen") as FlatChart
+	var bezel: FlatChart = game.get_node_or_null("Interior/Stations/Sonar/ScreenMount/Chart") as FlatChart
 	expect(bezel != null, "bezel display exists")
 	controller.enabled = false
 	for deg: float in [0.0, 37.0, 150.0, 271.0]:

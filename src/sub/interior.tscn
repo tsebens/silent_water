@@ -1,23 +1,73 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/power/power_system.gd" id="power_system"]
 [ext_resource type="PackedScene" path="res://src/sub/sub_model.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://src/interact/valve.tscn" id="2"]
-[ext_resource type="Script" path="res://src/interact/gauge.gd" id="3"]
 [ext_resource type="Script" path="res://src/interact/pilot_seat.gd" id="4"]
 [ext_resource type="Script" path="res://src/interact/spring_axis.gd" id="5"]
 [ext_resource type="PackedScene" path="res://src/noise/noise_gauge.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://src/damage/leak.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://src/interact/bilge_pump.tscn" id="8"]
-[ext_resource type="Script" path="res://src/sonar/sonar_station.gd" id="9"]
-[ext_resource type="PackedScene" path="res://src/sonar/headset.tscn" id="10"]
-[ext_resource type="PackedScene" path="res://src/sonar/hydrophone_wheel.tscn" id="11"]
-[ext_resource type="PackedScene" path="res://src/interact/lever.tscn" id="12"]
-[ext_resource type="Script" path="res://src/sonar/sonar_seat.gd" id="13"]
+[ext_resource type="PackedScene" path="res://src/power/junction_box.tscn" id="junction_box"]
 [ext_resource type="Script" path="res://src/map/holo_map.gd" id="15"]
+[ext_resource type="Script" path="res://src/map/map_table_observer.gd" id="obs_seat"]
 [ext_resource type="Script" path="res://src/map/map_table.gd" id="16"]
+[ext_resource type="Script" path="res://src/science/science_station.gd" id="science_station"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/science_bay/science_bay.tscn" id="science_bay"]
 [ext_resource type="PackedScene" path="res://src/sub/bilge_water.tscn" id="17"]
-[ext_resource type="Script" path="res://src/map/flat_chart.gd" id="flat_chart"]
-[ext_resource type="Script" path="res://src/sonar/sonar_panel.gd" id="sonar_panel"]
+[ext_resource type="Script" path="res://src/sub/palette_light.gd" id="palette_light"]
+[ext_resource type="Script" path="res://src/life_support/life_support_readouts.gd" id="ls_readouts"]
+[ext_resource type="Script" path="res://src/life_support/life_support_alarm_driver.gd" id="ls_driver"]
+[ext_resource type="Script" path="res://src/sub/station_placement.gd" id="station_placement"]
+[ext_resource type="Script" path="res://src/sub/cable_trays.gd" id="cable_trays"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console/sonar_console.tscn" id="sonar_console"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/map_table/map_table.tscn" id="map_table"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/pilot_station/pilot_station.tscn" id="pilot_station"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/electrical_station/electrical_station.tscn" id="electrical_station"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/engineering_station/engineering_station.tscn" id="engineering_station"]
+[ext_resource type="PackedScene" path="res://assets/models/stations/life_support/life_support.tscn" id="life_support_station"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/countermeasures_station/countermeasures_station.tscn" id="countermeasures_station"]
+[ext_resource type="Material" path="res://assets/palette/roles/trim_black.tres" id="hose_mat"]
+[ext_resource type="Script" path="res://src/interact/joystick_indicator.gd" id="joy_ind"]
+[ext_resource type="Script" path="res://src/sub/headlight_switch.gd" id="headlight_switch"]
+
+[ext_resource type="Script" path="res://src/sub/lockout_trunk.gd" id="trunk_script"]
+[ext_resource type="Script" path="res://src/sub/dorsal_hatch.gd" id="dorsal_hatch"]
+[ext_resource type="Resource" path="res://src/noise/sound_types/alarm_chime.tres" id="alarm_chime"]
+[ext_resource type="Script" path="res://src/sub/lockout_trunk_wiring.gd" id="trunk_wiring"]
+[ext_resource type="Script" path="res://src/interact/climb_transit.gd" id="climb_transit"]
+[ext_resource type="Script" path="res://src/noise/sound_emitter.gd" id="sound_emitter"]
+[ext_resource type="Resource" path="res://src/noise/sound_types/trunk_pump.tres" id="trunk_pump"]
+[ext_resource type="Resource" path="res://src/noise/sound_types/hatch_clank.tres" id="hatch_clank"]
+[ext_resource type="PackedScene" path="res://src/interact/lever.tscn" id="trunk_lever"]
+[ext_resource type="Material" path="res://assets/palette/roles/hull_metal.tres" id="trunk_hatch_mat"]
+[ext_resource type="Material" path="res://assets/palette/roles/interior_panel.tres" id="trunk_post_mat"]
+
+[sub_resource type="CylinderMesh" id="hose_drop"]
+top_radius = 0.018
+bottom_radius = 0.018
+height = 0.99
+
+[sub_resource type="CylinderMesh" id="hose_run"]
+top_radius = 0.018
+bottom_radius = 0.018
+height = 1.0925
+
+[sub_resource type="CylinderMesh" id="hose_turn"]
+top_radius = 0.018
+bottom_radius = 0.018
+height = 0.525
+
+[sub_resource type="BoxShape3D" id="dorsal_grab_shape"]
+size = Vector3(0.7, 2.0, 0.8)
+
+[sub_resource type="BoxMesh" id="trunk_hatch_mesh"]
+size = Vector3(0.9, 0.03, 0.9)
+
+[sub_resource type="BoxMesh" id="trunk_post_mesh"]
+size = Vector3(0.2, 1.0, 0.5)
+
+[sub_resource type="BoxShape3D" id="trunk_hatch_shape"]
+size = Vector3(0.9, 0.1, 0.9)
 
 [sub_resource type="BoxMesh" id="fascia_mesh"]
 size = Vector3(0.06, 0.22, 3.2)
@@ -36,135 +86,197 @@ emission_energy_multiplier = 1.4
 material = SubResource("strip")
 size = Vector3(0.03, 0.015, 1.9)
 
-[sub_resource type="BoxMesh" id="pod_plate"]
-material = SubResource("fitting")
-size = Vector3(0.8, 0.34, 0.03)
-
-[sub_resource type="BoxMesh" id="pod_plate_small"]
-material = SubResource("fitting")
-size = Vector3(0.56, 0.34, 0.03)
-
-[sub_resource type="CylinderMesh" id="throttle_shaft"]
-material = SubResource("fitting")
-top_radius = 0.025
-bottom_radius = 0.025
-height = 0.3
-
-[sub_resource type="SphereMesh" id="throttle_knob"]
-material = SubResource("fitting")
-radius = 0.045
-height = 0.09
-
-[sub_resource type="CylinderMesh" id="stool"]
-material = SubResource("fitting")
-top_radius = 0.24
-bottom_radius = 0.2
-height = 0.5
-
-[sub_resource type="BoxMesh" id="stool_back"]
-material = SubResource("fitting")
-size = Vector3(0.44, 0.45, 0.06)
-
 [sub_resource type="BoxShape3D" id="pilot_seat_grab"]
 size = Vector3(1.0, 1.1, 1.0)
 
-[sub_resource type="BoxShape3D" id="stool_grab"]
-size = Vector3(0.55, 1.0, 0.55)
+[sub_resource type="BoxShape3D" id="observer_grab"]
+size = Vector3(0.9, 0.9, 0.9)
+
+[sub_resource type="BoxShape3D" id="science_grab"]
+size = Vector3(1.3, 1.2, 0.9)
 
 [sub_resource type="BoxShape3D" id="table_grab"]
-size = Vector3(1.3, 0.85, 0.8)
-
-[sub_resource type="CylinderShape3D" id="stool_body"]
-height = 0.5
-radius = 0.22
+size = Vector3(0.9, 0.9, 0.9)
 
 [node name="Interior" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1")]
 
 [node name="BilgeWater" parent="." instance=ExtResource("17")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.0)
 
 [node name="Lights" type="Node3D" parent="."]
 
 [node name="Fore" type="OmniLight3D" parent="Lights"]
-position = Vector3(0, 2.4, -0.4)
-light_color = Color(0.5, 0.82, 0.9, 1)
+position = Vector3(0, 2.1, -1.6)
 light_energy = 0.55
 omni_range = 4.5
 
+[node name="PaletteLight" type="Node" parent="Lights/Fore"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="Mid" type="OmniLight3D" parent="Lights"]
-position = Vector3(0, 2.6, 1.0)
-light_color = Color(0.5, 0.82, 0.9, 1)
+position = Vector3(0, 2.1, 0.6)
 light_energy = 0.6
 shadow_enabled = true
 omni_range = 4.5
 
+[node name="PaletteLight" type="Node" parent="Lights/Mid"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="Aft" type="OmniLight3D" parent="Lights"]
-position = Vector3(-0.6, 2.3, 3.0)
-light_color = Color(0.55, 0.8, 0.85, 1)
+position = Vector3(-0.5, 2.1, 3.0)
 light_energy = 1.4
 omni_range = 4.5
 
+[node name="PaletteLight" type="Node" parent="Lights/Aft"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="AftMachinery" type="OmniLight3D" parent="Lights"]
-position = Vector3(0.5, 1.9, 4.2)
-light_color = Color(0.6, 0.8, 0.85, 1)
+position = Vector3(0.5, 1.8, 4.1)
 light_energy = 0.9
 omni_range = 3.0
 
+[node name="PaletteLight" type="Node" parent="Lights/AftMachinery"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="CoveLeft" type="SpotLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 2.45, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.95, 1.95, 1.4)
 rotation_degrees = Vector3(-50, 90, 0)
-light_color = Color(0.45, 0.8, 0.9, 1)
 light_energy = 1.2
 spot_range = 4.0
 spot_angle = 65.0
 
+[node name="PaletteLight" type="Node" parent="Lights/CoveLeft"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="CoveRight" type="SpotLight3D" parent="Lights"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1, 2.45, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 1.95, 1.4)
 rotation_degrees = Vector3(-50, -90, 0)
-light_color = Color(0.45, 0.8, 0.9, 1)
 light_energy = 1.2
 spot_range = 4.0
 spot_angle = 65.0
+
+[node name="PaletteLight" type="Node" parent="Lights/CoveRight"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
+[node name="ScannerLight" type="OmniLight3D" parent="Lights"]
+position = Vector3(0.8, 1.9, 3.5)
+light_energy = 0.5
+omni_range = 2.0
+
+[node name="PaletteLight" type="Node" parent="Lights/ScannerLight"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
+[node name="StatusBoardLight" type="OmniLight3D" parent="Lights"]
+position = Vector3(0, 1.9, 1.2)
+light_energy = 0.5
+omni_range = 2.0
+
+[node name="PaletteLight" type="Node" parent="Lights/StatusBoardLight"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
 
 [node name="Fascia" type="Node3D" parent="."]
 
 [node name="FasciaLeft" type="MeshInstance3D" parent="Fascia"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.88, 2.5, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 1.95, 1.4)
 mesh = SubResource("fascia_mesh")
 surface_material_override/0 = SubResource("fitting")
 
 [node name="FasciaRight" type="MeshInstance3D" parent="Fascia"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.88, 2.5, 1.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.9, 1.95, 1.4)
 mesh = SubResource("fascia_mesh")
 surface_material_override/0 = SubResource("fitting")
 
+[node name="WorkLampPort" type="OmniLight3D" parent="Lights"]
+light_energy = 0.4
+omni_range = 1.8
+
+[node name="PaletteLight" type="Node" parent="Lights/WorkLampPort"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
+[node name="WorkLampStarboard" type="OmniLight3D" parent="Lights"]
+light_energy = 0.4
+omni_range = 1.8
+
+[node name="PaletteLight" type="Node" parent="Lights/WorkLampStarboard"]
+script = ExtResource("palette_light")
+swatch = &"light_cabin"
+stealth_swatch = &"light_stealth_red"
+
 [node name="Headlight" type="SpotLight3D" parent="Lights"]
 position = Vector3(0, -0.8, -4.3)
-light_color = Color(0.9, 0.95, 1, 1)
 light_energy = 16.0
 spot_range = 70.0
 spot_attenuation = 0.6
 spot_angle = 30.0
 
+[node name="PaletteLight" type="Node" parent="Lights/Headlight"]
+script = ExtResource("palette_light")
+swatch = &"light_work_white"
+
+[node name="EmergencyLights" type="Node3D" parent="."]
+visible = false
+
+[node name="EmergencyFore" type="OmniLight3D" parent="EmergencyLights"]
+position = Vector3(0, 2.1, -1.5)
+light_energy = 0.12
+omni_range = 2.5
+
+[node name="PaletteLight" type="Node" parent="EmergencyLights/EmergencyFore"]
+script = ExtResource("palette_light")
+swatch = &"light_alarm"
+
+[node name="EmergencyAft" type="OmniLight3D" parent="EmergencyLights"]
+position = Vector3(0, 2.1, 1.5)
+light_energy = 0.12
+omni_range = 2.5
+
+[node name="PaletteLight" type="Node" parent="EmergencyLights/EmergencyAft"]
+script = ExtResource("palette_light")
+swatch = &"light_alarm"
+
 [node name="Stations" type="Node3D" parent="."]
 
-[node name="Pilot" type="Node3D" parent="Stations"]
+[node name="Pilot" parent="Stations" instance=ExtResource("pilot_station")]
+script = ExtResource("station_placement")
+station_id = &"pilot"
+placements = {
+".": Vector3(0, 0, 0)
+}
+follow = {
+"../Maps/PilotHolo": "Anchors/HologramAnchor"
+}
 
-[node name="Seat" type="Node3D" parent="Stations/Pilot" node_paths=PackedStringArray("throttle", "rudder", "planes", "flood_valve", "blow_valve", "sit_point")]
-position = Vector3(0, -0.6, -0.9)
+[node name="Seat" parent="Stations/Pilot" node_paths=PackedStringArray("throttle", "rudder", "planes", "flood_valve", "blow_valve", "holo", "switches", "sit_point")]
 script = ExtResource("4")
 throttle = NodePath("../Throttle")
 rudder = NodePath("../Rudder")
 planes = NodePath("../Planes")
-flood_valve = NodePath("../../Ballast/FloodValve")
-blow_valve = NodePath("../../Ballast/BlowValve")
+flood_valve = NodePath("../../Ballast/Panel/FloodWheel")
+blow_valve = NodePath("../../Ballast/Panel/BlowWheel")
+holo = NodePath("../../Maps/PilotHolo")
+switches = [NodePath("../Anchors/ExternalLightSwitch"), NodePath("../Anchors/ExternalColourSwitch"), NodePath("../Anchors/CabinLightSwitch"), NodePath("../Anchors/CabinColourSwitch")]
 sit_point = NodePath("SitPoint")
 eye_height = 1.15
 label = "pilot seat"
-
-[node name="SitPoint" type="Node3D" parent="Stations/Pilot/Seat"]
 
 [node name="Grab" type="StaticBody3D" parent="Stations/Pilot/Seat"]
 collision_layer = 2
@@ -174,334 +286,166 @@ collision_mask = 0
 position = Vector3(0, 0.55, 0)
 shape = SubResource("pilot_seat_grab")
 
-[node name="Throttle" type="Node3D" parent="Stations/Pilot" node_paths=PackedStringArray("indicator")]
-position = Vector3(0.58, -0.1, -0.95)
+[node name="ThrottleIndicator" type="Node3D" parent="Stations/Pilot/Seat" node_paths=PackedStringArray("stick", "fore_aft")]
+script = ExtResource("joy_ind")
+stick = NodePath("../ThrottleJoystick/Frame/Stick")
+fore_aft = NodePath("../../Throttle")
+
+[node name="FlightIndicator" type="Node3D" parent="Stations/Pilot/Seat" node_paths=PackedStringArray("stick", "fore_aft", "side")]
+script = ExtResource("joy_ind")
+stick = NodePath("../FlightJoystick/Frame/Stick")
+fore_aft = NodePath("../../Planes")
+side = NodePath("../../Rudder")
+
+[node name="Throttle" type="Node3D" parent="Stations/Pilot"]
 script = ExtResource("5")
-indicator = NodePath("Lever")
-indicator_axis = Vector3(-1, 0, 0)
-indicator_max_deg = 40.0
 actuator_rate = 0.6
 return_rate = 0.0
 center_detent = 0.06
 label = "throttle"
 
-[node name="Lever" type="Node3D" parent="Stations/Pilot/Throttle"]
-
-[node name="Shaft" type="MeshInstance3D" parent="Stations/Pilot/Throttle/Lever"]
-position = Vector3(0, 0.15, 0)
-mesh = SubResource("throttle_shaft")
-
-[node name="Knob" type="MeshInstance3D" parent="Stations/Pilot/Throttle/Lever"]
-position = Vector3(0, 0.3, 0)
-mesh = SubResource("throttle_knob")
-
 [node name="Rudder" type="Node3D" parent="Stations/Pilot"]
-position = Vector3(0, -0.4, -1.5)
 script = ExtResource("5")
 label = "rudder"
 
 [node name="Planes" type="Node3D" parent="Stations/Pilot"]
-position = Vector3(0, -0.4, -1.5)
 script = ExtResource("5")
 label = "dive planes"
 
-[node name="Dimmer" parent="Stations/Pilot" instance=ExtResource("12")]
-position = Vector3(-0.62, -0.3, -0.8)
+[node name="ExternalLightSwitch" parent="Stations/Pilot/Anchors"]
 initial_value = 1.0
-label = "cabin lights"
 
-[node name="LeftPod" type="Node3D" parent="Stations/Pilot"]
-position = Vector3(-0.72, 0.12, -2.0)
-rotation = Vector3(-0.28, 0.55, 0)
-scale = Vector3(0.85, 0.85, 0.85)
+[node name="CabinLightSwitch" parent="Stations/Pilot/Anchors"]
+initial_value = 1.0
 
-[node name="Plate" type="MeshInstance3D" parent="Stations/Pilot/LeftPod"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("pod_plate")
+[node name="Co2LampDriver" parent="Stations/Pilot/Drivers"]
+source_group = &"life_support_readouts"
+readout = &"co2_ppm"
+threshold = 7000.0
 
-[node name="DepthGauge" type="Node3D" parent="Stations/Pilot/LeftPod"]
-position = Vector3(-0.25, 0, 0)
-script = ExtResource("3")
-readout = &"depth"
-title = "DEPTH m"
-max_value = 250.0
-radius = 0.1
+[node name="LowO2LampDriver" parent="Stations/Pilot/Drivers"]
+source_group = &"life_support_readouts"
+readout = &"o2_level"
+threshold = 0.25
 
-[node name="PitchGauge" type="Node3D" parent="Stations/Pilot/LeftPod"]
-script = ExtResource("3")
-readout = &"pitch_deg"
-title = "PITCH"
-min_value = -30.0
-max_value = 30.0
-sweep_deg = 120.0
-radius = 0.1
+[node name="HeadlightSwitch" type="Node" parent="Stations/Pilot" node_paths=PackedStringArray("light", "power", "colour")]
+script = ExtResource("headlight_switch")
+light = NodePath("../../../Lights/Headlight")
+power = NodePath("../Anchors/ExternalLightSwitch")
+colour = NodePath("../Anchors/ExternalColourSwitch")
 
-[node name="NoiseGauge" parent="Stations/Pilot/LeftPod" instance=ExtResource("6")]
-position = Vector3(0.25, 0, 0)
-radius = 0.1
+[node name="SonarPlacement" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"sonar"
+placements = {
+"../Sonar": Vector3(0.438, 0, 0)
+}
 
-[node name="RightPod" type="Node3D" parent="Stations/Pilot"]
-position = Vector3(0.72, 0.12, -2.0)
-rotation = Vector3(-0.28, -0.55, 0)
-scale = Vector3(0.85, 0.85, 0.85)
+[node name="Sonar" parent="Stations" instance=ExtResource("sonar_console")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, 0)
 
-[node name="Plate" type="MeshInstance3D" parent="Stations/Pilot/RightPod"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("pod_plate_small")
+[node name="Ballast" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"ballast"
+placements = {
+"Panel": Vector3(-0.225, 1.1, 0),
+"Hose": Vector3(0, 0, 0)
+}
 
-[node name="HeadingGauge" type="Node3D" parent="Stations/Pilot/RightPod"]
-position = Vector3(-0.13, 0, 0)
-script = ExtResource("3")
-readout = &"heading_deg"
-title = "HEADING"
-max_value = 360.0
-wraps = true
-radius = 0.1
+[node name="Panel" parent="Stations/Ballast" instance=ExtResource("engineering_station")]
+rotation = Vector3(0, 1.5708, 0)
 
-[node name="SpeedGauge" type="Node3D" parent="Stations/Pilot/RightPod"]
-position = Vector3(0.13, 0, 0)
-script = ExtResource("3")
-readout = &"speed"
-title = "SPEED m/s"
-min_value = -1.5
-max_value = 3.0
-sweep_deg = 240.0
-radius = 0.1
+[node name="Hose" type="Node3D" parent="Stations/Ballast"]
 
-[node name="CenterPod" type="Node3D" parent="Stations/Pilot"]
-position = Vector3(0, -0.2, -2.0)
-rotation = Vector3(-0.28, 0, 0)
-scale = Vector3(0.85, 0.85, 0.85)
+[node name="Drop" type="MeshInstance3D" parent="Stations/Ballast/Hose"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.075, 0.545, -0.2925)
+mesh = SubResource("hose_drop")
+surface_material_override/0 = ExtResource("hose_mat")
 
-[node name="Plate" type="MeshInstance3D" parent="Stations/Pilot/CenterPod"]
-position = Vector3(0, 0, -0.03)
-mesh = SubResource("pod_plate_small")
+[node name="Run" type="MeshInstance3D" parent="Stations/Ballast/Hose"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.075, 0.05, 0.2538)
+mesh = SubResource("hose_run")
+surface_material_override/0 = ExtResource("hose_mat")
 
-[node name="BuoyancyGauge" type="Node3D" parent="Stations/Pilot/CenterPod"]
-position = Vector3(-0.19, 0, 0)
-script = ExtResource("3")
-readout = &"buoyancy"
-title = "BUOYANCY"
-min_value = -0.5
-max_value = 0.5
-sweep_deg = 180.0
-radius = 0.08
+[node name="Turn" type="MeshInstance3D" parent="Stations/Ballast/Hose"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0.1875, 0.05, 0.8)
+mesh = SubResource("hose_turn")
+surface_material_override/0 = ExtResource("hose_mat")
 
-[node name="VertSpeedGauge" type="Node3D" parent="Stations/Pilot/CenterPod"]
-script = ExtResource("3")
-readout = &"vertical_speed"
-title = "VERT SPEED"
-min_value = -3.0
-max_value = 3.0
-sweep_deg = 180.0
-radius = 0.08
+[node name="Science" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"science"
+placements = {
+"Station": Vector3(0.36, 1.1, 0)
+}
 
-[node name="ThrottleGauge" type="Node3D" parent="Stations/Pilot/CenterPod"]
-position = Vector3(0.19, 0, 0)
-script = ExtResource("3")
-readout = &"engine_output"
-title = "THROTTLE"
-min_value = -1.0
-max_value = 1.0
-sweep_deg = 180.0
-radius = 0.08
+[node name="Station" type="Node3D" parent="Stations/Science" node_paths=PackedStringArray("sit_point")]
+rotation = Vector3(0, -1.5708, 0)
+script = ExtResource("science_station")
+sit_point = NodePath("Panel/OperatorPoint")
+anchor_root = NodePath("Panel")
+label = "science station"
 
-[node name="Sonar" type="Node3D" parent="Stations" node_paths=PackedStringArray("headset", "wheel")]
-script = ExtResource("9")
-headset = NodePath("Headset")
-wheel = NodePath("Wheel")
+[node name="Panel" parent="Stations/Science/Station" instance=ExtResource("science_bay")]
 
-[node name="Seat" type="Node3D" parent="Stations/Sonar" node_paths=PackedStringArray("headset", "sit_point")]
-position = Vector3(1.2, 0, 0.8)
-rotation = Vector3(0, 3.14159, 0)
-script = ExtResource("13")
-headset = NodePath("../Headset")
-sit_point = NodePath("SitPoint")
-eye_height = 1.2
-label = "sonar seat"
-
-[node name="SitPoint" type="Node3D" parent="Stations/Sonar/Seat"]
-
-[node name="Stool" type="MeshInstance3D" parent="Stations/Sonar/Seat"]
-position = Vector3(0, 0.25, 0)
-mesh = SubResource("stool")
-
-[node name="Back" type="MeshInstance3D" parent="Stations/Sonar/Seat"]
-position = Vector3(0, 0.72, 0.22)
-mesh = SubResource("stool_back")
-
-[node name="Body" type="StaticBody3D" parent="Stations/Sonar/Seat"]
-
-[node name="Shape" type="CollisionShape3D" parent="Stations/Sonar/Seat/Body"]
-position = Vector3(0, 0.25, 0)
-shape = SubResource("stool_body")
-
-[node name="Grab" type="StaticBody3D" parent="Stations/Sonar/Seat"]
+[node name="Grab" type="StaticBody3D" parent="Stations/Science/Station"]
 collision_layer = 2
 collision_mask = 0
 
-[node name="Shape" type="CollisionShape3D" parent="Stations/Sonar/Seat/Grab"]
-position = Vector3(0, 0.5, 0)
-shape = SubResource("stool_grab")
+[node name="Shape" type="CollisionShape3D" parent="Stations/Science/Station/Grab"]
+position = Vector3(0, 0.2, 0.5)
+shape = SubResource("science_grab")
 
-[node name="Headset" parent="Stations/Sonar" instance=ExtResource("10")]
-position = Vector3(1.55, 1.3, 1.62)
+[node name="Countermeasures" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"countermeasures"
+placements = {
+"Panel": Vector3(0.225, 1.1, 0)
+}
 
-[node name="Wheel" parent="Stations/Sonar" node_paths=PackedStringArray("wheel") instance=ExtResource("11")]
-position = Vector3(0.945, 0.83, 1.54)
-wheel = NodePath("../../../Model/Mesh/HydrophoneWheel")
-label = "hydrophone wheel"
+[node name="Panel" parent="Stations/Countermeasures" instance=ExtResource("countermeasures_station")]
+rotation = Vector3(0, -1.5708, 0)
 
-[node name="BearingGauge" type="Node3D" parent="Stations/Sonar"]
-position = Vector3(0.4, 1.4, 1.84)
-rotation = Vector3(0, 3.14159, 0)
-script = ExtResource("3")
-source_group = &"sonar_readouts"
-readout = &"bearing"
-title = "BEARING"
-max_value = 360.0
-wraps = true
-wrap_labels = PackedStringArray("FWD", "STBD", "AFT", "PORT")
-radius = 0.13
+[node name="ForeFire" parent="Stations/Countermeasures/Panel" node_paths=PackedStringArray("tube")]
+tube = NodePath("../../../ForeLoader/Tube")
 
-[node name="SignalGauge" type="Node3D" parent="Stations/Sonar"]
-position = Vector3(0.05, 1.4, 1.84)
-rotation = Vector3(0, 3.14159, 0)
-script = ExtResource("3")
-source_group = &"sonar_readouts"
-readout = &"signal"
-title = "SIGNAL"
-min_value = 40.0
-max_value = 110.0
-radius = 0.055
+[node name="AftFire" parent="Stations/Countermeasures/Panel" node_paths=PackedStringArray("tube")]
+tube = NodePath("../../../AftLoader/Tube")
 
-[node name="BearingRateGauge" type="Node3D" parent="Stations/Sonar"]
-position = Vector3(0.75, 1.4, 1.84)
-rotation = Vector3(0, 3.14159, 0)
-script = ExtResource("3")
-source_group = &"sonar_readouts"
-readout = &"bearing_rate"
-title = "BRG RATE"
-min_value = -120.0
-max_value = 120.0
-sweep_deg = 180.0
-radius = 0.055
+[node name="ForeLamps" parent="Stations/Countermeasures/Panel" node_paths=PackedStringArray("tube")]
+tube = NodePath("../../../ForeLoader/Tube")
 
-[node name="NoiseGauge" parent="Stations/Sonar" instance=ExtResource("6")]
-position = Vector3(0.4, 1.85, 1.84)
-rotation = Vector3(0, 3.14159, 0)
-
-[node name="BearingScreen" type="MeshInstance3D" parent="Stations/Sonar"]
-script = ExtResource("flat_chart")
-
-[node name="SonarPanel" type="Node3D" parent="Stations/Sonar" node_paths=PackedStringArray("model", "screen", "signal_gauge", "rate_gauge")]
-script = ExtResource("sonar_panel")
-model = NodePath("../../../Model")
-screen = NodePath("../BearingScreen")
-signal_gauge = NodePath("../SignalGauge")
-rate_gauge = NodePath("../BearingRateGauge")
-
-[node name="Ballast" type="Node3D" parent="Stations"]
-
-[node name="FloodValve" parent="Stations/Ballast" instance=ExtResource("2")]
-position = Vector3(-1.84, 1.0, 1.0)
-rotation = Vector3(0, 1.5708, 0)
-turns_full_range = 2.0
-label = "flood valve"
-
-[node name="BlowValve" parent="Stations/Ballast" instance=ExtResource("2")]
-position = Vector3(-1.84, 1.0, 1.5)
-rotation = Vector3(0, 1.5708, 0)
-turns_full_range = 2.0
-label = "blow valve"
-
-[node name="FloodLabel" type="Label3D" parent="Stations/Ballast"]
-position = Vector3(-1.9, 0.72, 1.0)
-rotation = Vector3(0, 1.5708, 0)
-pixel_size = 0.002
-text = "FLOOD"
-modulate = Color(0.5, 0.75, 0.95, 1)
-
-[node name="BlowLabel" type="Label3D" parent="Stations/Ballast"]
-position = Vector3(-1.9, 0.72, 1.5)
-rotation = Vector3(0, 1.5708, 0)
-pixel_size = 0.002
-text = "BLOW"
-modulate = Color(0.95, 0.6, 0.45, 1)
-
-[node name="TankGauge" type="Node3D" parent="Stations/Ballast"]
-position = Vector3(-1.9, 1.55, 1.0)
-rotation = Vector3(0, 1.5708, 0)
-script = ExtResource("3")
-readout = &"tank_fraction"
-title = "TANK"
-max_value = 1.0
-sweep_deg = 180.0
-
-[node name="AirGauge" type="Node3D" parent="Stations/Ballast"]
-position = Vector3(-1.9, 1.55, 1.5)
-rotation = Vector3(0, 1.5708, 0)
-script = ExtResource("3")
-readout = &"air_fraction"
-title = "HP AIR"
-max_value = 1.0
-sweep_deg = 180.0
-
-[node name="NoiseGauge" parent="Stations/Ballast" instance=ExtResource("6")]
-position = Vector3(-1.82, 1.95, 1.25)
-rotation = Vector3(0, 1.5708, 0)
-
-[node name="Scanner" type="Node3D" parent="Stations"]
-
-[node name="Switch" parent="Stations/Scanner" instance=ExtResource("8")]
-position = Vector3(-1.84, 1.1, 0.25)
-rotation = Vector3(0, 0, -1.5708)
-label = "scanner switch"
-
-[node name="ProgressGauge" type="Node3D" parent="Stations/Scanner"]
-position = Vector3(-1.9, 1.6, 0.25)
-rotation = Vector3(0, 1.5708, 0)
-script = ExtResource("3")
-source_group = &"scan_readouts"
-readout = &"progress"
-title = "SCAN"
-max_value = 1.0
-sweep_deg = 180.0
+[node name="AftLamps" parent="Stations/Countermeasures/Panel" node_paths=PackedStringArray("tube")]
+tube = NodePath("../../../AftLoader/Tube")
 
 [node name="Engineering" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"engineering"
+placements = {
+"Panel": Vector3(0.225, 1.1, 0)
+}
 
-[node name="EngineGauge" type="Node3D" parent="Stations/Engineering"]
-position = Vector3(0, 1.55, 3.9)
-rotation = Vector3(0, 3.14159, 0)
-script = ExtResource("3")
-readout = &"engine_output"
-title = "ENGINE"
-min_value = -1.0
-max_value = 1.0
-sweep_deg = 180.0
+[node name="Panel" parent="Stations/Engineering" instance=ExtResource("electrical_station")]
+rotation = Vector3(0, -1.5708, 0)
 
-[node name="Bilge" type="Node3D" parent="Stations"]
+[node name="LifeSupport" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"life_support"
+placements = {
+"Station": Vector3(-0.25, 0, 0)
+}
 
-[node name="Pump" parent="Stations/Bilge" instance=ExtResource("8")]
-position = Vector3(-1.84, 1.1, 2.8)
-rotation = Vector3(0, 0, -1.5708)
-label = "bilge pump switch"
-
-[node name="BilgeGauge" type="Node3D" parent="Stations/Bilge"]
-position = Vector3(-1.9, 1.6, 2.8)
+[node name="Station" parent="Stations/LifeSupport" instance=ExtResource("life_support_station")]
 rotation = Vector3(0, 1.5708, 0)
-script = ExtResource("3")
-readout = &"bilge_water_t"
-title = "BILGE"
-max_value = 8.0
-sweep_deg = 180.0
 
-[node name="NoiseGauge" parent="Stations/Bilge" instance=ExtResource("6")]
-position = Vector3(-1.9, 1.6, 3.3)
-rotation = Vector3(0, 1.5708, 0)
+[node name="StatusBoardPlacement" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"status_board"
+placements = {
+"../StatusBoard": Vector3(0, 2.1, -0.05)
+}
 
 [node name="StatusBoard" type="Label3D" parent="Stations"]
-position = Vector3(-1.0, 1.45, 1.83)
 rotation = Vector3(0, 3.14159, 0)
 pixel_size = 0.0016
 font_size = 40
@@ -513,74 +457,334 @@ autowrap_mode = 2
 modulate = Color(0.6, 0.9, 0.85, 1)
 
 [node name="Leaks" type="Node3D" parent="."]
+script = ExtResource("station_placement")
+station_id = &"ballast"
+placements = {
+"AftPortLow": Vector3(-0.3, 0.45, 0.65)
+}
 
 [node name="PortFore" parent="Leaks" instance=ExtResource("7")]
-position = Vector3(-1.88, 1.85, 0.6)
+position = Vector3(-1.65, 1.5, 0.6)
 rotation = Vector3(0, 1.5708, 0)
 
 [node name="StbdFore" parent="Leaks" instance=ExtResource("7")]
-position = Vector3(1.88, 1.85, 0.1)
+position = Vector3(1.65, 1.5, 0.1)
 rotation = Vector3(0, -1.5708, 0)
 
 [node name="Overhead" parent="Leaks" instance=ExtResource("7")]
-position = Vector3(0.4, 2.85, 1.2)
+position = Vector3(0.4, 2.2, 1.2)
 rotation = Vector3(1.5708, 0, 0)
 
 [node name="AftPortLow" parent="Leaks" instance=ExtResource("7")]
-position = Vector3(-1.82, 0.45, 3.9)
 rotation = Vector3(0, 1.5708, 0)
 
 [node name="Maps" type="Node3D" parent="Stations"]
 
 [node name="PilotHolo" type="Node3D" parent="Stations/Maps"]
-position = Vector3(0, -0.385, -2.2)
 script = ExtResource("15")
 heading_up = true
-meters_per_unit = 240.0
-clip_rx = 0.47
-clip_rz = 0.47
-height = 0.75
+meters_per_unit = 120.0
+clip_rx = 0.1
+clip_rz = 0.1
+height = 0.06
+contour_count = 6
+marker_size = 0.012
 
 [node name="PilotProjector" type="OmniLight3D" parent="Stations/Maps/PilotHolo"]
 position = Vector3(0, 0.05, 0)
-light_color = Color(0.35, 0.85, 0.95, 1)
 light_energy = 0.25
 omni_range = 1.2
 
-[node name="MapTable" type="Node3D" parent="Stations/Maps" node_paths=PackedStringArray("holo", "sit_point")]
-position = Vector3(0, 0, 0.285)
+[node name="PaletteLight" type="Node" parent="Stations/Maps/PilotHolo/PilotProjector"]
+script = ExtResource("palette_light")
+swatch = &"light_readout"
+
+[node name="MapTablePlacement" type="Node3D" parent="Stations"]
+script = ExtResource("station_placement")
+station_id = &"map_table"
+placements = {
+"../../Lights/WorkLampPort": Vector3(-0.053, 1.1, 0.64),
+"../../Lights/WorkLampStarboard": Vector3(-0.053, 1.1, -0.64),
+"../Maps/MapTable": Vector3(-0.6131, 0, 0)
+}
+
+[node name="MapTable" type="Node3D" parent="Stations/Maps" node_paths=PackedStringArray("holo", "sit_point", "pan_ball", "zoom_lever", "follow_toggle", "follow_lamp", "eye_point")]
+rotation = Vector3(0, 1.5708, 0)
 script = ExtResource("16")
 holo = NodePath("TableHolo")
-sit_point = NodePath("StandPoint")
+sit_point = NodePath("Station/OperatorPoint")
+pan_ball = NodePath("Station/Controls/PanTrackball")
+zoom_lever = NodePath("Station/Controls/ZoomLever")
+follow_toggle = NodePath("Station/Controls/FollowToggle")
+follow_lamp = NodePath("Station/Controls/FollowLamp")
+eye_point = NodePath("Station/OperatorEye")
 label = "map table"
 
-[node name="StandPoint" type="Node3D" parent="Stations/Maps/MapTable"]
-position = Vector3(0, 0, 0.85)
+[node name="Station" parent="Stations/Maps/MapTable" instance=ExtResource("map_table")]
 
 [node name="Grab" type="StaticBody3D" parent="Stations/Maps/MapTable"]
 collision_layer = 2
 collision_mask = 0
 
 [node name="Shape" type="CollisionShape3D" parent="Stations/Maps/MapTable/Grab"]
-position = Vector3(0, 0.45, 0)
+position = Vector3(0, 0.45, 0.45)
 shape = SubResource("table_grab")
 
+[node name="ObserverPointA" type="Marker3D" parent="Stations/Maps/MapTable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.85, 0, 1.38)
+
+[node name="ObserverA" type="Node3D" parent="Stations/Maps/MapTable" node_paths=PackedStringArray("table", "sit_point")]
+script = ExtResource("obs_seat")
+table = NodePath("..")
+sit_point = NodePath("../ObserverPointA")
+label = "map table"
+
+[node name="Grab" type="StaticBody3D" parent="Stations/Maps/MapTable/ObserverA"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Stations/Maps/MapTable/ObserverA/Grab"]
+position = Vector3(-0.85, 0.45, 0.45)
+shape = SubResource("observer_grab")
+
+[node name="ObserverPointB" type="Marker3D" parent="Stations/Maps/MapTable"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.85, 0, 1.38)
+
+[node name="ObserverB" type="Node3D" parent="Stations/Maps/MapTable" node_paths=PackedStringArray("table", "sit_point")]
+script = ExtResource("obs_seat")
+table = NodePath("..")
+sit_point = NodePath("../ObserverPointB")
+label = "map table"
+
+[node name="Grab" type="StaticBody3D" parent="Stations/Maps/MapTable/ObserverB"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Stations/Maps/MapTable/ObserverB/Grab"]
+position = Vector3(0.85, 0.45, 0.45)
+shape = SubResource("observer_grab")
+
 [node name="TableHolo" type="Node3D" parent="Stations/Maps/MapTable"]
-position = Vector3(0, 0.78, 0)
+position = Vector3(0, 0.745, 0.34)
 script = ExtResource("15")
 heading_up = false
 follow_sub = false
-meters_per_unit = 470.0
+meters_per_unit = 350.0
 min_meters_per_unit = 60.0
 max_meters_per_unit = 900.0
-clip_rx = 0.6
-clip_rz = 0.36
-height = 0.6
+clip_rx = 0.9
+clip_rz = 0.5
+height = 0.68
+panel_height = 0.7
+d_shaped = true
+d_flat_z = -0.62
+back_panel = true
+panel_gap = 0.0
+panel_width = 1.3
 table_rotation_deg = 90.0
 marker_size = 0.022
 
-[node name="TableProjector" type="OmniLight3D" parent="Stations/Maps/MapTable/TableHolo"]
-position = Vector3(0, 0.05, 0)
-light_color = Color(0.35, 0.85, 0.95, 1)
-light_energy = 0.25
-omni_range = 1.3
+[node name="LifeSupportReadouts" type="Node" parent="."]
+script = ExtResource("ls_readouts")
+
+[node name="LifeSupportAlarmDriver" type="Node" parent="."]
+script = ExtResource("ls_driver")
+
+[node name="PowerSystem" type="Node" parent="."]
+script = ExtResource("power_system")
+
+[node name="CableTrays" type="Node3D" parent="."]
+script = ExtResource("cable_trays")
+board = NodePath("../Stations/Engineering/Panel")
+boxes = NodePath("../JunctionBoxes")
+
+[node name="JunctionBoxes" type="Node3D" parent="."]
+
+[node name="Motor0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, -1.6)
+circuit = 0
+box_index = 0
+
+[node name="Motor1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, -1.6)
+circuit = 0
+box_index = 1
+
+[node name="Thrusters0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, -1.2)
+circuit = 1
+box_index = 0
+
+[node name="Thrusters1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, -1.2)
+circuit = 1
+box_index = 1
+
+[node name="BilgePump0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, -0.8)
+circuit = 2
+box_index = 0
+
+[node name="BilgePump1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, -0.8)
+circuit = 2
+box_index = 1
+
+[node name="CabinLts0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, -0.4)
+circuit = 3
+box_index = 0
+
+[node name="CabinLts1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, -0.4)
+circuit = 3
+box_index = 1
+
+[node name="ExtLts0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, 0.0)
+circuit = 4
+box_index = 0
+
+[node name="ExtLts1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, 0.0)
+circuit = 4
+box_index = 1
+
+[node name="Sonar0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, 0.4)
+circuit = 5
+box_index = 0
+
+[node name="Sonar1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, 0.4)
+circuit = 5
+box_index = 1
+
+[node name="Fans0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, 0.8)
+circuit = 6
+box_index = 0
+
+[node name="Fans1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, 0.8)
+circuit = 6
+box_index = 1
+
+[node name="Helm0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, 1.2)
+circuit = 7
+box_index = 0
+
+[node name="Helm1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, 1.2)
+circuit = 7
+box_index = 1
+
+[node name="Displays0" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(-1.2, 2.1, 1.6)
+circuit = 8
+box_index = 0
+
+[node name="Displays1" parent="JunctionBoxes" instance=ExtResource("junction_box")]
+position = Vector3(1.2, 2.1, 1.6)
+circuit = 8
+box_index = 1
+
+[node name="LockoutTrunkStation" type="Node3D" parent="."]
+script = ExtResource("station_placement")
+station_id = &"lock_out_trunk"
+placements = {
+".": Vector3(0, 0, 0)
+}
+
+[node name="Hatch" type="MeshInstance3D" parent="LockoutTrunkStation"]
+mesh = SubResource("trunk_hatch_mesh")
+surface_material_override/0 = ExtResource("trunk_hatch_mat")
+
+[node name="Post" type="MeshInstance3D" parent="LockoutTrunkStation"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0.5, 0)
+mesh = SubResource("trunk_post_mesh")
+surface_material_override/0 = ExtResource("trunk_post_mat")
+
+[node name="LockoutTrunk" type="Node" parent="LockoutTrunkStation"]
+script = ExtResource("trunk_script")
+
+[node name="TopWheel" parent="LockoutTrunkStation" instance=ExtResource("2")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, 0.8, -0.1)
+label = "top hatch wheel"
+
+[node name="FloodValve" parent="LockoutTrunkStation" instance=ExtResource("2")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0.5, 0.8, 0.1)
+label = "flood and drain valve"
+
+[node name="BottomLever" parent="LockoutTrunkStation" instance=ExtResource("trunk_lever")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 1.0, 0)
+label = "bottom hatch lever"
+
+[node name="Climb" type="Node3D" parent="LockoutTrunkStation"]
+script = ExtResource("climb_transit")
+path = PackedVector3Array(0, -1.6, 0, 0, 0, 0)
+extra_bounds = AABB(-0.5, -2.0, -0.5, 1.0, 2.1, 1.0)
+label = "lock-out trunk"
+
+[node name="Grab" type="StaticBody3D" parent="LockoutTrunkStation/Climb"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="LockoutTrunkStation/Climb/Grab"]
+shape = SubResource("trunk_hatch_shape")
+
+[node name="PumpEmitter" type="Node" parent="LockoutTrunkStation"]
+script = ExtResource("sound_emitter")
+sound_type = ExtResource("trunk_pump")
+active = false
+
+[node name="ClankEmitter" type="Node" parent="LockoutTrunkStation"]
+script = ExtResource("sound_emitter")
+sound_type = ExtResource("hatch_clank")
+
+[node name="Wiring" type="Node3D" parent="LockoutTrunkStation" node_paths=PackedStringArray("trunk", "top_wheel", "flood_valve", "bottom_lever", "transit", "pump_emitter", "clank_emitter")]
+script = ExtResource("trunk_wiring")
+trunk = NodePath("../LockoutTrunk")
+top_wheel = NodePath("../TopWheel")
+flood_valve = NodePath("../FloodValve")
+bottom_lever = NodePath("../BottomLever")
+transit = NodePath("../Climb")
+pump_emitter = NodePath("../PumpEmitter")
+clank_emitter = NodePath("../ClankEmitter")
+
+[node name="DorsalHatchStation" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.2)
+
+[node name="DorsalHatch" type="Node" parent="DorsalHatchStation" node_paths=PackedStringArray("wheel", "transit", "clank_emitter", "chime_emitter")]
+script = ExtResource("dorsal_hatch")
+wheel = NodePath("../TopWheel")
+transit = NodePath("../Climb")
+clank_emitter = NodePath("../ClankEmitter")
+chime_emitter = NodePath("../ChimeEmitter")
+
+[node name="TopWheel" parent="DorsalHatchStation" instance=ExtResource("2")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -1.55, 1.4, 0)
+label = "dorsal hatch wheel"
+
+[node name="Climb" type="Node3D" parent="DorsalHatchStation"]
+script = ExtResource("climb_transit")
+path = PackedVector3Array(-0.4, 0, 0, -0.15, 0.7, 0, -0.1, 2.2, 0)
+extra_bounds = AABB(-0.6, 2.0, -0.6, 1.2, 1.9, 1.2)
+label = "conning tower ladder"
+
+[node name="Grab" type="StaticBody3D" parent="DorsalHatchStation/Climb"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 1.0, 0)
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="DorsalHatchStation/Climb/Grab"]
+shape = SubResource("dorsal_grab_shape")
+
+[node name="ClankEmitter" type="Node" parent="DorsalHatchStation"]
+script = ExtResource("sound_emitter")
+sound_type = ExtResource("hatch_clank")
+
+[node name="ChimeEmitter" type="Node" parent="DorsalHatchStation"]
+script = ExtResource("sound_emitter")
+sound_type = ExtResource("alarm_chime")

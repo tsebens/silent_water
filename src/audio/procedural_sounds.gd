@@ -41,6 +41,24 @@ static func hiss() -> AudioStreamWAV:
 		return _wav(s, true))
 
 
+## Electrical crackle: irregular sharp pops over a faint buzz. Sparking wiring.
+static func crackle() -> AudioStreamWAV:
+	return _cached(&"crackle", func() -> AudioStreamWAV:
+		var n: int = RATE
+		var s: PackedFloat32Array = PackedFloat32Array()
+		s.resize(n)
+		var rng: RandomNumberGenerator = _rng(21)
+		var pop: float = 0.0
+		for i: int in range(n):
+			if rng.randf() < 0.0012:
+				pop = rng.randf_range(0.5, 1.0)
+			pop *= 0.992
+			var t: float = float(i) / RATE
+			s[i] = pop * rng.randf_range(-1.0, 1.0) + 0.06 * sin(TAU * 100.0 * t)
+		_fade_loop_edges(s, 200)
+		return _wav(s, true))
+
+
 ## Low gurgle with bubble blips: flooding ballast, bilge pump.
 static func gurgle() -> AudioStreamWAV:
 	return _cached(&"gurgle", func() -> AudioStreamWAV:
@@ -297,6 +315,21 @@ static func scanner() -> AudioStreamWAV:
 			var tick: float = pow(0.5 + 0.5 * sin(TAU * 8.0 * t), 6.0)
 			s[i] = (sin(TAU * 220.0 * t) * 0.4 + sin(TAU * 440.0 * t) * 0.25 + tick * sin(TAU * 1760.0 * t) * 0.3) * 0.9
 		return _wav(s, true))
+
+
+## A quiet two-note alarm chime, one-shot (not looped): a soft bell with a fast decay.
+static func alarm_chime() -> AudioStreamWAV:
+	return _cached(&"alarm_chime", func() -> AudioStreamWAV:
+		var n: int = int(RATE * 0.45)
+		var s: PackedFloat32Array = PackedFloat32Array()
+		s.resize(n)
+		for i: int in range(n):
+			var t: float = float(i) / RATE
+			var f: float = 880.0 if t < 0.15 else 1174.0
+			var local: float = t if t < 0.15 else t - 0.15
+			var env: float = exp(-local * 14.0) * minf(local * 400.0, 1.0)
+			s[i] = sin(TAU * f * t) * env * 0.8
+		return _wav(s, false))
 
 
 static func _cached(key: StringName, make: Callable) -> AudioStreamWAV:

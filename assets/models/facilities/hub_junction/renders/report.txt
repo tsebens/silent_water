@@ -1,0 +1,20 @@
+ok   needs a flat pad 23 x 17 m (x -11..11, z -8..9), front toward -z
+ok   service point breaker_bay sits on vault
+ok   service point breaker_bay: 1.0 m above where the diver hangs (band 0.6-1.8)
+ok   service point breaker_bay is within vault's height
+ok   service point breaker_bay: 1.5 m of clear water in front
+ok   cable feed_in starts at gland_feed_in
+ok   cable trunk_1 starts at gland_trunk_1
+ok   cable trunk_2 starts at gland_trunk_2
+ok   cable trunk_3 starts at gland_trunk_3
+ok   cable trunk_4 starts at gland_trunk_4
+ok   cable trunk_5 starts at gland_trunk_5
+ok   cable trunk_5's break lies on its run
+ok   cable trunk_6 starts at gland_trunk_6
+ok   sub hovers at [0, -14] with its keel at y = 2.0 m over open seabed
+ok   approach from (0, -80) to (0, -14), 8 m wide at the sub's height, is clear
+
+# swims
+breaker_bay (reset, replace_breaker): 11 m swim from the sub's lock-out
+
+0 problem(s)

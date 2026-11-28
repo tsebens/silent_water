@@ -23,20 +23,49 @@ func test_neutral_near_half_tank() -> void:
 func test_full_tank_sinks_empty_tank_rises() -> void:
 	m.tank_water_t = m.tank_capacity_t
 	_run(30.0)
-	expect(m.velocity.y < -0.5, "full tank sink rate %f" % m.velocity.y)
-	expect(m.velocity.y > -1.5, "sink rate should be capped by drag, got %f" % m.velocity.y)
+	expect(m.velocity.y < -3.0, "full tank sink rate %f" % m.velocity.y)
+	expect(m.velocity.y > -5.5, "sink rate should be capped by drag, got %f" % m.velocity.y)
 	before_each()
 	m.tank_water_t = 0.0
+	m.position = Vector3(0, -250, 0)
 	_run(30.0)
-	expect(m.velocity.y > 0.5, "empty tank rise rate %f" % m.velocity.y)
+	expect(m.velocity.y > 3.0, "empty tank rise rate %f" % m.velocity.y)
+
+
+func test_straight_drop_reaches_250m_in_about_60s() -> void:
+	m.position = Vector3.ZERO
+	m.tank_water_t = m.tank_capacity_t
+	_run(60.0)
+	print("[drop] y after 60 s: %.1f, vy %.2f" % [m.position.y, m.velocity.y])
+	expect(m.position.y < -250.0, "full tank passes 250 m in 60 s (y=%f)" % m.position.y)
+	expect(m.position.y > -330.0, "but not absurdly fast (y=%f)" % m.position.y)
+	expect_near(m.angles.x, 0.0, 0.01, "no nose-over on a straight drop")
+	expect_near(m.forward_speed(), 0.0, 0.05, "no forward speed gained")
+
+
+func test_full_blow_from_250m_surfaces_in_comparable_time() -> void:
+	m.position = Vector3(0, -250, 0)
+	m.tank_water_t = m.tank_capacity_t
+	var t: float = 0.0
+	while t < 120.0 and not m.is_surfaced():
+		m.step(DT, 0.0, 0.0, 0.0, 0.0, 1.0)
+		t += DT
+	print("[rise] surfaced after %.1f s" % t)
+	expect(t > 30.0 and t < 90.0, "full blow from 250 m surfaces in about a minute (%f s)" % t)
+	_run(30.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+	expect(m.position.y <= 0.0, "never flies out of the water (y=%f)" % m.position.y)
+	expect(m.position.y > -3.0, "settles riding at the surface (y=%f)" % m.position.y)
+	expect(absf(m.velocity.y) < 0.2, "surface damping settles the bob (vy=%f)" % m.velocity.y)
 
 
 func test_heavier_payload_slows_climb() -> void:
 	m.tank_water_t = 0.0
+	m.position = Vector3(0, -250, 0)
 	_run(30.0)
 	var light: float = m.velocity.y
 	before_each()
 	m.tank_water_t = 0.0
+	m.position = Vector3(0, -250, 0)
 	m.payload_t += 5.0
 	_run(30.0)
 	expect(m.velocity.y < light - 0.1, "salvage weight should slow the climb (%f vs %f)" % [m.velocity.y, light])
@@ -45,6 +74,12 @@ func test_heavier_payload_slows_climb() -> void:
 func test_full_ahead_top_speed_about_3() -> void:
 	_run(120.0, 1.0)
 	expect_near(m.forward_speed(), 3.0, 0.2, "top speed")
+
+
+func test_vertical_drag_retune_leaves_forward_drag_alone() -> void:
+	expect_near(m.drag.z, 0.0333, 0.00001, "drag.z unchanged")
+	expect_near(m.drag.x, 0.5, 0.00001, "sideways drag unchanged")
+	expect_near(m.top_forward_speed(), 3.0, 0.05, "terminal forward speed")
 
 
 func test_engine_spools_slowly() -> void:
@@ -101,11 +136,12 @@ func test_vent_does_not_flood_while_riding_high() -> void:
 func test_flood_and_blow() -> void:
 	m.tank_water_t = 0.0
 	_run(10.0, 0.0, 0.0, 0.0, 1.0)
-	expect_near(m.tank_water_t, 7.0, 0.1, "flooded")
+	expect_near(m.tank_water_t, 10.0 * m.flood_rate_t, 0.1, "flooded")
 	var air_before: float = m.air_t
 	_run(2.0, 0.0, 0.0, 0.0, 0.0, 1.0)
-	expect_near(m.tank_water_t, 4.2, 0.1, "blown")
-	expect_near(air_before - m.air_t, 2.8, 0.1, "air used")
+	var blown: float = 2.0 * m.blow_rate_t
+	expect_near(m.tank_water_t, 10.0 * m.flood_rate_t - blown, 0.1, "blown")
+	expect_near(air_before - m.air_t, blown, 0.1, "air used")
 
 
 func test_blow_stops_when_air_runs_out() -> void:
@@ -198,3 +234,37 @@ func test_enough_bilge_defeats_blown_tanks() -> void:
 	expect(m.buoyancy_accel() < 0.0, "flooded sub sinks with tanks blown")
 	m.change_bilge(-100.0)
 	expect(m.buoyancy_accel() > 0.0, "pumped down it rises again")
+
+
+func test_hull_bounds_come_from_layout() -> void:
+	expect_near(SubPhysicsModel.hull_bottom(), SubLayout.hull_bottom_y(), 0.0001)
+	expect_near(SubPhysicsModel.hull_top(), SubLayout.hull_top_y(), 0.0001)
+	expect_near(SubPhysicsModel.hull_top() - SubPhysicsModel.hull_bottom(), SubLayout.hull_size().y, 0.0001, "hull height")
+	var m: SubPhysicsModel = SubPhysicsModel.new()
+	m.position.y = -SubPhysicsModel.hull_top() - 0.01
+	expect_eq(m.submerged_fraction(), 1.0)
+	expect(not m.is_surfaced(), "just below the surface")
+	m.position.y = -SubPhysicsModel.hull_bottom() + 0.01
+	expect_eq(m.submerged_fraction(), 0.0)
+
+
+func test_flood_fills_empty_tank_in_capacity_over_rate() -> void:
+	m.tank_water_t = 0.0
+	var t: float = m.tank_capacity_t / m.flood_rate_t
+	_run(t - 0.5, 0.0, 0.0, 0.0, 1.0, 0.0)
+	expect(m.tank_water_t < m.tank_capacity_t - 0.1, "tank should not be full early (%f)" % m.tank_water_t)
+	_run(1.0, 0.0, 0.0, 0.0, 1.0, 0.0)
+	expect_near(m.tank_water_t, m.tank_capacity_t, 0.001, "tank full after capacity / flood rate")
+	expect_near(t, 14.3, 0.5, "full flood time about 14 s")
+
+
+func test_blow_empties_full_tank_in_capacity_over_rate() -> void:
+	m.tank_water_t = m.tank_capacity_t
+	var air_before: float = m.air_t
+	var t: float = m.tank_capacity_t / m.blow_rate_t
+	_run(t - 0.5, 0.0, 0.0, 0.0, 0.0, 1.0)
+	expect(m.tank_water_t > 0.1, "tank should not be empty early (%f)" % m.tank_water_t)
+	_run(1.0, 0.0, 0.0, 0.0, 0.0, 1.0)
+	expect_near(m.tank_water_t, 0.0, 0.001, "tank empty after capacity / blow rate")
+	expect_near(air_before - m.air_t, m.tank_capacity_t, 0.001, "air spent equals tank capacity")
+	expect_near(t, 7.1, 0.5, "full blow time about 7 s")

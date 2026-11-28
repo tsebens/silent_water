@@ -12,6 +12,12 @@ extends Interactable
 @export var allows_grabbing: bool = false
 
 
+## Whether a seated player may grab [param node]. By default all or nothing,
+## per [member allows_grabbing]; seats with a few controls in reach override it.
+func allow_grab(_node: Interactable) -> bool:
+	return allows_grabbing
+
+
 func seat_transform() -> Transform3D:
 	return sit_point.global_transform if sit_point != null else global_transform
 
@@ -28,3 +34,15 @@ func seated_hint() -> String:
 
 func interaction_hint() -> String:
 	return "press E to sit"
+
+
+## Whether this seat gives the leaning table view (the player's camera follows
+## [method table_view]). Overridden by the map table and its observer points.
+func has_table_view() -> bool:
+	return false
+
+
+## Camera pose for the leaning table view (render space). Only meaningful when
+## [method has_table_view] is true.
+func table_view() -> Transform3D:
+	return global_transform

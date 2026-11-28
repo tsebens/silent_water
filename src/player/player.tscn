@@ -1,8 +1,15 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1"]
 [ext_resource type="Script" path="res://src/player/underwater_view.gd" id="2"]
 [ext_resource type="Shader" path="res://src/player/underwater_view.gdshader" id="3"]
+
+[ext_resource type="Script" path="res://src/life_support/player_impairment.gd" id="4"]
+[ext_resource type="Script" path="res://src/player/impairment_view.gd" id="5"]
+[ext_resource type="Shader" path="res://src/player/impairment_view.gdshader" id="6"]
+
+[ext_resource type="Script" path="res://src/player/dive_suit_view.gd" id="7"]
+[ext_resource type="Shader" path="res://src/player/dive_suit_view.gdshader" id="8"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.3
@@ -22,6 +29,14 @@ size = Vector2(2, 2)
 render_priority = 10
 shader = ExtResource("3")
 
+[sub_resource type="ShaderMaterial" id="iv_mat"]
+render_priority = 11
+shader = ExtResource("6")
+
+[sub_resource type="ShaderMaterial" id="ds_mat"]
+render_priority = 12
+shader = ExtResource("8")
+
 [sub_resource type="SceneReplicationConfig" id="repl"]
 properties/0/path = NodePath(".:sync_position")
 properties/0/spawn = true
@@ -35,6 +50,9 @@ properties/2/replication_mode = 1
 properties/3/path = NodePath(".:sync_landings")
 properties/3/spawn = true
 properties/3/replication_mode = 1
+properties/4/path = NodePath(".:sync_climbing")
+properties/4/spawn = true
+properties/4/replication_mode = 1
 
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 4
@@ -75,6 +93,27 @@ extra_cull_margin = 16384.0
 material_override = SubResource("uw_mat")
 mesh = SubResource("uw_quad")
 
+[node name="ImpairmentView" type="Node3D" parent="Head/Camera3D"]
+script = ExtResource("5")
+
+[node name="Quad" type="MeshInstance3D" parent="Head/Camera3D/ImpairmentView"]
+visible = false
+extra_cull_margin = 16384.0
+material_override = SubResource("iv_mat")
+mesh = SubResource("uw_quad")
+
+[node name="DiveSuitView" type="Node3D" parent="Head/Camera3D"]
+script = ExtResource("7")
+
+[node name="Quad" type="MeshInstance3D" parent="Head/Camera3D/DiveSuitView"]
+visible = false
+extra_cull_margin = 16384.0
+material_override = SubResource("ds_mat")
+mesh = SubResource("uw_quad")
+
 [node name="Sync" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.033
 replication_config = SubResource("repl")
+
+[node name="Impairment" type="Node" parent="."]
+script = ExtResource("4")

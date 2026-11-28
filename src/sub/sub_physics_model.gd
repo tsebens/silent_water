@@ -17,6 +17,11 @@ const G: float = 9.8
 var displacement_t: float = 150.0
 ## Hull, machinery and fixed gear (tonnes). Tuned for neutral at ~half tank.
 var dry_mass_t: float = 139.64
+## Part of [member dry_mass_t] that is the drop weights (tonnes). Shed once per
+## dive by [method shed_drop_weights]; the sub then turns strongly buoyant.
+var drop_weights_t: float = 6.0
+## True once the weights have been dropped this dive.
+var drop_weights_shed: bool = false
 ## Crew and carried cargo (tonnes). Add salvage here.
 var payload_t: float = 0.36
 
@@ -24,11 +29,12 @@ var payload_t: float = 0.36
 var tank_capacity_t: float = 20.0
 ## Water in the main ballast tank, 0..tank_capacity_t.
 var tank_water_t: float = 10.0
-## Flood rate with the vent fully open (tonnes/s). Flood and blow rates were
-## doubled in M7 (#50) so depth changes start twice as fast.
-var flood_rate_t: float = 0.7
-## Blow rate with the blow valve fully open (tonnes/s).
-var blow_rate_t: float = 1.4
+## Flood rate with the vent fully open (tonnes/s). Doubled again in #448: an
+## empty 20 t tank now fills in about 14 s.
+var flood_rate_t: float = 1.4
+## Blow rate with the blow valve fully open (tonnes/s). A full 20 t tank now
+## blows in about 7 s.
+var blow_rate_t: float = 2.8
 ## High-pressure air, measured in tonnes of water it can still expel.
 var air_capacity_t: float = 60.0
 var air_t: float = 60.0
@@ -52,14 +58,19 @@ var thrust_accel: float = 0.3
 
 # --- Hydrodynamics -----------------------------------------------------------
 ## Quadratic drag coefficients in the body frame: x = sideways, y = vertical,
-## z = fore/aft. Chosen for ~3 m/s top speed and ~1 m/s terminal sink rate.
-var drag: Vector3 = Vector3(0.5, 0.6, 0.0333)
+## z = fore/aft. Chosen for ~3 m/s top speed. drag.y was 0.6 (~1 m/s terminal
+## sink) until #877. At 0.028 a full tank sinks at a terminal ~4.7 m/s: a full
+## tank passes 250 m after ~57 s (265 m at 60 s, measured from rest), and a full
+## blow from 250 m reaches the surface in ~62 s.
+var drag: Vector3 = Vector3(0.5, 0.028, 0.0333)
 ## Yaw acceleration per unit rudder per m/s of forward speed (rad/s² ).
 var rudder_authority: float = 0.02
 ## Yaw acceleration from the side thrusters at full rudder input (rad/s²).
 ## They turn the sub even when stopped (~8.6°/s at full, steady state);
 ## the rudder adds more once there's way on.
 var thruster_yaw_accel: float = 0.09
+## False when the THRUSTERS circuit is unpowered: no turning in place.
+var thrusters_powered: bool = true
 ## Pitch acceleration per unit planes per m/s of forward speed (rad/s²).
 var planes_authority: float = 0.02
 ## Righting (metacentric) stiffness for pitch and roll (1/s²).
@@ -90,6 +101,25 @@ func total_mass_t() -> float:
 	return dry_mass_t + payload_t + tank_water_t + bilge_water_t
 
 
+## Sheds the drop weights: the sub loses their mass. Returns the tonnes shed
+## (0 if already shed).
+func shed_drop_weights() -> float:
+	if drop_weights_shed:
+		return 0.0
+	drop_weights_shed = true
+	dry_mass_t -= drop_weights_t
+	return drop_weights_t
+
+
+## Spends [param tonnes] of high-pressure air (a decoy launch, say). Refused,
+## with nothing spent, when less than that is left. Returns whether it was spent.
+func spend_air(tonnes: float) -> bool:
+	if tonnes < 0.0 or air_t < tonnes:
+		return false
+	air_t -= tonnes
+	return true
+
+
 ## Bilge tonnage at which, with the tank fully blown, buoyancy at the surface
 ## can no longer lift the hull above the waterline: the reserve buoyancy
 ## (displacement minus dry mass and payload). 10.0 t with the default hull.
@@ -115,21 +145,27 @@ func buoyancy_accel() -> float:
 	return (lift_t - total_mass_t()) / total_mass_t() * G
 
 
-## Hull extent above and below the sub's origin (m).
-const HULL_BOTTOM: float = -1.0
-const HULL_TOP: float = 2.96
+## Hull extent below and above the sub's origin (m), from the program via SubLayout.
+static func hull_bottom() -> float:
+	return SubLayout.hull_bottom_y()
+
+
+static func hull_top() -> float:
+	return SubLayout.hull_top_y()
+
+
 ## Vertical damping while the hull is partly out of the water (1/s).
 const SURFACE_DAMPING: float = 1.5
 
 
 ## Fraction of the hull below the surface (y = 0).
 func submerged_fraction() -> float:
-	return clampf((0.0 - (position.y + HULL_BOTTOM)) / (HULL_TOP - HULL_BOTTOM), 0.0, 1.0)
+	return clampf((0.0 - (position.y + hull_bottom())) / (hull_top() - hull_bottom()), 0.0, 1.0)
 
 
 ## True when the top of the hull breaks the surface.
 func is_surfaced() -> bool:
-	return position.y + HULL_TOP > 0.0
+	return position.y + hull_top() > 0.0
 
 
 func depth() -> float:
@@ -139,6 +175,12 @@ func depth() -> float:
 ## Forward speed through the water (m/s); negative when going astern.
 func forward_speed() -> float:
 	return (basis().inverse() * velocity).dot(Vector3.FORWARD)
+
+
+## Terminal forward speed at full ahead (m/s): thrust balances quadratic drag
+## along the bow, so sqrt(thrust_accel / drag.z). About 3.0 m/s by default.
+func top_forward_speed() -> float:
+	return sqrt(thrust_accel / drag.z)
 
 
 ## Maps the throttle lever position (-1..1) to the ordered engine (-1..1).
@@ -177,7 +219,8 @@ func step(delta: float, ordered_engine: float, rudder: float, planes: float, flo
 	# Angular: control surfaces need water flowing over them.
 	var flow: float = absf(fwd_speed)
 	var flow_sign: float = signf(fwd_speed) if fwd_speed != 0.0 else 1.0
-	var yaw_acc: float = -rudder * (rudder_authority * flow * flow_sign + thruster_yaw_accel)
+	var thruster_acc: float = thruster_yaw_accel if thrusters_powered else 0.0
+	var yaw_acc: float = -rudder * (rudder_authority * flow * flow_sign + thruster_acc)
 	var pitch_acc: float = -planes * planes_authority * flow * flow_sign - righting * sin(angles.x)
 	var roll_acc: float = -righting * sin(angles.z) - heel_factor * angular_velocity.y * fwd_speed
 	angular_velocity += Vector3(pitch_acc, yaw_acc, roll_acc) * delta
@@ -202,7 +245,7 @@ func step(delta: float, ordered_engine: float, rudder: float, planes: float, flo
 func _step_ballast(delta: float, flood: float, blow: float) -> void:
 	var flooded: float = flood * flood_rate_t * delta
 	# The vent sits high on the hull: it only floods once it's under water.
-	if position.y + HULL_TOP > 0.5:
+	if position.y + hull_top() > 0.5:
 		flooded = 0.0
 	# Air only goes out with water: an empty tank uses no more air.
 	var blown: float = minf(minf(blow * blow_rate_t * delta, air_t), tank_water_t + flooded)

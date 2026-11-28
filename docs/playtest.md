@@ -29,6 +29,15 @@ To try it alone with several windows on one machine:
 tools/launch.sh 4
 ```
 
+To get a still of the game at a depth, without a window or a crew (software rendering works under `xvfb-run -a`):
+
+```bash
+tools/shot.sh outside_bow --depth 100 --light night --out /tmp/deep.png
+tools/shot.sh pilot_eye --sheet 0,20,100 --out /tmp/sheet.png     # one image, captioned with the renderer
+```
+
+Cameras: the program's ids (`midships_forward`, `pilot_view`, ...), `pilot_eye`, `outside_<bow|stern|port|starboard|top|bottom>`.
+
 ## The dive
 
 The **orders** are on the board on the aft bulkhead:
@@ -45,12 +54,12 @@ A dive ends when you surface after the scan (success) or when it reaches you (lo
 | Station | Where | What you do |
 | --- | --- | --- |
 | **Helm** | Bow, in the pilot well under the glass dome | Press **E** at the seat to take the helm (E again to stand). **W/S** throttle (it stays where you leave it), **A/D** rudder, **R/F** dive planes (F noses down). **A/D** turns even when stopped (side thrusters, which make some noise); the rudder adds more turn once you're moving. The dive planes only work with water moving over them. Gauges either side: depth, pitch, noise, heading, speed. A centre pod below the dome adds buoyancy (net vertical acceleration, sinking left), vertical speed (down left) and throttle (effective engine output, astern left; reads 0 inside the lever's dead zone). The **pilot's map** hologram in front of you is heading-up and centred on the sub (about 115 m around), with terrain, the objective, pins and sonar contacts. **Cabin lights** lever by your left hand dims the cabin so you can see out. You can't work other stations while seated, so call your orders out. |
-| **Ballast** | Port wall, forward cabin, by the bulkhead | **FLOOD** valve (quiet) makes the sub heavier. **BLOW** valve (very loud, uses limited HP air) makes it lighter. Turn the handwheels by circling the mouse. Gauges: tank, HP air. In single-player mode the helm runs these with Numpad 8/2 or Page Up/Page Down. |
+| **Ballast** | Port wall, forward cabin, by the bulkhead | **FLOOD** valve (quiet) makes the sub heavier. **BLOW** valve (very loud, uses limited HP air) makes it lighter. Turn the handwheels by circling the mouse. Gauges: tank, HP air. The pilot can also run these from the helm with Numpad 8/2 or Page Up/Page Down. |
 | **Sonar** | Starboard desk, forward cabin, against the bulkhead | Press **E** at the seat to sit; that puts the headset on. Circle the mouse on the **hydrophone wheel** to turn the listening bearing; the dial on the bulkhead shows where you're listening, and both maps show it as a yellow fan. **Scroll** to set an estimated range, **M** to mark a contact at that bearing and range on the shared chart. Only you hear the hydrophone, and you must say what you hear out loud. |
-| **Map table** | Midships, behind the helm | Press **E** to lean over the hologram (cursor appears). **WASD** pan, **wheel** zoom, **F** follow the sub, **1-4** pin type (waypoint, danger, last seen: apex, note), **click** place a pin on the terrain, **right-click** remove one, **E** step back. North stays fixed to the table; the sub arrow shows the heading. Pins, sonar contacts and the yellow sonar fan show here and on the pilot's map. |
-| **Scanner** | Port wall, forward cabin | **Scanner** switch: within ~30 m of the array, nearly stopped, it fills the SCAN gauge in ~25 s. It's **loud** the whole time it's on. |
+| **Map table** | Midships, port bay | The generated `map_table` station: a D-shaped top with a tall terrain relief (about 0.7 m, the dive site's full depth), a curved panel of light behind it and two work lamps. Walk up and use the console: roll the **trackball** to pan, push the **lever** up or down to zoom (it springs back), click the **toggle** to flip it and follow the sub (the lamp lights while following). Press **E** to lean over the hologram (cursor appears). **WASD** pan, **wheel** zoom, **Q / R** (or hold the **middle button** and drag) rotate the chart, **F** follow the sub, **1-4** pin type (waypoint, danger, last seen: apex, note), **click** place a pin on the terrain, **right-click** remove one, **E** step back. The operator stands: there is no seat. The sub arrow shows the heading. Pins, sonar contacts and the yellow sonar fan show here and on the pilot's map. |
+| **Science station, SCAN module** | Starboard wall, midships (between sonar and countermeasures), left bay | **SCAN module's arm switch** (click to flip it): within ~30 m of the array, nearly stopped, it fills the SCAN ring in ~25 s. It's **loud** the whole time it's on. |
 | **Engineering** | Aft compartment, through the bulkhead door | Engine gauge. The pilot sets speed; engineering's future job is engine upkeep. Life support is the rack of cylinders. |
-| **Bilge** | Aft compartment, port side | **Pump** switch: removes leak water, but it's loud. |
+| **Bilge** | Aft compartment, port side | **Pump** switch (click to flip it): removes leak water, but it's loud. |
 
 **Leaks** hiss and spray. Find them by ear, then click and hold **steady** for 2 s to patch. A shaky patch doesn't last.
 
@@ -65,7 +74,7 @@ A dive ends when you surface after the scan (success) or when it reaches you (lo
 | E | Take or leave a station: the helm, the sonar headset |
 | WASD | Walk; at the helm, W/S throttle and A/D rudder |
 | R / F | At the helm: dive planes (R rises, F dives) |
-| Numpad 8 / 2 (or Page Up / Page Down) | At the helm in single-player mode: blow / flood while held |
+| Numpad 8 / 2 (or Page Up / Page Down) | At the helm: blow / flood while held |
 | Space | Hop (clears steps and seat edges). Landing makes a thud, louder than a footstep |
 | Shift | Sneak (quieter footsteps) |
 | Esc | Release the mouse and let go of everything |
@@ -138,13 +147,13 @@ The lab starts from the canyon preset (`src/site/presets/canyon.tres`) and edits
 | F5 | Single-player mode: the helm also runs the ballast (Numpad 8 or Page Up to blow, Numpad 2 or Page Down to flood, while held). Turns on automatically when you host alone in a development build (start with `-- --crew` to skip that); F5 toggles it. |
 | F4 | Switch the apex off or on for everyone (the host decides). While it's off, it's gone: no body, no sound, no hearing, no contact. Start the host with `-- --no-apex` to dive without it from the start. |
 | F6 | Switch spontaneous leaks off or on for everyone (the host decides). Hull-strike leaks still open. Start the host with `-- --no-leaks` to dive without them. |
-| F7 | Flip the surface light preset between day (default) and night. Start with `-- --night` for night. |
+| (none) | Dives always start in day. Start with `-- --night` for the night preset. |
 | F3 | Simulate normal speech on your mic |
 | Shift+F3 | Simulate a shout |
 
 ## Surfacing light
 
-Ascend slowly through the last 40 m. By day the water should visibly brighten well before the depth gauge reads near zero; by night (F7) the same cue should be there but subtle. Report whether either is too strong, too weak or too late. Presets live in `src/world/presets/`.
+Ascend slowly through the last 40 m. By day the water should visibly brighten well before the depth gauge reads near zero; by night (`-- --night`) the same cue should be there but subtle. Report whether either is too strong, too weak or too late. Presets live in `src/world/presets/`.
 
 ## During and after
 

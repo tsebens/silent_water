@@ -28,21 +28,16 @@ Raindrop's infrastructure follows brutalist construction: massive, honest, built
 
 ## Light: soft fading neon
 
-- **Colors:** soft neon in **orange, blue and green**. Use them as lines, strips, slots and small point lights on the architecture, not as floodlighting.
+The colours themselves, and the rules for using them, are in [`palette.md`](palette.md). Name colours by palette
+swatch or role, never by value.
+
+- **Colors:** soft neon in **amber, yellow and red**. Use them as lines, strips, slots and small point lights on the architecture, not as floodlighting. Blue and green are out: they vanish against the water and would compete with the cyan of readouts and with sea life.
 - **Soft, not cyberpunk:** low intensity, wide glow, no hard magenta-and-cyan signage. Light should seem to come from the structure, through its slots and windows and along its edges.
 - **Fading reach:** colored light falls off quickly into the fog. A station is a few glowing lines and windows hanging in the dark, which shows how vast the ocean is and how isolated the infrastructure is.
 - **The ocean around it stays dark:** deep teal to black, marine snow, volumetric beams with short reach.
-- **White and red light remain gameplay** (see the design doc). The neon palette belongs to the architecture; the sub's working lights are white or red.
-
-### Suggested color roles (to confirm)
-
-Not yet decided. One option:
-
-- **orange:** working, powered, safe
-- **blue:** idle or passive systems
-- **green:** restored or friendly infrastructure
-
-Fixed roles would let players read a site's state from a distance.
+- **Infrastructure reads light against the dark:** its concrete and metal are painted lighter than they would be in reality.
+- **White and red light remain gameplay** (see the design doc). The sub's working lights are halogen white or a dim, rusty stealth red; the bright red is for alarms only.
+- **Sea life is bright and cool, near neon** (violet, magenta, coral, jade, peach), and flora adds muted greens and pale yellow. Neither uses the bright cyan reserved for information.
 
 ## The sub
 
@@ -68,7 +63,7 @@ wheelhouse. Concept art and models should avoid the WW2 submarine look that the 
 Structure can still show (frames, ribs, conduit), but it is machined and welded, not riveted. Wear is scuffs, worn
 paint on edges and walkways, and scratched plastic, never corrosion.
 
-Its hull is built in Onshape (`assets/media/sub/`) and converted with `tools/convert_sub.py`, so the hull shape is set there, not here.
+Its hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`, so the hull shape is set there, not here.
 
 The sub and the stations still share one feel: industrial, utilitarian, competent. The sub is the crew's well-kept working tool; the stations are the massive, aging network it serves. Brutalist massing belongs to the stations, not the sub.
 
@@ -94,15 +89,19 @@ Everything is worn by age and pressure, never sloppy.
 
 ## References
 
-Kept in `assets/media/architecture/` (to be added):
+Kept in `assets/media/architecture/`:
 
 | File | Reference | What to take from it |
 | --- | --- | --- |
-| `geisel_library.jpg` | Geisel Library, UC San Diego (William Pereira) | Stepped, cantilevered concrete tiers on splayed angled struts; ribbon glazing set deep in the mass |
-| `barbican_estate.jpg` | Barbican Estate, London | Long repeated concrete balconies on heavy pilotis; massive horizontal bands; structure meeting water |
-| `national_theatre.jpg` | National Theatre, London (Denys Lasdun) | Board-marked concrete; stacked horizontal terraces with coffered soffits; tower blocks; simple steel handrails |
-| `underwater_station.jpg` | Concept art from the film *Underwater* (2020) | A heavy station on the seafloor, truss tower and tracked modules; small cool lights in near-total dark; diver for scale |
-| `rosander_seafloor_modules.jpg` | Concept art by Patrik Rosander | Monolithic ribbed angular modules on a sloping seabed; tiny warm window lights; fog swallowing distance |
+| `geisel_library.png` | Geisel Library, UC San Diego (William Pereira) | Stepped, cantilevered concrete tiers on splayed angled struts; ribbon glazing set deep in the mass |
+| `barbican_estate.png` | Barbican Estate, London | Long repeated concrete balconies on heavy pilotis; massive horizontal bands; structure meeting water |
+| `national_theatre.webp` | National Theatre, London (Denys Lasdun) | Board-marked concrete; stacked horizontal terraces with coffered soffits; tower blocks; simple steel handrails |
+| `cantilever_on_cylinders.png` | A brutalist block cantilevered over cylindrical cores | One heavy slab lifted on drum-like cores and a few columns; a deep overhang with a ribbed soffit; a single row of deep vertical fins along one face; small punched openings |
+| `hayward_gallery.webp` | Hayward Gallery, Southbank Centre, London | A ribbed box cantilevered over a single heavy column; a long letterbox window set deep in a projecting band; a row of pyramid rooflights along the top; louvred vents in a plain face |
+
+Still to add: concept art from the film *Underwater* (2020), a heavy station on the seafloor with a truss tower and
+small cool lights in near-total dark; and Patrik Rosander's monolithic ribbed seafloor modules, with tiny warm window
+lights and fog swallowing distance.
 
 The earlier mood board in `assets/media/` remains a reference for lighting, palette and underwater atmosphere. Where it shows sleek, rounded forms, this file takes precedence.
 

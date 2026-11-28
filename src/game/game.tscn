@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/world/marine_snow.gd" id="6"]
 [ext_resource type="Script" path="res://src/world/ocean_surface.gd" id="ocean"]
 [ext_resource type="Script" path="res://src/world/surface_lighting.gd" id="surflight"]
+[ext_resource type="Script" path="res://src/world/water_path.gd" id="waterpath"]
 [ext_resource type="Script" path="res://src/audio/sub_audio.gd" id="7"]
 [ext_resource type="Script" path="res://src/damage/leak_system.gd" id="8"]
 [ext_resource type="PackedScene" path="res://src/creature/apex_monster.tscn" id="9"]
@@ -20,7 +21,9 @@
 [ext_resource type="Script" path="res://src/debug/dev_overlay.gd" id="18"]
 [ext_resource type="Script" path="res://src/map/map_model.gd" id="19"]
 [ext_resource type="PackedScene" path="res://src/sub/interior.tscn" id="4"]
+[ext_resource type="Script" path="res://src/sub/cabin_switch.gd" id="cabin_switch"]
 [ext_resource type="PackedScene" path="res://src/site/canyon_site.tscn" id="5"]
+[ext_resource type="Shader" path="res://src/world/sky.gdshader" id="sky_shader_res"]
 
 [sub_resource type="SceneReplicationConfig" id="sub_repl"]
 properties/0/path = NodePath(".:sub_transform")
@@ -73,11 +76,17 @@ properties/1/path = NodePath(".:complete")
 properties/1/spawn = true
 properties/1/replication_mode = 2
 
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("sky_shader_res")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
 [sub_resource type="Environment" id="env"]
-background_mode = 1
-background_color = Color(0.005, 0.015, 0.02, 1)
+background_mode = 2
+sky = SubResource("sky")
 ambient_light_source = 2
-ambient_light_color = Color(0.1, 0.16, 0.2, 1)
 ambient_light_energy = 0.15
 tonemap_mode = 2
 glow_enabled = true
@@ -86,9 +95,7 @@ glow_strength = 1.15
 glow_bloom = 0.05
 glow_hdr_threshold = 0.9
 fog_enabled = true
-fog_light_color = Color(0.01, 0.04, 0.05, 1)
-fog_density = 0.035
-fog_sky_affect = 0.0
+fog_density = 0.001
 
 [node name="Game" type="Node3D"]
 script = ExtResource("1")
@@ -107,14 +114,17 @@ sub_frame = NodePath("../SubFrame")
 throttle = NodePath("../Interior/Stations/Pilot/Throttle")
 rudder = NodePath("../Interior/Stations/Pilot/Rudder")
 planes = NodePath("../Interior/Stations/Pilot/Planes")
-flood_valve = NodePath("../Interior/Stations/Ballast/FloodValve")
-blow_valve = NodePath("../Interior/Stations/Ballast/BlowValve")
+flood_valve = NodePath("../Interior/Stations/Ballast/Panel/FloodWheel")
+blow_valve = NodePath("../Interior/Stations/Ballast/Panel/BlowWheel")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="SubController"]
 replication_interval = 0.1
 replication_config = SubResource("readout_repl")
 
 [node name="Interior" parent="." instance=ExtResource("4")]
+
+[node name="DropWeights" parent="Interior/Stations/Ballast/Panel" node_paths=PackedStringArray("director")]
+director = NodePath("../../../../../DiveDirector")
 
 [node name="World" type="Node3D" parent="."]
 
@@ -144,16 +154,16 @@ spawn_path = NodePath("../Players")
 script = ExtResource("7")
 controller = NodePath("../SubController")
 players = NodePath("../Players")
-engine_point = NodePath("../Interior/Stations/Engineering/EngineGauge")
-blow_point = NodePath("../Interior/Stations/Ballast/BlowValve")
-flood_point = NodePath("../Interior/Stations/Ballast/FloodValve")
+engine_point = NodePath("../Interior/Stations/Engineering/Panel")
+blow_point = NodePath("../Interior/Stations/Ballast/Panel/BlowWheel")
+flood_point = NodePath("../Interior/Stations/Ballast/Panel/FloodWheel")
 
 [node name="LeakSystem" type="Node" parent="." node_paths=PackedStringArray("controller", "leaks_root", "pump", "pump_point")]
 script = ExtResource("8")
 controller = NodePath("../SubController")
 leaks_root = NodePath("../Interior/Leaks")
-pump = NodePath("../Interior/Stations/Bilge/Pump")
-pump_point = NodePath("../Interior/Stations/Bilge/Pump")
+pump = NodePath("../Interior/Stations/Ballast/Panel/BilgeSwitch")
+pump_point = NodePath("../Interior/Stations/Ballast/Panel/BilgeSwitch")
 
 [node name="OutsideAudio" type="Node" parent="."]
 script = ExtResource("10")
@@ -163,12 +173,11 @@ script = ExtResource("11")
 lights = NodePath("../Interior/Lights")
 players = NodePath("../Players")
 
-[node name="ScanObjective" type="Node" parent="." node_paths=PackedStringArray("controller", "switch", "target", "scanner_point")]
+[node name="ScanObjective" type="Node" parent="." node_paths=PackedStringArray("controller", "target", "scanner_point")]
 script = ExtResource("14")
 controller = NodePath("../SubController")
-switch = NodePath("../Interior/Stations/Scanner/Switch")
 target = NodePath("../World/ScanTarget")
-scanner_point = NodePath("../Interior/Stations/Scanner/Switch")
+scanner_point = NodePath("../Interior/Stations/Science/Station/Panel/Bay0/Module")
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="ScanObjective"]
 replication_interval = 0.2
@@ -193,11 +202,17 @@ leaks = NodePath("../LeakSystem")
 scan = NodePath("../ScanObjective")
 director = NodePath("../DiveDirector")
 
-[node name="CabinLights" type="Node" parent="." node_paths=PackedStringArray("lights_root", "dimmer", "excluded")]
+[node name="CabinLights" type="Node" parent="." node_paths=PackedStringArray("lights_root", "excluded", "emergency_root")]
 script = ExtResource("17")
 lights_root = NodePath("../Interior/Lights")
-dimmer = NodePath("../Interior/Stations/Pilot/Dimmer")
 excluded = [NodePath("../Interior/Lights/Headlight")]
+emergency_root = NodePath("../Interior/EmergencyLights")
+
+[node name="CabinSwitch" type="Node" parent="." node_paths=PackedStringArray("lights", "power", "stealth_switch")]
+script = ExtResource("cabin_switch")
+lights = NodePath("../CabinLights")
+power = NodePath("../Interior/Stations/Pilot/Anchors/CabinLightSwitch")
+stealth_switch = NodePath("../Interior/Stations/Pilot/Anchors/CabinColourSwitch")
 
 [node name="MapModel" type="Node" parent="."]
 script = ExtResource("19")
@@ -212,6 +227,10 @@ game = NodePath("..")
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
+
+[node name="WaterPath" type="Node3D" parent="." node_paths=PackedStringArray("sub_frame")]
+script = ExtResource("waterpath")
+sub_frame = NodePath("../SubFrame")
 
 [node name="SurfaceLighting" type="Node" parent="." node_paths=PackedStringArray("environment_node", "surface", "sub_frame")]
 script = ExtResource("surflight")

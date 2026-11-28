@@ -12,12 +12,14 @@ const LAYER_EXTERIOR: int = 1 << 3
 ## Hull collision box in sub-local space (matches the interior's outer shell).
 const HULL_SIZE: Vector3 = Vector3(4.0, 4.0, 10.0)
 const HULL_CENTER: Vector3 = Vector3(0, 0.98, 0)
+## Longest ray for the altitude readout (m). Reported when nothing is below.
+const ALTITUDE_MAX: float = 200.0
 ## Minimum impact speed that counts as a strike.
 const STRIKE_THRESHOLD: float = 0.15
 
 # Noise at 1 m (linear intensity; 1.0 = 100 dB). See docs/noise.md.
-## Engine at full output (~80 dB); falls off with the square of output.
-const ENGINE_FULL_INTENSITY: float = 0.01
+## The electric motor at full output (~73 dB); falls off with the square of output.
+const ENGINE_FULL_INTENSITY: float = 0.002
 ## Machinery hum whenever the engine is turning (~50 dB).
 const ENGINE_IDLE_INTENSITY: float = 1e-5
 ## Blowing ballast with the valve fully open (~90 dB). Compressed air is loud.
@@ -62,6 +64,7 @@ var vertical_speed: float = 0.0
 var model: SubPhysicsModel = SubPhysicsModel.new()
 
 var _hull_shape: BoxShape3D = BoxShape3D.new()
+var _power: PowerSystem
 
 
 func _ready() -> void:
@@ -69,7 +72,14 @@ func _ready() -> void:
 	model.tank_water_t = start_tank_t
 	_hull_shape.size = HULL_SIZE
 	add_to_group(&"sub_readouts")
+	add_to_group(&"sub_controller")
 	add_to_group(&"noise_sources")
+
+
+## Host: spends [param tonnes] of ballast air for something other than blowing
+## (a decoy launch). False, nothing spent, when there is not enough.
+func spend_air(tonnes: float) -> bool:
+	return model.spend_air(tonnes)
 
 
 ## Host: back to the start of the dive with every control at rest.
@@ -89,10 +99,18 @@ func _physics_process(delta: float) -> void:
 	if not enabled or not is_multiplayer_authority() or sub_frame == null:
 		return
 	var before: Vector3 = model.position
+	var ordered: float = SubPhysicsModel.throttle_order(throttle.get_value(), throttle_dead_zone) if throttle != null else 0.0
+	var rudder_input: float = rudder.get_value() if rudder != null else 0.0
+	var power: PowerSystem = power_system()
+	if power != null:
+		power.set_engine_output(ordered)
+		ordered = power.effective_engine_output()
+		power.set_thruster_demand(rudder_input)
+		model.thrusters_powered = power.is_powered(PowerSystem.Circuit.THRUSTERS)
 	model.step(
 		delta,
-		SubPhysicsModel.throttle_order(throttle.get_value(), throttle_dead_zone) if throttle != null else 0.0,
-		rudder.get_value() if rudder != null else 0.0,
+		ordered,
+		rudder_input,
 		planes.get_value() if planes != null else 0.0,
 		flood_valve.get_normalized() if flood_valve != null else 0.0,
 		blow_valve.get_normalized() if blow_valve != null else 0.0,
@@ -100,6 +118,13 @@ func _physics_process(delta: float) -> void:
 	_resolve_collision(before)
 	sub_frame.set_pose(model.transform(), model.velocity)
 	_update_readouts()
+
+
+## The sub's [PowerSystem], found lazily (it lives in the interior). Null if none.
+func power_system() -> PowerSystem:
+	if _power == null or not is_instance_valid(_power):
+		_power = get_tree().get_first_node_in_group(PowerSystem.GROUP) as PowerSystem if is_inside_tree() else null
+	return _power
 
 
 ## Resolves the hull against the exterior. The world root is still at the
@@ -187,22 +212,63 @@ func flood_intensity() -> float:
 
 
 ## Noise system hook (polled on the host).
+## With a [PowerSystem] present, the motor and generator noise are that
+## system's own source, so the engine term is left out here (no double count).
 func noise_intensity() -> float:
-	return engine_intensity() + blow_intensity() + flood_intensity() + thruster_intensity()
+	var engine: float = engine_intensity() if power_system() == null else 0.0
+	return engine + blow_intensity() + flood_intensity() + thruster_intensity()
 
 
 func noise_breakdown() -> Dictionary:
-	return {
-		"engine": engine_intensity(), "blowing ballast": blow_intensity(),
+	var parts: Dictionary = {
+		"blowing ballast": blow_intensity(),
 		"flooding ballast": flood_intensity(), "thrusters": thruster_intensity(),
 	}
+	var power: PowerSystem = power_system()
+	if power == null:
+		parts["engine"] = engine_intensity()
+	else:
+		parts.merge(power.noise_breakdown())
+	return parts
 
 
-## Side thrusters whirring while the pilot turns (~73 dB at full).
+## Side thrusters whirring while the pilot turns (~73 dB at full). Silent
+## when the THRUSTERS circuit is unpowered.
 func thruster_intensity() -> float:
-	return THRUSTER_INTENSITY * absf(rudder.get_value()) if rudder != null else 0.0
+	if rudder == null:
+		return 0.0
+	var power: PowerSystem = power_system()
+	if power != null and not power.is_powered(PowerSystem.Circuit.THRUSTERS):
+		return 0.0
+	return THRUSTER_INTENSITY * absf(rudder.get_value())
 
 
-## Reads a replicated readout by name, for gauges.
+## Height above the terrain straight below the sub (m), clamped to
+## [constant ALTITUDE_MAX]. Computed locally on every peer from the terrain it
+## already has, so nothing is replicated. In render space the sub sits at the
+## origin and world-down is the inverse of the sub's rotation applied to down.
+func altitude() -> float:
+	if sub_frame == null or not sub_frame.is_inside_tree():
+		return ALTITUDE_MAX
+	var space: PhysicsDirectSpaceState3D = sub_frame.get_viewport().world_3d.direct_space_state
+	if space == null:
+		return ALTITUDE_MAX
+	var down: Vector3 = sub_frame.render_transform().basis.inverse() * Vector3.DOWN
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		Vector3.ZERO, down.normalized() * ALTITUDE_MAX, LAYER_EXTERIOR)
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return ALTITUDE_MAX
+	return (hit["position"] as Vector3).length()
+
+
+## Reads a readout by name, for gauges. Altitude is computed on demand; the
+## rest are replicated.
 func readout(property: StringName) -> float:
+	if property == &"altitude":
+		return altitude()
+	if property == &"top_speed":
+		return model.top_forward_speed()
+	if property == &"bilge_limit":
+		return model.max_surfaceable_bilge_t()
 	return float(get(property))
