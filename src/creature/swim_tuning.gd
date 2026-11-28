@@ -24,7 +24,7 @@ extends Resource
 @export_range(0.0, 1.0) var idle_amplitude: float = 0.12
 ## The tail follows the last spine bone with this much more lag (cycle fraction) and amplitude.
 @export var tail_extra_lag: float = 0.08
-@export var tail_extra_amplitude: float = 1.4
+@export var tail_extra_amplitude: float = 0.7
 
 @export_group("Turn")
 ## Spine bend (degrees) added at full `turn`, scaled by `amplitude_curve`.
