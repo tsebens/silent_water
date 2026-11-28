@@ -1,0 +1,468 @@
+{
+ "kind": "site",
+ "site": {
+  "pad_margin_m": 5.0,
+  "sub": {
+   "length_m": 10.0,
+   "width_m": 3.8,
+   "height_m": 3.0,
+   "tower_m": 1.5
+  }
+ },
+ "elements": [
+  {
+   "id": "plinth",
+   "role": "plinth",
+   "box": [
+    -10,
+    10,
+    -4,
+    13
+   ],
+   "height": 1.0
+  },
+  {
+   "id": "wall_w",
+   "role": "node",
+   "box": [
+    -8.5,
+    -7.5,
+    -3,
+    8
+   ],
+   "base_y": 1.0,
+   "height": 4.5
+  },
+  {
+   "id": "wall_e",
+   "role": "node",
+   "box": [
+    7.5,
+    8.5,
+    -3,
+    8
+   ],
+   "base_y": 1.0,
+   "height": 4.5
+  },
+  {
+   "id": "rib_w_1",
+   "role": "fin",
+   "box": [
+    -9.5,
+    -8.5,
+    -2.4,
+    -1.6
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "rib_w_2",
+   "role": "fin",
+   "box": [
+    -9.5,
+    -8.5,
+    1.6,
+    2.4
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "rib_w_3",
+   "role": "fin",
+   "box": [
+    -9.5,
+    -8.5,
+    5.6,
+    6.4
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "rib_e_1",
+   "role": "fin",
+   "box": [
+    8.5,
+    9.5,
+    -2.4,
+    -1.6
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "rib_e_2",
+   "role": "fin",
+   "box": [
+    8.5,
+    9.5,
+    1.6,
+    2.4
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "rib_e_3",
+   "role": "fin",
+   "box": [
+    8.5,
+    9.5,
+    5.6,
+    6.4
+   ],
+   "base_y": 1.0,
+   "height": 4.2
+  },
+  {
+   "id": "roof",
+   "role": "node",
+   "box": [
+    -9.5,
+    9.5,
+    -3.5,
+    8
+   ],
+   "base_y": 5.5,
+   "height": 1.2,
+   "notes": "A deep roof slab over the open front; the drones launch out from under it."
+  },
+  {
+   "id": "spine",
+   "role": "cable_bay",
+   "box": [
+    -7.5,
+    7.5,
+    6.5,
+    8
+   ],
+   "base_y": 1.0,
+   "height": 3.0,
+   "notes": "The charging spine along the back wall",
+   "one charger per cradle.": null
+  },
+  {
+   "id": "cradle_w",
+   "role": "cradle",
+   "box": [
+    -5.4,
+    -3.6,
+    -2.5,
+    6.5
+   ],
+   "base_y": 1.0,
+   "height": 0.5
+  },
+  {
+   "id": "cradle_c",
+   "role": "cradle",
+   "box": [
+    -0.9,
+    0.9,
+    -2.5,
+    6.5
+   ],
+   "base_y": 1.0,
+   "height": 0.5,
+   "notes": "Empty; its drone is out on patrol."
+  },
+  {
+   "id": "cradle_e",
+   "role": "cradle",
+   "box": [
+    3.6,
+    5.4,
+    -2.5,
+    6.5
+   ],
+   "base_y": 1.0,
+   "height": 0.5,
+   "notes": "Empty; its drone is the lost one."
+  },
+  {
+   "id": "drone_home",
+   "role": "drone",
+   "box": [
+    -4.9,
+    -4.1,
+    0.5,
+    3.5
+   ],
+   "base_y": 1.5,
+   "height": 0.9,
+   "notes": "The one drone at home",
+   "racked and charging; a 3 m survey drone.": null
+  },
+  {
+   "id": "chamber",
+   "role": "chamber",
+   "box": [
+    -6,
+    6,
+    8,
+    13
+   ],
+   "base_y": 1.0,
+   "height": 4.0,
+   "tags": [
+    "objective_reset_computer",
+    "objective_data_coil",
+    "objective_replace_breaker"
+   ],
+   "notes": "The small dry chamber",
+   "for one or two crew. The bay's console": null,
+   "its breakers and a data coil reader.": null
+  },
+  {
+   "id": "lock",
+   "role": "node",
+   "box": [
+    6,
+    8.5,
+    9,
+    12
+   ],
+   "base_y": 1.0,
+   "height": 3.5,
+   "notes": "The diver's lock into the dry chamber; flood",
+   "enter": null,
+   "drain.": null
+  },
+  {
+   "id": "mast",
+   "role": "mast",
+   "cylinder": {
+    "at": [
+     7.5,
+     7
+    ],
+    "radius": 0.18
+   },
+   "base_y": 6.7,
+   "height": 3.0
+  },
+  {
+   "id": "beacon",
+   "role": "beacon",
+   "cylinder": {
+    "at": [
+     7.5,
+     7
+    ],
+    "radius": 0.3
+   },
+   "base_y": 9.7,
+   "height": 0.4
+  },
+  {
+   "id": "pinger",
+   "role": "pinger",
+   "cylinder": {
+    "at": [
+     -7.5,
+     -2.5
+    ],
+    "radius": 0.35
+   },
+   "base_y": 6.7,
+   "height": 0.8,
+   "notes": "The homing pinger the drones fly back to."
+  },
+  {
+   "id": "work_light_w",
+   "role": "light",
+   "cylinder": {
+    "at": [
+     -11,
+     -5
+    ],
+    "radius": 0.25
+   },
+   "height": 3.0
+  },
+  {
+   "id": "work_light_e",
+   "role": "light",
+   "cylinder": {
+    "at": [
+     11,
+     -5
+    ],
+    "radius": 0.25
+   },
+   "height": 3.0
+  },
+  {
+   "id": "lost_drone",
+   "role": "drone",
+   "box": [
+    -36.4,
+    -35.6,
+    -47,
+    -44
+   ],
+   "height": 0.8,
+   "tags": [
+    "offpad",
+    "objective_recover_drone"
+   ],
+   "notes": "A lost drone, dead on the seabed about 55 m out, its beacon pinging faintly. Placed by the dive; hauled home by hand."
+  }
+ ],
+ "cables": [
+  {
+   "id": "power_in",
+   "from": "chamber",
+   "to": "offsite",
+   "path": [
+    [
+     0,
+     13
+    ],
+    [
+     0,
+     40
+    ],
+    [
+     30,
+     80
+    ]
+   ],
+   "notes": "Power from the network",
+   "toward the nearest junction. A dead bay means a cut here or tripped breakers inside.": null
+  }
+ ],
+ "service_points": [
+  {
+   "id": "drone_battery",
+   "element": "drone_home",
+   "at": [
+    -4.1,
+    2
+   ],
+   "y": 2.0,
+   "stand_y": 1.0,
+   "faces": "east",
+   "tags": [
+    "objective_swap_battery"
+   ],
+   "notes": "The drone's battery hatch",
+   "beside its cradle; fresh batteries come from the chamber.": null
+  },
+  {
+   "id": "diver_lock",
+   "element": "lock",
+   "at": [
+    8.5,
+    10.5
+   ],
+   "y": 2.2,
+   "stand_y": 1.0,
+   "faces": "east",
+   "tags": [
+    "objective_enter_dry"
+   ],
+   "notes": "The outer door of the diver's lock into the dry chamber."
+  }
+ ],
+ "sub_hover": {
+  "at": [
+   0,
+   -16
+  ],
+  "heading": "x",
+  "keel_y": 2.0
+ },
+ "sub": {
+  "length_m": 10.0,
+  "width_m": 3.8,
+  "height_m": 3.0,
+  "tower_m": 1.5
+ },
+ "cameras": [
+  {
+   "id": "approach",
+   "pos": [
+    12,
+    5,
+    -45
+   ],
+   "look": [
+    0,
+    3,
+    4
+   ],
+   "lens": 28,
+   "hide": [
+    "sub"
+   ]
+  },
+  {
+   "id": "three_quarter",
+   "pos": [
+    -28,
+    12,
+    -30
+   ],
+   "look": [
+    0,
+    3,
+    4
+   ],
+   "lens": 28
+  },
+  {
+   "id": "into_bay",
+   "pos": [
+    0.5,
+    2.8,
+    -6.5
+   ],
+   "look": [
+    -3.5,
+    2.0,
+    3
+   ],
+   "lens": 22,
+   "hide": [
+    "sub"
+   ],
+   "notes": "Into the hangar: one drone racked in the west cradle, two empty cradles."
+  },
+  {
+   "id": "lost_drone",
+   "pos": [
+    -41,
+    1.6,
+    -54
+   ],
+   "look": [
+    0,
+    3,
+    2
+   ],
+   "lens": 28,
+   "hide": [
+    "sub"
+   ],
+   "notes": "Low beside the lost drone on the seabed, the bay's lights far off."
+  },
+  {
+   "id": "overview",
+   "pos": [
+    0,
+    45,
+    -40
+   ],
+   "look": [
+    0,
+    2,
+    4
+   ],
+   "lens": 30
+  }
+ ]
+}
