@@ -1,6 +1,6 @@
 slug: drone_bay
 issue: 927
-stage: concept
+stage: locked
 description: 'A Raindrop drone bay: an unmanned hangar for autonomous survey drones
   on the open seabed. The site is ONLY this: a low concrete plinth; on it a ribbed
   brutalist concrete hangar open at the front, with thick side walls, external vertical
@@ -1277,8 +1277,20 @@ lineage:
   views: []
   options: {}
   source: {}
-locked: null
-decisions: []
+locked:
+  variant: v3
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: into the bay. Companions v2 (approach), v4 (lost drone), v1 (three-quarter),
+    v13 (dry chamber and lock, Pro final).'
+  at: '2026-11-28T22:13:20Z'
+decisions:
+- variant: v3
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: into the bay. Companions v2 (approach), v4 (lost drone), v1 (three-quarter),
+    v13 (dry chamber and lock, Pro final).'
+  at: '2026-11-28T22:13:20Z'
 brief: null
 cleanups: []
 checks: []
