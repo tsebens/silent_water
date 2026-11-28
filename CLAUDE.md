@@ -40,7 +40,7 @@ The same server carries the `labels` toolset (`list_label`, `get_label`, `label_
 - **Engine:** Godot 4.7.2. The cloud environment's setup script installs it as `godot` on `PATH`. Run headless with `godot --headless`.
 - **Language:** typed GDScript everywhere, with type hints on every variable, parameter and return. The one exception is tooling under `tools/` (the asset pipeline backend in `tools/asset_pipeline/` and cadkit in `tools/cadkit/`, both run with `uv`), which may be Python; game code and the Godot editor plugin stay GDScript (#220).
 - **cadkit (generated assets):** `uv run --project tools/cadkit cadkit <catalogue|check|build|verify|render|sheet>` (tests: `uv run pytest` in `tools/cadkit/`). build123d is pinned; no Blender needed. Rendering needs a display or `xvfb-run`, and a Vulkan driver.
-- **Asset pipeline:** `uv run asset <command>` in `tools/asset_pipeline/` (tests: `uv run pytest`). Keys live in the git-ignored `tools/asset_pipeline/.env`; scratch meshes and rejected variants in the git-ignored `.asset_work/`.
+- **Asset pipeline:** `uv run asset <command>` in `tools/asset_pipeline/` (tests: `uv run pytest`). Keys live in the git-ignored `tools/asset_pipeline/.env` (template: `.example.env` beside it); scratch meshes and rejected variants in the git-ignored `.asset_work/`.
 - **Blender (asset cleanup):** 4.5 LTS, native or in Docker (`ASSET_BLENDER_RUNNER=native|docker|auto`; `uv run asset blender-image build` makes the image). Version pin in `tools/asset_pipeline/versions.yaml`.
 - **Networking:** listen server, host-authoritative. ENet locally now, GodotSteam later. Create the peer in exactly one function.
 - **Sub frame:** the interior is a still scene. The hull and world move outside. Sync player positions in sub-local space.
