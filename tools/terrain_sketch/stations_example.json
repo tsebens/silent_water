@@ -6,7 +6,14 @@
    -200
   ],
   "footprint_m": 60,
-  "max_relief_m": 16
+  "max_relief_m": 16,
+  "attractors": [
+   {
+    "feature": "chasm",
+    "max_m": 200,
+    "weight": 1.0
+   }
+  ]
  },
  {
   "id": "station_b",
@@ -42,7 +49,14 @@
    -340
   ],
   "footprint_m": 20,
-  "max_relief_m": 8
+  "max_relief_m": 8,
+  "attractors": [
+   {
+    "feature": "cliff",
+    "max_m": 250,
+    "weight": 0.5
+   }
+  ]
  },
  {
   "id": "station_f",
@@ -69,6 +83,13 @@
    -500
   ],
   "footprint_m": 30,
-  "max_relief_m": 25
+  "max_relief_m": 25,
+  "attractors": [
+   {
+    "feature": "vent",
+    "max_m": 150,
+    "weight": 1.0
+   }
+  ]
  }
 ]

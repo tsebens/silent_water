@@ -165,3 +165,27 @@ Viable seeds of 30:
 
 So difficulty is two knobs turned together: the share the gate demands, and how deep composition makes the
 stations. The territory's area (35%) is a third. The start point never landed inside the territory.
+
+## Feature attractors (Tristan, 2026-11-28, #981)
+
+`features.py` computes distance fields over the macro grid; a station may carry attractors (in its list
+entry: `"attractors": [{"feature": "vent", "max_m": 150, "weight": 1.0}]`). `max_m` is a hard limit (the
+station must sit within that distance), `weight` a soft pull toward the feature. The terrain still knows
+nothing about what a station is.
+
+| Feature | Definition |
+| --- | --- |
+| `cliff` | Distance to the nearest cliff rim that starts less than 5 m above the cell. A rim is a cell with a drop of at least 50 m within `run_m` laterally. The height rule means the foot of a cliff ignores the cliff above it and looks for another. Computed as a banded distance transform, one per 5 m height band. |
+| `vent` | Distance to the nearest sea vent. Vents (3 to 6 per map) are placed on deep ground within 120 m of a fault or chasm line, at least 220 m apart; chimneys come later from detail and decoration. |
+| `cave` | No caves in the generator yet: the field is all infinite. |
+| `chasm` | Distance to the nearest chasm or tributary footprint, from the generator's chasm curves. |
+
+**Cliff definition, flagged.** Tristan's figure is a 50 m drop within 5 m laterally (about 84 degrees). On the
+2 m detail grid that finds no cliffs at all: the generator's steepest faces are less steep. Within 10 m it finds
+about 1% of the map, the steepest chasm walls, on both the 10 m and the 2 m grid, and placement works on the
+10 m grid, which cannot resolve 5 m anyway. So `run_m` defaults to 10 m for now. Either the definition loosens
+or the generator learns near-vertical cliffs.
+
+The placeholder list gives three stations an attractor (a chasm within 200 m, a cliff within 250 m, a vent
+within 150 m). At a 40% territory share, 18 of 30 seeds pass, against 26 without; each hard limit rejects 4 or
+5 seeds. Soft weights cost no viability.

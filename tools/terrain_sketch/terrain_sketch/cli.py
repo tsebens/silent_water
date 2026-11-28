@@ -39,7 +39,9 @@ def generate(preset: MapPreset, seed: int, erode: bool = True, stations=None, mi
     from .territory import territory_and_start, check, LayoutRules
     rules = LayoutRules(min_station_share=min_share) if min_share is not None else LayoutRules()
     start, start_ji, apex, terr, level = territory_and_start(h, preset, seed, rules)
-    v = place(h, preset, stations, seed, territory=terr, territory_share=rules.min_station_share)
+    from .features import compute as compute_features
+    macro.features = compute_features(h, preset, macro.landforms, seed)
+    v = place(h, preset, stations, seed, territory=terr, territory_share=rules.min_station_share, features=macro.features)
     macro.layout = check(h, preset, v.placements, start, start_ji, apex, terr, level, rules) if v.ok else None
     if macro.layout is not None and not macro.layout.ok:
         v.ok = False
