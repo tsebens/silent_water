@@ -1,0 +1,42 @@
+slug: automated_lab
+issue: 927
+stage: new
+description: 'A Raindrop automated lab: an unmanned seabed instrument pod. The site
+  is ONLY this: a low concrete plinth; on it one compact, squat, armoured pod in stepped,
+  sloped tiers, like the trawl-resistant shroud of a real seafloor observatory node,
+  in board-marked concrete with heavy steel edges and safety-yellow steel panels;
+  in its lower tier, four sensor module bays behind hinged armoured hatches (two on
+  the front, one on each side), each with a small amber status lamp; at the back,
+  the sample carousel''s hatch; on one back corner a short steel mast with a sampling
+  intake head; on the left side a small power cell housing; a short marker mast on
+  the roof with a red beacon; thick orange-sheathed cables. Beside the pod, behind
+  it, a squat sealed concrete block, the dry maintenance chamber, with a small diver''s
+  lock on its side, joined to the pod by a cable across the seabed. Two work-light
+  posts at the front corners. A few small fish, crabs and perhaps a small octopus
+  live on and around the pod, as on real seafloor equipment; light biofouling on its
+  lower edges. The style board''s brutalism at a small scale: poured, board-marked
+  concrete, chamfers, ribs, steel frames and bolts, overbuilt and weathered but maintained,
+  safety markings as plain colour blocks (no legible text). Lighting: amber work lights
+  and module lamps, the red beacon, soft and fading fast into dark teal-to-black water,
+  marine snow. Fully submerged; no water surface, no other buildings, no railings,
+  nothing sleek. When painting over a greybox render: keep the camera, the composition
+  and every mass, and add no new structures. The stepped grey boxes are the pod; small
+  dark boxes with an amber bar are hatches (module bays, the carousel, the lock);
+  the long block behind is the dry chamber; posts with amber tops are work lights;
+  the thin pole with a red tip is the beacon mast; the dark pole by the pod is the
+  intake mast; the orange capsule is the crew''s 10 m submarine.'
+created: '2026-11-28T23:47:56Z'
+lineage: []
+locked: null
+decisions: []
+brief: null
+cleanups: []
+checks: []
+godot_checks: []
+exports: []
+imports: []
+pivots: []
+costs: []
+budget_usd: 10.0
+renames: []
+class: architecture
