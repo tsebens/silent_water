@@ -411,13 +411,10 @@ func _clamp_to_territory(p: Vector3) -> Vector3:
 
 ## Low-poly coelacanth-like silhouette from primitives: shape over texture.
 func _build_body() -> void:
-	var skin: StandardMaterial3D = StandardMaterial3D.new()
-	skin.albedo_color = Palette.main().color(&"floor_rock_black")
-	skin.roughness = 0.8
-	var fin_mat: StandardMaterial3D = StandardMaterial3D.new()
-	fin_mat.albedo_color = Palette.main().color(&"floor_rock_black").darkened(0.25)
-	fin_mat.roughness = 0.9
-	fin_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var skin: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock_black", 0.8)
+	var fin_mat: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock_black", 0.9)
+	fin_mat.shade = 0.75
+	fin_mat.double_sided = true
 
 	var body: MeshInstance3D = MeshInstance3D.new()
 	var capsule: CapsuleMesh = CapsuleMesh.new()

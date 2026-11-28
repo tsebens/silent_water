@@ -315,9 +315,8 @@ func _build_terrain() -> void:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Surface"
 	mi.mesh = _grid_mesh(heights, nx, nz, CELL, 1)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.95
+	var mat: WorldRoleMaterial = WorldRoleMaterial.make(&"", 0.95)
+	mat.vertex_color = true
 	mi.material_override = mat
 	body.add_child(mi)
 	body.add_child(_height_shape(heights, nx, nz))
@@ -409,9 +408,8 @@ func _grid_mesh(heights: PackedFloat32Array, nx: int, nz: int, cell: float, step
 
 ## Irregular boulders on the shelves and the floor: cover to hide behind.
 func _build_boulders() -> void:
-	var rock_mat: StandardMaterial3D = StandardMaterial3D.new()
-	rock_mat.albedo_color = rock_color().lightened(0.05)
-	rock_mat.roughness = 0.95
+	var rock_mat: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock", 0.95)
+	rock_mat.shade = 1.05
 	var shape_mesh: SphereMesh = SphereMesh.new()
 	shape_mesh.radius = 0.5
 	shape_mesh.height = 1.0
@@ -465,8 +463,7 @@ func _vent(vent_name: String, xz: Vector2, source_db: float) -> void:
 	zone.max_range = 150.0
 	add_child(zone)
 	# A chimney of rock so it reads as a vent in the headlight.
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = rock_color()
+	var mat: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock")
 	var chimney: MeshInstance3D = MeshInstance3D.new()
 	var cyl: CylinderMesh = CylinderMesh.new()
 	cyl.top_radius = 0.8
