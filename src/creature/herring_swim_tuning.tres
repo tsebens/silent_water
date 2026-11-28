@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="SwimTuning" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/creature/swim_tuning.gd" id="1"]
+
+[sub_resource type="Curve" id="Curve_amp"]
+_data = [Vector2(0, 0.03), 0.0, 0.0, 0, 0, Vector2(0.5, 0.35), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1")
+amplitude_curve = SubResource("Curve_amp")
