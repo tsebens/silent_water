@@ -14,3 +14,4 @@ ambient_energy = 0.22
 surface_top_swatch = &"env_abyss"
 surface_under_swatch = &"env_deep"
 sun_direction = Vector3(-0.5, 0.55, 0.35)
+cloud_amount = 0.0

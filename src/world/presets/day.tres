@@ -14,3 +14,4 @@ ambient_energy = 0.7
 surface_top_swatch = &"env_water"
 surface_under_swatch = &"env_teal"
 sun_direction = Vector3(0.4, 0.8, 0.45)
+cloud_amount = 0.45
