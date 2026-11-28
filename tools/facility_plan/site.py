@@ -123,7 +123,7 @@ class Site:
             for e in self.els.values():
                 x0, x1, z0, z1 = e.bounds()
                 self.check(z0 >= edge - TOL or "overhang" in e.tags, f"{e.id} stands on the shelf (z from {z0:.1f})")
-        b = [e.bounds() for e in self.els.values()]
+        b = [e.bounds() for e in self.els.values() if e.role != "marker"]  # route markers stand along the lines, off the pad
         mg = self.p["site"].get("pad_margin_m", 5.0)
         self.pad = (min(v[0] for v in b) - mg, max(v[1] for v in b) + mg, min(v[2] for v in b) - mg, max(v[3] for v in b) + mg)
         self.check(True, f"needs a flat pad {self.pad[1] - self.pad[0]:.0f} x {self.pad[3] - self.pad[2]:.0f} m "
@@ -258,6 +258,8 @@ class Site:
         d.text((P(hb[0], hb[2])[0], P(hb[0], hb[2])[1] + 4), f"sub hovering (keel {self.keel_y:.1f} m)", fill=(240, 140, 40), font=font(14))
         for e in sorted(self.els.values(), key=lambda e: e.top):
             col = ROLE_COL.get(e.role, (140, 140, 140))
+            if e.role == "marker":  # route markers: amber on a live line, a dim emergency red on a dead one
+                col = (240, 170, 60) if "live" in e.tags else (120, 30, 26)
             if e.kind == "cyl":
                 cx, cy = P(*e.at)
                 r = max(3, e.r * s)

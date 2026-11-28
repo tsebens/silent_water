@@ -1,0 +1,69 @@
+# Trunk junction, draft 1 (#927): one trunk in, four lines out toward an area's field junctions and sites. A low concrete vault half-sunk in the seabed, cables in
+# through heavy glands, a breaker bay behind one heavy hatch at a diver's working height (one big breaker and
+# status lamp per outgoing line), a marker mast with an amber strobe, and route markers along every line about
+# every 25 m: amber on a live line, a dim emergency red on a dead one (design doc, "Junction"). One line here is
+# dead past a break, so both kinds of marker show. Written by a one-off script; edit it as data.
+# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+#
+# Local frame: metres, centred on the vault, y up from the seabed (y = 0); the front, where the hatch faces and the
+# sub comes in, is toward -z. The lines leave toward the back (+z) and the sides; the feed comes in from the back.
+
+site:
+  pad_margin_m: 5.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.5
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+  max_cable_m: 100.0
+
+elements:
+  - {id: vault, role: node, box: [-3, 3, -2, 2], base_y: -1, height: 2.6,
+     notes: Half-sunk in the seabed; 1.6 m stands proud. The breaker bay is behind the front hatch.}
+  - {id: marker_mast, role: mast, cylinder: {at: [2.4, 1.4], radius: 0.18}, base_y: 1.6, height: 4.5}
+  - {id: strobe, role: light, cylinder: {at: [2.4, 1.4], radius: 0.3}, base_y: 6.1, height: 0.4}
+  - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-1.5, 2], radius: 0.78}, height: 1}
+  - {id: gland_out_1, role: cable_bay, cylinder: {at: [-3, 0.68], radius: 0.78}, height: 1}
+  - {id: gland_out_2, role: cable_bay, cylinder: {at: [-1.27, 2], radius: 0.78}, height: 1}
+  - {id: gland_out_3, role: cable_bay, cylinder: {at: [1.27, 2], radius: 0.78}, height: 1}
+  - {id: gland_out_4, role: cable_bay, cylinder: {at: [3, 0.68], radius: 0.78}, height: 1}
+  - {id: marker_feed_in_1, role: marker, cylinder: {at: [-6.4, 26.54], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_feed_in_2, role: marker, cylinder: {at: [-12.46, 50.8], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_feed_in_3, role: marker, cylinder: {at: [-18.53, 75.05], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_1, role: marker, cylinder: {at: [-26.08, 10.36], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_2, role: marker, cylinder: {at: [-49.57, 18.91], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_3, role: marker, cylinder: {at: [-73.07, 27.46], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_2_1, role: marker, cylinder: {at: [-10.75, 25.16], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_2_2, role: marker, cylinder: {at: [-21.31, 47.82], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_2_3, role: marker, cylinder: {at: [-31.88, 70.48], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_3_1, role: marker, cylinder: {at: [12.92, 24.15], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_3_2, role: marker, cylinder: {at: [23.49, 46.81], radius: 0.25}, height: 1.3, tags: [dead]}
+  - {id: marker_out_3_3, role: marker, cylinder: {at: [34.05, 69.47], radius: 0.25}, height: 1.3, tags: [dead]}
+  - {id: marker_out_4_1, role: marker, cylinder: {at: [26.9, 8.11], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_4_2, role: marker, cylinder: {at: [50.4, 16.66], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_4_3, role: marker, cylinder: {at: [73.89, 25.21], radius: 0.25}, height: 1.3, tags: [live]}
+
+cables:
+  - {id: feed_in, from: gland_feed_in, to: offsite, gauge_m: 0.45, path: [[-1.5, 2], [-20.9, 79.61]]}
+  - {id: out_1, from: gland_out_1, to: offsite, gauge_m: 0.3, path: [[-3, 0.68], [-78.18, 28.05]]}
+  - {id: out_2, from: gland_out_2, to: offsite, gauge_m: 0.3, path: [[-1.27, 2], [-35.08, 74.5]]}
+  - {id: out_3, from: gland_out_3, to: offsite, gauge_m: 0.3, path: [[1.27, 2], [35.08, 74.5]], break_at: [13.95, 29.19]}
+  - {id: out_4, from: gland_out_4, to: offsite, gauge_m: 0.3, path: [[3, 0.68], [78.18, 28.05]]}
+
+service_points:
+  - {id: breaker_bay, element: vault, at: [0, -2], y: 0.9, stand_y: 0.0, faces: south,
+     tags: [objective_reset, objective_replace_breaker],
+     notes: "The heavy hatch over the breaker bay: 4 big breakers, one per outgoing line, each with a status lamp."}
+
+sub_hover: {at: [0, -14], heading: x}
+approach: {from: [0, -80], to: [0, -14]}
+
+cameras:
+  - {id: approach, pos: [10, 4, -42], look: [0, 1, 0], lens: 30}
+  - {id: three_quarter, pos: [-24, 10.6, -26], look: [0, 0.5, 2], lens: 28}
+  - {id: diver_hatch, pos: [2.5, 1.6, -6], look: [0, 1.0, -2], lens: 24, hide: [sub]}
+  - {id: along_line, pos: [39.91, 2.0, 77.77], look: [0, 0.8, 0], lens: 32, hide: [sub],
+     notes: "Low along the dead line, looking back to the vault: dim red markers past the break, amber ones on the live lines."}
+  - {id: overview, pos: [0, 70, -60], look: [0, 0, 20], lens: 30}
