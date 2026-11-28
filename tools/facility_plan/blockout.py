@@ -33,7 +33,7 @@ COL = {
     "objective": (0.95, 0.78, 0.20), "sub": (0.85, 0.48, 0.12), "strut": (0.36, 0.37, 0.38),
     "neon_amber": (1.0, 0.62, 0.20), "window": (1.0, 0.82, 0.52), "frame": (0.16, 0.17, 0.18),
     "beacon": (0.90, 0.15, 0.10), "cable": (0.12, 0.12, 0.13), "tank": (0.62, 0.56, 0.44),
-    "lamp_dead": (0.40, 0.07, 0.05),
+    "lamp_dead": (0.40, 0.07, 0.05), "drone": (0.78, 0.70, 0.32),
 }
 KEEP_ALIVE = {"life_support", "reactor_control", "reactor_hall", "switchgear", "refuge", "lockout", "dock_airlock",
               "workshop", "dive_locker", "spares", "maint_hall", "dock_passage"}
@@ -382,12 +382,20 @@ def build_site(layout: dict) -> None:
     box("seabed", -200, 200, -2.0, 0.0, -200, 200, "terrain", "terrain")
     mats = {"node": "concrete", "plinth": "concrete_dark", "post": "concrete", "mast": "strut", "beacon": "beacon",
             "light": "neon_amber", "cable_bay": "concrete_dark", "fin": "concrete", "lamp_ring": "neon_amber",
-            "emitter": "frame", "tank": "tank", "gantry": "strut", "chamber": "concrete"}
+            "emitter": "frame", "tank": "tank", "gantry": "strut", "chamber": "concrete",
+            "cradle": "strut", "drone": "drone", "pinger": "beacon"}
     for e in layout["elements"]:
         y0 = float(e.get("base_y", 0.0))
         y1 = y0 + float(e["height"])
         m = mats.get(e.get("role", ""), "concrete")
-        if "box" in e:
+        if "box" in e and e.get("role") == "drone":  # a survey drone: a torpedo-like capsule along its box's long axis
+            x0, x1, z0, z1 = e["box"]
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+            bmesh.ops.scale(bm, vec=Vector(((x1 - x0) / 2, (z1 - z0) / 2, (y1 - y0) / 2)), verts=bm.verts)
+            bmesh.ops.translate(bm, vec=B((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), verts=bm.verts)
+            obj_from(e["id"], bm, m, "exterior")
+        elif "box" in e:
             x0, x1, z0, z1 = e["box"]
             box(e["id"], x0, x1, y0, y1, z0, z1, m, "exterior")
         else:
