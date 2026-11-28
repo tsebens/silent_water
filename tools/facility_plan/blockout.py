@@ -383,7 +383,7 @@ def build_site(layout: dict) -> None:
     mats = {"node": "concrete", "plinth": "concrete_dark", "post": "concrete", "mast": "strut", "beacon": "beacon",
             "light": "neon_amber", "cable_bay": "concrete_dark", "fin": "concrete", "lamp_ring": "neon_amber",
             "emitter": "frame", "tank": "tank", "gantry": "strut", "chamber": "concrete",
-            "cradle": "strut", "drone": "drone", "pinger": "beacon"}
+            "cradle": "strut", "drone": "drone", "pinger": "beacon", "intake": "strut"}
     for e in layout["elements"]:
         y0 = float(e.get("base_y", 0.0))
         y1 = y0 + float(e["height"])

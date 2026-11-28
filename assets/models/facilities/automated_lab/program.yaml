@@ -1,0 +1,71 @@
+# Automated lab, draft 1 (#927). One compact, squat, armoured instrument pod (design doc, "Facilities" → "Unmanned
+# infrastructure"), low and stepped like the trawl-resistant shrouds of real seafloor observatory nodes: four sensor
+# module bays behind hatches (the sub's science-station pattern, #529), a sample carousel behind its own hatch at the
+# back, a sampling intake on a short mast, a power cell housing (the satellite variant's own power) and a marker mast.
+# Beside it, cabled for data and power, the shared dry maintenance chamber (#1007), the same as the drone bay's.
+# A networked lab is fed from the network through the chamber; a satellite lab runs on its cell and has no network
+# cable. tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+#
+# Local frame: metres, centred on the pod, y up from the seabed (y = 0); the front, where the sub comes in, is toward -z.
+
+site:
+  pad_margin_m: 5.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.5
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+
+elements:
+  - {id: plinth,       role: plinth,    box: [-6.5, 6.5, -5.5, 5.5], height: 0.5}
+  - {id: pod_base,     role: node,      box: [-5, 5, -4, 4], base_y: 0.5, height: 1.5,
+     notes: The armoured pod's lower tier; the module bays and the sample carousel open in its faces.}
+  - {id: pod_mid,      role: node,      box: [-4, 4, -3, 3], base_y: 2.0, height: 1.0}
+  - {id: pod_top,      role: node,      box: [-3, 3, -2.2, 2.2], base_y: 3.0, height: 0.5,
+     notes: The stepped tiers stand in for a low sloped shroud.}
+  - {id: intake,       role: intake,    cylinder: {at: [5.6, 3.6], radius: 0.35}, base_y: 0.5, height: 3.0,
+     notes: The sampling intake on a short mast, drawing water into the carousel. It clogs or jams.}
+  - {id: cell_housing, role: cable_bay, box: [-6.4, -5.4, 1.2, 3.2], base_y: 0.5, height: 1.6,
+     notes: The power cell housing; a satellite lab's own power.}
+  - {id: mast,         role: mast,      cylinder: {at: [2, 1.4], radius: 0.15}, base_y: 3.5, height: 2.5}
+  - {id: beacon,       role: beacon,    cylinder: {at: [2, 1.4], radius: 0.28}, base_y: 6.0, height: 0.35}
+  - {id: chamber_plinth, role: plinth,  box: [-7, 9.5, 11, 18], height: 0.5}
+  - {id: chamber,      role: chamber,   box: [-6, 6, 12, 17], base_y: 0.5, height: 4.0,
+     tags: [objective_reboot, objective_data_coil, objective_replace_breaker],
+     notes: The shared dry maintenance chamber (#1007). The lab's console, breakers, data store and a spares locker.}
+  - {id: lock,         role: node,      box: [6, 8.5, 13, 16], base_y: 0.5, height: 3.5,
+     notes: The diver's lock into the dry chamber.}
+  - {id: work_light_w, role: light,     cylinder: {at: [-7.5, -5], radius: 0.25}, height: 2.5}
+  - {id: work_light_e, role: light,     cylinder: {at: [7.5, -5], radius: 0.25}, height: 2.5}
+
+cables:
+  - {id: lab_link, from: pod_base, to: chamber, gauge_m: 0.2, path: [[0, 4], [0, 12]],
+     notes: Data and power between the pod and the dry chamber.}
+  - {id: network_in, from: chamber, to: offsite, path: [[-6, 15], [-30, 30], [-60, 70]],
+     notes: The networked variant's line to the nearest junction. A satellite lab has none.}
+
+service_points:
+  - {id: module_1, element: pod_base, at: [-2.5, -4], y: 1.3, stand_y: 0.5, faces: south, tags: [objective_swap_module],
+     notes: Sensor module bay 1, behind a hinged armoured hatch.}
+  - {id: module_2, element: pod_base, at: [2.5, -4], y: 1.3, stand_y: 0.5, faces: south, tags: [objective_swap_module]}
+  - {id: module_3, element: pod_base, at: [-5, -2], y: 1.3, stand_y: 0.5, faces: west, tags: [objective_swap_module]}
+  - {id: module_4, element: pod_base, at: [5, -2], y: 1.3, stand_y: 0.5, faces: east, tags: [objective_swap_module]}
+  - {id: carousel, element: pod_base, at: [-2, 4], y: 1.3, stand_y: 0.5, faces: north, tags: [objective_collect_samples],
+     notes: The sample carousel's hatch; a diver swaps the full cassette.}
+  - {id: intake_head, element: intake, at: [5.95, 3.6], y: 1.6, stand_y: 0.5, faces: east, tags: [objective_clear_intake]}
+  - {id: power_cell, element: cell_housing, at: [-6.4, 2.2], y: 1.4, stand_y: 0.5, faces: west, tags: [objective_power_cell]}
+  - {id: diver_lock, element: lock, at: [8.5, 14.5], y: 1.7, stand_y: 0.5, faces: east, tags: [objective_enter_dry]}
+
+sub_hover: {at: [0, -14], heading: x}
+approach: {from: [0, -80], to: [0, -14]}
+
+cameras:
+  - {id: approach, pos: [11, 4, -32], look: [0, 1.5, 2], lens: 28, hide: [sub]}
+  - {id: three_quarter, pos: [-22, 10, -22], look: [0, 1.5, 4], lens: 28}
+  - {id: diver_modules, pos: [4.5, 1.8, -11], look: [-0.5, 1.2, -4], lens: 24, hide: [sub],
+     notes: "A diver's view of the two front module bays."}
+  - {id: rear_three_quarter, pos: [17, 5, 10.5], look: [-1, 1.3, 4], lens: 28, hide: [sub],
+     notes: "From behind: the sample carousel hatch, the intake mast and the dry chamber beside the pod."}
+  - {id: overview, pos: [0, 40, -30], look: [0, 0, 6], lens: 30}
