@@ -180,12 +180,12 @@ nothing about what a station is.
 | `cave` | No caves in the generator yet: the field is all infinite. |
 | `chasm` | Distance to the nearest chasm or tributary footprint, from the generator's chasm curves. |
 
-**Cliff definition, flagged.** Tristan's figure is a 50 m drop within 5 m laterally (about 84 degrees). On the
-2 m detail grid that finds no cliffs at all: the generator's steepest faces are less steep. Within 10 m it finds
-about 1% of the map, the steepest chasm walls, on both the 10 m and the 2 m grid, and placement works on the
-10 m grid, which cannot resolve 5 m anyway. So `run_m` defaults to 10 m for now. Either the definition loosens
-or the generator learns near-vertical cliffs.
+**Cliff definition.** Tristan's first figure, a 50 m drop within 5 m (about 84 degrees), found no cliffs: the
+generator's steepest faces are less steep. Loosened (Tristan, 2026-11-28) to **30 m within 6 m** (about 79
+degrees), to be tuned later in a parameter plugin. On the 2 m grid that marks about 1% of cells as rims; the
+10 m grid, which placement uses, can only search one whole cell, so it marks 4 to 6%, a looser reading.
 
 The placeholder list gives three stations an attractor (a chasm within 200 m, a cliff within 250 m, a vent
-within 150 m). At a 40% territory share, 18 of 30 seeds pass, against 26 without; each hard limit rejects 4 or
-5 seeds. Soft weights cost no viability.
+within 150 m). At a 40% territory share, 19 of 30 seeds pass with the loosened cliff rule, against 26 with no
+attractors; the chasm and vent limits each reject 4 or 5 seeds, the cliff limit none. Soft weights cost no
+viability.

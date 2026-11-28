@@ -3,7 +3,7 @@ pulled toward, without the terrain knowing what a station is. Each field is metr
 inf where the map has none.
 
 - cliff:  distance to the nearest cliff rim that starts less than `climb_m` above the cell. A rim is a cell
-          with a drop of at least `drop_m` within `run_m` laterally. The height condition means the foot of a
+          with a drop of at least `drop_m` within `run_m` laterally (30 m within 6 m, about 79 degrees). The height condition means the foot of a
           cliff does not count the cliff behind it; it looks for another one.
 - vent:   distance to the nearest sea vent. Vents are placed here on deep ground near faults and chasm floors
           (the generator had none); detail and decoration add the chimneys later.
@@ -21,8 +21,8 @@ FEATURES = ("cliff", "vent", "cave", "chasm")
 
 @dataclass
 class CliffRule:
-    drop_m: float = 50.0
-    run_m: float = 10.0          # Tristan's figure is 5 m; the 10 m grid cannot resolve less than one cell
+    drop_m: float = 30.0         # Tristan, 2026-11-28: 30 m within 6 m (was 50 m within 5 m, which found none)
+    run_m: float = 6.0           # the 10 m macro grid rounds this up to one cell
     climb_m: float = 5.0
     band_m: float = 5.0          # height step of the banded distance transform
 
