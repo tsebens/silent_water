@@ -35,12 +35,6 @@ static func light_color_at(p: LightPreset, depth: float) -> Color:
 	return Color.BLACK.lerp(p.light_color, ramp(depth))
 
 
-## `Environment.fog_sky_affect` at a depth: 0 at the surface (sky shows), 1 at and below RAMP_DEPTH
-## (the depth colour hides the sky completely); monotonically non-decreasing with depth.
-static func sky_fog_affect(depth: float) -> float:
-	return 1.0 - ramp(depth)
-
-
 ## The horizon haze colour for a preset: the sky colour lifted toward the light colour.
 static func haze_color(p: LightPreset) -> Color:
 	return p.sky_color.lerp(p.light_color, 0.45)
@@ -94,10 +88,12 @@ func _apply(depth: float) -> void:
 		_captured = true
 		_base_ambient_energy = env.ambient_light_energy
 	var pal: Palette = Palette.main()
-	env.fog_sky_affect = sky_fog_affect(depth)
+	# The water is the post pass's job (water_path.gd); the environment fog is only a faint air haze.
+	env.fog_density = preset.air_fog_density
+	env.fog_light_color = preset.sky_color
+	env.fog_sky_affect = 0.0
 	env.ambient_light_color = pal.color(&"env_teal").lerp(preset.light_color, r)
 	env.ambient_light_energy = lerpf(_base_ambient_energy, preset.ambient_energy, r)
-	env.fog_light_color = OceanSurface.fog_color().lerp(preset.sky_color * 0.5, r)
 
 
 func _apply_surface_colors() -> void:
