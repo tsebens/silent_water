@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://src/world/marine_snow.gd" id="6"]
 [ext_resource type="Script" path="res://src/world/ocean_surface.gd" id="ocean"]
 [ext_resource type="Script" path="res://src/world/surface_lighting.gd" id="surflight"]
+[ext_resource type="Script" path="res://src/world/water_path.gd" id="waterpath"]
 [ext_resource type="Script" path="res://src/audio/sub_audio.gd" id="7"]
 [ext_resource type="Script" path="res://src/damage/leak_system.gd" id="8"]
 [ext_resource type="PackedScene" path="res://src/creature/apex_monster.tscn" id="9"]
@@ -22,6 +23,7 @@
 [ext_resource type="PackedScene" path="res://src/sub/interior.tscn" id="4"]
 [ext_resource type="Script" path="res://src/sub/cabin_switch.gd" id="cabin_switch"]
 [ext_resource type="PackedScene" path="res://src/site/canyon_site.tscn" id="5"]
+[ext_resource type="Shader" path="res://src/world/sky.gdshader" id="sky_shader_res"]
 
 [sub_resource type="SceneReplicationConfig" id="sub_repl"]
 properties/0/path = NodePath(".:sub_transform")
@@ -74,8 +76,16 @@ properties/1/path = NodePath(".:complete")
 properties/1/spawn = true
 properties/1/replication_mode = 2
 
+
+[sub_resource type="ShaderMaterial" id="sky_mat"]
+shader = ExtResource("sky_shader_res")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
 [sub_resource type="Environment" id="env"]
-background_mode = 1
+background_mode = 2
+sky = SubResource("sky")
 ambient_light_source = 2
 ambient_light_energy = 0.15
 tonemap_mode = 2
@@ -85,8 +95,7 @@ glow_strength = 1.15
 glow_bloom = 0.05
 glow_hdr_threshold = 0.9
 fog_enabled = true
-fog_density = 0.018
-fog_sky_affect = 0.0
+fog_density = 0.001
 
 [node name="Game" type="Node3D"]
 script = ExtResource("1")
@@ -218,6 +227,10 @@ game = NodePath("..")
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
+
+[node name="WaterPath" type="Node3D" parent="." node_paths=PackedStringArray("sub_frame")]
+script = ExtResource("waterpath")
+sub_frame = NodePath("../SubFrame")
 
 [node name="SurfaceLighting" type="Node" parent="." node_paths=PackedStringArray("environment_node", "surface", "sub_frame")]
 script = ExtResource("surflight")

@@ -6,9 +6,12 @@
 script = ExtResource("1")
 preset_name = "night"
 sky_swatch = &"env_abyss"
-light_swatch = &"env_teal"
+light_swatch = &"env_deep"
+sun_disc_size = 0.0
+sun_glow = 0.0
 sun_energy = 0.15
 ambient_energy = 0.22
 surface_top_swatch = &"env_abyss"
 surface_under_swatch = &"env_deep"
 sun_direction = Vector3(-0.5, 0.55, 0.35)
+cloud_amount = 0.0
