@@ -1,6 +1,6 @@
 slug: drone_bay
 issue: 927
-stage: new
+stage: concept
 description: 'A Raindrop drone bay: an unmanned hangar for autonomous survey drones
   on the open seabed. The site is ONLY this: a low concrete plinth; on it a ribbed
   brutalist concrete hangar open at the front, with thick side walls, external vertical
@@ -25,7 +25,491 @@ description: 'A Raindrop drone bay: an unmanned hangar for autonomous survey dro
   lock; posts with amber tops are work lights; the thin pole with a red tip is the
   beacon mast; the orange capsule is the crew''s 10 m submarine.'
 created: '2026-11-28T21:31:06Z'
-lineage: []
+lineage:
+- id: v1
+  kind: concept
+  path: .asset_work/drone_bay/concept/v1.png
+  provider: google-pro
+  model: gemini-3-pro-image
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. Keep its camera, wide-angle perspective,
+    composition, proportions and every mass exactly: the low plinth, the hangar with
+    its deep flat roof slab, the three thick vertical ribs along the left face, the
+    tall side wall on the right of the open bay, the three long low cradle slabs inside,
+    the two corner posts with amber tops, the thin mast with a red tip, the small
+    red cylinder on the roof, the thin dark diagonal line at the left (render it as
+    a taut steel stay cable), and the orange capsule at the right as the crew''s 10
+    m submarine with its conning tower. Add no new structures and move nothing. Change
+    only materials, surface detail, colour and lighting. The hangar is poured, board-marked
+    brutalist concrete with matte, low-contrast wear and chamfered edges. The roof
+    slab gets a ribbed or coffered underside and a heavy overhang above the open front.
+    The ribs are overbuilt, with thick bolted steel plates at their feet. Each cradle
+    is a dark steel frame with bolted cross-members, and a faded safety-yellow torpedo-like
+    survey drone about 3 m long lies in the left cradle, with a dark nose sonar window
+    and a tiny amber nav light. A dark charging spine of heavy chargers runs along
+    the back wall, and a few plain yellow and black safety colour blocks mark the
+    plinth edge, with no legible text. The red roof cylinder becomes the pinger housing
+    and the mast tip a flat red beacon. The submarine keeps its low-poly orange hull,
+    with flat shading and worn paint. Light comes from amber work-light lamps on the
+    corner posts and amber cradle lamps washing the concrete in the open bay, plus
+    the red beacon. All of it is drawn as flat colour, with no bloom, glow halos or
+    lens flare. The light falls off fast into dark teal-to-black water. Fine marine
+    snow drifts through the scene. The seabed is soft, irregular silt, and a lost
+    dead drone of the same kind lies half-settled in the silt at the lower left foreground.
+    Fully submerged, with no water surface, no people and nothing sleek. Low-poly,
+    flat-shaded, strong readable silhouettes. Industrial, competent and weathered,
+    but maintained.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-28T21:31:38Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/drone_bay/references/05e5e27eaef1.png
+  reference:
+    name: three_quarter.jpg
+    sha256: 05e5e27eaef14d6419721b47452b20e05373f0e5a5241b1fa819afac6e997be2
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v2
+  kind: concept
+  path: .asset_work/drone_bay/concept/v2.png
+  provider: google-pro
+  model: gemini-3-pro-image
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. Keep its composition, camera, wide-angle
+    perspective, framing, proportions and every major shape exactly as they are: a
+    low, level, front-on view of a small hangar sitting centred in a huge empty seabed,
+    with a flat horizon line and a wide field of dark silt in the foreground. Add
+    no new structures and do not move or resize any mass. Change only materials, surface
+    detail, colour and lighting. Fully submerged Raindrop drone bay. The grey boxes
+    become poured, board-marked brutalist concrete, matte and weathered but maintained,
+    with low-contrast streaks of age and pressure wear. The low plinth is a chamfered
+    concrete slab. The hangar is open at the front. The thick side walls carry repeated
+    external vertical ribs, and the heavy roof slab overhangs the open front, with
+    a coffered, ribbed underside that stays in shadow. The three long low slabs inside
+    are steel launch cradles, with plain steel frames and bolt heads, pointing out
+    of the open front. Along the back wall, the raised grey slab becomes a charging
+    spine of heavy, squat chargers. The small yellow capsule in the west (left) cradle
+    is a stubby torpedo-like survey drone in faded safety yellow, with a dark nose
+    sonar window and one small amber nav light. The other two cradles stay empty.
+    The red block on the roof is the red beacon on its short mast. The thin pole with
+    the red tip on the right of the roof is the homing pinger mast. The two posts
+    at the front corners are steel work-light posts with amber lamp heads. Add a few
+    plain safety-marking colour blocks in yellow and red on the plinth edge and ribs,
+    with no legible text. Where the back wall shows behind the cradles, treat it as
+    the concrete of the dry chamber block, and add no extra volume. Far out on the
+    open seabed to one side of the foreground, keep very small and low: a second dead
+    survey drone of the same kind, half-settled in silt, unlit, with no nav light.
+    Lighting: soft amber work-light and cradle-lamp pools spill from the posts and
+    the hangar interior onto the plinth and nearby silt, and the red beacon is a flat
+    red lamp. The light fades fast into dark teal-to-black water. Marine snow drifts
+    as sparse pale specks. The sky area becomes deep teal water fading to near-black,
+    with no water surface. The seabed is soft, irregular, organic silt in contrast
+    to the hard geometry. Low-poly, flat-shaded, strong readable silhouettes, shape
+    over texture. No bloom, glow halos, lens flare, railings, sleek forms, other buildings
+    or people.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-28T21:32:07Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/drone_bay/references/535de98dbab3.png
+  reference:
+    name: approach.jpg
+    sha256: 535de98dbab3dd317080a6ca137b384a42f4f941ea3b6e29532c38ffcdfee59c
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v3
+  kind: concept
+  path: .asset_work/drone_bay/concept/v3.png
+  provider: google-pro
+  model: gemini-3-pro-image
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. KEEP its composition, camera, wide-angle
+    low perspective, proportions and every major shape exactly; change only materials,
+    surface detail, colour and lighting, and add no new structures. The view is from
+    inside the open-fronted Raindrop drone bay, low to the floor, looking across the
+    cradles toward the back wall. In the foreground the long low grey slabs become
+    three long steel launch cradles. They are heavy riveted and bolted steel channel
+    frames with chamfered edges, set into a poured, board-marked concrete floor with
+    low-contrast wear and faint silt in the seams. They point away from the camera
+    toward the open front. On the left cradle the yellow capsule becomes a stubby
+    torpedo-like survey drone, about 3 m long, in faded safety yellow with scuffs
+    and a dark nose sonar window. The dark box beside it becomes a heavy charger unit
+    with a small amber nav light on top. The other cradles stay empty. The pale back
+    wall becomes the charging spine: board-marked concrete with a stepped, cantilevered
+    upper slab, repeated identical charger housings with thick cable runs and bolted
+    steel plates, and plain colour-block safety markings with no legible text. The
+    dark left wall is thick poured concrete with deep vertical ribs, and the dark
+    ceiling is the deep coffered underside of the heavy roof slab. Through the teal
+    gap at upper right, the open seabed shows as dark teal fading to black water with
+    drifting marine snow. Lighting comes from soft amber cradle lamps and work lights,
+    drawn as flat colour lines and slots with no bloom, halo or lens flare. They fade
+    fast into the dark, and a faint red beacon tint sits far off. Flat-shaded low-poly
+    forms, strong readable silhouettes, industrial and overbuilt but maintained. Fully
+    submerged, no water surface, no people, nothing sleek.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-28T21:32:32Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/drone_bay/references/142737e0d966.png
+  reference:
+    name: into_bay.jpg
+    sha256: 142737e0d966c1cd6e49c4a9e3bbbfe5dda3da1cacba07bf8010c5e3a5656df4
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v4
+  kind: concept
+  path: .asset_work/drone_bay/concept/v4.png
+  provider: google-pro
+  model: gemini-3-pro-image
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. Keep its composition, camera, proportions
+    and every major shape exactly as they are, wide angle and low eye-level framing
+    included. Change only materials, surface detail, colour and lighting, and add
+    no new structures. The scene is a Raindrop drone bay on the open seabed, seen
+    from a low, distant, wide view. The hangar sits small and centred on the horizon
+    line. In the foreground, the large yellow capsule is the lost survey drone, dead
+    and half-settled in silt, a stubby torpedo-like body in faded safety yellow with
+    a dark nose sonar window, scuffed and silt-streaked, with no light on. The hangar''s
+    low concrete plinth is poured and chamfered. The hangar itself is ribbed, board-marked
+    brutalist concrete with thick side walls, repeated external vertical ribs on the
+    left side, and a deep, heavy roof slab with a ribbed underside overhanging the
+    open front. Inside the open front, dim amber cradle lamps pick out the steel launch
+    cradles, with one small faded-yellow drone in the west cradle and a small amber
+    nav light on it. The charging spine of heavy chargers is barely visible against
+    the back wall. Two work-light posts at the front corners have soft amber tops,
+    drawn as flat colour. On the roof, the short mast carries a small red beacon and
+    a homing pinger. Wear on all of it is low-contrast, matte and maintained, with
+    steel frames and bolts, chamfered edges and safety markings as plain colour blocks
+    with no legible text. The seabed is soft, irregular, dark silt, slightly lumpy,
+    fading to near-black. The water behind is dark teal at the horizon and deepens
+    toward black overhead, with sparse marine snow. Light is amber and soft, falling
+    off fast into the dark. No bloom, glow halos or lens flare. Everything is submerged,
+    with no water surface, no other buildings, no railings and nothing sleek. Flat-shaded
+    low-poly forms with strong, readable silhouettes.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-28T21:32:57Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/drone_bay/references/03cd0420937a.png
+  reference:
+    name: lost_drone.jpg
+    sha256: 03cd0420937a1c5d06f97b892a0fd05ad15016688c146355c582adabc98de628
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v5
+  kind: concept
+  path: .asset_work/drone_bay/concept/v5.png
+  provider: google-pro
+  model: gemini-3-pro-image
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox reference. KEEP its composition, camera, proportions
+    and major shapes exactly: the same high, wide-angle three-quarter view looking
+    down at the front of the site, centred in the frame with empty dark water around
+    it. Change only materials, surface detail, colour and lighting. Add no new structures
+    and remove none. The scene is a Raindrop drone bay on the open seabed, fully submerged.
+    The huge flat roof slab dominates the view. Paint it as board-marked poured concrete
+    with visible formwork seams, chamfered edges, a few low-contrast stains and faint
+    wear lines. The thick overhang casts a deep shadow over the open front. Under
+    that overhang, keep the two thick side walls and the repeated vertical ribs, with
+    the three long low steel launch cradles side by side pointing out of the open
+    front. Paint the cradles as dark bolted steel frames, each with a small amber
+    cradle lamp. Keep the lower plinth as a chamfered concrete slab with bolted steel
+    edge plates. Keep the stepped rear block behind the roof as the squat closed dry
+    chamber, in matching board-marked concrete. Keep the bent thin dark pole rising
+    from behind it as the mast and cable, in dark steel. Keep the two small red cylinders
+    on the roof as the red beacon and the homing pinger, drawn as flat red colour
+    with no glow. Keep the two thin posts at the front corners as work-light posts,
+    in dark steel with flat amber tops. Keep the tan low-poly ellipse with the small
+    box at the bottom of the frame as the half-silted seabed patch with the dead,
+    half-buried lost drone. Turn it into soft, irregular, organic silt with the drone
+    as a faded safety-yellow stub half-sunk in it. Keep any other safety markings
+    as plain yellow colour blocks with no legible text. The look is low-poly and flat-shaded
+    with strong readable silhouettes, overbuilt, honest and weathered but maintained,
+    with nothing sleek and no railings. Lighting comes from the amber work lights
+    and cradle lamps and the red beacon, as flat colour accents and soft pools of
+    light on the concrete. It fades quickly into dark teal-to-black water, with sparse
+    marine snow specks. There is no bloom, halo or lens effect, no water surface,
+    no people and no other buildings.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-28T21:33:25Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/drone_bay/references/e7c6f21177b2.png
+  reference:
+    name: overview.jpg
+    sha256: e7c6f21177b2763084470848eae6d4215ad53d9a70958543bd4230af0e35c810
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
 locked: null
 decisions: []
 brief: null
@@ -35,7 +519,167 @@ godot_checks: []
 exports: []
 imports: []
 pivots: []
-costs: []
+costs:
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 1118
+  unit_price: {}
+  api_equivalent_usd: 0.087006
+  error: ''
+  at: '2026-11-28T21:31:23Z'
+- command: concept
+  stage: concept
+  provider: google-pro
+  model: gemini-3-pro-image
+  usd: 0.184764
+  basis: estimated
+  lineage: v1
+  units:
+    input_tokens: 1182
+    output_tokens: 1520
+    total_tokens: 3009
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 2.0
+    usd_per_mtok_output: 120.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-28T21:31:38Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 1146
+  unit_price: {}
+  api_equivalent_usd: 0.087257
+  error: ''
+  at: '2026-11-28T21:31:53Z'
+- command: concept
+  stage: concept
+  provider: google-pro
+  model: gemini-3-pro-image
+  usd: 0.176784
+  basis: estimated
+  lineage: v2
+  units:
+    input_tokens: 1272
+    output_tokens: 1452
+    total_tokens: 3011
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 2.0
+    usd_per_mtok_output: 120.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-28T21:32:07Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 795
+  unit_price: {}
+  api_equivalent_usd: 0.083752
+  error: ''
+  at: '2026-11-28T21:32:19Z'
+- command: concept
+  stage: concept
+  provider: google-pro
+  model: gemini-3-pro-image
+  usd: 0.171152
+  basis: estimated
+  lineage: v3
+  units:
+    input_tokens: 1096
+    output_tokens: 1408
+    total_tokens: 2753
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 2.0
+    usd_per_mtok_output: 120.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-28T21:32:32Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 737
+  unit_price: {}
+  api_equivalent_usd: 0.083159
+  error: ''
+  at: '2026-11-28T21:32:43Z'
+- command: concept
+  stage: concept
+  provider: google-pro
+  model: gemini-3-pro-image
+  usd: 0.17495
+  basis: estimated
+  lineage: v4
+  units:
+    input_tokens: 1135
+    output_tokens: 1439
+    total_tokens: 2880
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 2.0
+    usd_per_mtok_output: 120.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-28T21:32:57Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 998
+  unit_price: {}
+  api_equivalent_usd: 0.085802
+  error: ''
+  at: '2026-11-28T21:33:10Z'
+- command: concept
+  stage: concept
+  provider: google-pro
+  model: gemini-3-pro-image
+  usd: 0.17339
+  basis: estimated
+  lineage: v5
+  units:
+    input_tokens: 1195
+    output_tokens: 1425
+    total_tokens: 2896
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 2.0
+    usd_per_mtok_output: 120.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-28T21:33:25Z'
 budget_usd: 10.0
 renames: []
 class: architecture
