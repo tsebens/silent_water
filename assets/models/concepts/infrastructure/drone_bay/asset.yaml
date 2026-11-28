@@ -1,0 +1,41 @@
+slug: drone_bay
+issue: 927
+stage: new
+description: 'A Raindrop drone bay: an unmanned hangar for autonomous survey drones
+  on the open seabed. The site is ONLY this: a low concrete plinth; on it a ribbed
+  brutalist concrete hangar open at the front, with thick side walls, external vertical
+  ribs and a deep, heavy roof slab overhanging the open front; inside, three long
+  steel launch cradles side by side on the floor, pointing out of the open front,
+  and a charging spine of heavy chargers along the back wall; in the west cradle one
+  survey drone, a stubby torpedo-like vehicle about 3 m long in faded safety yellow
+  with a dark nose sonar window and a small amber nav light; the other two cradles
+  empty. Behind the hangar a squat closed concrete block, the small dry chamber, with
+  a small diver''s lock on its side. On the roof a short mast with a red beacon and
+  a small homing pinger. Two work-light posts at the front corners. Elsewhere on the
+  open seabed, a lost drone of the same kind lies dead and half-settled in silt. The
+  style board''s brutalism at a small scale: poured, board-marked concrete, chamfers,
+  ribs, steel frames and bolts, overbuilt and weathered but maintained, safety markings
+  as plain colour blocks (no legible text). Lighting: amber work lights and cradle
+  lamps, the red beacon, soft and fading fast into dark teal-to-black water, marine
+  snow. Fully submerged; no water surface, no other buildings, no railings, nothing
+  sleek. When painting over a greybox render: keep the camera, the composition and
+  every mass, and add no new structures. The grey boxes are the hangar''s walls, ribs,
+  roof slab and plinth; the long low slabs inside are the cradles; the yellow capsule
+  is a drone; the block behind is the dry chamber and the small box on its side the
+  lock; posts with amber tops are work lights; the thin pole with a red tip is the
+  beacon mast; the orange capsule is the crew''s 10 m submarine.'
+created: '2026-11-28T21:31:06Z'
+lineage: []
+locked: null
+decisions: []
+brief: null
+cleanups: []
+checks: []
+godot_checks: []
+exports: []
+imports: []
+pivots: []
+costs: []
+budget_usd: 10.0
+renames: []
+class: architecture
