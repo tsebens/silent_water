@@ -26,7 +26,8 @@ def hillshade(h: np.ndarray, cell: float, az_deg: float = 315.0, el_deg: float =
 
 
 def render(h: np.ndarray, preset: MapPreset, scale: int = 3, contours_m: float = 50.0, placements=None,
-           landforms=None, candidates: dict | None = None, title: str = "", sediment: np.ndarray | None = None) -> Image.Image:
+           landforms=None, candidates: dict | None = None, title: str = "", sediment: np.ndarray | None = None,
+           layout=None) -> Image.Image:
     t = (h - preset.depth_deep) / (preset.depth_shallow - preset.depth_deep)
     shade = hillshade(h, preset.cell_m)
     rgb = _tint(np.clip(t, 0, 1)) * (0.55 + 0.85 * shade[..., None])
@@ -34,6 +35,12 @@ def render(h: np.ndarray, preset: MapPreset, scale: int = 3, contours_m: float =
         # Sediment as a warm silt tint, by thickness: fans, channel fills and mudflats show apart from rock.
         a = np.clip(sediment / 8.0, 0.0, 1.0)[..., None] * 0.55
         rgb = rgb * (1 - a) + np.array([0.62, 0.52, 0.36]) * (0.55 + 0.7 * shade[..., None]) * a
+    if layout is not None:
+        # Apex territory: a red wash, its edge drawn darker.
+        t_m = layout.territory
+        rgb[t_m] = rgb[t_m] * 0.72 + np.array([0.75, 0.15, 0.12]) * 0.28
+        edge_m = t_m & ~(np.roll(t_m, 1, 0) & np.roll(t_m, -1, 0) & np.roll(t_m, 1, 1) & np.roll(t_m, -1, 1))
+        rgb[edge_m] = np.array([0.85, 0.2, 0.15])
     # Contours: darken cells where a level crosses between neighbours.
     lev = np.floor(h / contours_m)
     cross = (lev != np.roll(lev, 1, axis=0)) | (lev != np.roll(lev, 1, axis=1))
@@ -66,6 +73,12 @@ def render(h: np.ndarray, preset: MapPreset, scale: int = 3, contours_m: float =
             px, pz = to_px(p.x, p.z)
             d.ellipse([px - 5, pz - 5, px + 5, pz + 5], outline=(255, 255, 255), width=2)
             d.text((px + 7, pz - 6), f"{p.id} {p.y:.0f}", fill=(255, 255, 255))
+    if layout is not None:
+        for (wx, wz, wy), col, label in ((layout.start[:2] + (layout.start[2],), (90, 230, 120), "start"),
+                                         (layout.apex_seed[:2] + (layout.apex_seed[2],), (240, 80, 70), "apex")):
+            px, pz = to_px(wx, wz)
+            d.rectangle([px - 6, pz - 6, px + 6, pz + 6], outline=col, width=3)
+            d.text((px + 9, pz - 6), f"{label} {wy:.0f}", fill=col)
     if title:
         d.rectangle([0, 0, img.width, 16], fill=(0, 0, 0))
         d.text((4, 2), title, fill=(230, 230, 230))

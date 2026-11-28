@@ -105,7 +105,9 @@ def candidate_masks(h: np.ndarray, preset: MapPreset, stations: list[StationSpec
 
 def place(h: np.ndarray, preset: MapPreset, stations: list[StationSpec], seed: int,
           min_separation_m: float = 350.0, max_nearest_m: float = 1100.0, min_spread: float = 0.5,
-          tries: int = 12) -> Viability:
+          tries: int = 12, territory: np.ndarray | None = None, territory_share: float = 0.0) -> Viability:
+    """With a territory, the first ceil(territory_share x N) stations that can fit inside it are placed inside
+    it (hardest first); the rest go anywhere. Spacing and spread rules apply to all of them."""
     masks = candidate_masks(h, preset, stations)
     x, z = preset.coords()
     reasons: list[str] = []
@@ -121,11 +123,19 @@ def place(h: np.ndarray, preset: MapPreset, stations: list[StationSpec], seed: i
     best: Viability | None = None
     # Hardest stations first: fewest candidate cells.
     slots.sort(key=lambda c: masks[c.id].sum())
+    inside_ids: set = set()
+    if territory is not None and territory_share > 0.0:
+        need = int(np.ceil(territory_share * len(slots) - 1e-9))
+        fits = [c for c in slots if (masks[c.id] & territory).any()]
+        fits.sort(key=lambda c: (masks[c.id] & territory).sum())
+        inside_ids = {c.id for c in fits[:need]}
+        # Territory stations first, so they claim their room before the rest spread out.
+        slots.sort(key=lambda c: (c.id not in inside_ids, masks[c.id].sum()))
     for t in range(tries):
         placed: list[Placement] = []
         ok = True
         for c in slots:
-            cand = masks[c.id].copy()
+            cand = masks[c.id] & territory if c.id in inside_ids else masks[c.id].copy()
             for p in placed:
                 cand &= np.hypot(x - p.x, z - p.z) >= min_separation_m
             js, iss = np.nonzero(cand)

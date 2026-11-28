@@ -24,7 +24,7 @@ def _seeds(args: list[str]) -> list[int]:
     return out
 
 
-def generate(preset: MapPreset, seed: int, erode: bool = True, stations=None):
+def generate(preset: MapPreset, seed: int, erode: bool = True, stations=None, min_share=None):
     stations = stations if stations is not None else load_stations(EXAMPLE_STATIONS)
     preset.terrace_bands = terrace_bands(stations, preset)
     t0 = time.perf_counter()
@@ -36,7 +36,14 @@ def generate(preset: MapPreset, seed: int, erode: bool = True, stations=None):
         h, acc, sed = run_macro_erosion(h, preset.cell_m, macro.log)
         macro.sediment = sed
     t2 = time.perf_counter()
-    v = place(h, preset, stations, seed)
+    from .territory import territory_and_start, check, LayoutRules
+    rules = LayoutRules(min_station_share=min_share) if min_share is not None else LayoutRules()
+    start, start_ji, apex, terr, level = territory_and_start(h, preset, seed, rules)
+    v = place(h, preset, stations, seed, territory=terr, territory_share=rules.min_station_share)
+    macro.layout = check(h, preset, v.placements, start, start_ji, apex, terr, level, rules) if v.ok else None
+    if macro.layout is not None and not macro.layout.ok:
+        v.ok = False
+        v.reasons.extend("layout: " + r for r in macro.layout.reasons)
     t3 = time.perf_counter()
     macro.log.append(f"timing: landforms {1000*(t1-t0):.0f} ms, erosion {1000*(t2-t1):.0f} ms, gate {1000*(t3-t2):.0f} ms")
     return h, macro, v
@@ -59,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             h, macro, v = generate(preset, seed, erode=not args.no_erode)
             title = f"seed {seed}  {'VIABLE' if v.ok else 'REJECT'}  y {h.min():.0f}..{h.max():.0f}"
             img = render(h, preset, scale=args.scale, placements=v.placements, landforms=macro.landforms if args.outlines else None,
-                         candidates=v.candidates, title=title, sediment=getattr(macro, 'sediment', None))
+                         candidates=v.candidates, title=title, sediment=getattr(macro, 'sediment', None), layout=getattr(macro, 'layout', None))
             img.save(out / f"seed_{seed:03d}.png")
             print(f"== seed {seed}: {'viable' if v.ok else 'reject'}")
             for line in macro.log: print("   " + line)

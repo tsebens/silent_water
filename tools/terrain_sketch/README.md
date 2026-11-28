@@ -135,3 +135,33 @@ Ways it could reach the game, roughly cheapest first:
   field (marching cubes), matched to the heightfield at its edges, with trimesh collision. Real overhangs and
   caves; costs a mesher in the port and a way to cut the height-map collision there.
 - **Full voxel terrain:** everything as density; the largest change, and in Godot it means a native module.
+
+## Start point, apex territory and the territory gate (Tristan, 2026-11-28, #981)
+
+`territory.py`, run after macro erosion and before placement:
+
+- **Start point:** a random cell among the shallowest 3% of the map (inside a 150 m margin), so a dive drops
+  onto seabed quickly rather than through empty water.
+- **Apex territory:** seeded at a random cell among the deepest 5%, then flooded upward: water rises from the
+  seed and cells join in the order the level reaches them, connectivity respected, until the territory covers
+  35% of the map. It follows depth, not distance: it fills a pit, spills over the rim and spreads along the
+  deep ground. The apex's interest is meant to fade fast past its edge, a behavioural boundary, not a wall.
+- **Placement aims at the territory:** the first ceil(share x N) stations that fit inside it are placed inside
+  it; the rest spread anywhere.
+- **Gate:** at least `min_station_share` of the stations inside the territory, and the start outside it.
+
+The territory is computed before placement on purpose. Checked afterwards, the rules fight: placement spreads
+stations across the whole map, so deep stations land in separate deep areas a single connected territory never
+reaches (a deeper station list did not help: mean share 0.38).
+
+Viable seeds of 30:
+
+| Territory share required | Placeholder list (4 of 8 deep) | Deeper list (7 of 8 deep) |
+| --- | --- | --- |
+| 20% | 26 | |
+| 40% | 26 | |
+| 60% | 10 | 24 |
+| 80% | 0 | 9 |
+
+So difficulty is two knobs turned together: the share the gate demands, and how deep composition makes the
+stations. The territory's area (35%) is a third. The start point never landed inside the territory.
