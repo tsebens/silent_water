@@ -71,4 +71,6 @@ cameras:
      notes: "Into the hangar: one drone racked in the west cradle, two empty cradles."}
   - {id: lost_drone, pos: [-41, 1.6, -54], look: [0, 3, 2], lens: 28, hide: [sub],
      notes: "Low beside the lost drone on the seabed, the bay's lights far off."}
+  - {id: rear_three_quarter, pos: [24, 7, 30], look: [2, 2.5, 9], lens: 28, hide: [sub],
+     notes: "From behind and to the east: the dry chamber behind the hangar and the diver's lock on its side."}
   - {id: overview, pos: [0, 45, -40], look: [0, 2, 4], lens: 30}
