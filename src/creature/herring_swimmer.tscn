@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/herring_swimmer.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/herring/herring.tscn" id="2"]
+
+[node name="HerringSwimmer" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Herring" parent="." instance=ExtResource("2")]

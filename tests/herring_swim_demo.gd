@@ -5,7 +5,7 @@ extends Node3D
 
 const PERIOD: float = 1.2                       ## seconds per loop
 const WAVE_LAG: float = 0.16                    ## cycle fraction of delay per bone, nose to tail
-const BODY_DEG: Dictionary = {"spine1": 5.0, "spine2": 10.0, "spine3": 18.0, "spine4": 26.0, "tail": 36.0}
+const BODY_DEG: Dictionary = {"spine1": 5.0, "spine2": 10.0, "spine3": 18.0, "spine4": 26.0, "tail": 18.0}
 const FLUTTER_DEG: Dictionary = {"dorsal": 3.0, "pectoral_l": 12.0, "pectoral_r": -12.0, "pelvic_l": 8.0, "pelvic_r": -8.0}
 
 var _skel: Skeleton3D
