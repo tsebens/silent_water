@@ -1,0 +1,51 @@
+slug: sensor_array
+group: facilities
+kind: facility
+summary: 'Sensor array: an unmanned seabed site. Ribbed concrete node vault on a plinth with a cable bay, a beacon
+  mast with pinger and red beacon, two work lights, six sensor_post instances in a fan, armoured cables (cable_2
+  cut) and service_hatch instances at the node and cable bay. Static; anchors only (service point ids, node, sub_hover,
+  beacon).'
+tags:
+- facility
+- sensor array
+- unmanned
+- site
+- node
+- sensor post
+- cable
+- beacon
+- raindrop
+scene: res://assets/models/facilities/sensor_array/sensor_array.tscn
+behaviour:
+  script: null
+anchors:
+- beacon
+- cable_splice
+- data_coil
+- node
+- pod_1
+- pod_2
+- pod_3
+- pod_4
+- pod_5
+- pod_6
+- power_cell
+- reset_panel
+- sub_hover
+footprint_mm:
+- 63000.0
+- 7000.0
+mount: 'the program''s site frame: ground at Y=0, front toward -z; sensor posts turned 180 degrees about Y so their
+  pods face the front'
+uses:
+- sensor_post
+- service_hatch
+triangles: 6628
+built_by: tools/cadkit/scenes/sensor_array.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sensor_array.tscn
+- sensor_array_cables.glb
+- sensor_array_exterior.glb
