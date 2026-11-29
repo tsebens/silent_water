@@ -13,12 +13,13 @@ extends RefCounted
 ## Static and thread-safe: the [class Context] is read-only after [method prepare], and each tile makes its own noise.
 
 ## Channels per macro cell in [member Context.mat].
-const _CH: int = 5
+const _CH: int = 6
 const _ROCK: int = 0
 const _SCREE: int = 1
 const _FLAT_SED: int = 2
 const _CLIFF: int = 3
 const _SED: int = 4
+const _SLOPE: int = 5
 
 
 ## Macro-derived material fields, built once per map and shared by every tile.
@@ -28,11 +29,13 @@ class Context:
 	var nx: int = 0
 	var nz: int = 0
 	var cell_m: float = 10.0
-	## Interleaved rock, scree, soft flat, cliff and sediment thickness per macro cell.
+	## Interleaved rock, scree, soft flat, cliff, sediment thickness and slope (deg) per macro cell.
 	var mat: PackedFloat32Array = PackedFloat32Array()
 	var placements: Array[TerrainPlacement.Placed] = []
 	var stations: Dictionary = {}
 	var prepare_ms: int = 0
+	## The biome's layer multipliers; null is neutral.
+	var bias: TerrainLayerWeights.Bias = null
 
 
 ## What one pad did in one tile.
@@ -66,6 +69,8 @@ class Tile:
 	## 0..1 rock weight (sediment is the rest) and sediment thickness (m).
 	var rock: PackedFloat32Array = PackedFloat32Array()
 	var sediment: PackedFloat32Array = PackedFloat32Array()
+	## Layer weights (mud, sand, gravel, rock, cliff rock; see [TerrainLayerWeights]), 5 per vertex, summing to 1.
+	var layers: PackedFloat32Array = PackedFloat32Array()
 	## Boulders as world (x, z, y), and their sizes (m).
 	var boulders: PackedVector3Array = PackedVector3Array()
 	var boulder_sizes: PackedFloat32Array = PackedFloat32Array()
@@ -95,12 +100,14 @@ static func tile_origin(preset: MapPreset, tx: int, tz: int) -> Vector2:
 
 
 ## The macro fields every tile reads. Build once, hand to every [method build].
-static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules) -> Context:
+static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules,
+		bias: TerrainLayerWeights.Bias = null) -> Context:
 	var t0: int = Time.get_ticks_msec()
 	var d: DetailRules = rules.detail
 	var c: Context = Context.new()
 	var hg: TerrainGrid = out.height
 	c.height = hg
+	c.bias = bias
 	c.nx = hg.nx
 	c.nz = hg.nz
 	c.cell_m = hg.cell_m
@@ -154,6 +161,7 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 			c.mat[b + _FLAT_SED] = (1.0 - rk) * (1.0 - smoothstep(4.0, 9.0, s))
 			c.mat[b + _CLIFF] = rk * smoothstep(28.0, 45.0, s)
 			c.mat[b + _SED] = out.sediment.data[k] if out.sediment != null else 0.0
+			c.mat[b + _SLOPE] = s
 	for s: StationEntry in stations.stations:
 		c.stations[s.id] = s
 	# In station-list order, so overlapping pads are applied in the same order everywhere.
@@ -192,6 +200,7 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 	tile.height.resize(n * n)
 	tile.rock.resize(n * n)
 	tile.sediment.resize(n * n)
+	tile.layers.resize(n * n * TerrainLayerWeights.COUNT)
 	for j: int in range(n):
 		for i: int in range(n):
 			var kw: int = (j + margin) * w + i + margin
@@ -199,6 +208,8 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 			tile.height[k] = win.height[kw]
 			tile.rock[k] = win.rock[kw]
 			tile.sediment[k] = win.sediment[kw]
+			for q: int in range(TerrainLayerWeights.COUNT):
+				tile.layers[k * TerrainLayerWeights.COUNT + q] = win.layers[kw * TerrainLayerWeights.COUNT + q]
 
 	var tile_span: float = preset.tile_cells * cell
 	var touching: Array[PadReport] = []
@@ -226,6 +237,10 @@ class Field:
 	var rock: PackedFloat32Array = PackedFloat32Array()
 	var sediment: PackedFloat32Array = PackedFloat32Array()
 	var scree: PackedFloat32Array = PackedFloat32Array()
+	## 5 layer weights per sample.
+	var layers: PackedFloat32Array = PackedFloat32Array()
+	## Macro slope (deg), bilinear.
+	var slope: PackedFloat32Array = PackedFloat32Array()
 
 
 ## Seven noise layers and the strata offset; see [method _ground] for what each does.
@@ -278,6 +293,8 @@ static func _ground(c: Context, d: DetailRules, noises: Array[FastNoiseLite], se
 	f.rock.resize(cnt)
 	f.sediment.resize(cnt)
 	f.scree.resize(cnt)
+	f.slope.resize(cnt)
+	f.layers.resize(cnt * TerrainLayerWeights.COUNT)
 	var hd: PackedFloat32Array = c.height.data
 	var mat: PackedFloat32Array = c.mat
 	var mnx: int = c.nx
@@ -333,6 +350,7 @@ static func _ground(c: Context, d: DetailRules, noises: Array[FastNoiseLite], se
 			var scree: float = mat[b00 + _SCREE] * w00 + mat[b10 + _SCREE] * w10 + mat[b01 + _SCREE] * w01 + mat[b11 + _SCREE] * w11
 			var flat_sed: float = mat[b00 + _FLAT_SED] * w00 + mat[b10 + _FLAT_SED] * w10 + mat[b01 + _FLAT_SED] * w01 + mat[b11 + _FLAT_SED] * w11
 			var cliff: float = mat[b00 + _CLIFF] * w00 + mat[b10 + _CLIFF] * w10 + mat[b01 + _CLIFF] * w01 + mat[b11 + _CLIFF] * w11
+			f.slope[j * nx + i] = mat[b00 + _SLOPE] * w00 + mat[b10 + _SLOPE] * w10 + mat[b01 + _SLOPE] * w01 + mat[b11 + _SLOPE] * w11
 			var sed: float = maxf(mat[b00 + _SED] * w00 + mat[b10 + _SED] * w10 + mat[b01 + _SED] * w01 + mat[b11 + _SED] * w11, 0.0)
 
 			if rock > 0.002:
@@ -356,6 +374,9 @@ static func _ground(c: Context, d: DetailRules, noises: Array[FastNoiseLite], se
 				h += ripple * flat_sed * (0.55 + 0.45 * smoothstep(0.3, 2.0, sed))
 			var k: int = j * nx + i
 			f.height[k] = h
+			var lw: PackedFloat32Array = TerrainLayerWeights.from_fields(rock, scree, flat_sed, cliff, sed, c.bias)
+			for q: int in range(TerrainLayerWeights.COUNT):
+				f.layers[k * TerrainLayerWeights.COUNT + q] = lw[q]
 			f.rock[k] = rock
 			f.sediment[k] = sed
 			f.scree[k] = scree
@@ -460,6 +481,11 @@ static func _level_pad(c: Context, d: DetailRules, noises: Array[FastNoiseLite],
 			var delta: float = (rep.level - h) * wt
 			tile.height[idx] = h + delta
 			tile.rock[idx] *= 1.0 - wt
+			# A pad is firm sand: the other layers fade out and sand takes their place.
+			var lb: int = idx * TerrainLayerWeights.COUNT
+			for q: int in range(TerrainLayerWeights.COUNT):
+				tile.layers[lb + q] *= 1.0 - wt
+			tile.layers[lb + TerrainLayerWeights.SAND] += wt
 			var share: float = wj * (0.5 if i == 0 or i == n - 1 else 1.0) * area
 			if delta < 0.0:
 				rep.cut_m3 -= delta * share
