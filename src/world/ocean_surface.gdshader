@@ -5,7 +5,7 @@ shader_type spatial;
 // surface is unshaded so engine light fades don't touch it). Double-sided:
 // from below it transmits the sky through a refraction-like distortion; from
 // above a Fresnel term mixes water colour and sky, plus a tight sun glint.
-// Never drawn inside the hull volume (discard).
+// Never drawn inside the hull's outer skin (discard).
 render_mode cull_disabled, shadows_disabled, unshaded, blend_mix, depth_draw_never;
 
 #include "res://src/world/water_light.gdshaderinc"
@@ -30,10 +30,26 @@ uniform float ripple_strength = 0.35;
 uniform vec3 sun_direction = vec3(0.4, 0.8, 0.45);
 uniform vec4 sun_color : source_color = vec4(1.0);
 uniform float sun_strength = 1.0;
-// Hull volume in render space (the interior is still at the origin).
-uniform vec3 hull_center = vec3(0.0);
-uniform vec3 hull_half_extents = vec3(2.0, 2.0, 5.0);
-uniform mat3 hull_basis = mat3(1.0);
+// Hull in render space (the interior is still), set by OceanSurface.set_hull from SubLayout: centre, outer size
+// (width, height, length), superellipse exponents (plan, profile, section) and the dome sphere (xyz, radius).
+uniform vec3 hull_centre = vec3(0.0);
+uniform vec3 hull_size = vec3(4.0, 4.0, 10.0);
+uniform vec3 hull_exponents = vec3(2.6, 5.0, 2.4);
+uniform vec4 hull_dome = vec4(0.0, 0.0, 0.0, 0.0);
+
+// Mirrors SubLayout.inside_outer_hull.
+bool inside_hull(vec3 p) {
+	vec3 l = p - hull_centre;
+	float t = abs(l.z) / (hull_size.z * 0.5);
+	if (t < 1.0) {
+		float hw = hull_size.x * 0.5 * pow(1.0 - pow(t, hull_exponents.x), 1.0 / hull_exponents.x);
+		float hh = hull_size.y * 0.5 * pow(1.0 - pow(t, hull_exponents.y), 1.0 / hull_exponents.y);
+		if (hw > 0.0 && hh > 0.0 && pow(abs(l.x) / hw, hull_exponents.z) + pow(abs(l.y) / hh, hull_exponents.z) < 1.0) {
+			return true;
+		}
+	}
+	return distance(p, hull_dome.xyz) < hull_dome.w;
+}
 
 varying float h;
 varying vec3 rpos;
@@ -89,9 +105,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 local = (rpos - hull_center) * hull_basis; // inverse of an orthonormal basis
-	vec3 q = abs(local);
-	if (q.x < hull_half_extents.x && q.y < hull_half_extents.y && q.z < hull_half_extents.z) {
+	if (inside_hull(rpos)) {
 		discard;
 	}
 	// Facet normal plus the small-scale ripple normal.
@@ -123,7 +137,7 @@ void fragment() {
 		vec3 c = mix(under_color.rgb * tint.rgb, transmitted, clamp(transmission, 0.0, 1.0)) * (0.85 + 0.3 * crest);
 		// The surface is at depth 0 (absorb = 1), so only the view path acts on it. Drawn after the water pass.
 		vec3 cam_r = INV_VIEW_MATRIX[3].xyz;
-		vec3 t = view_transmit(cam_r, rpos, hull_center, hull_half_extents);
+		vec3 t = view_transmit(cam_r, rpos, hull_centre, hull_size * 0.5);
 		ALBEDO = c * t + view_scatter(cam_r) * (vec3(1.0) - t);
 		ALPHA = clamp(alpha, 0.0, 1.0);
 	}
