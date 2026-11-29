@@ -1,11 +1,12 @@
 class_name TerrainGenerator
 extends RefCounted
 ## The terrain stages in order, behind one call: landforms, early gate, macro erosion, feature fields, start and
-## territory, placement, late gate. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
+## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
 ## try the next seed is the constructor's policy (#981).
 
-static func generate(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int) -> TerrainOutput:
+static func generate(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int,
+		network_tuning: NetworkTuning = null, with_network: bool = true) -> TerrainOutput:
 	var out: TerrainOutput = TerrainOutput.new()
 	out.seed_value = seed_value
 	var t0: int = Time.get_ticks_msec()
@@ -56,6 +57,15 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.log.append_array(out.late_verdict.log)
 	if not out.late_verdict.ok:
 		return _stop(out, &"late_gate", out.late_verdict.reasons, t0)
+
+	if with_network:
+		var sites: Array[TerrainPlacement.Placed] = []
+		for id: StringName in placed.by_id:
+			sites.append(placed.by_id[id])
+		var net_tuning: NetworkTuning = network_tuning if network_tuning != null else NetworkTuning.new()
+		out.network = NetworkStage.run(sites, eroded.height, feat.fields, net_tuning, seed_value)
+		t = _mark(out, &"network", t)
+		out.log.append("network: %d junctions, %d lines" % [out.network.junctions.size(), out.network.lines.size()])
 	out.ok = true
 	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
 	out.log.append("terrain: seed %d viable, %d ms" % [seed_value, out.timings_ms[&"total"]])

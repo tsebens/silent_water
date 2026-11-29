@@ -2,7 +2,8 @@ class_name DiveTerrain
 extends RefCounted
 ## The terrain a dive is played on: the default map preset, the placeholder station list and the default rules,
 ## run through [TerrainGenerator] for a seed. Generation takes seconds, so the result is cached per seed for the
-## life of the process (a test run builds many Games; a session builds one).
+## life of the process (a test run builds many Games; a session builds one). The network stage is skipped: the
+## game does not read it yet, and it costs every instance of a session about 1.5 s of start-up.
 ##
 ## Seed policy (retrying a rejected seed) belongs to the constructor, #981. Until then a seed whose late gate
 ## rejects it is still played: its grids, start, territory and placements are all filled in; only the gate's
@@ -29,7 +30,7 @@ static func stations() -> StationList:
 static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 	if _cache.has(seed_value):
 		return _cache[seed_value] as TerrainOutput
-	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), TerrainRules.new(), seed_value)
+	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), TerrainRules.new(), seed_value, null, false)
 	if not out.ok:
 		push_warning("terrain seed %d rejected at the %s: %s" % [seed_value, out.stopped_at, "; ".join(out.reasons)])
 	if out.height == null or out.territory.is_empty():

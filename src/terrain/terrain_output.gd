@@ -30,6 +30,9 @@ var placements: Dictionary = {}
 ## Station id to the level its pad is cut to (world y).
 var pad_levels: Dictionary = {}
 
+## The seabed network layout; null when the run stopped at a gate. Not synced.
+var network: NetworkRecord = null
+
 var early_verdict: TerrainEarlyGate.Verdict = null
 var late_verdict: TerrainLateGate.Verdict = null
 var log: PackedStringArray = PackedStringArray()
