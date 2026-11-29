@@ -8,6 +8,7 @@ const TMP_DIR: String = "user://terrain_lab_run_test"
 func _run_model() -> TerrainLabRunModel:
 	var m: TerrainLabConfigModel = TerrainLabConfigModel.new(TMP_DIR)
 	m.load_placeholder_stations()
+	m.preset.cell_m = 30.0  # coarse map: the suite is near its time limit and these tests only need stages to run
 	m.seed_model.set_value(7)
 	var rm: TerrainLabRunModel = TerrainLabRunModel.new(m)
 	runner.add_child(rm)
