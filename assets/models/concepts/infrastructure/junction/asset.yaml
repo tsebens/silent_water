@@ -5,26 +5,32 @@ description: 'Raindrop power and data junctions: unmanned nodes of the seabed ca
   network, in three sizes (a small field junction, a trunk junction, a major hub junction).
   Each site is ONLY this: a low, heavy, monolithic concrete vault half-sunk into the
   seabed, with armoured cables entering through massive flanged glands on its sides;
-  one heavy framed hatch at a diver''s working height on its front, over a bay of
-  big breakers (one per outgoing line, each with a status lamp); a short steel marker
+  on its front, one heavy framed hatch at a diver''s working height over a bay of
+  big breakers, and beside it a small recessed readout screen showing the network''s
+  power and health as simple bars and lamps (no legible text); a short steel marker
   mast on one corner with an amber strobe on top; armoured cables running away across
   the open seabed in straight lines; and along every line, about every 25 m, a small
-  concrete route-marker post with a lamp on top. On a live line the route markers
-  glow warm amber; on a dead line they glow a dim, faint emergency red, much fainter
-  than the amber, like emergency lights in a blackout. One line is dead past a cut
-  in the cable, where the severed ends lie apart. The major hub is the largest and
-  most monumental vault, with the thickest trunk cables. The style board''s brutalism
-  at a small scale: poured, board-marked concrete, chamfers, ribs, steel flanges and
-  bolts, overbuilt and weathered but maintained, safety markings as plain colour blocks
-  (no legible text). A soft hum of power. Lighting: amber marker lamps and strobe,
-  dim red on the dead line, soft and fading fast into dark teal-to-black water, marine
-  snow. Open, empty seabed; lines of lights receding into the dark. Fully submerged;
-  no water surface, no other buildings, no railings, nothing sleek. When painting
-  over a greybox render: keep the camera, the composition and every mass, and add
-  no new structures. The grey box is the vault; dark bars on the seabed are cables;
-  short posts with amber tops are live route markers, with red tops dead ones; the
-  thin pole with an amber tip is the marker mast; the small dark box with an amber
-  bar is the breaker hatch; the orange capsule is the crew''s 10 m submarine.'
+  concrete route-marker post with a lamp on top, warm amber on a live line, a dim
+  faint emergency red on a dead one. The trunk and hub junctions also have a hard
+  dock: a massive brutalist concrete tower beside the vault carrying a heavy cantilevered
+  arm out over the seabed, with a lit docking collar in the arm''s underside; the
+  crew''s orange 10 m submarine hangs beneath it, its dorsal hatch mated to the collar,
+  plugged into the network. The small field junction has no dock; instead, a small
+  armoured socket with a hinged cover on the side of its vault, where a diver plugs
+  in a thick cable lead from the submarine. The style board''s brutalism at a small
+  scale: poured, board-marked concrete, chamfers, ribs, steel flanges and bolts, overbuilt
+  and weathered but maintained, safety markings as plain colour blocks (no legible
+  text). A soft hum of power. Lighting: amber marker lamps, strobe and collar, the
+  readout''s glow, dim red on dead lines, soft and fading fast into dark teal-to-black
+  water, marine snow. Fully submerged; no water surface, no other buildings, no railings,
+  nothing sleek. When painting over a greybox render: keep the camera, the composition
+  and every mass, and add no new structures. The grey box is the vault; dark bars
+  on the seabed are cables; short posts with amber tops are live route markers, with
+  red tops dead ones; the thin pole with an amber tip is the marker mast; on the vault,
+  the larger dark box with an amber bar is the breaker hatch, the smaller one the
+  readout, and on the side of the field junction the small one is the lead socket;
+  the tall grey block and the slab over the submarine are the dock tower and arm,
+  and the amber ring is the collar; the orange capsule is the crew''s 10 m submarine.'
 created: '2026-11-28T20:49:40Z'
 lineage:
 - id: v1
@@ -623,6 +629,404 @@ lineage:
   views: []
   options: {}
   source: {}
+- id: v7
+  kind: concept
+  path: .asset_work/junction/concept/v7.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. KEEP its composition, camera, low wide-angle
+    perspective, proportions and every mass exactly as they are, and add no new structures.
+    Change only materials, surface detail, colour and lighting. This is the small
+    field junction, with no dock. The grey box becomes a low, heavy, monolithic vault
+    of poured, board-marked concrete half-sunk into the dark seabed. It has chamfered
+    edges, shallow vertical ribs, and weathered but maintained low-contrast wear.
+    On the long left face, the large dark box with the amber bar becomes one heavy
+    steel-framed hatch at diver''s working height, with thick bolted flanges and a
+    plain amber safety-block stripe above it. Over a bay of big breakers beneath it,
+    the smaller dark box beside it becomes a small recessed readout screen. The screen
+    shows simple bars and lamps, with no legible text, and gives off a soft glow.
+    On the short right face, the small dark box with the amber bar becomes a small
+    armoured socket with a hinged steel cover, bolted down, with a plain colour-block
+    marking. The chamfered cylinder at the right corner becomes a massive flanged
+    steel gland with large bolt rings. The armoured cable from it runs in a straight
+    line across the open seabed to the horizon, and a second cable runs off to the
+    right foreground. The tall grey pole behind the vault becomes a slender steel
+    marker mast that rises out of the top of the frame. Its amber strobe is out of
+    view, but a faint amber wash falls on the water near the top. The small posts
+    in the distance become short concrete route-marker posts with warm amber lamps
+    along the live cable line, spaced evenly and shrinking into the dark. Lighting
+    comes only from the amber lamps and the readout, drawn as flat soft colour with
+    no bloom, halos or lens flare. It fades quickly into dark teal-to-black water,
+    with sparse marine snow drifting in the foreground. The seabed is soft, irregular,
+    silty and organic against the hard geometric concrete. Low-poly flat-shaded forms,
+    strong readable silhouettes, shape over texture. Fully submerged, with no water
+    surface, no people, no other buildings, no railings, and nothing sleek.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-29T20:55:16Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/junction/references/3a2b529a2a9c.png
+  reference:
+    name: diver_socket.jpg
+    sha256: 3a2b529a2a9c9bfaec625653078567e3d3e831fa13519d68ea4fe78c594513e3
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v8
+  kind: concept
+  path: .asset_work/junction/concept/v8.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the first attached reference image. KEEP its composition, camera, proportions
+    and major shapes exactly: the low, wide-angle, ground-level view looking slightly
+    up from the left; the tall dock tower on the right with its heavy cantilevered
+    arm reaching left over the seabed; the squat vault low on the right with its two
+    dark boxes on the front face (the larger one is the breaker hatch, the smaller
+    one the readout); the thin marker mast with the amber tip standing just behind
+    the vault; the orange submarine hanging beneath the arm; the short route-marker
+    posts receding along a straight cable line to the left; and the flat dark seabed
+    filling the lower third under a plain dark teal water field. Add no new structures
+    and move or resize nothing. Change only materials, surface detail, colour and
+    lighting. The dock tower and arm become massive brutalist poured concrete, board-marked,
+    with chamfered edges, a ribbed or coffered underside on the arm, vertical fins
+    on the tower and a few steel flanges and bolts, matte and weathered but maintained,
+    with low-contrast wear and faint tide-line staining. The lit docking collar in
+    the arm''s underside is a flat amber ring, drawn as flat colour with no halo,
+    mated to the submarine''s dorsal hatch stub. The submarine stays the crew''s orange
+    10 m hull, flat-shaded and low-poly, with a few plain panel seams and a darker
+    hatch ring. It is plugged into the network. The vault becomes a half-sunk, monolithic
+    board-marked concrete block with chamfers. It has a heavy steel-framed hatch over
+    a bay of big breakers, drawn as plain dark steel with bolts and a plain yellow-black
+    safety colour block. Beside the hatch sits a small recessed readout screen with
+    simple amber bars and lamps and no legible text. Massive flanged steel glands
+    sit on its sides where the armoured cables enter. A dark armoured cable runs from
+    the right edge across the seabed in a straight line. The marker mast is a short
+    steel pole with an amber strobe on top. The cable line on the left carries small
+    concrete route-marker posts, each topped with a warm amber lamp, every post in
+    the same spacing as the reference. The seabed is soft, irregular silt with a few
+    low rounded rocks and ripples, in contrast to the hard geometry. Lighting comes
+    only from the amber collar, strobe, marker lamps and the readout, drawn as flat
+    colour lit patches on nearby concrete and silt, with no bloom, glow halos or lens
+    flare. It falls off quickly into deep teal-to-black water with sparse marine snow.
+    Fully submerged, no surface, no people, no other buildings, no railings, nothing
+    sleek. Flat-shaded low-poly forms with strong readable silhouettes.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-29T20:55:41Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/junction/references/66815241fe5c.png
+  reference:
+    name: docked.jpg
+    sha256: 66815241fe5ced4f438ddf3e36fbcddb1066e90a49a28344a1d6cde6365990d2
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v9
+  kind: concept
+  path: .asset_work/junction/concept/v9.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. KEEP its composition, camera, wide-angle
+    perspective, framing, proportions and every mass exactly as they are, and add
+    no new structures. Change only materials, surface detail, colour and lighting
+    to match the style bible. The seabed fills the lower two thirds of the frame and
+    meets dark teal water at a low horizon. At centre-right, a low, heavy, monolithic
+    vault is half-sunk into the seabed. It is poured, board-marked concrete with chamfered
+    edges, shallow vertical ribs, flat shading and low-poly planes. On its front face,
+    facing the camera, sit one heavy steel-framed breaker hatch at a diver''s working
+    height, with a bolted flange, and beside it a small recessed readout screen showing
+    simple amber bars and lamps, with no legible text. A massive flanged steel gland,
+    bolted and ringed, sits where the thick armoured cables enter the vault''s left
+    side. Four straight armoured cables run away from the vault across the seabed
+    to the left and to the upper left, as dark ribbed steel-braided bars, half-silted.
+    A fifth cable runs to the upper right, behind the vault. Along every cable, about
+    every 25 m, stands a small concrete route-marker post with a lamp on top. The
+    lamps on the live lines are warm amber, drawn as flat colour. The two posts on
+    the dead upper-left line carry a dim, faint emergency red. At the right of the
+    vault, the greybox''s tall pole and square slab become the brutalist dock: a thick
+    concrete column with splayed steel struts showing the load path, carrying a massive
+    cantilevered concrete arm. The arm is a heavy horizontal slab with a deep overhang
+    and a ribbed, coffered underside. A lit amber docking collar is set into the underside,
+    and a short thick collar neck joins it to the submarine. Hanging beneath the arm
+    is the crew''s orange 10 m submarine, kept in its exact greybox position and shape.
+    It is a smooth, simple low-poly hull with flat shading, mated by its dorsal hatch
+    to the collar, and it looks plugged into the network. Add a short steel marker
+    mast with an amber strobe on top at one corner of the vault. Use plain safety
+    colour blocks in yellow and black on the hatch frame and the arm edge, with no
+    text. The concrete is matte, weathered and maintained, with low-contrast streaks
+    and stains. Light comes only from the amber collar, the strobe, the marker lamps
+    and the readout''s soft glow. It is soft, falls off fast into dark teal-to-black
+    water, and leaves the foreground seabed in deep shadow. Sparse marine snow drifts
+    through the scene. Draw all emission as flat colour, with no bloom, halos or lens
+    flare. Fully submerged, with no water surface, no other buildings, no railings
+    and nothing sleek. No people.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-29T20:56:06Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/junction/references/d565b217d9ba.png
+  reference:
+    name: three_quarter.jpg
+    sha256: d565b217d9ba3f05b0fc62c65dff7d71ef4f31a38a3b8e5f653b1ecd3d26e44b
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v10
+  kind: concept
+  path: .asset_work/junction/concept/v10.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: a scene, not a single subject. Keep the reference''s camera, perspective
+    and framing exactly, wide angle included. The full environment is in frame and
+    is the subject; nothing is isolated on a background. In-world light sources (cove
+    lighting, lit screens, holograms, indicator lamps) may light the space, drawn
+    as part of the scene; no bloom, glow halos, lens flare or other lens effects.
+    People appear only when the brief asks for them.
+
+
+    Raindrop''s infrastructure in brutalist concrete and steel: massive, honest, overbuilt,
+    built to outlast the people who made it. Heavy horizontal slabs, stepped and cantilevered
+    tiers, deep overhangs with ribbed or coffered undersides, repeated vertical fins
+    and ribs, thick columns and splayed struts that show the load path. Long ribbon
+    windows and slots set deep in the mass; glass is a small recessed exception. Identical
+    repeated bays and modules. Board-marked or poured concrete, steel frames, trusses
+    and railings, with matte surfaces and low-contrast wear. Neon is thin lines, strips
+    and slots in soft amber, yellow or red, drawn as flat colour, not glow; emission
+    is added in the engine.
+
+
+    Paint over the attached greybox render. KEEP its composition, camera, proportions
+    and major shapes exactly: the same low wide-angle view from near the seabed, the
+    same placement of every mass, no new structures. Change only materials, surface
+    detail, colour and lighting. The tall grey block on the right becomes a massive
+    brutalist concrete dock tower, and the slab it carries becomes a heavy cantilevered
+    arm. The arm has a deep ribbed, coffered underside and board-marked poured concrete
+    faces with chamfered edges. The tower has repeated vertical ribs, thick stepped
+    buttresses and heavy steel bolted flanges. The orange-ochre capsule hanging beneath
+    the arm is the crew''s 10 m submarine. Paint it in flat-shaded, faceted low-poly
+    orange, with a matte painted hull, a few panel seams and a small dorsal hatch
+    trunk mated to the lit docking collar in the arm''s underside. The collar is a
+    flat amber ring drawn as flat colour, with no glow halo. Under it, the low, heavy
+    monolithic concrete vault is half-sunk into the dark seabed. Its front shows one
+    heavy framed steel hatch at diver working height over a bay of big breakers, and
+    beside it a small recessed readout screen with simple bars and lamps and no legible
+    text. Massive flanged cable glands, plain safety-colour blocks and bolt rows add
+    detail. Armoured cables run away across the silty seabed in straight dark lines.
+    The small route-marker posts down the left line each have a warm amber lamp on
+    top. Where the greybox shows a mast, give it a thin steel marker mast with an
+    amber strobe tip. Lighting comes only from the amber collar, the marker lamps
+    and the readout, soft and fading quickly into deep teal-to-black water. Add a
+    little drifting marine snow. The mood is a quiet hum of power, with matte surfaces,
+    low-contrast wear and weathering that is maintained, never sleek. Fully submerged,
+    with no surface, no railings, no other buildings, no people and no text.
+
+
+    Avoid:
+
+    - baked-in lighting that is not from an in-world source, strong highlights, glossy
+    reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - bloom, glow halos, lens flare, lens effects
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field
+
+    - a changed camera, perspective or framing, or a cropped or isolated environment
+
+    - sleek, smooth, rounded shapes; large glass domes or glazed walls
+
+    - cyberpunk look, magenta-and-cyan neon, signage, floodlighting, glow and bloom
+
+    - ornament, gothic or art deco detail
+
+    - pristine new surfaces, or sloppy random damage
+
+    - structures that read as rock'
+  parent: null
+  created: '2026-11-29T20:56:33Z'
+  writer: claude-cli:claude-sonnet-5-5
+  references:
+  - .asset_work/junction/references/d871a45f778d.png
+  reference:
+    name: docked.jpg
+    sha256: d871a45f778d52411a4176ec3f2e35ba905eefe2d889b866d7a5e2ee9b2c7d41
+  mode: paint-over
+  presentation: scene
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
 locked:
   variant: v3
   decision: approved
@@ -837,6 +1241,134 @@ costs:
   api_equivalent_usd: null
   error: ''
   at: '2026-11-28T20:52:28Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 905
+  unit_price: {}
+  api_equivalent_usd: 0.089909
+  error: ''
+  at: '2026-11-29T20:55:02Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.051519
+  basis: estimated
+  lineage: v7
+  units:
+    input_tokens: 2031
+    output_tokens: 1697
+    total_tokens: 4326
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-29T20:55:16Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 980
+  unit_price: {}
+  api_equivalent_usd: 0.086352
+  error: ''
+  at: '2026-11-29T20:55:30Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.054102
+  basis: estimated
+  lineage: v8
+  units:
+    input_tokens: 2141
+    output_tokens: 1782
+    total_tokens: 3923
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-29T20:55:41Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 1149
+  unit_price: {}
+  api_equivalent_usd: 0.088034
+  error: ''
+  at: '2026-11-29T20:55:56Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.055613
+  basis: estimated
+  lineage: v9
+  units:
+    input_tokens: 2175
+    output_tokens: 1832
+    total_tokens: 4007
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-29T20:56:06Z'
+- command: concept
+  stage: concept
+  provider: claude-cli
+  model: claude-sonnet-5-5
+  usd: 0.0
+  basis: subscription
+  lineage: null
+  units:
+    input_tokens: 4
+    output_tokens: 749
+  unit_price: {}
+  api_equivalent_usd: 0.084038
+  error: ''
+  at: '2026-11-29T20:56:18Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.052018
+  basis: estimated
+  lineage: v10
+  units:
+    input_tokens: 1992
+    output_tokens: 1714
+    total_tokens: 4361
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-11-29T20:56:33Z'
 budget_usd: 10.0
 renames: []
 class: architecture
