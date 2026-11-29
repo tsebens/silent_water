@@ -596,7 +596,7 @@ There is no music. Ambient sound is the backbone of the game, and its absence ma
 
 ## Visual direction
 
-Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy filters. Lighting and atmosphere carry the mood, and detail can be added later.
+Crisp, clean rendering that reads easily: neither low-poly nor high realism, conveying a lot of detail without heavy meshes (decision #1153). Triangle budgets are a performance tool, not a style: surface detail comes from materials (textures for pattern and relief, shaders for slope and curvature blending, triplanar projection on steep and organic surfaces, smooth normals where a surface is organic), and colours come from the palette. Architecture and machines stay hard-edged because they are built that way. No grain, static, dither or fuzzy filters. Lighting and atmosphere carry the mood.
 
 - **Volumetric fog** gives underwater light beams real shape and a short reach. It is built into Godot 4.
 - **Marine snow** drifting through the lights reads instantly as deep ocean. It does not glow: a flake shows only where light reaches it (the sun near the surface, the headlights at depth), and it is densest at 200 m, where the sunlight is gone.
