@@ -162,3 +162,20 @@ func _find(parent: Dictionary, id: int) -> int:
 	while parent[r] != r:
 		r = parent[r]
 	return r
+
+
+## Ids of every line touching a junction (leaving or arriving).
+func lines_at(junction_id: int) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for l: NetworkLine in _record.lines:
+		if l.from_junction == junction_id or l.to_junction == junction_id:
+			out.append(l.id)
+	return out
+
+
+func line(line_id: int) -> NetworkLine:
+	return _record.line(line_id)
+
+
+func junction(junction_id: int) -> NetworkJunction:
+	return _record.junction(junction_id)
