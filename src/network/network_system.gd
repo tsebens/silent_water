@@ -14,16 +14,30 @@ const GROUP: StringName = &"network_system"
 ## A site's power changed (its subnetwork went live or dead).
 signal site_powered(site: int, powered: bool)
 signal breaker_changed(line_id: int, state: BreakerState)
+## A broken line was spliced (host and clients). [param live]: it was live at the break.
+signal line_spliced(line_id: int, peer: int, live: bool)
+## The local diver took a shock from a live splice, of this severity (0..1).
+signal diver_shocked(severity: float)
 
 ## Test seam: behave as a client even where the peer is offline.
 var simulate_client: bool = false
 ## Hook consuming one carried breaker; returns true when one was available. #996 supplies it.
 var consume_carried_breaker: Callable = Callable()
 
+## Replaces the client's RPC to the host when valid (test seam): called with (kind, line_id, on).
+var request_sender: Callable = Callable()
+## Returns the local diver's [DiveSuitModel], or null. Unset: the local player's worn suit.
+var suit_resolver: Callable = Callable()
+var tuning: NetworkRuntimeTuning = load("res://src/network/presets/network_runtime_tuning.tres") as NetworkRuntimeTuning
+## Seed of the splice shock roll (the world seed; identical on every peer).
+var splice_seed: int = 0
+
 var graph: NetworkGraph
 var _record: NetworkRecord
 var _breakers: Dictionary = {}  # line id -> BreakerState
 var _site_power: Dictionary = {}  # site id -> bool
+var _spliced: Dictionary = {}  # line id -> true once spliced this dive
+var _splice_attempts: Dictionary = {}  # line id -> splices rolled so far
 
 
 func setup(record: NetworkRecord) -> void:
@@ -43,6 +57,8 @@ func setup(record: NetworkRecord) -> void:
 			_:
 				_breakers[l.id] = BreakerState.ON
 	_site_power.clear()
+	_spliced.clear()
+	_splice_attempts.clear()
 	_push_all()
 
 
@@ -76,24 +92,39 @@ func line_ids() -> Array:
 func request_switch(line_id: int, on: bool) -> void:
 	if _is_host():
 		_switch(line_id, on)
-	elif _online():
-		_rpc_request.rpc_id(1, 0, line_id, on)
+	else:
+		_send(0, line_id, on)
 
 
 ## Reset a tripped breaker (it comes back on).
 func request_reset(line_id: int) -> void:
 	if _is_host():
 		_reset(line_id)
-	elif _online():
-		_rpc_request.rpc_id(1, 1, line_id, true)
+	else:
+		_send(1, line_id, true)
 
 
 ## Replace a blown breaker with a carried one.
 func request_replace(line_id: int) -> void:
 	if _is_host():
 		_replace(line_id)
+	else:
+		_send(2, line_id, true)
+
+
+## Splice a broken line. The host rolls the outcome; a client's request is forwarded to it.
+func request_splice(line_id: int) -> void:
+	if _is_host():
+		_splice(line_id, Net.local_id())
+	else:
+		_send(3, line_id, true)
+
+
+func _send(kind: int, line_id: int, on: bool) -> void:
+	if request_sender.is_valid():
+		request_sender.call(kind, line_id, on)
 	elif _online():
-		_rpc_request.rpc_id(1, 2, line_id, true)
+		_rpc_request.rpc_id(1, kind, line_id, on)
 
 
 @rpc("any_peer", "reliable")
@@ -107,6 +138,80 @@ func _rpc_request(kind: int, line_id: int, on: bool) -> void:
 			_reset(line_id)
 		2:
 			_replace(line_id)
+		3:
+			var sender: int = multiplayer.get_remote_sender_id()
+			_splice(line_id, sender if sender != 0 else Net.local_id())
+
+
+# -- Splicing -----------------------------------------------------------------------
+
+func splice_is_broken(line_id: int) -> bool:
+	return graph != null and _record.line(line_id) != null and not graph.is_line_whole(line_id)
+
+
+## True when the line carries power at the break: its upstream breaker is on and something live feeds it.
+func splice_is_live(line_id: int) -> bool:
+	var line: NetworkLine = _record.line(line_id) if _record != null else null
+	if line == null or not graph.is_breaker_on(line_id):
+		return false
+	return graph.junction_power(line.from_junction) > 0.0
+
+
+## Seconds a diver must hold to splice this line now (shorter while it is live).
+func splice_seconds(line_id: int) -> float:
+	return LineSplice.seconds(tuning, splice_is_live(line_id))
+
+
+func _splice(line_id: int, peer: int) -> bool:
+	if not splice_is_broken(line_id):
+		return false
+	var live: bool = splice_is_live(line_id)
+	var attempt: int = int(_splice_attempts.get(line_id, 0))
+	_splice_attempts[line_id] = attempt + 1
+	var severity: float = LineSplice.shock_severity(tuning, live, splice_seed, line_id, attempt)
+	_make_whole(line_id)
+	line_spliced.emit(line_id, peer, live)
+	if severity > 0.0:
+		_deliver_shock(peer, severity)
+	_announce()
+	_broadcast()
+	return true
+
+
+func _make_whole(line_id: int) -> void:
+	_spliced[line_id] = true
+	graph.set_line_broken(line_id, false)
+
+
+func _deliver_shock(peer: int, severity: float) -> void:
+	if peer == Net.local_id():
+		_shock_local(severity)
+	elif _online():
+		_rpc_shock.rpc_id(peer, severity)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _rpc_shock(severity: float) -> void:
+	_shock_local(severity)
+
+
+func _shock_local(severity: float) -> void:
+	var model: DiveSuitModel = _local_suit()
+	if model != null:
+		model.apply_shock(severity)
+	diver_shocked.emit(severity)
+
+
+func _local_suit() -> DiveSuitModel:
+	if suit_resolver.is_valid():
+		return suit_resolver.call() as DiveSuitModel
+	if not is_inside_tree():
+		return null
+	for n: Node in get_tree().get_nodes_in_group(&"noise_sources"):
+		var p: Player = n as Player
+		if p != null and p.is_multiplayer_authority() and p.worn_suit() != null:
+			return p.worn_suit().model
+	return null
 
 
 # -- Host transitions -----------------------------------------------------------
@@ -171,7 +276,7 @@ func snapshot() -> Dictionary:
 	var br: Dictionary = {}
 	for id: int in _breakers:
 		br[id] = int(_breakers[id])
-	return {"breakers": br}
+	return {"breakers": br, "spliced": _spliced.keys()}
 
 
 ## Adopt a host snapshot, emitting the signals a local change would.
@@ -185,6 +290,11 @@ func apply_snapshot(snap: Dictionary) -> void:
 			_breakers[id] = s
 			_push(id)
 			breaker_changed.emit(id, s as BreakerState)
+	var done: Array = snap.get("spliced", [])
+	for id: int in done:
+		if not _spliced.has(id) and _record.line(id) != null:
+			_make_whole(id)
+			line_spliced.emit(id, -1, false)
 	_announce()
 
 
