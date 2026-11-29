@@ -18,6 +18,8 @@ const LAYOUT: Array[Dictionary] = [
 ]
 
 var model: TerrainLabConfigModel = TerrainLabConfigModel.new()
+var run_model: TerrainLabRunModel
+var shortcuts: TerrainLabShortcuts = TerrainLabShortcuts.new()
 
 var _dropdown: OptionButton
 var _seed_edit: LineEdit
@@ -25,6 +27,7 @@ var _tree_box: VBoxContainer
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _status: Label
+var _stages: Label
 var _collapsed: Dictionary = {}
 
 
@@ -32,6 +35,11 @@ func _init() -> void:
 	model.load_placeholder_stations()
 	if model.names().has("default"):
 		model.apply("default")
+	run_model = TerrainLabRunModel.new(model)
+	add_child(run_model)
+	run_model.run_started.connect(_refresh_stages)
+	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stages())
+	shortcuts.from_dict(_load_shortcuts())
 	_collapsed = _load_collapsed()
 	_build_ui()
 	_refresh_dropdown()
@@ -70,8 +78,21 @@ func _build_ui() -> void:
 	rnd.pressed.connect(_on_randomize)
 	seed_row.add_child(rnd)
 
+	var run_row: HBoxContainer = HBoxContainer.new()
+	left.add_child(run_row)
+	var run_btn: Button = Button.new()
+	run_btn.text = "Run (%s)" % shortcuts.describe(TerrainLabShortcuts.RUN)
+	run_btn.pressed.connect(run_model.start_run)
+	run_row.add_child(run_btn)
+	var rr_btn: Button = Button.new()
+	rr_btn.text = "Randomize + run (%s)" % shortcuts.describe(TerrainLabShortcuts.RANDOMIZE_RUN)
+	rr_btn.pressed.connect(_on_randomize_run)
+	run_row.add_child(rr_btn)
+
 	_status = Label.new()
 	left.add_child(_status)
+	_stages = Label.new()
+	left.add_child(_stages)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -286,3 +307,34 @@ func _load_collapsed() -> Dictionary:
 func _save_collapsed() -> void:
 	if Engine.is_editor_hint():
 		EditorInterface.get_editor_settings().set_project_metadata(META_SECTION, META_KEY, _collapsed)
+
+
+func _shortcut_input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	match shortcuts.action_for(event):
+		TerrainLabShortcuts.RUN:
+			run_model.start_run()
+			get_viewport().set_input_as_handled()
+		TerrainLabShortcuts.RANDOMIZE_RUN:
+			_on_randomize_run()
+			get_viewport().set_input_as_handled()
+
+
+func _on_randomize_run() -> void:
+	run_model.randomize_and_run()
+	_refresh_seed()
+
+
+func _refresh_stages() -> void:
+	var lines: PackedStringArray = PackedStringArray()
+	for r: Dictionary in run_model.stage_status():
+		lines.append("%s: %s, %s" % [r["stage"], "-" if (r["ms"] as int) < 0 else "%d ms" % r["ms"], r["state"]])
+	_stages.text = "\n".join(lines)
+
+
+func _load_shortcuts() -> Dictionary:
+	if not Engine.is_editor_hint():
+		return {}
+	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, "shortcuts", {})
+	return v as Dictionary if v is Dictionary else {}
