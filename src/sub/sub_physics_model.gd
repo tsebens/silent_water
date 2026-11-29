@@ -24,6 +24,9 @@ var drop_weights_t: float = 6.0
 var drop_weights_shed: bool = false
 ## Crew and carried cargo (tonnes). Add salvage here.
 var payload_t: float = 0.36
+## Rescued survivors aboard (tonnes), fed by the sub controller from
+## [SurvivorsAboard]. Kept apart from [member payload_t]; 0 with nobody aboard.
+var survivors_t: float = 0.0
 
 # --- Ballast -----------------------------------------------------------------
 var tank_capacity_t: float = 20.0
@@ -99,7 +102,7 @@ func transform() -> Transform3D:
 
 
 func total_mass_t() -> float:
-	return dry_mass_t + payload_t + tank_water_t + bilge_water_t
+	return dry_mass_t + payload_t + survivors_t + tank_water_t + bilge_water_t
 
 
 ## Sheds the drop weights: the sub loses their mass. Returns the tonnes shed
@@ -123,9 +126,9 @@ func spend_air(tonnes: float) -> bool:
 
 ## Bilge tonnage at which, with the tank fully blown, buoyancy at the surface
 ## can no longer lift the hull above the waterline: the reserve buoyancy
-## (displacement minus dry mass and payload). 10.0 t with the default hull.
+## (displacement minus dry mass, payload and survivors). 10.0 t with the default hull.
 func max_surfaceable_bilge_t() -> float:
-	return displacement_t - dry_mass_t - payload_t
+	return displacement_t - dry_mass_t - payload_t - survivors_t
 
 
 ## Adds (positive) or pumps out (negative) bilge water. Returns the change.
