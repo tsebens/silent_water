@@ -1,0 +1,48 @@
+slug: air_depot
+group: facilities
+kind: facility
+summary: 'Air depot exterior (unmanned): three bottles in cradles on a plinth, a valve house with three gauges and
+  two hand valves facing the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking
+  gantry (four legs, arm, lit collar in the underside, transfer chamber above). Anchors only for dock, fill, reserves,
+  power and charge.'
+tags:
+- facility
+- air
+- depot
+- unmanned
+- dock
+- gantry
+- bottles
+- valves
+- gauges
+- charger
+scene: res://assets/models/facilities/air_depot/air_depot.tscn
+program: assets/models/facilities/air_depot/program.yaml
+anchors:
+  arm: Marker3D at the program's arm
+  valve_panel: Marker3D at the program's valve_panel
+  gauges: Marker3D at the program's gauges
+  power_cell: Marker3D at the program's power_cell
+  chamber: Marker3D at the program's chamber
+  charger: Marker3D at the program's charger
+instances:
+  valve_panel: valve_wheel x2 (2.5x scale)
+  gauges: gauge x3 (O2, AIR, CHARGE)
+frame: 'the program''s site frame: metres, ground at Y=0, the front toward -Z'
+bounds_m:
+  min:
+  - -12.0
+  - -0.0
+  - -10.75
+  max:
+  - 15.773
+  - 13.0
+  - 14.0
+triangles: 3692
+built_by: tools/cadkit/scenes/air_depot.py
+files:
+- air_depot.tscn
+- air_depot_exterior.glb
+- component.yaml
+- review/.gdignore
+- review/cameras.json
