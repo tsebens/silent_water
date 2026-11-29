@@ -37,8 +37,13 @@ func test_triangles_face_up_and_tint_runs_shallow_to_deep() -> void:
 	var arr: Array = TerrainLabMesh.build_arrays(g, Color.WHITE, Color.BLACK)
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
-	var cross: Vector3 = (v[idx[1]] - v[idx[0]]).cross(v[idx[2]] - v[idx[0]])
-	expect(cross.y < 0.0 or cross.y > 0.0, "non-degenerate triangle")
+	var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for t: int in idx.size() / 3:
+		var i0: int = idx[t * 3]
+		var cross: Vector3 = (v[idx[t * 3 + 1]] - v[i0]).cross(v[idx[t * 3 + 2]] - v[i0])
+		# Clockwise from above is Godot's front face: the RH normal points down.
+		expect(cross.y < 0.0, "triangle %d is clockwise from above" % t)
+		expect(cross.dot(nrm[i0]) < 0.0, "triangle %d winding opposes the vertex normal" % t)
 	var c: PackedColorArray = arr[Mesh.ARRAY_COLOR]
 	expect_eq(c[g.index(3, 0)], Color.WHITE)  # highest = shallowest
 	expect_eq(c[g.index(0, 0)], Color.BLACK)

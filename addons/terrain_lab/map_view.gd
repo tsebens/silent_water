@@ -44,7 +44,7 @@ func _init() -> void:
 	_mesh_instance = MeshInstance3D.new()
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_mesh_instance.material_override = mat
 	_viewport.add_child(_mesh_instance)
 	_stale_label = Label.new()

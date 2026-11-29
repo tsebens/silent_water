@@ -46,8 +46,8 @@ static func build_arrays(grid: TerrainGrid, tint_shallow: Color = Color.TRANSPAR
 			var b: int = a + 1
 			var c: int = a + nx
 			var d: int = c + 1
-			# Counter-clockwise seen from above (+y).
-			for idx: int in [a, c, b, b, c, d]:
+			# Clockwise seen from above (+y): Godot's front face.
+			for idx: int in [a, b, c, b, d, c]:
 				indices[n] = idx
 				n += 1
 	var arrays: Array = []
