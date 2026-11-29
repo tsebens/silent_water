@@ -9,6 +9,13 @@ extends SkeletonModifier3D
 var speed: float = 0.0
 ## -1 to 1: bends the spine to one side or the other.
 var turn: float = 0.0
+## Amplitude multiplier for the pectoral flap. -1 (default) is automatic: harder when turning or slow.
+## 0 holds the pectorals still; 1 is the base `pectoral_deg`.
+var pectoral_drive: float = -1.0
+## False holds the spine and tail at rest (a hover); fins keep only their flutter.
+var body_wave_enabled: bool = true
+## Body wave frequency (Hz) set directly; negative (default) derives it from `speed`.
+var frequency_override: float = -1.0
 ## True once `setup()` found every bone.
 var ready_ok: bool = false
 
@@ -101,6 +108,11 @@ func set_turn(t: float) -> void:
 	turn = clampf(t, -1.0, 1.0)
 
 
+## Drive the wave at an exact frequency (Hz). Negative returns to the `speed` knob.
+func set_frequency(hz: float) -> void:
+	frequency_override = hz
+
+
 func get_phase() -> float:
 	return _phase
 
@@ -111,7 +123,8 @@ func set_phase(p: float) -> void:
 
 ## Advance the wave clocks by `delta` seconds.
 func advance(delta: float) -> void:
-	_phase = fmod(_phase + TAU * SwimWave.frequency(tuning, speed) * delta, TAU)
+	var hz: float = frequency_override if frequency_override >= 0.0 else SwimWave.frequency(tuning, speed)
+	_phase = fmod(_phase + TAU * hz * delta, TAU)
 	_flap = fmod(_flap + TAU * tuning.pectoral_frequency * delta, TAU)
 	_flutter = fmod(_flutter + TAU * tuning.flutter_frequency * delta, TAU)
 
@@ -122,17 +135,18 @@ func pose() -> void:
 	if skel == null or not ready_ok:
 		return
 	for k: int in _body.size():
-		_yaw(skel, _body[k], SwimWave.body_yaw(tuning, k, _phase, speed, turn))
+		_yaw(skel, _body[k], SwimWave.body_yaw(tuning, k, _phase, speed, turn) if body_wave_enabled else 0.0)
+	var body_phase: float = _phase if body_wave_enabled else 0.0
 	for k: int in _fins.size():
 		var a: float
 		match _fin_kind[k]:
 			1:
-				a = SwimWave.pectoral_yaw(tuning, _flap, speed, turn) * _fin_sign[k] \
+				a = SwimWave.pectoral_yaw(tuning, _flap, speed, turn, pectoral_drive) * _fin_sign[k] \
 					+ deg_to_rad(tuning.flutter_deg) * sin(_flutter)
 			2:
-				a = SwimWave.still_fin_yaw(tuning, _flutter + float(k), tuning.pelvic_deg, _phase) * _fin_sign[k]
+				a = SwimWave.still_fin_yaw(tuning, _flutter + float(k), tuning.pelvic_deg, body_phase) * _fin_sign[k]
 			_:
-				a = SwimWave.still_fin_yaw(tuning, _flutter + float(k), tuning.dorsal_deg, _phase)
+				a = SwimWave.still_fin_yaw(tuning, _flutter + float(k), tuning.dorsal_deg, body_phase)
 		_yaw(skel, _fins[k], a)
 
 

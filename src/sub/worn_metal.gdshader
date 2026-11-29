@@ -4,6 +4,8 @@ shader_type spatial;
 // edges and the walkway. Triplanar in the mesh's local space, so it needs no
 // UVs. No grain or noise filter; every feature is a crisp, deterministic shape.
 
+#include "res://src/world/water_light.gdshaderinc"
+
 uniform vec4 base_tone : source_color = vec4(0.24, 0.27, 0.29, 1.0);
 // 0 = pristine, 1 = heavily worn.
 uniform float wear_amount : hint_range(0.0, 1.0) = 0.35;
@@ -14,7 +16,14 @@ uniform float roughness_amount : hint_range(0.0, 1.0) = 0.7;
 // Height (local Y, metres) below which walkway wear builds up.
 uniform float walkway_height = 0.35;
 
+// The hull seen from the water: when the camera is outside the hull box, the surface takes the sun's absorption at its own
+// depth (water_light.gdshaderinc), like a world role (#879). From inside, the cabin's light is untouched.
+uniform bool absorb_from_outside = false;
+uniform vec3 hull_center = vec3(0.0);
+uniform vec3 hull_half_extents = vec3(2.0, 2.0, 5.0);
+
 varying vec3 local_pos;
+varying vec3 render_pos;
 varying vec3 local_normal;
 
 float hash(vec2 p) {
@@ -46,6 +55,7 @@ float scratches(vec2 p) {
 void vertex() {
 	local_pos = VERTEX;
 	local_normal = NORMAL;
+	render_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -70,6 +80,14 @@ void fragment() {
 	vec3 col = base_tone.rgb * (1.0 + cell_tone * 0.08);
 	col *= 1.0 - panel * 0.25;
 	col = mix(col, col * 1.7 + 0.03, clamp(scratch + edge * 0.35 + walkway * 0.5, 0.0, 1.0));
+	if (absorb_from_outside) {
+		vec3 rel = abs(INV_VIEW_MATRIX[3].xyz - hull_center);
+		bool outside = rel.x > hull_half_extents.x || rel.y > hull_half_extents.y || rel.z > hull_half_extents.z;
+		if (outside) {
+			float depth_m = -(dot(world_depth_row.xyz, render_pos) + world_depth_row.w);
+			col *= absorb(depth_m);
+		}
+	}
 	ALBEDO = col;
 	METALLIC = metallic_amount;
 	ROUGHNESS = clamp(roughness_amount - (scratch + walkway * 0.5) * 0.25, 0.0, 1.0);

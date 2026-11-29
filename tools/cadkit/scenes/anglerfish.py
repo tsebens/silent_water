@@ -9,7 +9,7 @@ Every part is a convex hull of a deterministic point set (flat facets by constru
 point clouds with a little jitter so the facets are uneven, as in the concept. Modelled in millimetres with the tail tip at
 Z=0 and the mouth toward +Z, then shifted so the bounding box is centred on the origin.
 
-Palette: there is no umber role, so the body is `interior_dark`, the mouth cavity `trim_black`, the fins, eyes and lure bulb
+Palette: all world roles, so depth absorbs them: the body is `organic_umber`, the mouth cavity `organic_cavity`, the fins, eyes and lure bulb
 `infra_metal` (grey) and the teeth `concrete` (pale).
 """
 import json
@@ -27,7 +27,7 @@ from cadkit.tscn import Scene
 SLUG, GROUP = "anglerfish", "organics"
 USES: list[str] = []
 LENGTH_MM = 200.0
-BODY, CAVITY, FIN, TOOTH = "interior_dark", "trim_black", "infra_metal", "concrete"
+BODY, CAVITY, FIN, TOOTH = "organic_umber", "organic_cavity", "infra_metal", "concrete"
 
 # body profile stations (z, half width, half height, centre y): one continuous teardrop from the tail root to the snout
 PZ = [0.0, 22.0, 48.0, 76.0, 104.0, 132.0, 158.0, 184.0, 206.0, 222.0]

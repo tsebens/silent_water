@@ -1,0 +1,74 @@
+[
+ {
+  "id": "station_a",
+  "depth_band": [
+   -320.0,
+   -200.0
+  ],
+  "footprint_m": 60.0,
+  "max_relief_m": 16.0
+ },
+ {
+  "id": "station_b",
+  "depth_band": [
+   -420.0,
+   -300.0
+  ],
+  "footprint_m": 30.0,
+  "max_relief_m": 8.0
+ },
+ {
+  "id": "station_c",
+  "depth_band": [
+   -480.0,
+   -360.0
+  ],
+  "footprint_m": 35.0,
+  "max_relief_m": 9.0
+ },
+ {
+  "id": "station_d",
+  "depth_band": [
+   -520.0,
+   -340.0
+  ],
+  "footprint_m": 20.0,
+  "max_relief_m": 8.0
+ },
+ {
+  "id": "station_e",
+  "depth_band": [
+   -520.0,
+   -340.0
+  ],
+  "footprint_m": 20.0,
+  "max_relief_m": 8.0
+ },
+ {
+  "id": "station_f",
+  "depth_band": [
+   -520.0,
+   -340.0
+  ],
+  "footprint_m": 20.0,
+  "max_relief_m": 8.0
+ },
+ {
+  "id": "station_g",
+  "depth_band": [
+   -560.0,
+   -440.0
+  ],
+  "footprint_m": 12.0,
+  "max_relief_m": 5.0
+ },
+ {
+  "id": "station_h",
+  "depth_band": [
+   -650.0,
+   -500.0
+  ],
+  "footprint_m": 30.0,
+  "max_relief_m": 25.0
+ }
+]

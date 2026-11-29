@@ -1,0 +1,99 @@
+extends TestCase
+## Line routing and route markers on synthetic grids.
+
+const N: int = 41
+
+
+func _flat() -> TerrainGrid:
+	return TerrainGrid.create(N, N, 10.0, -100.0)
+
+
+func _router(h: TerrainGrid, chasm: TerrainGrid = null, cliff: TerrainGrid = null) -> LineRouter:
+	return LineRouter.new(h, chasm, cliff, NetworkTuning.new())
+
+
+func _dev_from_chord(pl: PackedVector3Array, a: Vector2, b: Vector2) -> float:
+	var worst: float = 0.0
+	for p: Vector3 in pl:
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), a, b)
+		worst = maxf(worst, c.distance_to(Vector2(p.x, p.z)))
+	return worst
+
+
+func test_flat_is_near_straight() -> void:
+	var a: Vector2 = Vector2(-180.0, -170.0)
+	var b: Vector2 = Vector2(170.0, -60.0)
+	var pl: PackedVector3Array = _router(_flat()).route(a, b)
+	expect(_dev_from_chord(pl, a, b) < 5.0, "flat route strays %f" % _dev_from_chord(pl, a, b))
+	expect_near(Vector2(pl[0].x, pl[0].z).distance_to(a), 0.0)
+	expect_near(Vector2(pl[pl.size() - 1].x, pl[pl.size() - 1].z).distance_to(b), 0.0)
+
+
+func test_ridge_prefers_pass() -> void:
+	var h: TerrainGrid = _flat()
+	for j: int in range(N):
+		h.set_cell(20, j, -20.0 if j != 30 else -95.0)
+		h.set_cell(19, j, -60.0 if j != 30 else -98.0)
+		h.set_cell(21, j, -60.0 if j != 30 else -98.0)
+	var pl: PackedVector3Array = _router(h).route(Vector2(-150.0, 0.0), Vector2(150.0, 0.0))
+	var cross_z: float = 0.0
+	for k: int in range(1, pl.size()):
+		if (pl[k - 1].x < 0.0) != (pl[k].x < 0.0):
+			cross_z = pl[k].z
+	expect(absf(cross_z - h.z_of(30)) < 25.0, "crossed at z=%f, pass at %f" % [cross_z, h.z_of(30)])
+
+
+func test_chasm_crossed_at_narrowest() -> void:
+	var h: TerrainGrid = _flat()
+	var chasm: TerrainGrid = TerrainGrid.create(N, N, 10.0, 50.0)
+	for j: int in range(N):
+		var half: int = 1 if j == 8 else 4
+		for i: int in range(20 - half, 20 + half + 1):
+			chasm.set_cell(i, j, 0.0)
+	var pl: PackedVector3Array = _router(h, chasm).route(Vector2(-150.0, 0.0), Vector2(150.0, 0.0))
+	var cross_z: float = 0.0
+	for k: int in range(1, pl.size()):
+		if (pl[k - 1].x < 0.0) != (pl[k].x < 0.0):
+			cross_z = pl[k].z
+	expect(absf(cross_z - h.z_of(8)) < 15.0, "crossed at z=%f, narrowest at %f" % [cross_z, h.z_of(8)])
+
+
+func test_route_always_returned_on_steep_terrain() -> void:
+	var h: TerrainGrid = _flat()
+	var chasm: TerrainGrid = TerrainGrid.create(N, N, 10.0, 0.0)
+	var cliff: TerrainGrid = TerrainGrid.create(N, N, 10.0, 0.0)
+	for k: int in range(h.size()):
+		h.data[k] = (k % 2) * 80.0
+	var pl: PackedVector3Array = _router(h, chasm, cliff).route(Vector2(-200.0, -200.0), Vector2(200.0, 200.0))
+	expect(pl.size() >= 2, "no route")
+	expect_near(Vector2(pl[pl.size() - 1].x, pl[pl.size() - 1].z).distance_to(Vector2(200.0, 200.0)), 0.0)
+	var same: PackedVector3Array = _router(h).route(Vector2(30.0, 30.0), Vector2(30.0, 30.0))
+	expect(same.size() >= 1, "degenerate route empty")
+
+
+func test_markers_spacing_and_on_polyline() -> void:
+	var a: Vector2 = Vector2(-180.0, -100.0)
+	var b: Vector2 = Vector2(170.0, 120.0)
+	var r: LineRouter = _router(_flat())
+	var pl: PackedVector3Array = r.route(a, b)
+	var ms: PackedVector3Array = r.markers_for(pl)
+	expect(ms.size() >= 10, "too few markers: %d" % ms.size())
+	var total: float = RouteSmoothing.length(pl)
+	expect(absf(total / (ms.size() + 1) - 25.0) < 5.0, "gap %f" % (total / (ms.size() + 1)))
+	for m: Vector3 in ms:
+		var best: float = INF
+		for k: int in range(1, pl.size()):
+			var c: Vector3 = Geometry3D.get_closest_point_to_segment(m, pl[k - 1], pl[k])
+			best = minf(best, c.distance_to(m))
+		expect(best < 0.01, "marker off the line by %f" % best)
+
+
+func test_deterministic() -> void:
+	var h: TerrainGrid = _flat()
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 5
+	for k: int in range(h.size()):
+		h.data[k] = rng.randf_range(-120.0, -80.0)
+	var a: PackedVector3Array = _router(h).route(Vector2(-150.0, -90.0), Vector2(140.0, 100.0))
+	var b: PackedVector3Array = _router(h).route(Vector2(-150.0, -90.0), Vector2(140.0, 100.0))
+	expect(var_to_str(a) == var_to_str(b), "routes differ")

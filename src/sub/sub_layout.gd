@@ -168,6 +168,23 @@ static func inside_hull(x: float, y: float, z: float) -> bool:
 	return pow(absf(x) / half.x, e) + pow(absf(yc) / half.y, e) <= 1.0
 
 
+## True when the point (x across, y in the interior frame, z along) is inside the hull's outer skin: the superellipse
+## of the program's three exponents, plus the cockpit dome's sphere. Mirrored by the discard in ocean_surface.gdshader.
+static func inside_outer_hull(x: float, y: float, z: float) -> bool:
+	var size: Vector3 = hull_size()
+	var t: float = absf(z) / (size.z / 2.0)
+	if t < 1.0:
+		var hw: float = _superellipse_half(size.x / 2.0, t, hull_param("plan_exponent"))
+		var hh: float = _superellipse_half(size.y / 2.0, t, hull_param("profile_exponent"))
+		if hw > 0.0 and hh > 0.0:
+			var e: float = hull_param("section_exponent")
+			var yc: float = y - hull_centre_y()
+			if pow(absf(x) / hw, e) + pow(absf(yc) / hh, e) < 1.0:
+				return true
+	var d: Dictionary = dome()
+	return Vector3(x, y, z).distance_to(d["centre"] as Vector3) < float(d["radius"])
+
+
 ## A program clearance by key (aisle_min_m, walk_around_m, head_clear_m, hatch_width_m, ...).
 static func clearance(key: String) -> float:
 	_load()

@@ -25,7 +25,8 @@ it is generated from `program.yaml` by a parametric script.
   fails a pull request whose generated files differ from what their scripts make.
 - **A solid that will be addressed on its own gets its own GLB now**, even while it is static: a lens a later
   behaviour will light, a needle, a cap. One mesh cannot have one of its parts lit or moved alone.
-- **Low-poly by construction.** Round things are prisms with an explicit side count. Edges are chamfered, never
+- **Budgeted by construction.** Triangle budgets are for performance, not a low-poly style (decision #1153): surface
+  detail belongs in materials, not geometry. Round things are prisms with an explicit side count. Edges are chamfered, never
   filleted. **Solids name palette roles, never colours** (`Solid(shape, "control_interface")`): on import each surface
   gets the role's shared material, so a palette change reaches every asset with no rebuild. Pick roles by the
   palette's rules (orange for interaction, light grey for switches and selectors, red for buttons, yellow for large
@@ -146,7 +147,8 @@ commits a copy as `brief.yaml` beside the scene.
 - `summary`: what the station is, in the art direction's words.
 - `concept.images`: each with its repo `path`, its `role` (primary or context), its `view` in words and a `camera`
   name for the review. **Concept art must be committed before the issue is labelled**: agents cannot fetch images
-  attached to an issue. `concept.doc` if there is one.
+  attached to an issue. Committed concept art is a final production image, made on Nano Banana Pro after exploring on 2.1
+  ([`asset_pipeline.md`](asset_pipeline.md), "Which image model"). `concept.doc` if there is one.
 - `concept.compare_on`: what the review may judge (massing, screen size, where controls sit and in what order, seat
   position, colour blocking). Name only things the asset itself contains: the review renders the asset alone, so
   "size relative to the rail" can't be judged unless the brief asks for that piece of rail as a context solid.
@@ -530,3 +532,19 @@ under white and red light, as for stations.
 
 A building module used by one facility is a local solid in that facility's GLB. On its **second use** it becomes a
 `facility_parts` scene, the same rule as the kit (section 3).
+
+### 10.6 Exterior sites
+
+Unmanned infrastructure (the sensor array, drone bay, air depot, junctions, deterrent pylon) is laid out as an
+**exterior site**, not a rooms-and-doors floorplan. A site program has `site` (pad margin, the sub's size),
+`clearances`, `elements` (boxes and cylinders with `base_y`, `height`, `role`, `tags`), `cables` (`path`, `gauge_m`,
+`break_at`), `service_points` (`element`, `at`, `y`, `stand_y`, `faces`), `sub_hover` (with an optional `dock`) and
+`approach` and `cameras`.
+
+`cadkit site <program.yaml> [out_dir]` checks it and writes `report.txt`, `site_plan.png`, `site_elevation.png` and
+`layout.json` (default: `renders/` beside the program); it exits non-zero on a failed check. The checks: the flat pad
+it needs; each service point's working-height band, clear water in front, and that it sits on its element; each
+cable's ends, length and break on its run; sensor-post spacing; the sub's keel clearance (docked: the collar is in
+the arm's underside, the hatch is under it); and the approach corridor at the sub's height. `tools/facility_plan/blockout.py`
+reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
+station's reads `cadkit.facility.load`.

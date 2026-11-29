@@ -1,0 +1,88 @@
+# Major hub junction, draft 1 (#927): the top of the hierarchy: heavy-gauge trunk cables, six out to trunk junctions. A low concrete vault half-sunk in the seabed, cables in
+# through heavy glands, a breaker bay behind one heavy hatch at a diver's working height (one big breaker and
+# status lamp per outgoing line), a marker mast with an amber strobe, and route markers along every line about
+# every 25 m: amber on a live line, a dim emergency red on a dead one (design doc, "Junction"). One line here is
+# dead past a break, so both kinds of marker show. Written by a one-off script; edit it as data.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+#
+# Local frame: metres, centred on the vault, y up from the seabed (y = 0); the front, where the hatch faces and the
+# sub comes in, is toward -z. The lines leave toward the back (+z) and the sides; the feed comes in from the back.
+
+site:
+  pad_margin_m: 5.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.5
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+  max_cable_m: 100.0
+
+include:
+  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, -8.1],
+     notes: "The hard dock (#1001): the shared access cube (#1007) in front of the vault. The sub settles onto its roof for power and data, and the crew climbs down into it and out of its side lock; the vault stays small."}
+
+elements:
+  - {id: vault, role: node, box: [-5, 5, -3, 3], base_y: -1.2, height: 3.2,
+     notes: Half-sunk in the seabed; 2.0 m stands proud. The breaker bay is behind the front hatch.}
+  - {id: marker_mast, role: mast, cylinder: {at: [4.4, 2.4], radius: 0.18}, base_y: 2, height: 6}
+  - {id: strobe, role: light, cylinder: {at: [4.4, 2.4], radius: 0.3}, base_y: 8, height: 0.4}
+  - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-2.5, 3], radius: 1.43}, height: 1}
+  - {id: gland_trunk_1, role: cable_bay, cylinder: {at: [-5, 0.78], radius: 1.43}, height: 1}
+  - {id: gland_trunk_2, role: cable_bay, cylinder: {at: [-3.54, 3], radius: 1.43}, height: 1}
+  - {id: gland_trunk_3, role: cable_bay, cylinder: {at: [-1.29, 3], radius: 1.43}, height: 1}
+  - {id: gland_trunk_4, role: cable_bay, cylinder: {at: [1.29, 3], radius: 1.43}, height: 1}
+  - {id: gland_trunk_5, role: cable_bay, cylinder: {at: [3.54, 3], radius: 1.43}, height: 1}
+  - {id: gland_trunk_6, role: cable_bay, cylinder: {at: [5, 0.78], radius: 1.43}, height: 1}
+  - {id: marker_feed_in_1, role: marker, cylinder: {at: [-7.4, 27.54], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_feed_in_2, role: marker, cylinder: {at: [-13.46, 51.8], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_feed_in_3, role: marker, cylinder: {at: [-19.53, 76.05], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_1_1, role: marker, cylinder: {at: [-28.84, 8.41], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_1_2, role: marker, cylinder: {at: [-52.99, 14.88], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_1_3, role: marker, cylinder: {at: [-77.13, 21.35], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_2_1, role: marker, cylinder: {at: [-20.36, 21.53], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_2_2, role: marker, cylinder: {at: [-38.04, 39.2], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_2_3, role: marker, cylinder: {at: [-55.72, 56.88], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_3_1, role: marker, cylinder: {at: [-6.61, 27.46], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_3_2, role: marker, cylinder: {at: [-13.08, 51.61], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_3_3, role: marker, cylinder: {at: [-19.55, 75.76], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_4_1, role: marker, cylinder: {at: [8.92, 26.84], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_4_2, role: marker, cylinder: {at: [15.39, 50.99], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_4_3, role: marker, cylinder: {at: [21.86, 75.13], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_5_1, role: marker, cylinder: {at: [22.06, 19.83], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_5_2, role: marker, cylinder: {at: [39.74, 37.51], radius: 0.25}, height: 1.3, tags: [dead]}
+  - {id: marker_trunk_5_3, role: marker, cylinder: {at: [57.42, 55.18], radius: 0.25}, height: 1.3, tags: [dead]}
+  - {id: marker_trunk_6_1, role: marker, cylinder: {at: [29.46, 6.09], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_6_2, role: marker, cylinder: {at: [53.61, 12.56], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_trunk_6_3, role: marker, cylinder: {at: [77.76, 19.03], radius: 0.25}, height: 1.3, tags: [live]}
+
+cables:
+  - {id: cube_link, from: vault, to: cube_chamber, gauge_m: 0.2, path: [[1.4, -3], [1.4, -6.6]], notes: Power and data between the vault and the access cube.}
+  - {id: feed_in, from: gland_feed_in, to: offsite, gauge_m: 0.83, path: [[-2.5, 3], [-21.9, 80.61]]}
+  - {id: trunk_1, from: gland_trunk_1, to: offsite, gauge_m: 0.55, path: [[-5, 0.78], [-82.27, 21.48]]}
+  - {id: trunk_2, from: gland_trunk_2, to: offsite, gauge_m: 0.55, path: [[-3.54, 3], [-60.1, 59.57]]}
+  - {id: trunk_3, from: gland_trunk_3, to: offsite, gauge_m: 0.55, path: [[-1.29, 3], [-22, 80.27]]}
+  - {id: trunk_4, from: gland_trunk_4, to: offsite, gauge_m: 0.55, path: [[1.29, 3], [22, 80.27]]}
+  - {id: trunk_5, from: gland_trunk_5, to: offsite, gauge_m: 0.55, path: [[3.54, 3], [60.1, 59.57]], break_at: [24.75, 24.21]}
+  - {id: trunk_6, from: gland_trunk_6, to: offsite, gauge_m: 0.55, path: [[5, 0.78], [82.27, 21.48]]}
+
+service_points:
+  - {id: breaker_bay, element: vault, at: [0, -3], y: 1, stand_y: 0.0, faces: south,
+     tags: [objective_reset, objective_replace_breaker],
+     notes: "The heavy hatch over the breaker bay: 6 big breakers, one per outgoing line, each with a status lamp."}
+  - {id: readout, element: vault, at: [-3.8, -3], y: 1.1, stand_y: 0.0, faces: south, size: [0.5, 0.35],
+     tags: [objective_read_network], notes: "The readout: the subnetwork's available power and health (JunctionReadout)."}
+
+sub_hover: {at: [0, -8.1], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, -8.1]}}
+approach: {from: [0, -80], to: [0, -8.1]}
+
+cameras:
+  - {id: approach, pos: [10, 4, -42], look: [0, 1, 0], lens: 30}
+  - {id: three_quarter, pos: [-28, 11.2, -30], look: [0, 0.5, 3], lens: 28}
+  - {id: diver_hatch, pos: [5.5, 1.7, -4.6], look: [-0.5, 1.0, -3], lens: 24, hide: [sub]}
+  - {id: along_line, pos: [65.76, 2.0, 60.98], look: [0, 0.8, 0], lens: 32, hide: [sub],
+     notes: "Low along the dead line, looking back to the vault: dim red markers past the break, amber ones on the live lines."}
+  - {id: overview, pos: [0, 70, -60], look: [0, 0, 20], lens: 30}
+  - {id: docked, pos: [13, 2.5, -22.1], look: [0, 3.0, -6.6], lens: 26,
+     notes: "The sub docked on the access cube in front of the vault, from the seabed."}

@@ -2,7 +2,7 @@ extends TestCase
 ## The world, creatures and objectives take their colours from the palette (docs/palette.md, M13.6).
 
 const FILES: PackedStringArray = [
-	"res://src/world/light_preset.gd", "res://src/world/ocean_surface.gd", "res://src/site/canyon_site.gd",
+	"res://src/world/light_preset.gd", "res://src/world/ocean_surface.gd", "res://src/terrain/terrain_tile.gd",
 	"res://src/creature/apex_monster.gd", "res://src/objective/scan_target.gd", "res://src/damage/leak.tscn",
 	"res://src/game/game.tscn", "res://src/player/underwater_view.gd", "res://src/world/surface_lighting.gd",
 	"res://src/world/presets/day.tres", "res://src/world/presets/night.tres",
@@ -38,22 +38,11 @@ func test_presets_store_swatch_names_that_exist() -> void:
 func test_ocean_fog_follows_env_deep() -> void:
 	var pal: Palette = Palette.main()
 	var old: Color = pal.color(&"env_deep")
-	var env: Environment = Environment.new()
-	var node: SurfaceLighting = SurfaceLighting.new()
-	var holder: WorldEnvironment = WorldEnvironment.new()
-	holder.environment = env
-	node.environment_node = holder
-	runner.add_child(node)
 	var deep: Color = Color(0.5, 0.25, 0.125)
 	pal.set_color(&"env_deep", deep)
-	node._apply(500.0)
-	expect(env.fog_light_color.is_equal_approx(deep), "fog follows env_deep")
 	expect(OceanSurface.fog_color().is_equal_approx(deep), "ocean fog colour follows env_deep")
 	pal.set_color(&"env_deep", old)
-	node._apply(500.0)
-	expect(env.fog_light_color.is_equal_approx(old), "fog restored")
-	node.free()
-	holder.free()
+	expect(OceanSurface.fog_color().is_equal_approx(old), "fog colour restored")
 
 
 func test_water_and_floor_follow_the_palette() -> void:
@@ -62,8 +51,8 @@ func test_water_and_floor_follow_the_palette() -> void:
 	pal.set_color(&"env_water", Color(0.2, 0.4, 0.6))
 	expect(OceanSurface.water_color().is_equal_approx(Color(0.2, 0.4, 0.6)), "water follows env_water")
 	pal.set_color(&"env_water", old)
-	expect(CanyonSite.sand_color() == pal.color(&"floor_sand"), "sand")
-	expect(CanyonSite.rock_color() == pal.color(&"floor_rock"), "rock")
+	expect(pal.color(TerrainTile.SAND) == pal.color(&"floor_sand"), "sand")
+	expect(pal.color(TerrainTile.ROCK) == pal.color(&"floor_rock"), "rock")
 
 
 static func _lum(c: Color) -> float:

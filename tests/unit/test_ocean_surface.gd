@@ -244,23 +244,53 @@ func test_ripple_parameters_exported_and_nonzero() -> void:
 	surface.free()
 
 
-func test_no_surface_inside_hull_at_waterline() -> void:
+func test_surface_hull_uniforms_come_from_layout_with_no_box() -> void:
 	var surface: OceanSurface = OceanSurface.new()
 	var m: ShaderMaterial = _material_of(surface)
-	# The camera sits in the cabin at the waterline; the surface point there is clipped.
-	var cam: Vector3 = Vector3(0.0, 0.0, 1.0)
-	var centre: Vector3 = m.get_shader_parameter(&"hull_center")
-	var half: Vector3 = m.get_shader_parameter(&"hull_half_extents")
-	var basis: Basis = m.get_shader_parameter(&"hull_basis")
-	expect(OceanSurface.inside_hull(cam, centre, half, basis), "waterline point inside the hull is not drawn")
-	expect(OceanSurface.inside_hull(Vector3(1.9, 0.5, -4.9), centre, half, basis), "near corner still inside")
-	expect(not OceanSurface.inside_hull(Vector3(8.0, 0.0, 0.0), centre, half, basis), "outside the hull is drawn")
-	expect(not OceanSurface.inside_hull(Vector3(0.0, 0.0, 6.0), centre, half, basis), "beyond the bow is drawn")
-	# A rotated hull moves the clip with it.
-	var rot: Basis = Basis(Vector3.UP, PI * 0.5)
-	expect(OceanSurface.inside_hull(Vector3(4.0, 0.0, 0.0), centre, half, rot), "rotated hull covers +x")
-	expect(not OceanSurface.inside_hull(Vector3(0.0, 0.0, 4.0), centre, half, rot), "rotated hull frees +z")
+	expect(m.get_shader_parameter(&"hull_size") == SubLayout.hull_size(), "hull size from SubLayout")
+	var ex: Vector3 = m.get_shader_parameter(&"hull_exponents")
+	expect_near(ex.x, SubLayout.hull_param("plan_exponent"))
+	expect_near(ex.y, SubLayout.hull_param("profile_exponent"))
+	expect_near(ex.z, SubLayout.hull_param("section_exponent"))
+	var code: String = OceanSurface.WAVE_SHADER.code
+	for gone: String in ["hull_center", "hull_half_extents", "hull_basis"]:
+		expect(not code.contains(gone), "shader has no %s" % gone)
 	surface.free()
+
+
+func test_points_inside_the_hull_superellipse_are_inside() -> void:
+	var cy: float = SubLayout.hull_centre_y()
+	var size: Vector3 = SubLayout.hull_size()
+	for p: Vector3 in [Vector3(0, cy, 0), Vector3(1.5, cy, 0), Vector3(-1.5, cy + 0.5, 2.0),
+			Vector3(0, cy + 1.3, 0), Vector3(0, cy - 1.3, 1.0), Vector3(0, cy, size.z * 0.5 - 0.3)]:
+		expect(OceanSurface.inside_hull(p), "inside at %s" % p)
+	# Just beyond the skin is outside; so is anything past the ends.
+	expect(not OceanSurface.inside_hull(Vector3(size.x * 0.5 + 0.05, cy, 0.0)), "beside the hull")
+	expect(not OceanSurface.inside_hull(Vector3(0.0, cy + size.y * 0.5 + 0.05, 0.0)), "above the hull")
+	expect(not OceanSurface.inside_hull(Vector3(0.0, cy, size.z * 0.5 + 0.1)), "beyond the stern")
+
+
+func test_old_box_corners_at_the_drawn_waterline_are_outside() -> void:
+	# The old box was HULL_SIZE (4 x 4 x 10) about the origin. With the sub surfaced, the drawn sea meets the hull a
+	# third of the way up the dome (render space is the interior frame).
+	var dome: Dictionary = SubLayout.dome()
+	var y: float = (dome["centre"] as Vector3).y - float(dome["radius"]) + OceanSurface.WATERLINE_DOME_FRACTION * 2.0 * float(dome["radius"])
+	var half: Vector3 = SubController.HULL_SIZE * 0.5
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var p: Vector3 = Vector3(sx * (half.x - 0.1), y, sz * (half.z - 0.1))
+			expect(absf(y) < half.y, "waterline is inside the old box height")
+			expect(not OceanSurface.inside_hull(p), "box corner %s is open sea" % p)
+
+
+func test_cabin_interior_points_are_inside_at_several_heights() -> void:
+	var cy: float = SubLayout.hull_centre_y()
+	for y: float in [cy - 1.0, cy - 0.5, 0.0, 0.5, 1.0, cy + 0.9]:
+		for z: float in [-2.0, 0.0, 2.5]:
+			expect(OceanSurface.inside_hull(Vector3(0.0, y, z)), "cabin point y=%.2f z=%.1f" % [y, z])
+	# The pilot's dome counts too.
+	var dome: Dictionary = SubLayout.dome()
+	expect(OceanSurface.inside_hull(dome["centre"] as Vector3), "dome centre")
 
 
 func test_render_offset_puts_waterline_a_third_up_the_dome() -> void:
@@ -289,7 +319,7 @@ func test_snow_density_zero_above_rendered_surface() -> void:
 
 ## Only these files may read the rendered surface; everything else stays on physics depth.
 func test_only_allowed_files_read_rendered_surface() -> void:
-	var allowed: PackedStringArray = ["src/world/ocean_surface.gd", "src/world/marine_snow.gd", "src/lab/terrain_lab.gd", "src/debug/dev_overlay.gd"]
+	var allowed: PackedStringArray = ["src/world/ocean_surface.gd", "src/world/marine_snow.gd", "src/world/water_path.gd", "src/debug/dev_overlay.gd"]
 	var offenders: PackedStringArray = []
 	var stack: Array[String] = ["res://src"]
 	while not stack.is_empty():

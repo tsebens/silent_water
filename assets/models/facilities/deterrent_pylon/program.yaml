@@ -2,7 +2,7 @@
 # comes to it (design doc, "Facilities" → "Unmanned infrastructure"). One tall monument: a buttressed plinth, a ribbed
 # column, an emitter head of transducers on top with a small receiver for the sub's commands, a ring of lamps below the
 # head that is the cell's charge gauge, and the cell bay and arming panel at a diver's working height.
-# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
 #
 # Local frame: metres, centred on the column, y up from the seabed (y = 0); the front, where the service hatches face
 # and the sub comes in, is toward -z.

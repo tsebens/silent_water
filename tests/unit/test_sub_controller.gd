@@ -27,18 +27,32 @@ func _physics_frames(n: int) -> void:
 		await runner.get_tree().physics_frame
 
 
-func test_sinking_sub_strikes_and_rests_on_shelf() -> void:
-	# Over the middle of shelf 1, clear of its boulders' worst.
-	controller.model.position = Vector3(-42, CanyonSite.SHELF1_TOP + 10.0, -100)
+func test_sinking_sub_strikes_and_rests_on_the_ground() -> void:
+	# Over the start point's ground, 10 m up.
+	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
+	var at: Vector3 = site.start_point()
+	var ground: float = site.height_at(at.x, at.z)
+	controller.model.position = Vector3(at.x, ground + 10.0, at.z)
 	controller.model.tank_water_t = controller.model.tank_capacity_t
 	await _physics_frames(60 * 20)
-	expect(strikes.size() > 0, "expected a hull strike on the shelf")
+	expect(strikes.size() > 0, "expected a hull strike on the ground")
 	# The hull bottom is 0.4 m below the origin.
-	var site: CanyonSite = game.get_node("World/Site") as CanyonSite
-	var ground: float = site.height_at(-42, -100)
 	# The hull's lowest point is 1 m below the sub's origin.
-	expect(controller.model.position.y > ground - 0.5, "sub sank through the shelf to %f (ground %f)" % [controller.model.position.y, ground])
+	expect(controller.model.position.y > ground - 0.5, "sub sank through the ground to %f (ground %f)" % [controller.model.position.y, ground])
 	expect(absf(controller.model.velocity.y) < 0.1, "sub should come to rest, vy=%f" % controller.model.velocity.y)
+
+
+func test_sub_starts_over_the_site_start_point_outside_the_territory() -> void:
+	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
+	var at: Vector3 = site.start_point()
+	expect_near(controller.start_position.x, at.x, 0.001)
+	expect_near(controller.start_position.z, at.z, 0.001)
+	expect_eq(controller.start_position.y, 0.0, "it starts at the surface")
+	expect(not site.in_territory(at.x, at.z), "the start is outside the apex territory")
+	# Shallowest ground: at least as shallow as the median cell.
+	var data: PackedFloat32Array = site.output.height.data.duplicate()
+	data.sort()
+	expect(at.y >= data[data.size() / 2], "over shallow ground (%f)" % at.y)
 
 
 func test_throttle_drives_engine() -> void:

@@ -1,0 +1,54 @@
+extends TestCase
+## The water's per-channel light profile (#874) and view-path coefficients.
+
+
+func test_absorb_profile() -> void:
+	var a0: Vector3 = WaterLight.absorb(0.0)
+	expect(a0.x > 0.9 and a0.y > 0.9 and a0.z > 0.9, "all channels above 0.9 at the surface")
+	expect(WaterLight.absorb(50.0).x < 0.05, "red below 0.05 at 50 m")
+	expect(WaterLight.absorb(150.0).y < 0.1, "green below 0.1 at 150 m")
+	var b150: float = WaterLight.absorb(150.0).z
+	expect(b150 > 0.02 and b150 < 0.1, "blue between 0.02 and 0.1 at 150 m (%f)" % b150)
+	for d: float in [200.0, 201.0, 250.0, 1000.0]:
+		expect(WaterLight.absorb(d) == Vector3.ZERO, "exactly black at %.0f m" % d)
+
+
+func test_absorb_is_monotonic_and_blue_outlasts_red() -> void:
+	var prev: Vector3 = Vector3.ONE * 2.0
+	var d: float = 0.0
+	while d <= 210.0:
+		var a: Vector3 = WaterLight.absorb(d)
+		expect(a.x <= prev.x + 0.000001 and a.y <= prev.y + 0.000001 and a.z <= prev.z + 0.000001, "no channel brightens at %.0f m" % d)
+		prev = a
+		d += 5.0
+	for depth: float in [20.0, 60.0, 120.0]:
+		var a: Vector3 = WaterLight.absorb(depth)
+		expect(a.z > a.y and a.y > a.x, "blue > green > red at %.0f m" % depth)
+
+
+func test_zone_height_is_one_constant() -> void:
+	expect_near(WaterLight.ZONE_HEIGHT_M, 50.0)
+
+
+func test_view_coefficients_mean_matches_the_fog_density() -> void:
+	var k: Vector3 = WaterLight.K_VIEW_RGB
+	var mean: float = (k.x + k.y + k.z) / 3.0
+	expect(absf(mean - 0.018) <= 0.0018, "mean %f within 10%% of 0.018" % mean)
+	var t: Vector3 = WaterLight.transmit(50.0)
+	expect(t.z > t.x and t.y > t.x, "blue and green transmit farther than red")
+	expect(WaterLight.transmit(0.0) == Vector3.ONE, "nothing lost over no water")
+
+
+func test_shader_include_mirrors_the_script() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/world/water_light.gdshaderinc")
+	expect(src.contains("ZONE_HEIGHT_M = %.1f" % WaterLight.ZONE_HEIGHT_M), "zone height in the include")
+	expect(_vec_const(src, "K_ABSORB_RGB").is_equal_approx(WaterLight.K_ABSORB_RGB), "absorb rates in the include")
+	expect(_vec_const(src, "K_VIEW_RGB").is_equal_approx(WaterLight.K_VIEW_RGB), "view rates in the include")
+
+
+func _vec_const(src: String, name: String) -> Vector3:
+	var re: RegEx = RegEx.create_from_string(name + " = vec3\\(([^,]+), ([^,]+), ([^)]+)\\)")
+	var m: RegExMatch = re.search(src)
+	if m == null:
+		return Vector3.INF
+	return Vector3(m.get_string(1).to_float(), m.get_string(2).to_float(), m.get_string(3).to_float())

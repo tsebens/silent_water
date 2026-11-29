@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Drawn over the normal view:
 ##   left       console: engine output, warnings, errors and game events
 ##              (host events reach clients too)
-##   top right  3D minimap: water surface, canyon, sub (green), apex (red),
+##   top right  3D minimap: water surface, terrain, sub (green), apex (red),
 ##              array (yellow), recent sound events (white), the apex's
 ##              memories (orange), slowly orbiting
 ##   right      live stats for the sub, the noise (with recent sound events
@@ -15,8 +15,8 @@ extends CanvasLayer
 
 const MAP_SIZE: Vector2i = Vector2i(360, 270)
 const MAP_ORBIT_DEG_PER_SEC: float = 8.0
-const MAP_CENTER: Vector3 = Vector3(0, -110, -200)
-const MAP_DISTANCE: float = 520.0
+const MAP_CENTER: Vector3 = Vector3(0, -250, 0)
+const MAP_DISTANCE: float = 2600.0
 const CONSOLE_LINES: int = 60
 
 const KIND_COLORS: Dictionary = {
@@ -192,10 +192,14 @@ func _populate_map() -> void:
 			_map_world_root.add_child(copy)
 	var water: MeshInstance3D = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(CanyonSite.HALF_WIDTH * 2.0 + 80.0, CanyonSite.SOUTH_Z - CanyonSite.NORTH_Z + 80.0)
+	var span: Vector2 = Vector2(1800.0, 2900.0)
+	var grid: TerrainGrid = (site as TerrainSite).output.height if site is TerrainSite and (site as TerrainSite).output != null else null
+	if grid != null:
+		span = Vector2(grid.width_m(), grid.length_m()) + Vector2(80.0, 80.0)
+	plane.size = span
 	water.mesh = plane
 	water.material_override = _map_material(Color(0.2, 0.5, 0.9, 0.3))
-	water.position = Vector3(0, 0, (CanyonSite.SOUTH_Z + CanyonSite.NORTH_Z) * 0.5)
+	water.position = Vector3(grid.x_of(grid.nx / 2) if grid != null else 0.0, 0, grid.z_of(grid.nz / 2) if grid != null else 0.0)
 	_map_world_root.add_child(water)
 
 

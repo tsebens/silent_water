@@ -1,0 +1,74 @@
+# Drone bay, draft 1 (#927). An unmanned hangar for three autonomous survey drones (design doc, "Facilities" →
+# "Unmanned infrastructure"): a ribbed concrete hangar on a plinth, open at the front, three cradles on a charging spine,
+# and behind them a small dry chamber entered through a diver's lock (the bay's console, breakers and a data coil
+# reader: dry-space jobs). Usually only one drone is home; the west cradle holds it. A lost drone lies out on the seabed,
+# its beacon pinging, to be hauled home by hand. Drones launch out of the open front.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+#
+# Local frame: metres, centred on the hangar's front, y up from the seabed (y = 0); the front, where the drones launch
+# and the sub comes in, is toward -z.
+
+site:
+  pad_margin_m: 5.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.5
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+
+include:
+  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, 14.6],
+     notes: "The shared access cube (#1007) behind the hangar: the sub docks on its roof and the crew climbs down into it; divers use its side lock."}
+
+elements:
+  - {id: plinth,      role: plinth,    box: [-10, 10, -4, 12], height: 1.0}
+  - {id: wall_w,      role: node,      box: [-8.5, -7.5, -3, 8], base_y: 1.0, height: 4.5}
+  - {id: wall_e,      role: node,      box: [7.5, 8.5, -3, 8], base_y: 1.0, height: 4.5}
+  - {id: rib_w_1,     role: fin,       box: [-9.5, -8.5, -2.4, -1.6], base_y: 1.0, height: 4.2}
+  - {id: rib_w_2,     role: fin,       box: [-9.5, -8.5, 1.6, 2.4], base_y: 1.0, height: 4.2}
+  - {id: rib_w_3,     role: fin,       box: [-9.5, -8.5, 5.6, 6.4], base_y: 1.0, height: 4.2}
+  - {id: rib_e_1,     role: fin,       box: [8.5, 9.5, -2.4, -1.6], base_y: 1.0, height: 4.2}
+  - {id: rib_e_2,     role: fin,       box: [8.5, 9.5, 1.6, 2.4], base_y: 1.0, height: 4.2}
+  - {id: rib_e_3,     role: fin,       box: [8.5, 9.5, 5.6, 6.4], base_y: 1.0, height: 4.2}
+  - {id: roof,        role: node,      box: [-9.5, 9.5, -3.5, 8], base_y: 5.5, height: 1.2,
+     notes: A deep roof slab over the open front; the drones launch out from under it.}
+  - {id: spine,       role: cable_bay, box: [-7.5, 7.5, 6.5, 8], base_y: 1.0, height: 3.0,
+     notes: The charging spine along the back wall, one charger per cradle.}
+  - {id: cradle_w,    role: cradle,    box: [-5.4, -3.6, -2.5, 6.5], base_y: 1.0, height: 0.5}
+  - {id: cradle_c,    role: cradle,    box: [-0.9, 0.9, -2.5, 6.5], base_y: 1.0, height: 0.5, notes: Empty; its drone is out on patrol.}
+  - {id: cradle_e,    role: cradle,    box: [3.6, 5.4, -2.5, 6.5], base_y: 1.0, height: 0.5, notes: Empty; its drone is the lost one.}
+  - {id: drone_home,  role: drone,     box: [-4.9, -4.1, 0.5, 3.5], base_y: 1.5, height: 0.9,
+     notes: The one drone at home, racked and charging; a 3 m survey drone.}
+  - {id: mast,        role: mast,      cylinder: {at: [7.5, 7], radius: 0.18}, base_y: 6.7, height: 3.0}
+  - {id: beacon,      role: beacon,    cylinder: {at: [7.5, 7], radius: 0.3}, base_y: 9.7, height: 0.4}
+  - {id: pinger,      role: pinger,    cylinder: {at: [-7.5, -2.5], radius: 0.35}, base_y: 6.7, height: 0.8,
+     notes: The homing pinger the drones fly back to.}
+  - {id: work_light_w, role: light,    cylinder: {at: [-11, -5], radius: 0.25}, height: 3.0}
+  - {id: work_light_e, role: light,    cylinder: {at: [11, -5], radius: 0.25}, height: 3.0}
+  - {id: lost_drone,  role: drone,     box: [-36.4, -35.6, -47, -44], height: 0.8, tags: [offpad, objective_recover_drone],
+     notes: "A lost drone, dead on the seabed about 55 m out, its beacon pinging faintly. Placed by the dive; hauled home by hand."}
+
+cables:
+  - {id: cube_link, from: plinth, to: cube_chamber, gauge_m: 0.15, path: [[0, 12], [0, 13.1]], notes: Data and power between the hangar and the access cube.}
+  - {id: power_in, from: cube_chamber, to: offsite, path: [[0, 16.1], [0, 40], [30, 80]],
+     notes: Power from the network, toward the nearest junction. A dead bay means a cut here or tripped breakers inside.}
+
+service_points:
+  - {id: drone_battery, element: drone_home, at: [-4.1, 2], y: 2.0, stand_y: 1.0, faces: east, tags: [objective_swap_battery],
+     notes: The drone's battery hatch, beside its cradle; fresh batteries come from the chamber.}
+
+sub_hover: {at: [0, 14.6], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, 14.6]}}
+approach: {from: [0, 80], to: [0, 14.6]}
+
+cameras:
+  - {id: approach, pos: [12, 5, -45], look: [0, 3, 4], lens: 28, hide: [sub]}
+  - {id: three_quarter, pos: [-28, 12, -30], look: [0, 3, 4], lens: 28}
+  - {id: into_bay, pos: [0.5, 2.8, -6.5], look: [-3.5, 2.0, 3], lens: 22, hide: [sub],
+     notes: "Into the hangar: one drone racked in the west cradle, two empty cradles."}
+  - {id: lost_drone, pos: [-41, 1.6, -54], look: [0, 3, 2], lens: 28, hide: [sub],
+     notes: "Low beside the lost drone on the seabed, the bay's lights far off."}
+  - {id: rear_three_quarter, pos: [20, 9, 30], look: [0, 3, 12], lens: 28,
+     notes: "From behind: the sub docked on the access cube behind the hangar."}
+  - {id: overview, pos: [0, 45, -40], look: [0, 2, 4], lens: 30}

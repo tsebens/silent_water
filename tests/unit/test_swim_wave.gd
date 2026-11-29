@@ -25,8 +25,11 @@ func test_phase_increases_toward_tail() -> void:
 
 func test_amplitude_grows_toward_tail() -> void:
 	var t: SwimTuning = _t()
-	for i: int in range(1, SwimWave.chain_size(t)):
+	var last: int = SwimWave.chain_size(t) - 1
+	for i: int in range(1, last):
 		expect(SwimWave.amplitude(t, i, 1.0) > SwimWave.amplitude(t, i - 1, 1.0), "amplitude grows at %d" % i)
+	# The halved tail (#989) sits just under the last spine bone, not above it.
+	expect(SwimWave.amplitude(t, last, 1.0) > 0.9 * SwimWave.amplitude(t, last - 1, 1.0), "tail stays near the last spine bone")
 
 
 func test_nose_stays_nearly_still() -> void:
@@ -159,3 +162,70 @@ func test_fifty_modifiers_fit_the_frame() -> void:
 	expect(ms < FRAME_BUDGET_MS, "50 modifiers take %f ms per frame (< %f)" % [ms, FRAME_BUDGET_MS])
 	for f: Node3D in fish:
 		f.queue_free()
+
+
+func test_tail_peak_yaw_is_21_degrees_at_full_speed() -> void:
+	var t: SwimTuning = load(TUNING) as SwimTuning
+	var last: int = SwimWave.chain_size(t) - 1
+	var peak: float = 0.0
+	for k: int in 360:
+		peak = maxf(peak, absf(SwimWave.body_yaw(t, last, deg_to_rad(float(k)), 1.0, 0.0)))
+	expect(absf(rad_to_deg(peak) - 21.0) <= 1.0, "tail peak %f deg" % rad_to_deg(peak))
+
+
+func test_pectoral_drive_override() -> void:
+	var t: SwimTuning = _t()
+	var auto: float = SwimWave.pectoral_yaw(t, PI / 2.0, 0.5, 0.3)
+	expect(is_equal_approx(SwimWave.pectoral_yaw(t, PI / 2.0, 0.5, 0.3, -1.0), auto), "-1 is automatic")
+	expect(SwimWave.pectoral_yaw(t, PI / 2.0, 0.5, 0.3, 0.0) == 0.0, "0 holds")
+	expect(is_equal_approx(SwimWave.pectoral_yaw(t, PI / 2.0, 0.0, 0.0, 1.0), deg_to_rad(t.pectoral_deg)), "1 is base")
+
+
+func _rest_dev(skel: Skeleton3D, bone: String, rest: Quaternion) -> float:
+	return rad_to_deg(rest.angle_to(skel.get_bone_pose_rotation(skel.find_bone(bone))))
+
+
+func test_hover_keeps_body_still_and_pectorals_moving() -> void:
+	var skel: Skeleton3D = _rig()
+	runner.add_child(skel)
+	var m: SwimModifier = SwimModifier.new()
+	m.tuning = _t()
+	skel.add_child(m)
+	m.body_wave_enabled = false
+	m.pectoral_drive = 1.0
+	m.set_turn(1.0)
+	var rest: Quaternion = skel.get_bone_rest(skel.find_bone("tail")).basis.get_rotation_quaternion()
+	var tail_dev: float = 0.0
+	var spine_dev: float = 0.0
+	var pec_dev: float = 0.0
+	m.set_speed(1.0)
+	for k: int in 30:
+		m.advance(0.05)
+		m.pose()
+		tail_dev = maxf(tail_dev, _rest_dev(skel, "tail", rest))
+		spine_dev = maxf(spine_dev, _rest_dev(skel, "spine3", rest))
+		pec_dev = maxf(pec_dev, _rest_dev(skel, "pectoral_l", rest))
+	expect(tail_dev < 0.01 and spine_dev < 0.01, "spine and tail at rest: %f %f" % [tail_dev, spine_dev])
+	expect(pec_dev > 3.0, "pectorals move: %f" % pec_dev)
+	skel.queue_free()
+
+
+func test_pectoral_drive_zero_holds_fins_while_body_swims() -> void:
+	var skel: Skeleton3D = _rig()
+	runner.add_child(skel)
+	var m: SwimModifier = SwimModifier.new()
+	m.tuning = _t()
+	skel.add_child(m)
+	m.pectoral_drive = 0.0
+	var rest: Quaternion = skel.get_bone_rest(skel.find_bone("tail")).basis.get_rotation_quaternion()
+	var tail_dev: float = 0.0
+	var pec_dev: float = 0.0
+	m.set_speed(1.0)
+	for k: int in 30:
+		m.advance(0.05)
+		m.pose()
+		tail_dev = maxf(tail_dev, _rest_dev(skel, "tail", rest))
+		pec_dev = maxf(pec_dev, _rest_dev(skel, "pectoral_l", rest))
+	expect(tail_dev > 5.0, "body swims: %f" % tail_dev)
+	expect(pec_dev < 1.5, "pectorals hold (flutter only): %f" % pec_dev)
+	skel.queue_free()

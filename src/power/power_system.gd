@@ -49,6 +49,9 @@ const CIRCUIT_NAMES: Dictionary = {
 @export var controller: SubController
 ## Test seam: behave as a client even where the peer is offline (offline counts as host).
 var simulate_client: bool = false
+## Battery charge rate (fraction per second) from a network connection. Unset: the
+## [NetworkSystem] in the scene, if any. A test seam.
+var network_charge_rate: Callable = Callable()
 
 var charge: float = 1.0
 var heat: float = 0.0
@@ -281,9 +284,18 @@ func step(delta: float) -> void:
 	var net: float = -_draw_per_min
 	if _gen_running:
 		net += config.generator_charge_rate
-	charge = clampf(charge + net * delta / 60.0, 0.0, 1.0)
+	charge = clampf(charge + net * delta / 60.0 + _network_charge_rate() * delta, 0.0, 1.0)
 	_update_heat(delta)
 	_refresh_power()
+
+
+func _network_charge_rate() -> float:
+	if network_charge_rate.is_valid():
+		return float(network_charge_rate.call())
+	if not is_inside_tree():
+		return 0.0
+	var n: NetworkSystem = get_tree().get_first_node_in_group(NetworkSystem.GROUP) as NetworkSystem
+	return 0.0 if n == null or n.graph == null else n.charge_rate()
 
 
 # -- Generator ---------------------------------------------------------------
