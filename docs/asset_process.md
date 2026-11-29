@@ -8,8 +8,9 @@ This document is the spec for asset work. The role prompts in `.github/agents/` 
 document disagree, this document wins. The evidence behind each rule is in
 [`research/scene_assembly_spike.md`](research/scene_assembly_spike.md).
 
-Organic assets (creatures, terrain) keep the image-to-3D route in Asset Studio ([`asset_pipeline.md`](asset_pipeline.md))
-for production; building them through cadkit (the `organics` group) is an experiment under M20. The hull is out of scope:
+Organic assets (creatures, plants, corals) are built through cadkit too (the `organics` group): the M20 experiment
+worked, and section 11 is their process. They are **not gated on Tristan's look review**. The image-to-3D route in
+Asset Studio ([`asset_pipeline.md`](asset_pipeline.md)) remains for anything cadkit cannot reach. The hull is out of scope:
 it is generated from `program.yaml` by a parametric script.
 
 ## 1. The split
@@ -319,6 +320,8 @@ Rules:
 
 ### 6.5 Tristan's look review
 
+**Organic assets are exempt** (section 11): no arc of an organic asset concept is marked `Look gate: yes`.
+
 Tristan approves the look of what he asked for, before it becomes a pull request. **The level is set by the
 concept**: a station brief gates the station's assembly arc and he sees the finished station; a concept for one new
 button gates the button's arc and he sees the button. Leaves under a gated arc are not gated.
@@ -548,3 +551,35 @@ cable's ends, length and break on its run; sensor-post spacing; the sub's keel c
 the arm's underside, the hatch is under it); and the approach corridor at the sub's height. `tools/facility_plan/blockout.py`
 reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
 station's reads `cadkit.facility.load`.
+
+## 11. Organic assets
+
+Creatures, plants and corals in the `organics` group (Tristan, 2026-11-29). There are too many of them to wait on a
+look review each: **an organic asset goes from concept to pull request with no human gate.** An asset that is merged
+and usable but imperfect is better than one waiting; look, rig and movement changes come afterwards as follow-up
+issues.
+
+**The steps for one asset, in order:**
+
+1. **Concept art** is committed with the concept (simple, one or two views). It is **guidance for the build, not a
+   contract**: get reasonably close.
+2. **Static model.** The build script makes the mesh, to life-accurate size, with a modest triangle count (the group
+   budget is a performance limit, not a style). The art style is not low-poly: organic surfaces are smooth-shaded where
+   cadkit supports it.
+3. **Self-review.** The development agent renders the sheets, compares them with the concept art itself, and fixes what
+   is plainly off: silhouette, proportions, colour blocking, parts missing or floating. It stops when it is reasonably
+   close, at most three rounds, and says in the pull request what still differs. It does **not** post a look review or
+   apply `look-review`.
+4. **Rig**, in the build script (the cadkit skeleton API), for anything that moves or sways. Rigid assets (hard corals,
+   shells, sponges that don't sway) skip the rig and the steps after it.
+5. **Movement behaviour:** procedural, driven by a tuning Resource, **reusing a shared behaviour where one fits** (the
+   fish swim `SwimModifier`, and the shared pulse and sway behaviours once they exist) before writing a new one.
+6. **Demo scene** beside the asset (`<slug>_rig_demo.tscn`), on the shared demo camera and stage.
+7. **Decoration entry:** a `DecorationDef` Resource under `assets/decorations/` with the biomes and depth range the
+   concept gives (a prop, or a spawner for mobile creatures), so the terrain decorator picks it up.
+8. **Pull request**, reviewed and merged as usual. The review agent checks the asset rules and that nothing is plainly
+   broken; it does not hold the look to the concept art.
+
+**For the organizer and plan review:** no arc of an organic asset concept carries `Look gate: yes`, and a missing gate
+is not a reason to reject. Prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
+decoration entry may share arcs where they fit one job.
