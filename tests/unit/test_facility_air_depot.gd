@@ -58,14 +58,14 @@ func test_anchors_sit_where_the_program_puts_them() -> void:
 	var d: Node3D = _make()
 	var want: Dictionary = {
 		"arm": Vector3(0.0, 7.5, -8.0),
-		"valve_panel": Vector3(1.5, 2.2, 2.0),
-		"gauges": Vector3(-1.5, 2.4, 2.0),
+		"valve_panel": Vector3(0.0, 2.0, 2.0),
+		"gauges": Vector3(0.0, 2.7, 2.0),
 		"power_cell": Vector3(8.0, 2.0, 2.0),
 	}
 	for a: String in want:
 		var p: Vector3 = (d.get_node(a) as Node3D).position
 		var w: Vector3 = want[a]
-		expect(absf(p.x - w.x) < TOL_M and absf(p.y - w.y) < TOL_M and absf(p.z - w.z) < 0.1, "%s at %s (program %s)" % [a, p, w])
+		expect(absf(p.x - w.x) < TOL_M and absf(p.y - w.y) < TOL_M and absf(p.z - w.z) < 0.15, "%s at %s (program %s)" % [a, p, w])
 	var ch: Vector3 = (d.get_node("chamber") as Node3D).position
 	expect(ch.y > 10.0 and ch.y < 13.0 and absf(ch.x) < TOL_M, "chamber anchor is inside the chamber's height")
 
@@ -81,7 +81,7 @@ func test_valves_and_gauges_are_kit_instances_at_their_anchors() -> void:
 	var titles: Array[String] = []
 	for g: Node3D in gauges:
 		titles.append(String(g.get("title")))
-		expect(is_equal_approx(float(g.get("radius")), 0.22), "gauge radius set per instance")
+		expect(is_equal_approx(float(g.get("radius")), 0.11), "gauge radius set per instance")
 	titles.sort()
 	expect(titles == ["AIR", "CHARGE", "O2"], "gauges are titled O2, AIR, CHARGE (%s)" % [titles])
 

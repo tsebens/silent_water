@@ -12,13 +12,13 @@
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, -8)
 
 [node name="valve_panel" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 1.5, 2.2, 1.96)
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 2, 1.88)
 
 [node name="gauges" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -1.5, 2.4, 1.96)
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 2.7, 1.88)
 
 [node name="power_cell" type="Marker3D" parent="."]
-transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 8, 2, 1.96)
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 8, 2, 1.88)
 
 [node name="chamber" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, -8)
@@ -27,14 +27,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.5, -8)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2.25, 3.5)
 
 [node name="Valve0" parent="valve_panel" instance=ExtResource("2")]
-transform = Transform3D(2.5, 0, 0, 0, 2.5, 0, 0, 0, 2.5, -0.45, 0, 0)
+transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, -0.8, 0, 0)
 
 [node name="Valve1" parent="valve_panel" instance=ExtResource("2")]
-transform = Transform3D(2.5, 0, 0, 0, 2.5, 0, 0, 0, 2.5, 0.45, 0, 0)
+transform = Transform3D(5, 0, 0, 0, 5, 0, 0, 0, 5, 0.8, 0, 0)
 
 [node name="Gauge0" parent="gauges" instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, 0)
-radius = 0.22
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 0)
+radius = 0.11
 title = "O2"
 source_group = &"depot_readouts"
 readout = &"o2"
@@ -43,7 +43,7 @@ max_value = 300
 
 [node name="Gauge1" parent="gauges" instance=ExtResource("3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
-radius = 0.22
+radius = 0.11
 title = "AIR"
 source_group = &"depot_readouts"
 readout = &"air"
@@ -51,8 +51,8 @@ min_value = 0
 max_value = 300
 
 [node name="Gauge2" parent="gauges" instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, 0)
-radius = 0.22
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0, 0)
+radius = 0.11
 title = "CHARGE"
 source_group = &"depot_readouts"
 readout = &"charge"

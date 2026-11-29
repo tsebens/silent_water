@@ -1,6 +1,6 @@
 """air_depot: the exterior of the Raindrop air depot (#927, concept #1051), built from its site program.
 
-An unmanned site: a tank yard (three tall bottles in cradles on a plinth, a valve house with gauges and hand valves
+An unmanned site: a tank yard (two tall bottles in cradles on a plinth, a valve house with gauges and hand valves
 facing the gantry side, a charger with its cable stub, the gas main overhead on its post) and, in front of it, the
 docking gantry: four legs, an arm with the lit collar let into its underside, and the dry transfer chamber above.
 `program.yaml` is authoritative for every position, size and anchor (cadkit.site.load); this script only dresses the
@@ -30,12 +30,12 @@ PROGRAM = REPO / "assets" / "models" / "facilities" / "air_depot" / "program.yam
 # Parameters, millimetres.
 CHAMFER = 80.0
 BOTTLE_SIDES = 24
-SHOULDER = 900.0                     # the dome of a bottle: the top edge chamfered this much
+SHOULDER = 1700.0                    # the dome of a bottle: the top edge chamfered this much
 CRADLE_R_EXTRA, CRADLE_H = 260.0, 420.0
-STRAPS = ((1800.0, 130.0), (4700.0, 130.0))      # (height above the plinth deck, strap thickness)
-BAND_Y, BAND_H, BAND_R_EXTRA = 3300.0, 800.0, 140.0
+STRAPS = ((1800.0, 130.0), (5200.0, 130.0))      # (height above the plinth deck, strap thickness)
+BAND_Y, BAND_H, BAND_R_EXTRA = 3600.0, 900.0, 140.0
 NECK_R, NECK_H, KNOB_W = 300.0, 380.0, 700.0
-PLATE_T = 40.0                       # the dark instrument plates on the valve house face
+PLATE_T = 120.0                      # the dark instrument plates on the valve house face
 FOOT_PAD, FOOT_H = 250.0, 300.0      # the footing under each leg
 TIE_Y, TIE_H = 3500.0, 450.0         # low tie beams along each pair of legs
 COLLAR_CLEAR = 1100.0                # the collar's clear diameter
@@ -43,8 +43,8 @@ HATCH = 750.0                        # the sub's dorsal hatch (sub_interior prog
 TOWER = 1500.0                       # the tower fitting that stands in the collar
 RING_IN, RING_OUT, GROOVE_DEPTH = 640.0, 820.0, 100.0   # the lit ring let into the arm's underside
 FIN_W, FIN_PITCH = 180.0, 1500.0     # the fascia ribs on the arm
-VALVE_SCALE, VALVE_DX = 2.5, 450.0   # hand valves are diver-sized: the kit wheel (120 mm) at 2.5x, two of them
-GAUGE_R, GAUGE_DX = 0.22, 600.0      # dial radius (m), and the spacing of the three gauges
+VALVE_SCALE, VALVE_DX = 5.0, 800.0   # the hand valves are the main feature: the kit wheel (120 mm) at 5x (0.6 m), two of them
+GAUGE_R, GAUGE_DX = 0.11, 400.0      # dial radius (m), and the spacing of the three gauges
 # The dials read the group "depot_readouts", which nothing is in yet: they idle until the fill function exists.
 CABLE_R, CABLE_RUN = 120.0, 3300.0   # the power cable stub
 
@@ -82,8 +82,8 @@ def parts(site) -> dict:
     x0, x1, z0, z1 = (mm(v) for v in el["yard_plinth"].box)
     put("plinth", bx(x0, x1, 0.0, mm(el["yard_plinth"].height), z0, z1, 100.0), "concrete")
 
-    # Three bottles in cradles.
-    for i in ("w", "c", "e"):
+    # Two tall domed bottles in cradles.
+    for i in ("w", "e"):
         t = el[f"tank_{i}"]
         cx, cz, r = mm(t.at[0]), mm(t.at[1]), mm(t.r)
         y0, h = mm(t.base), mm(t.height)
@@ -101,20 +101,24 @@ def parts(site) -> dict:
     y0, y1 = mm(v.base), mm(v.top)
     put("valve_house", bx(x0, x1, y0, y1, z0, z1, CHAMFER), "infra_metal_light")
     put("valve_roof", bx(x0 - 150.0, x1 + 150.0, y1, y1 + 200.0, z0 - 150.0, z1 + 150.0, 40.0), "infra_metal")
-    for name, sp, half_w in (("gauge_plate", "gauges", 1500.0), ("valve_plate", "valve_panel", 1500.0)):
-        s = next(q for q in site.p["service_points"] if q["id"] == sp)
-        cx, cy = mm(s["at"][0]), mm(s["y"])
-        put(name, bx(cx - half_w, cx + half_w, cy - 700.0, cy + 700.0, z0 - PLATE_T, z0), "trim_black")
-    put("charge_switch", bx(mm(2.55) - 100.0, mm(2.55) + 100.0, mm(2.0), mm(2.45), z0 - PLATE_T - 40.0, z0 - PLATE_T), "control_interface")
-    put("valve_slot", bx(x0 + 500.0, x1 - 500.0, y1 - 350.0, y1 - 250.0, z0 - 20.0, z0), "infra_lamp_amber")
-
+    # One bolted station set in the wall: a frame, the dark plate, a hood with its lamp. Wheels below, small gauges above.
+    sp = {q["id"]: q for q in site.p["service_points"]}
+    cx = mm(sp["valve_panel"]["at"][0])
+    fy0, fy1 = mm(sp["valve_panel"]["y"]) - 650.0, mm(sp["gauges"]["y"]) + 450.0
+    put("station_frame", bx(cx - 1500.0, cx + 1500.0, fy0 - 100.0, fy1 + 100.0, z0 - 80.0, z0, 30.0), "concrete_dark")
+    put("station_plate", bx(cx - 1300.0, cx + 1300.0, fy0, fy1, z0 - PLATE_T, z0 - 80.0), "trim_black")
+    put("station_divider", bx(cx - 25.0, cx + 25.0, fy0, fy1, z0 - PLATE_T - 20.0, z0 - PLATE_T), "concrete_dark")
+    put("station_hood", bx(cx - 1700.0, cx + 1700.0, fy1 + 130.0, fy1 + 330.0, z0 - 450.0, z0, 40.0), "infra_metal")
+    put("station_hood_lamp", bx(cx - 1500.0, cx + 1500.0, fy1 + 90.0, fy1 + 130.0, z0 - 400.0, z0 - 60.0), "infra_lamp_amber")
+    
     # The charger and its power cable stub.
     c = el["charger"]
     x0, x1, z0, z1 = (mm(q) for q in c.box)
     y0, y1 = mm(c.base), mm(c.top)
     put("charger", bx(x0, x1, y0, y1, z0, z1, CHAMFER), "infra_metal_light")
     put("charger_panel", bx(x0 + 400.0, x1 - 400.0, y0 + 500.0, y0 + 1600.0, z0 - PLATE_T, z0), "trim_black")
-    put("charger_slot", bx(x0 + 500.0, x1 - 500.0, y0 + 1750.0, y0 + 1850.0, z0 - 20.0, z0), "infra_lamp_amber")
+    put("charger_hood", bx(x0 + 250.0, x1 - 250.0, y0 + 1750.0, y0 + 1930.0, z0 - 400.0, z0, 30.0), "infra_metal")
+    put("charger_hood_lamp", bx(x0 + 350.0, x1 - 350.0, y0 + 1710.0, y0 + 1750.0, z0 - 360.0, z0 - 40.0), "infra_lamp_amber")
     cz_cable = mm(site.p["cables"][0]["path"][0][1])
     cable_y = y0 + 700.0
     reach = mm(12.6) - x1
@@ -243,16 +247,17 @@ def checks(site, p: dict) -> None:
         x0, x1, z0, z1 = (mm(q) for q in e.box)
         expect(abs(lo[0] - x0) < 1.0 and abs(hi[0] - x1) < 1.0 and abs(lo[2] - z0) < 1.0 and abs(hi[2] - z1) < 1.0,
                f"{pname} fills its element's footprint in the program")
-    for i in ("w", "c", "e"):
+    for i in ("w", "e"):
         t = site.els[f"tank_{i}"]
         lo, hi = bbox_mm(s[f"bottle_{i}"])
         expect(abs(hi[1] - mm(t.top)) < 1.0 and abs(lo[1] - mm(t.base)) < 1.0, f"bottle {i} stands from its base to its top in the program")
         expect(hi[0] - lo[0] > 1.8 * mm(t.r), f"bottle {i} is as wide as its program radius")
     expect(abs(bbox_mm(s["chamber"])[1][1] - mm(site.els["chamber"].top)) < 1.0, "chamber top at the program's height")
     # Service points: the hand valves and gauges are clear of each other and inside their plates.
-    expect(2 * (GAUGE_DX / 1000.0 + GAUGE_R * 1.12) <= 3.0, "the three gauges fit their plate")
-    expect(VALVE_DX / 1000.0 > VALVE_SCALE * entry("valve_wheel")["footprint_mm"][0] / 2000.0, "the two hand valves do not overlap")
-    expect(VALVE_SCALE * entry("valve_wheel")["footprint_mm"][1] / 1000.0 > 0.25, "the hand valves are big enough for a diver's glove")
+    expect(2 * (GAUGE_DX / 1000.0 + GAUGE_R * 1.12) <= 2.6, "the three gauges fit their plate")
+    expect(VALVE_DX / 1000.0 + VALVE_SCALE * entry("valve_wheel")["footprint_mm"][1] / 2000.0 <= 1.3, "the two wheels fit their plate")
+    expect(VALVE_DX / 1000.0 > VALVE_SCALE * entry("valve_wheel")["footprint_mm"][0] / 2000.0, "the two big hand valves do not overlap")
+    expect(VALVE_SCALE * entry("valve_wheel")["footprint_mm"][1] / 1000.0 > 0.5, "the hand valves are big enough for a diver's glove")
 
 
 def cameras(site) -> list[dict]:
@@ -305,14 +310,14 @@ def build() -> dict:
 
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Air depot exterior (unmanned): three bottles in cradles on a plinth, a valve house with three gauges and two hand "
-                   "valves facing the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking gantry "
+        "summary": "Air depot exterior (unmanned): two tall domed bottles in cradles on a plinth, a valve house with a bolted station (two big hand "
+                   "valves under three small gauges, hooded lamp) facing the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking gantry "
                    "(four legs, arm, lit collar in the underside, transfer chamber above). Anchors only for dock, fill, reserves, power and charge.",
         "tags": ["facility", "air", "depot", "unmanned", "dock", "gantry", "bottles", "valves", "gauges", "charger"],
         "scene": res(d / f"{SLUG}.tscn"),
         "program": "assets/models/facilities/air_depot/program.yaml",
         "anchors": {n: "Marker3D at the program's " + n for n in pos},
-        "instances": {"valve_panel": "valve_wheel x2 (2.5x scale)", "gauges": "gauge x3 (O2, AIR, CHARGE)"},
+        "instances": {"valve_panel": "valve_wheel x2 (5x scale)", "gauges": "gauge x3 (O2, AIR, CHARGE)"},
         "frame": "the program's site frame: metres, ground at Y=0, the front toward -Z",
         "bounds_m": {"min": [round(c, 3) for c in lo], "max": [round(c, 3) for c in hi]},
         "triangles": rep["triangles"],
