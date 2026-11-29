@@ -133,6 +133,15 @@ func request_connect(junction: int) -> void:
 		_send(4, junction, true)
 
 
+## Plug the sub in by a diver's lead. Only field junctions take a lead (hub and trunk have a hard dock); the
+## host rejects any other.
+func request_plug(junction: int) -> void:
+	if _is_host():
+		_plug(junction)
+	else:
+		_send(6, junction, true)
+
+
 ## Unplug the sub.
 func request_disconnect() -> void:
 	if _is_host():
@@ -152,6 +161,13 @@ func _connect(junction: int) -> bool:
 	connection_changed.emit(junction)
 	_broadcast()
 	return true
+
+
+func _plug(junction: int) -> bool:
+	var j: NetworkJunction = _record.junction(junction) if _record != null else null
+	if j == null or j.size != NetworkJunction.Size.FIELD:
+		return false
+	return _connect(junction)
 
 
 func _disconnect() -> bool:
@@ -184,6 +200,8 @@ func _rpc_request(kind: int, line_id: int, on: bool) -> void:
 			_connect(line_id)
 		5:
 			_disconnect()
+		6:
+			_plug(line_id)
 		3:
 			var sender: int = multiplayer.get_remote_sender_id()
 			_splice(line_id, sender if sender != 0 else Net.local_id())
