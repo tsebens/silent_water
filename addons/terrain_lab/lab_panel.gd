@@ -12,7 +12,7 @@ const META_KEY: String = "collapsed"
 const LAYOUT: Array[Dictionary] = [
 	{"label": "Terrain", "parts": [["Map preset", "preset"], ["Landform", "rules.landform"], ["Erosion", "rules.erosion"]]},
 	{"label": "Feature identification", "parts": [["Features", "rules.feature"]]},
-	{"label": "Sites", "parts": []},
+	{"label": "Sites", "parts": [], "sites": true},
 	{"label": "Layout", "parts": [["Layout", "rules.layout"]]},
 	{"label": "Gates", "parts": [["Gates", "rules.gate"]]},
 ]
@@ -27,13 +27,20 @@ var _tree_box: VBoxContainer
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _status: Label
-var _stages: Label
+var results_panel: TerrainLabResultsPanel
 var map_view: TerrainLabMapView
+var _readout: Label
+var _station_pick: OptionButton
+var sites_panel: TerrainLabSitesPanel
 var _collapsed: Dictionary = {}
 
 
 func _init() -> void:
 	model.load_placeholder_stations()
+	sites_panel = TerrainLabSitesPanel.new(model.sites)
+	sites_panel.seed_source = func() -> int: return model.seed_model.value
+	sites_panel.preset_source = func() -> MapPreset: return model.preset
+	sites_panel.list_changed.connect(_on_sites_changed)
 	if model.names().has("default"):
 		model.apply("default")
 	run_model = TerrainLabRunModel.new(model)
@@ -43,12 +50,15 @@ func _init() -> void:
 	map_view = TerrainLabMapView.new()
 	run_model.run_started.connect(func() -> void: map_view.set_stale(true))
 	run_model.run_finished.connect(map_view.show_output)
+	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stations())
 	shortcuts.from_dict(_load_shortcuts())
 	_collapsed = _load_collapsed()
+	map_view.layers.from_dict(_load_layers())
 	_build_ui()
 	_refresh_dropdown()
 	_refresh_seed()
 	_rebuild_tree()
+	_refresh_stages()
 
 
 func _build_ui() -> void:
@@ -92,11 +102,14 @@ func _build_ui() -> void:
 	rr_btn.text = "Randomize + run (%s)" % shortcuts.describe(TerrainLabShortcuts.RANDOMIZE_RUN)
 	rr_btn.pressed.connect(_on_randomize_run)
 	run_row.add_child(rr_btn)
+	var pv_btn: Button = Button.new()
+	pv_btn.text = "Preview (%s)" % shortcuts.describe(TerrainLabShortcuts.OPEN_PREVIEW)
+	pv_btn.tooltip_text = "Run the current configuration and seed in the preview scene: game water, fog and lights, free camera"
+	pv_btn.pressed.connect(_on_open_preview)
+	run_row.add_child(pv_btn)
 
 	_status = Label.new()
 	left.add_child(_status)
-	_stages = Label.new()
-	left.add_child(_stages)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -106,7 +119,31 @@ func _build_ui() -> void:
 	_tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_tree_box)
 
-	add_child(map_view)
+	var centre: VBoxContainer = VBoxContainer.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(centre)
+	var bar: HFlowContainer = HFlowContainer.new()
+	centre.add_child(bar)
+	for l: StringName in TerrainLabLayerModel.ORDER:
+		if l == TerrainLabLayerModel.DEPTH:
+			continue
+		var cb: CheckBox = CheckBox.new()
+		cb.text = String(l).replace("_", " ")
+		cb.button_pressed = map_view.layers.is_on(l)
+		cb.toggled.connect(_on_layer_toggled.bind(l))
+		bar.add_child(cb)
+	_station_pick = OptionButton.new()
+	_station_pick.tooltip_text = "Station whose candidate mask the candidates layer shows"
+	_station_pick.item_selected.connect(func(_i: int) -> void: _refresh_candidates())
+	bar.add_child(_station_pick)
+	centre.add_child(map_view)
+	_readout = Label.new()
+	_readout.custom_minimum_size = Vector2(0, 44)
+	centre.add_child(_readout)
+	map_view.hover_changed.connect(func(t: String) -> void: _readout.text = t)
+
+	results_panel = TerrainLabResultsPanel.new()
+	add_child(results_panel)
 
 	_name_dialog = ConfirmationDialog.new()
 	_name_dialog.title = "Save configuration as"
@@ -132,7 +169,7 @@ func _rebuild_tree() -> void:
 		for part: Array in top["parts"] as Array:
 			(top_node["children"] as Array[Dictionary]).append(
 				TerrainLabPropertyTree.build(_live(part[1] as String), part[0] as String, top["label"] as String))
-		_tree_box.add_child(_group_ui(top_node, top["parts"] == []))
+		_tree_box.add_child(_group_ui(top_node, top.get("sites", false) as bool))
 
 
 func _group_ui(node: Dictionary, placeholder: bool = false) -> Control:
@@ -149,9 +186,10 @@ func _group_ui(node: Dictionary, placeholder: bool = false) -> Control:
 	margin.add_child(body)
 	box.add_child(margin)
 	if placeholder:
-		var l: Label = Label.new()
-		l.text = "Station list: placeholder (its own arc)."
-		body.add_child(l)
+		if sites_panel.get_parent() != null:
+			sites_panel.get_parent().remove_child(sites_panel)
+		sites_panel.refresh()
+		body.add_child(sites_panel)
 	for c: Dictionary in node["children"] as Array[Dictionary]:
 		body.add_child(_group_ui(c) if c["kind"] == "group" else _property_ui(c))
 	var open: bool = not _collapsed.has(key)
@@ -249,6 +287,12 @@ func _refresh_dropdown() -> void:
 
 func _refresh_seed() -> void:
 	_seed_edit.text = str(model.seed_model.value)
+	if sites_panel != null:
+		sites_panel.reroll()
+
+
+func _on_sites_changed() -> void:
+	_refresh_stations()
 
 
 func _say(text: String) -> void:
@@ -328,6 +372,14 @@ func _shortcut_input(event: InputEvent) -> void:
 		TerrainLabShortcuts.SNAP_CAMERA:
 			map_view.snap_to_default()
 			get_viewport().set_input_as_handled()
+		TerrainLabShortcuts.OPEN_PREVIEW:
+			_on_open_preview()
+			get_viewport().set_input_as_handled()
+
+
+func _on_open_preview() -> void:
+	var err: Error = TerrainLabPreviewLauncher.launch(model.snapshot())
+	_say("Preview opened" if err == OK else "Preview failed: %s" % error_string(err))
 
 
 func _on_randomize_run() -> void:
@@ -336,10 +388,7 @@ func _on_randomize_run() -> void:
 
 
 func _refresh_stages() -> void:
-	var lines: PackedStringArray = PackedStringArray()
-	for r: Dictionary in run_model.stage_status():
-		lines.append("%s: %s, %s" % [r["stage"], "-" if (r["ms"] as int) < 0 else "%d ms" % r["ms"], r["state"]])
-	_stages.text = "\n".join(lines)
+	results_panel.refresh(run_model, model.stations)
 
 
 func _load_shortcuts() -> Dictionary:
@@ -347,3 +396,46 @@ func _load_shortcuts() -> Dictionary:
 		return {}
 	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, "shortcuts", {})
 	return v as Dictionary if v is Dictionary else {}
+
+
+func _on_layer_toggled(on: bool, layer: StringName) -> void:
+	map_view.layers.set_on(layer, on)
+	if layer == TerrainLabLayerModel.CANDIDATES:
+		_refresh_candidates()
+	map_view.refresh_layers()
+	_save_layers()
+
+
+func _refresh_stations() -> void:
+	var sel: String = _station_pick.get_item_text(_station_pick.selected) if _station_pick.selected >= 0 else ""
+	_station_pick.clear()
+	for s: StationEntry in model.stations.stations:
+		_station_pick.add_item(String(s.id))
+		if String(s.id) == sel:
+			_station_pick.select(_station_pick.item_count - 1)
+	_refresh_candidates()
+
+
+## Recomputes the chosen station's candidate mask from the current output and configuration.
+func _refresh_candidates() -> void:
+	map_view.candidate_mask = PackedByteArray()
+	var out: TerrainOutput = run_model.output
+	if map_view.layers.is_on(TerrainLabLayerModel.CANDIDATES) and out != null and out.height != null \
+			and _station_pick.selected >= 0:
+		var cfg: TerrainConfiguration = model.snapshot()
+		var masks: Dictionary = TerrainPlacement.candidate_masks(out.height, cfg.preset, cfg.rules, cfg.stations, out.features)
+		var id: StringName = StringName(_station_pick.get_item_text(_station_pick.selected))
+		map_view.candidate_mask = masks.get(id, PackedByteArray()) as PackedByteArray
+	map_view.refresh_layers()
+
+
+func _load_layers() -> Dictionary:
+	if not Engine.is_editor_hint():
+		return {}
+	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, "layers", {})
+	return v as Dictionary if v is Dictionary else {}
+
+
+func _save_layers() -> void:
+	if Engine.is_editor_hint():
+		EditorInterface.get_editor_settings().set_project_metadata(META_SECTION, "layers", map_view.layers.to_dict())
