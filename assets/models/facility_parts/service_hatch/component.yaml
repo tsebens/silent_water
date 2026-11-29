@@ -1,0 +1,33 @@
+slug: service_hatch
+group: facility_parts
+kind: element
+summary: 'Framed steel service hatch, 1.0 m wide by 0.8 m tall, recessed door leaf with handle, bolts and a label
+  plate (no text). The amber lamp bar is static geometry in its own node (LampBar), not a behaviour hook. Static;
+  no script. The Centre Marker3D is the hatch centre, (0, 0.4, 0): place it by subtracting 0.4 m from a service
+  point''s y.'
+tags:
+- hatch
+- service
+- facility
+- door
+- frame
+- lamp
+- amber
+- static
+scene: res://assets/models/facility_parts/service_hatch/service_hatch.tscn
+footprint_mm:
+- 1000.0
+- 800.0
+stand_out_mm: 0.0
+mount: floor at Y=0, centred on X, outer face plane at Z=0 facing +Z, frame depth behind it (to Z=-0.1 m)
+anchor: Centre (Marker3D) at the hatch centre, (0, 0.4, 0)
+uses: []
+triangles: 332
+built_by: tools/cadkit/scenes/service_hatch.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- service_hatch.tscn
+- service_hatch_body.glb
+- service_hatch_lamp.glb
