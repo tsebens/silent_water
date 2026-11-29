@@ -32,13 +32,35 @@ func _two_flooded() -> FloodRecovery:
 	return FloodRecovery.create(fz, _tuning())
 
 
-func test_work_resource_costs_22_points() -> void:
-	var w: FloodWork = load("res://src/facility/flood_work.tres")
-	expect(w.points == 22, "placeholder 22 points")
-	expect(w.kind == &"recover_flooding", "kind")
+func test_flood_work_lives_on_the_catalogue() -> void:
+	var cat: SiteCatalogue = load("res://src/dive/presets/site_catalogue.tres")
 	var table: WorkCostTable = load("res://src/dive/presets/work_costs.tres")
-	expect(table.has_kind(w.kind), "kind is in the cost table")
-	expect(w.to_option(&"x").state_flag == &"flooded", "option carries the flag")
+	expect(table.has_kind(FloodObjective.KIND), "kind is in the cost table")
+	var types: int = 0
+	for t: SiteType in cat.types:
+		for o: WorkOption in t.work_options:
+			if o.kind == FloodObjective.KIND:
+				types += 1
+				expect(o.state_flag == &"flooded", "%s: flood option carries the flag" % t.type_id)
+	expect(types >= 1, "a site type offers flood work")
+	expect(not ResourceLoader.exists("res://src/facility/flood_work.tres"), "no standalone copy")
+
+
+func test_composed_flooded_dive_has_flood_item() -> void:
+	var cat: SiteCatalogue = load("res://src/dive/presets/site_catalogue.tres")
+	var table: WorkCostTable = load("res://src/dive/presets/work_costs.tres")
+	table.sizes = (load("res://src/dive/presets/dive_sizes.tres") as WorkCostTable).sizes
+	var found: bool = false
+	for s: int in 60:
+		var r: DiveRequest = DiveRequest.new()
+		r.seed_value = s
+		r.size_name = &"large"
+		var plan: DivePlan = DiveComposer.new().compose(r, cat, table)
+		for i: int in plan.items.size():
+			if plan.items[i].kind == FloodObjective.KIND:
+				found = true
+				expect(plan.item_sites[i] != &"", "flood item belongs to a site")
+	expect(found, "some seed rolls the flooded flag and gets the recover-flooding item")
 
 
 func test_completes_when_all_flooded_zones_recovered() -> void:
@@ -56,7 +78,7 @@ func test_completes_when_all_flooded_zones_recovered() -> void:
 	r.tick(3.0)
 	expect(o.is_complete(), "complete")
 	expect(completions == 1, "completed once")
-	expect(o.points() == 22, "points from the resource")
+	expect(o.points() >= 20 and o.points() <= 25, "points from the catalogue and cost table")
 
 
 func test_other_zone_recovery_does_not_count() -> void:
