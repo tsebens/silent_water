@@ -291,6 +291,44 @@
     "objective_replace_breaker"
    ],
    "notes": "The heavy hatch over the breaker bay: 2 big breakers, one per outgoing line, each with a status lamp."
+  },
+  {
+   "id": "lead_socket",
+   "element": "vault",
+   "at": [
+    2,
+    -0.95
+   ],
+   "y": 0.9,
+   "stand_y": 0.0,
+   "faces": "east",
+   "size": [
+    0.35,
+    0.35
+   ],
+   "tags": [
+    "objective_plug_lead"
+   ],
+   "notes": "The socket a diver plugs the sub's lead into (LeadSocket, #1001)."
+  },
+  {
+   "id": "readout",
+   "element": "vault",
+   "at": [
+    -1.2,
+    -1.5
+   ],
+   "y": 1.1,
+   "stand_y": 0.0,
+   "faces": "south",
+   "size": [
+    0.45,
+    0.3
+   ],
+   "tags": [
+    "objective_read_network"
+   ],
+   "notes": "The readout: the subnetwork's available power and health (JunctionReadout)."
   }
  ],
  "sub_hover": {
@@ -384,6 +422,24 @@
     20
    ],
    "lens": 30
+  },
+  {
+   "id": "diver_socket",
+   "pos": [
+    5.2,
+    1.6,
+    -4.2
+   ],
+   "look": [
+    1.2,
+    0.9,
+    -0.9
+   ],
+   "lens": 24,
+   "hide": [
+    "sub"
+   ],
+   "notes": "A diver at the lead socket on the vault's side, the readout beside the breaker hatch."
   }
  ]
 }

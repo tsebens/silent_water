@@ -489,7 +489,10 @@ def build_site(layout: dict) -> None:
     sub = layout["sub"]
     hx, hz = hv["at"]
     keel = hv["keel_y"]
-    if hv.get("dock"):  # the collar: a ring in the arm's underside, lit
+    if hv.get("dock", {}).get("from") == "below":  # a connector on the saddle the sub rests on, lit
+        cx, cz = hv["dock"]["port_at"]
+        cylinder("connector", cx, cz, 0.45, keel - 0.05, keel + 0.05, "neon_amber", "exterior", 16)
+    elif hv.get("dock"):  # the collar: a ring in the arm's underside, lit
         cx, cz = hv["dock"]["collar_at"]
         top = keel + sub["height_m"] + sub["tower_m"]
         cylinder("collar", cx, cz, 1.3, top - 0.25, top, "neon_amber", "exterior", 16)
