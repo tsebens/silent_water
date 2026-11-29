@@ -18,6 +18,8 @@ signal breaker_changed(line_id: int, state: BreakerState)
 signal line_spliced(line_id: int, peer: int, live: bool)
 ## The local diver took a shock from a live splice, of this severity (0..1).
 signal diver_shocked(severity: float)
+## The sub plugged into a junction (junction id) or unplugged (-1).
+signal connection_changed(junction: int)
 
 ## Test seam: behave as a client even where the peer is offline.
 var simulate_client: bool = false
@@ -33,6 +35,8 @@ var tuning: NetworkRuntimeTuning = load("res://src/network/presets/network_runti
 var splice_seed: int = 0
 
 var graph: NetworkGraph
+## Where the sub is plugged in. Host-authoritative, replicated in the snapshot.
+var connection: NetworkConnection = NetworkConnection.new()
 var _record: NetworkRecord
 var _breakers: Dictionary = {}  # line id -> BreakerState
 var _site_power: Dictionary = {}  # site id -> bool
@@ -59,6 +63,7 @@ func setup(record: NetworkRecord) -> void:
 	_site_power.clear()
 	_spliced.clear()
 	_splice_attempts.clear()
+	connection = NetworkConnection.new()
 	_push_all()
 
 
@@ -120,6 +125,43 @@ func request_splice(line_id: int) -> void:
 		_send(3, line_id, true)
 
 
+## Plug the sub into a junction (it may be dead; nothing then charges).
+func request_connect(junction: int) -> void:
+	if _is_host():
+		_connect(junction)
+	else:
+		_send(4, junction, true)
+
+
+## Unplug the sub.
+func request_disconnect() -> void:
+	if _is_host():
+		_disconnect()
+	else:
+		_send(5, -1, false)
+
+
+## Battery charge rate (fraction per second) the connection gives right now.
+func charge_rate() -> float:
+	return connection.charge_rate(graph, tuning)
+
+
+func _connect(junction: int) -> bool:
+	if not connection.connect_to(graph, junction):
+		return false
+	connection_changed.emit(junction)
+	_broadcast()
+	return true
+
+
+func _disconnect() -> bool:
+	if not connection.disconnect_from_network():
+		return false
+	connection_changed.emit(NetworkConnection.NONE)
+	_broadcast()
+	return true
+
+
 func _send(kind: int, line_id: int, on: bool) -> void:
 	if request_sender.is_valid():
 		request_sender.call(kind, line_id, on)
@@ -138,6 +180,10 @@ func _rpc_request(kind: int, line_id: int, on: bool) -> void:
 			_reset(line_id)
 		2:
 			_replace(line_id)
+		4:
+			_connect(line_id)
+		5:
+			_disconnect()
 		3:
 			var sender: int = multiplayer.get_remote_sender_id()
 			_splice(line_id, sender if sender != 0 else Net.local_id())
@@ -276,7 +322,7 @@ func snapshot() -> Dictionary:
 	var br: Dictionary = {}
 	for id: int in _breakers:
 		br[id] = int(_breakers[id])
-	return {"breakers": br, "spliced": _spliced.keys()}
+	return {"breakers": br, "spliced": _spliced.keys(), "connected": connection.junction_id}
 
 
 ## Adopt a host snapshot, emitting the signals a local change would.
@@ -295,6 +341,10 @@ func apply_snapshot(snap: Dictionary) -> void:
 		if not _spliced.has(id) and _record.line(id) != null:
 			_make_whole(id)
 			line_spliced.emit(id, -1, false)
+	var c: int = int(snap.get("connected", NetworkConnection.NONE))
+	if c != connection.junction_id:
+		connection.junction_id = c
+		connection_changed.emit(c)
 	_announce()
 
 
