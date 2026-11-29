@@ -1,4 +1,4 @@
-"""Sea star (organics): a static faceted sea star about 25 cm across, lying on the floor, one arm toward +Z.
+"""Sea star (organics): a faceted sea star about 25 cm across, rigged (root and a 4-bone chain per arm), lying on the floor, one arm toward +Z.
 
 Concept #774: assets/models/organics/sea_star/concept/. A small domed disc and five tapered arms, one arm built once
 and repeated at 72 degrees, tips curled up, low tubercles on the upper surface and a ridge down the underside of each
@@ -13,13 +13,19 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "sea_star", "organics"
 USES: list[str] = []
 MAX_TRIANGLES = 8000
+STATIC_TRIANGLES = 768                          # the unrigged sea star, unchanged by the rig
+ARM_BONES = 4
+CHAIN_FROM = 30.0                               # radius where an arm's chain begins (under the dome's edge)
+MAX_BIND_MM = 80.0
 ARMS = 5
 R_TIP = 130.0                       # tip distance from the centre; tip to tip across two arms = 2 * R_TIP * sin 72 = 247
 SPAN = 2 * R_TIP * math.sin(math.radians(72))
@@ -126,27 +132,55 @@ def tubercle(base: np.ndarray, phase: float) -> list[bd.Face]:
     return out
 
 
-def tubercles() -> list[bd.Face]:
+def arm_tubercles(k: int) -> list[bd.Face]:
+    out: list[bd.Face] = []
+    for n, r in enumerate(TUBERCLES_ON_ARM):
+        _, h = station(r)
+        out += tubercle(arm_point(k, r, 0.0, h), phase=0.3 * n)
+    return out
+
+
+def dome_tubercles() -> list[bd.Face]:
     out: list[bd.Face] = []
     for k in range(ARMS):
-        for n, r in enumerate(TUBERCLES_ON_ARM):
-            _, h = station(r)
-            out += tubercle(arm_point(k, r, 0.0, h), phase=0.3 * n)
         a = math.radians(72.0 * k + 36.0)       # between the arms, on the dome
         out += tubercle(np.array([30.0 * math.sin(a), 22.0, 30.0 * math.cos(a)]), phase=0.5)
     out += tubercle(np.array([0.0, APEX_Y - 2.0, 0.0]), phase=0.0)
     return out
 
 
-def solids() -> list[Solid]:
-    top, under = disc_faces()
+def arm_names(k: int) -> list[str]:
+    return [f"arm{k}_{i}" for i in range(ARM_BONES)]
+
+
+def skeleton() -> Skeleton:
+    """`root` (disc, dome, dome tubercles), then ARM_BONES bones per arm along its centreline, parented to the root."""
+    bones = [Bone("root", (0.0, 8.0, 0.0), (0.0, APEX_Y, 0.0))]
+    radii = [CHAIN_FROM] + [r for r, _, _ in STATIONS if r > CHAIN_FROM]
+    for k in range(ARMS):
+        line = [arm_point(k, r, 0.0, station(r)[1] / 2) for r in radii]
+        bones += lay_chain(f"arm{k}_", line, ARM_BONES, "root")
+    return Skeleton(bones)
+
+
+def _parts() -> list[tuple[list[bd.Face], str, object]]:
+    """(faces, role, binding): the disc and its dome rigid to the root, each arm with its tubercles on its own chain."""
+    d_top, d_under = disc_faces()
+    root = Rigid("root")
+    top_parts = [(d_top + dome_tubercles(), TOP, root)]
+    under_parts = [(d_under, UNDER, root)]
     for k in range(ARMS):
         t, u = arm_faces(k)
-        top += t
-        under += u
-    top += tubercles()
-    star_top, star_under = bd.Compound(top), bd.Compound(under)
+        chain = Chain(arm_names(k))
+        top_parts.append((t + arm_tubercles(k), TOP, chain))
+        under_parts.append((u, UNDER, chain))
+    return top_parts + under_parts
 
+
+def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
+    parts = _parts()
+    top = [f for faces, role, _ in parts if role == TOP for f in faces]
+    under = [f for faces, role, _ in parts if role == UNDER for f in faces]
     lo, hi = bbox_mm(bd.Compound(top + under))
     tips = [arm_point(k, R_TIP, 0.0, STATIONS[-1][2] / 2) for k in range(ARMS)]
     expect(abs(lo[1]) < 0.01, f"star rests on Y=0, lowest point {lo[1]:.2f} mm")
@@ -160,29 +194,41 @@ def solids() -> list[Solid]:
     mid_top = arm_point(0, 75.0, 0.0, station(75.0)[1])[1]
     tip_top = arm_point(0, R_TIP, 0.0, STATIONS[-1][2])[1]
     expect(tip_top > mid_top + 5.0, f"curled tip ({tip_top:.1f} mm) above the arm's mid-length ({mid_top:.1f} mm)")
-    return [Solid(star_top, TOP), Solid(star_under, UNDER)]
+    skel = skeleton()
+    expect(skel.names()[0] == "root" and len(skel.bones) == 1 + ARMS * ARM_BONES, f"bones: {skel.names()}")
+    expect(all(skel.bone(n).parent == ("root" if i == 0 else f"arm{k}_{i - 1}") for k in range(ARMS)
+               for i, n in enumerate(arm_names(k))), "each arm chain hangs from the root")
+    tip = skel.bone("arm0_3").tail
+    expect(abs(tip[2] - R_TIP) < 1.0, f"arm 0's last bone ends at the tip, z {tip[2]:.1f}")
+    return ([Solid(bd.Compound(f), r, b) for f, r, b in parts], skel, [Solid(bd.Compound(f), r) for f, r, _ in parts])
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    rep = export_solids_glb(solids(), d / f"{SLUG}.glb", "SeaStar")
+    bound, skel, static = solids()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "SeaStar", skeleton=skel)
     tris = rep["triangles"]
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(tris == STATIC_TRIANGLES, f"{tris} triangles; the static sea star has {STATIC_TRIANGLES}")
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("SeaStar")
     s.node("Body", instance=rep["glb"])
     s.write(d / f"{SLUG}.tscn")
     _cameras(d)
     write_entry(GROUP, SLUG, {
-        "kind": "element",
+        "kind": "organic",
         "summary": "Sea star: a static faceted creature about 25 cm across, domed disc, five tapered arms with curled tips, "
-                   "tubercles on the ochre top and a ridged umber underside. Lies on the floor, one arm toward +Z. No script.",
-        "tags": ["sea star", "starfish", "organic", "creature", "seabed", "static"],
+                   "tubercles on the ochre top and a ridged umber underside. Lies on the floor, one arm toward +Z. Rigged: a root "
+                   "bone and a 4-bone chain per arm. No script.",
+        "tags": ["sea star", "starfish", "organic", "creature", "seabed", "rigged"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(SPAN), round(SPAN)],
         "stand_out_mm": round(rep["bbox_m"][1][1] * 1000),
         "mount": "lies on the floor at Y=0, centred on X/Z, one arm toward +Z",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
