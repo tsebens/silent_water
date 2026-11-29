@@ -9,12 +9,21 @@ const FOV_DEG: float = 60.0
 
 var camera_model: TerrainLabFlyCamera = TerrainLabFlyCamera.new()
 var stale: bool = false
+var layers: TerrainLabLayerModel = TerrainLabLayerModel.new()
+## Fired with the readout text as the cursor moves over the map (or "" when it leaves).
+signal hover_changed(text: String)
+## The chosen station's candidate mask for the candidates layer (empty when none is chosen).
+var candidate_mask: PackedByteArray = PackedByteArray()
 
 var _viewport: SubViewport
 var _camera: Camera3D
 var _mesh_instance: MeshInstance3D
 var _stale_label: Label
 var _grid: TerrainGrid = null
+var _out: TerrainOutput = null
+var _overlay: MeshInstance3D
+var _overlay_mat: StandardMaterial3D
+var _lines: MeshInstance3D
 
 
 func _init() -> void:
@@ -47,6 +56,23 @@ func _init() -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_BACK
 	_mesh_instance.material_override = mat
 	_viewport.add_child(_mesh_instance)
+	_overlay = MeshInstance3D.new()
+	_overlay_mat = StandardMaterial3D.new()
+	_overlay_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_overlay_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	_overlay_mat.cull_mode = BaseMaterial3D.CULL_BACK
+	_overlay_mat.render_priority = 1
+	_overlay.material_override = _overlay_mat
+	_overlay.position = Vector3(0.0, 0.3, 0.0)
+	_viewport.add_child(_overlay)
+	_lines = MeshInstance3D.new()
+	var lmat: StandardMaterial3D = StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.vertex_color_use_as_albedo = true
+	lmat.no_depth_test = true
+	_lines.material_override = lmat
+	_viewport.add_child(_lines)
 	_stale_label = Label.new()
 	_stale_label.text = "STALE: a newer map is on its way"
 	_stale_label.visible = false
@@ -60,9 +86,71 @@ func show_output(out: TerrainOutput) -> void:
 	if out == null or out.height == null:
 		return
 	_grid = out.height
+	_out = out
 	_mesh_instance.mesh = TerrainLabMesh.build(_grid)
+	_overlay.mesh = _mesh_instance.mesh
+	refresh_layers()
 	set_stale(false)
 	snap_to_default()
+
+
+## Redraws the overlay texture and line layers from the layer toggles. Call after a toggle or a new mask.
+func refresh_layers() -> void:
+	if _out == null:
+		return
+	var tex_layers: Array[StringName] = layers.active_textured()
+	_overlay.visible = not tex_layers.is_empty()
+	if _overlay.visible:
+		_overlay_mat.albedo_texture = ImageTexture.create_from_image(layers.compose(_out, candidate_mask))
+	_lines.mesh = _line_mesh()
+
+
+func _line_mesh() -> ArrayMesh:
+	var pts: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+	if layers.is_on(TerrainLabLayerModel.PLACEMENTS):
+		var c: Color = Palette.main().color(&"sub_orange")
+		for ring: Dictionary in layers.footprint_circles(_out):
+			var ctr: Vector3 = ring["center"] as Vector3
+			var r: float = ring["radius"] as float
+			var steps: int = 48
+			for k: int in steps:
+				for a: float in [TAU * k / steps, TAU * (k + 1) / steps]:
+					var x: float = ctr.x + cos(a) * r
+					var z: float = ctr.z + sin(a) * r
+					pts.append(Vector3(x, _grid.sample(x, z) + 1.0, z))
+					cols.append(c)
+			pts.append(ctr)
+			pts.append(ctr + Vector3(0.0, 40.0, 0.0))
+			cols.append(c)
+			cols.append(c)
+	if layers.is_on(TerrainLabLayerModel.MARKERS):
+		for m: Dictionary in layers.markers(_out):
+			var p: Vector3 = m["pos"] as Vector3
+			var c: Color = Palette.main().color(&"light_ok" if m["kind"] == &"start" else &"light_marker")
+			pts.append(p)
+			pts.append(p + Vector3(0.0, 120.0, 0.0))
+			cols.append(c)
+			cols.append(c)
+	var mesh: ArrayMesh = ArrayMesh.new()
+	if pts.is_empty():
+		return mesh
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = pts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	return mesh
+
+
+## The readout under a viewport position, as the model's dictionary ({"inside": false} with no map or a miss).
+func readout_at(pos: Vector2) -> Dictionary:
+	if _out == null:
+		return {"inside": false}
+	var hit: Variant = TerrainLabHoverModel.pick(_grid, _camera.project_ray_origin(pos), _camera.project_ray_normal(pos))
+	if hit == null:
+		return {"inside": false}
+	return TerrainLabHoverModel.read(_out, (hit as Vector3).x, (hit as Vector3).z)
 
 
 ## Marks the shown map stale (or fresh). Never moves the camera.
@@ -103,6 +191,8 @@ func _gui_input(event: InputEvent) -> void:
 		camera_model.look(mm.relative)
 		_apply_camera()
 		accept_event()
+	elif mm != null:
+		hover_changed.emit(TerrainLabHoverModel.describe(readout_at(mm.position)))
 
 
 func _process(delta: float) -> void:
