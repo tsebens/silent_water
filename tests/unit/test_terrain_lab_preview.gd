@@ -1,0 +1,104 @@
+extends TestCase
+## Terrain Lab preview scene: the launcher's handoff round trip, the scene building from it, its camera model, the
+## shortcut, and that nothing in the game refers to the scene.
+
+const TMP: String = "user://terrain_lab_preview_test.tres"
+
+
+func _config(seed_v: int) -> TerrainConfiguration:
+	var m: TerrainLabConfigModel = TerrainLabConfigModel.new("user://terrain_lab_preview_test_dir")
+	m.load_placeholder_stations()
+	m.preset.cell_m = 40.0  # coarse: the suite is near its time limit
+	m.seed_model.set_value(seed_v)
+	return m.snapshot()
+
+
+func after_each() -> void:
+	if FileAccess.file_exists(TMP):
+		DirAccess.remove_absolute(TMP)
+
+
+func test_handoff_round_trips_configuration_and_seed() -> void:
+	var c: TerrainConfiguration = _config(12345)
+	expect_eq(TerrainLabPreviewLauncher.write_handoff(c, TMP), OK)
+	var back: TerrainConfiguration = TerrainLabPreviewLauncher.read_handoff(TMP)
+	expect(back != null, "handoff reads back")
+	expect_eq(back.seed_value, 12345)
+	expect_eq(back.preset.cell_m, 40.0)
+	expect_eq(back.stations.stations.size(), c.stations.stations.size())
+	expect_eq(back.rules.feature.vent_spacing_m, c.rules.feature.vent_spacing_m)
+
+
+func test_missing_or_null_handoff_is_refused() -> void:
+	expect(TerrainLabPreviewLauncher.read_handoff("user://no_such_handoff.tres") == null, "missing file reads as null")
+	expect_eq(TerrainLabPreviewLauncher.write_handoff(null, TMP), ERR_INVALID_PARAMETER)
+
+
+func test_scene_reads_the_handoff_to_the_same_inputs_and_builds() -> void:
+	var c: TerrainConfiguration = _config(7)
+	TerrainLabPreviewLauncher.write_handoff(c, TMP)
+	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
+	scene.handoff_path = TMP
+	runner.add_child(scene)
+	expect_eq(scene.problem, "")
+	expect_eq(scene.config.seed_value, 7)
+	expect_eq(scene.config.preset.cell_m, c.preset.cell_m)
+	var want: TerrainOutput = TerrainGenerator.generate(c.preset, c.stations, c.rules, 7)
+	expect_eq(scene.output.height.data, want.height.data)
+	expect(scene.world.get_node_or_null("Terrain") != null, "terrain mesh is in the world")
+	expect(scene.camera != null and scene.lighting != null and scene.water_path != null, "camera, light and water built")
+	scene.free()
+
+
+func test_scene_without_a_handoff_says_so() -> void:
+	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
+	scene.handoff_path = "user://no_such_handoff.tres"
+	runner.add_child(scene)
+	expect(scene.problem != "", "reports the missing handoff")
+	expect(scene.camera == null, "builds nothing")
+	scene.free()
+
+
+func test_camera_model_moves_from_injected_input() -> void:
+	var cam: TerrainLabFlyCamera = TerrainLabFlyCamera.new()
+	cam.step(1.0, Vector3(0, 0, 1), false)
+	expect_eq(cam.position, Vector3.ZERO)  # no movement until the look button is held
+	cam.set_look_held(true)
+	cam.step(1.0, Vector3(0, 0, 1), false)
+	expect_near(cam.position.z, -TerrainLabFlyCamera.SPEED, 0.001)
+	cam.step(1.0, Vector3(0, 1, 0), true)
+	expect_near(cam.position.y, TerrainLabFlyCamera.SPEED * TerrainLabFlyCamera.FAST_FACTOR, 0.001)
+	var yaw: float = cam.yaw
+	cam.look(Vector2(100, 0))
+	expect(cam.yaw < yaw, "mouse right turns right")
+
+
+func test_preview_shortcut_is_registered_without_collisions() -> void:
+	var s: TerrainLabShortcuts = TerrainLabShortcuts.new()
+	expect(s.actions().has(TerrainLabShortcuts.OPEN_PREVIEW), "open_preview is registered")
+	expect(s.describe(TerrainLabShortcuts.OPEN_PREVIEW) != "", "it has a binding")
+	expect_eq(s.collisions().size(), 0)
+
+
+func test_game_does_not_reference_the_preview() -> void:
+	for root: String in ["res://src", "res://tests/scene_shot.gd"]:
+		for f: String in _files(root):
+			var text: String = FileAccess.get_file_as_string(f)
+			expect(not text.contains("terrain_lab/preview") and not text.contains("TerrainLabPreview"), "%s refers to the preview" % f)
+	expect(not FileAccess.get_file_as_string("res://project.godot").contains("preview_scene"), "project settings do not name it")
+
+
+func _files(path: String) -> Array[String]:
+	var out: Array[String] = []
+	if FileAccess.file_exists(path):
+		out.append(path)
+		return out
+	var d: DirAccess = DirAccess.open(path)
+	if d == null:
+		return out
+	for sub: String in d.get_directories():
+		out.append_array(_files("%s/%s" % [path, sub]))
+	for f: String in d.get_files():
+		if f.ends_with(".gd") or f.ends_with(".tscn") or f.ends_with(".tres"):
+			out.append("%s/%s" % [path, f])
+	return out
