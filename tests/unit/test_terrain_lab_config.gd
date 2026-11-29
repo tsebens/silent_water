@@ -175,7 +175,7 @@ func test_property_tree_kinds_and_groups() -> void:
 
 func test_property_tree_covers_every_rule_export() -> void:
 	# A new export on a rules Resource appears without UI change: every script variable has a node.
-	for res: Resource in [MapPreset.new(), LandformRules.new(), ErosionRules.new(), FeatureRules.new(), LayoutRules.new(), GateRules.new()]:
+	for res: Resource in [MapPreset.new(), LandformRules.new(), ErosionRules.new(), FeatureRules.new(), LayoutRules.new(), GateRules.new(), DetailRules.new()]:
 		var names: Array[String] = []
 		for n: Dictionary in TerrainLabPropertyTree.properties(TerrainLabPropertyTree.build(res, "R")):
 			names.append(n["name"] as String)
@@ -187,7 +187,7 @@ func test_property_tree_covers_every_rule_export() -> void:
 func test_property_tree_empty_group_pruned() -> void:
 	var tree: Dictionary = TerrainLabPropertyTree.build(TerrainRules.new(), "Rules")
 	expect(not _find(tree, "Cliff").is_empty(), "feature rules' Cliff group is nested")
-	expect_eq((tree["children"] as Array[Dictionary]).size(), 5)
+	expect_eq((tree["children"] as Array[Dictionary]).size(), 6)
 
 
 func test_seed_model() -> void:
