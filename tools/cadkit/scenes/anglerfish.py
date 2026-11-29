@@ -9,6 +9,12 @@ Every part is a convex hull of a deterministic point set (flat facets by constru
 point clouds with a little jitter so the facets are uneven, as in the concept. Modelled in millimetres with the tail tip at
 Z=0 and the mouth toward +Z, then shifted so the bounding box is centred on the origin.
 
+Rig (#1188): skeleton `head` (root: skull, upper jaw, eyes, mouth cavity, upper teeth, forehead, pectorals), `spine0..spine3`
+(back of the head to the tail root, the body weighted along them), `tail` (last spine child; the tail fin, blended with
+`spine3` at its root), `jaw` (hinged at the mouth corner: lower jaw and its teeth), `lure0..lure2` (the stalk chain; the bulb is
+rigid to `lure2`), `dorsal` and `ventral` (rigid, on the spine bone they root on) and `pectoral_l/r`. Geometry and triangle
+count at rest are those of the static fish.
+
 Palette: all world roles, so depth absorbs them: the body is `organic_umber`, the mouth cavity `organic_cavity`, the fins, eyes and lure bulb
 `infra_metal` (grey) and the teeth `concrete` (pale).
 """
@@ -20,9 +26,11 @@ import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.spatial import ConvexHull
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import note, out_dir, res, write_entry
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "anglerfish", "organics"
 USES: list[str] = []
@@ -39,6 +47,14 @@ YL = 14.0                              # the upper lip's underside
 ZB = 150.0                             # the underside flattens to the lip from here forward
 SLANT = 0.45                           # the upper face's backward lean per mm of height above the lip
 TEETH_UP, TEETH_LO = 14, 13
+STATIC_TRIANGLES = 3936                # the unrigged anglerfish, unchanged by the rig
+MAX_BIND_MM = 110.0
+SPINE_BONES = 4
+JAW_PIVOT = (0.0, -18.0, 135.0)        # the corner of the mouth, in the modelling frame
+POSE = ["jaw=28,0,0", "lure0=12,0,0", "lure1=30,0,0", "spine1=0,-12,0", "spine2=0,-18,0", "spine3=0,-14,0", "tail=0,-30,0"]
+SPINE = tuple(f"spine{i}" for i in range(SPINE_BONES))
+LURE = ("lure0", "lure1", "lure2")
+BODY_CHAIN = Chain(SPINE + ("tail",))
 
 
 def prof(z: float) -> tuple[float, float, float]:
@@ -179,12 +195,18 @@ def teeth(upper: np.ndarray, lower: np.ndarray) -> list[bd.Solid]:
     return out
 
 
-def raw_solids() -> tuple[list[tuple[str, bd.Solid]], dict]:
-    """Every part, as (role, solid), in the modelling frame (Z from the tail tip up to the mouth)."""
+def _body_bind(h: bd.Solid):
+    """A body hull belongs to the head bone from the back of the head forward, else to the spine chain."""
+    lo, hi = bbox_mm(h)
+    return Rigid("head") if (lo[2] + hi[2]) / 2 >= HEAD_Z else BODY_CHAIN
+
+
+def raw_solids() -> tuple[list[tuple[str, bd.Solid, object]], dict]:
+    """Every part, as (role, solid, binding), in the modelling frame (Z from the tail tip up to the mouth)."""
     rx_of = lambda z: prof(z)[0]
     ry_of = lambda z: prof(z)[1]
     cy_of = lambda z: prof(z)[2]
-    parts: list[tuple[str, bd.Solid]] = []
+    parts: list[tuple[str, bd.Solid, object]] = []
 
     # body and head: one continuous teardrop loft, denser over the head. The mouth end is cut by a slanted face (the upper
     # lip projects furthest at the bottom and the forehead leans back) and the underside is flattened to the lip plane.
@@ -197,7 +219,7 @@ def raw_solids() -> tuple[list[tuple[str, bd.Solid]], dict]:
     bp[:, 1] = np.maximum(bp[:, 1], np.where(bp[:, 2] >= ZB, lipv, -1e9))
     bp[:, 2] = np.minimum(bp[:, 2], zcut)
     upper_rim = bp[(bp[:, 1] <= np.array([lip_y(z) for z in bp[:, 2]]) + 0.01) & (bp[:, 2] >= ZB)]
-    parts += [(BODY, h) for h in chunks(bp, 40, 6, 5)]
+    parts += [(BODY, h, _body_bind(h)) for h in chunks(bp, 40, 6, 5)]
 
     # lower jaw: an upturned scoop that reaches past the lip, its top following the rising floor
     jz = list(np.linspace(100.0, 240.0, 44))
@@ -206,23 +228,23 @@ def raw_solids() -> tuple[list[tuple[str, bd.Solid]], dict]:
     jtop = lambda z: floor_y(z)
     jp = loft(jz, jrx, lambda z: (jtop(z) - jbot(z)) / 2, lambda z: (jtop(z) + jbot(z)) / 2, 24, 0.03, seed=5)
     lower_rim = np.array([(x, y, z) for (x, y, z) in jp if y > jtop(z) - 0.8 and z >= 150.0])
-    parts += [(BODY, h) for h in chunks(jp, 36, 6, 5)]
+    parts += [(BODY, h, Rigid("jaw")) for h in chunks(jp, 36, 6, 5)]
 
     # the dark inside of the mouth
     cz = 170.0
     cav = np.array([(sx * w, y, z) for sx in (-1, 1) for (w, y, z) in
                     ((30.0, lip_y(140.0) + 2.0, 140.0), (26.0, lip_y(196.0) + 2.0, 196.0), (30.0, floor_y(140.0) - 1.0, 140.0), (26.0, floor_y(196.0) - 1.0, 196.0))])
-    parts.append((CAVITY, hull(cav)))
+    parts.append((CAVITY, hull(cav), Rigid("head")))
 
     # fins: tail (fan), dorsal, ventral, a pectoral on each side
-    parts.append((FIN, disc((0.0, 3.0, 8.0), 0, 30.0, 40.0, 5.0, 10)))
+    parts.append((FIN, disc((0.0, 3.0, 8.0), 0, 30.0, 40.0, 5.0, 10), Chain((SPINE[-1], "tail"))))
     zd = 78.0
-    parts.append((FIN, disc((0.0, cy_of(zd) + ry_of(zd) + 8.0, zd), 0, 26.0, 24.0, 5.0, 10)))
+    parts.append((FIN, disc((0.0, cy_of(zd) + ry_of(zd) + 8.0, zd), 0, 26.0, 24.0, 5.0, 10), Rigid("dorsal")))
     zv = 70.0
-    parts.append((FIN, disc((0.0, cy_of(zv) - ry_of(zv) - 4.0, zv), 0, 14.0, 12.0, 5.0, 8)))
+    parts.append((FIN, disc((0.0, cy_of(zv) - ry_of(zv) - 4.0, zv), 0, 14.0, 12.0, 5.0, 8), Rigid("ventral")))
     zp = 132.0
     for sx in (-1, 1):
-        parts.append((FIN, disc((sx * (rx_of(zp) + 5.0), -6.0, zp), 0, 22.0, 26.0, 5.0, 10)))
+        parts.append((FIN, disc((sx * (rx_of(zp) + 5.0), -6.0, zp), 0, 22.0, 26.0, 5.0, 10), Rigid("pectoral_l" if sx > 0 else "pectoral_r")))
 
     # lure: a stalk up from the forehead, bent forward over the mouth, ending in a bulb
     def stick(a, b, r):
@@ -237,30 +259,57 @@ def raw_solids() -> tuple[list[tuple[str, bd.Solid]], dict]:
     forehead = (0.0, cy_of(zf) + ry_of(zf) - 4.0, zf)
     knee = (0.0, forehead[1] + 40.0, zf + 12.0)
     end = (0.0, knee[1] + 8.0, zf + 52.0)
-    parts.append((BODY, stick(forehead, knee, 3.6)))
-    parts.append((BODY, stick(knee, end, 3.0)))
-    parts.append((FIN, hull(ellipsoid((end[0], end[1] - 2.0, end[2] + 4.0), (7.0, 8.0, 10.0), 2, 6, 0.0))))
+    parts.append((BODY, stick(forehead, knee, 3.6), Chain(LURE)))
+    parts.append((BODY, stick(knee, end, 3.0), Chain(LURE)))
+    parts.append((FIN, hull(ellipsoid((end[0], end[1] - 2.0, end[2] + 4.0), (7.0, 8.0, 10.0), 2, 6, 0.0)), Rigid("lure2")))
 
     # eyes: small facets on each side of the upper head
     ze = 192.0
     for sx in (-1, 1):
-        parts.append((FIN, hull(ellipsoid((sx * rx_of(ze) * 0.78, cy_of(ze) + ry_of(ze) * 0.45, ze), (4.5, 4.5, 4.5), 2, 5, 0.0))))
+        parts.append((FIN, hull(ellipsoid((sx * rx_of(ze) * 0.78, cy_of(ze) + ry_of(ze) * 0.45, ze), (4.5, 4.5, 4.5), 2, 5, 0.0)), Rigid("head")))
 
-    tooth = [(TOOTH, t) for t in teeth(upper_rim, lower_rim)]
-    return parts + tooth, {"teeth": len(tooth)}
+    tt = teeth(upper_rim, lower_rim)
+    tooth = [(TOOTH, t, Rigid("head" if i < TEETH_UP else "jaw")) for i, t in enumerate(tt)]
+    bones = {"forehead": forehead, "knee": knee, "end": end, "cy": cy_of, "rx": rx_of, "ry": ry_of, "zd": zd, "zv": zv, "zp": zp}
+    return parts + tooth, {"teeth": len(tooth), "geom": bones}
 
 
-def solids() -> list[Solid]:
+def _raw_skeleton(g: dict) -> Skeleton:
+    """The bones in the modelling frame (before scaling and centring)."""
+    cy, rx, ry = g["cy"], g["rx"], g["ry"]
+    zs = np.linspace(HEAD_Z, 0.0, 13)
+    bones = [Bone("head", (0.0, cy(175.0), 175.0), (0.0, cy(HEAD_Z), HEAD_Z), None)]
+    spine = lay_chain("spine", [(0.0, cy(z), z) for z in zs], SPINE_BONES, parent="head")
+    bones += spine
+    bones.append(Bone("tail", spine[-1].tail, (0.0, 3.0, -22.0), SPINE[-1]))
+    bones.append(Bone("jaw", JAW_PIVOT, (0.0, -30.0, 238.0), "head"))
+    bones += lay_chain("lure", [g["forehead"], g["knee"], g["end"]], 3, parent="head")
+
+    def host(z: float) -> str:
+        return next((b.name for b in spine if b.tail[2] <= z <= b.head[2]), spine[0].name)
+
+    zp, zd, zv = g["zp"], g["zd"], g["zv"]
+    for sx, tag in ((1, "l"), (-1, "r")):
+        bones.append(Bone(f"pectoral_{tag}", (sx * rx(zp), -6.0, zp), (sx * (rx(zp) + 5.0), -6.0, zp - 18.0), "head"))
+    bones.append(Bone("dorsal", (0.0, cy(zd) + ry(zd), zd), (0.0, cy(zd) + ry(zd) + 8.0, zd - 16.0), host(zd)))
+    bones.append(Bone("ventral", (0.0, cy(zv) - ry(zv), zv), (0.0, cy(zv) - ry(zv) - 4.0, zv - 10.0), host(zv)))
+    return Skeleton(bones)
+
+
+def solids() -> tuple[list[Solid], Skeleton]:
     parts, info = raw_solids()
     # the parts are drawn at a convenient size; scale them all so mouth to tail is LENGTH_MM, then centre the bounding box
-    zs = [bbox_mm(s) for _, s in parts]
+    zs = [bbox_mm(s) for _, s, _ in parts]
     k = LENGTH_MM / (max(b[1][2] for b in zs) - min(b[0][2] for b in zs))
-    parts = [(role, s.scale(k)) for role, s in parts]
-    los, his = zip(*(bbox_mm(s) for _, s in parts))
+    parts = [(role, s.scale(k), b) for role, s, b in parts]
+    los, his = zip(*(bbox_mm(s) for _, s, _ in parts))
     lo = np.min(np.array(los), axis=0)
     hi = np.max(np.array(his), axis=0)
     c = (lo + hi) / 2
-    out = [Solid(s.moved(bd.Location((-c[0], -c[1], -c[2]))), role) for role, s in parts]
+    out = [Solid(s.moved(bd.Location((-c[0], -c[1], -c[2]))), role, b) for role, s, b in parts]
+    fr = lambda q: tuple(float(v) for v in k * np.array(q, float) - c)           # a modelling-frame point, in the final frame
+    raw = _raw_skeleton(info["geom"])
+    skel = Skeleton([Bone(b.name, fr(b.head), fr(b.tail), b.parent) for b in raw.bones])
 
     blo = np.min([bbox_mm(s.shape)[0] for s in out], axis=0)
     bhi = np.max([bbox_mm(s.shape)[1] for s in out], axis=0)
@@ -286,29 +335,42 @@ def solids() -> list[Solid]:
         expect(max(hi_t[i] - lo_t[i] for i in range(3)) <= 24.0, "a tooth is longer than 24 mm")
     for s in out:
         expect(s.shape.is_valid, f"a {s.role} solid is not a valid solid")
+    # the rig: the jaw hinges inside the gape at the mouth corner, the lure chain starts on the forehead, and the spine runs
+    # from the back of the head to the tail root
+    jh = skel.bone("jaw").head
+    expect(fr((0, floor_y(JAW_PIVOT[2]), JAW_PIVOT[2]))[1] <= jh[1] <= fr((0, lip_y(JAW_PIVOT[2]), JAW_PIVOT[2]))[1],
+           "the jaw hinge is not between the lower jaw's floor and the upper lip")
+    expect(skel.bone("spine0").head[2] < jh[2] and skel.bone("lure0").head[2] > jh[2], "the spine starts behind the hinge, the lure over the head")
+    expect(skel.names()[:1] == ["head"] and skel.bone("tail").parent == SPINE[-1], "the head is the root and the tail the last spine child")
+    expect(skel.bone("lure2").parent == "lure1" and skel.bone("lure0").parent == "head", "the lure is a chain from the head")
     roles = {s.role for s in out}
     expect(roles <= {BODY, CAVITY, FIN, TOOTH}, f"unexpected roles {roles}")
-    return out
+    return out, skel
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    body = solids()
-    rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "AnglerfishBody")
+    body, skel = solids()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "AnglerfishBody", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces([Solid(s.shape, s.role) for s in body])]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}_body.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(rep["triangles"] == STATIC_TRIANGLES, f"{rep['triangles']} triangles; the static anglerfish has {STATIC_TRIANGLES}")
     s = Scene("Anglerfish")
     s.node("Body", instance=rep["glb"])
     s.write(d / f"{SLUG}.tscn")
     _cameras(d, rep["bbox_m"])
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "A faceted static anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk and bulb, fins.",
-        "tags": ["organic", "creature", "anglerfish", "static", "faceted"],
+        "summary": "A rigged faceted anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk and bulb, fins. "
+                   "Skinned to a head root, a 4-bone spine and tail, a hinged jaw, a 3-bone lure chain and fin bones. No script.",
+        "tags": ["organic", "creature", "anglerfish", "rigged", "faceted"],
         "scene": res(d / f"{SLUG}.tscn"),
         "size_m": [round(rep["bbox_m"][1][i] - rep["bbox_m"][0][i], 4) for i in range(3)],
         "frame": "centred on the origin, Y up, mouth toward +Z",
         "mount": "none: free-standing, centred on the origin (no mount face)",
         "triangles": rep["triangles"],
-        "teeth": sum(1 for s in body if s.role == TOOTH)})
+        "teeth": sum(1 for s in body if s.role == TOOTH)}, bones=skel.names())
     return {"slug": SLUG, "triangles": rep["triangles"]}
 
 
