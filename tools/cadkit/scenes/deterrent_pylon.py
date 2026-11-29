@@ -41,9 +41,9 @@ LAMP_Z = (-40.0, 90.0)                    # the lamp's depth
 DRUM_SIDES, DRUM_CHAMFER = 12, 200.0
 XDUCER_ROWS, XDUCER_R, XDUCER_OUT = (14100.0, 14900.0), 230.0, 80.0  # transducers on the drum: row heights, radius, relief
 MAST_R = 250.0
-HATCH_W, HATCH_H, HATCH_OUT = 900.0, 700.0, 70.0                     # the frame
-DOOR_W, DOOR_Y, DOOR_OUT = 700.0, (2350.0, 2750.0), 40.0              # the door on the frame (y from-to)
-BAR_Y, BAR_OUT = (2790.0, 2860.0), 30.0                              # the lamp bar above the door
+HATCH_W, HATCH_H, HATCH_OUT = 900.0, 700.0, 150.0                    # the frame
+DOOR_W, DOOR_Y, DOOR_OUT = 700.0, (2350.0, 2750.0), 90.0              # the door on the frame (y from-to)
+BAR_Y, BAR_OUT = (2780.0, 2880.0), 60.0                              # the lamp bar above the door
 BOLT_R, BOLT_OUT = 40.0, 25.0
 SINK = 20.0                                # a part on a face sinks this far into it (no gap, no coplanar back)
 
