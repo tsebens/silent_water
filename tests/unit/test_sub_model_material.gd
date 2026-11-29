@@ -51,3 +51,12 @@ func test_material_exposes_parameters_with_defaults() -> void:
 	expect_near(float(sm.get_shader_parameter("scale")), SubModel.METAL_SCALE, 0.0001, "scale default")
 	expect(sm.get_shader_parameter("base_tone") is Color, "base tone set")
 	m.free()
+
+
+func test_hull_absorbs_the_sun_from_outside_only() -> void:
+	var m: SubModel = _model()
+	var sm: ShaderMaterial = m.part("hull_shell").material_override as ShaderMaterial
+	expect(bool(sm.get_shader_parameter(&"absorb_from_outside")), "hull absorbs when seen from the water")
+	expect(sm.get_shader_parameter(&"hull_half_extents") == SubController.HULL_SIZE * 0.5, "inside test uses the hull box")
+	expect(sm.shader.code.contains("absorb(depth_m)"), "the shader applies the water's absorption")
+	m.free()

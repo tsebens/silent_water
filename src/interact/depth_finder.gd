@@ -2,7 +2,7 @@ class_name DepthFinder
 extends MeshInstance3D
 ## A small digital echo sounder: a 2D side-on trace of the sea floor under and ahead of the sub.
 ## Each update samples the terrain height (`height_at(x, z)` of the node in [member site_group], normally
-## [CanyonSite]) at evenly spaced points along the sub's horizontal heading, from [member range_behind] behind
+## [TerrainSite]) at evenly spaced points along the sub's horizontal heading, from [member range_behind] behind
 ## it to [member range_ahead] ahead, and draws them into a texture on a quad. The vertical window is
 ## [member depth_span] metres centred on the sub's depth, so the sub marker sits at mid-height and the floor
 ## rises or falls past it as the sub climbs or dives. Computed locally on every peer; nothing is replicated.

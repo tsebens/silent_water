@@ -14,7 +14,7 @@ seabed network (#1001). Locked by Tristan on 2026-11-28.
 | `drone_bay_three_quarter.png` | Three-quarter from the front | v1, a paint-over of `three_quarter` (it adds a second lost drone in the foreground) |
 | `drone_bay_dry_chamber.png` | From behind: the dry chamber and the diver's lock | v13, a Pro refine of v12 (2.1) over `rear_three_quarter` |
 
-Layout: `assets/models/facilities/drone_bay/program.yaml` (checked by `tools/facility_plan/site.py`); greybox renders in
+Layout: `assets/models/facilities/drone_bay/program.yaml` (checked by `cadkit site`); greybox renders in
 its `renders/blockout/`. v6-v10 replay v1-v5's prompts on Nano Banana 2.1, the comparison behind #1000.
 
 The dry chamber has since been shrunk to the shared dry maintenance cube, about 4 x 3 x 3 m (#1007, Tristan,

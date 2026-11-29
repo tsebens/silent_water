@@ -63,6 +63,16 @@ static func lookup(role: String) -> RoleMaterial:
 	return load(path) as RoleMaterial
 
 
+## The shared material for a role of either kind ([RoleMaterial] or [WorldRoleMaterial]), or null.
+static func lookup_any(role: String) -> Material:
+	if role.is_empty() or not role.is_valid_filename():
+		return null
+	var path: String = ROLES_DIR + role + ".tres"
+	if not ResourceLoader.exists(path):
+		return null
+	return load(path) as Material
+
+
 ## The role this material is (its file name), or "" for one not saved as a role.
 func role_name() -> String:
 	return resource_path.get_file().get_basename() if resource_path.begins_with(ROLES_DIR) else ""

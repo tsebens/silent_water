@@ -2,7 +2,7 @@
 
 Numpy prototype of the macro terrain generator for large, procedurally generated dive sites (#952). It is the
 concept art for the terrain: agree the look and the rules here on hillshade renders, then port the agreed
-algorithms to GDScript under `src/site/` beside `CanyonSite`, which stays as it is.
+algorithms to GDScript under `src/terrain/`.
 
 ```
 uv run sketch render --seeds 3 7 11 --out <dir>   # one hillshade per seed, stations placed, log and depth histogram
@@ -189,3 +189,26 @@ The placeholder list gives three stations an attractor (a chasm within 200 m, a 
 within 150 m). At a 40% territory share, 19 of 30 seeds pass with the loosened cliff rule, against 26 with no
 attractors; the chasm and vent limits each reject 4 or 5 seeds, the cliff limit none. Soft weights cost no
 viability.
+
+## Port status
+
+Stage 1 (landforms) and the early gate are ported: `src/terrain/landforms.gd` (`TerrainLandforms.build`, `terrace_bands`)
+and `src/terrain/early_gate.gd` (`TerrainEarlyGate.check`), tested in `tests/unit/test_terrain_landforms.gd`. About
+0.7 s per map in the cloud container. The GDScript noise is FastNoiseLite and the random draws are Godot's, so a seed
+gives a different map from the prototype's, with the same character; the interval-stabbing bands match it exactly.
+The early gate leaves hard attractor limits to placement, since the feature fields do not exist before erosion.
+
+Placement (`src/terrain/placement.gd`), the late gate (`late_gate.gd`) and the entry point
+`TerrainGenerator.generate(preset, stations, rules, seed)` returning a `TerrainOutput` are ported too, tested in
+`tests/unit/test_terrain_placement.gd`. With the placeholder list at a 40% territory share, 15 of seeds 1..30 and 18 of
+seeds 31..60 are viable (the prototype's 19 of 30); the chasm limit on station_a is the most common rejection. A full
+map takes about 6.5 s in the cloud container, the feature fields (3.6 s) being the largest stage.
+
+The detail tile stage (`src/terrain/detail_tile.gd`, rules in `detail_rules.gd`, `TerrainRules.detail`) is ported:
+`TerrainDetailTile.build(output, stations, preset, rules, tx, tz, seed)` returns one 64 x 64 tile (65 x 65 vertices at
+2 m) with rock weight, sediment, boulders and a report per pad touching it. Materials come from the 10 m grids
+(`prepare` builds them once per map) and noise is sampled in world coordinates, so a tile does not depend on build
+order and neighbours agree on a shared edge (slump is three passes, covered by the 4-cell margin). A pad's level is the
+median of the unslumped ground in its footprint, sampled on its own, so every tile touching it levels to the same
+height; a pad over its station's `max_relief_m` is levelled but flagged `exceeds_relief`. One tile takes about 26 ms
+in the cloud container (28 ms with a pad); the macro material context about 5 ms.

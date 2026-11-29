@@ -93,10 +93,10 @@ rooms:
   - {id: refuge,       level: L1, rect: [-5, 1, 11, 16],  use: Emergency refuge, zone: refuge, tags: [objective_survivors, own_air]}
   - {id: washroom_1,   level: L1, rect: [9, 14, 9, 13],   use: Washroom}
   - {id: lobby,        level: L1, rect: [9, 14, 13, 22],  use: Lobby to the maintenance tunnel}
-  - {id: corr_1s,      level: L1, rect: [-7, 9, 9, 11],   use: Corridor, corridor: true}
-  - {id: corr_1n,      level: L1, rect: [-7, 9, 16, 18],  use: Corridor, corridor: true}
-  - {id: corr_1w,      level: L1, rect: [-7, -5, 11, 16], use: Corridor, corridor: true}
-  - {id: corr_1e,      level: L1, rect: [7, 9, 11, 16],   use: Corridor, corridor: true}
+  - {id: corr_1s,      level: L1, rect: [-7, 9, 9, 11],   use: Passage, corridor: true}
+  - {id: corr_1n,      level: L1, rect: [-7, 9, 16, 18],  use: Passage, corridor: true}
+  - {id: corr_1w,      level: L1, rect: [-7, -5, 11, 16], use: Passage, corridor: true}
+  - {id: corr_1e,      level: L1, rect: [7, 9, 11, 16],   use: Passage, corridor: true}
   # The stair runs through both levels in the core.
   - {id: stair,        levels: [L1, L2], rect: [1, 7, 11, 16], use: Stair, corridor: true}
   # ---- Main block, L2: living ---------------------------------------------------------------------------------------
@@ -110,10 +110,10 @@ rooms:
   - {id: washroom_2,   level: L2, rect: [-5, 1, 11, 16],  use: Washroom and showers}
   - {id: quiet_room,   level: L2, rect: [-7, 2, 18, 22],  use: Quiet room (books, games)}
   - {id: laundry,      level: L2, rect: [2, 9, 18, 22],   use: Laundry}
-  - {id: corr_2s,      level: L2, rect: [-7, 9, 9, 11],   use: Corridor, corridor: true}
-  - {id: corr_2n,      level: L2, rect: [-7, 9, 16, 18],  use: Corridor, corridor: true}
-  - {id: corr_2w,      level: L2, rect: [-7, -5, 11, 16], use: Corridor, corridor: true}
-  - {id: corr_2e,      level: L2, rect: [7, 9, 11, 16],   use: Corridor, corridor: true}
+  - {id: corr_2s,      level: L2, rect: [-7, 9, 9, 11],   use: Passage, corridor: true}
+  - {id: corr_2n,      level: L2, rect: [-7, 9, 16, 18],  use: Passage, corridor: true}
+  - {id: corr_2w,      level: L2, rect: [-7, -5, 11, 16], use: Passage, corridor: true}
+  - {id: corr_2e,      level: L2, rect: [7, 9, 11, 16],   use: Passage, corridor: true}
   # ---- Maintenance ------------------------------------------------------------------------------------------------
   - {id: maint_hall,   level: M, rect: [26, 33, 16, 24],  use: Maintenance hall, corridor: true}
   - {id: workshop,     level: M, rect: [26, 40, 4, 16],   use: Workshop (bilge controls), tags: [objective_bilges]}

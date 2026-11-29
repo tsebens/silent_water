@@ -52,7 +52,7 @@ def body_solids() -> list[Solid]:
     body = box(BODY_W, BODY_D, BODY_H, chamfer_mm=4.0)
     bonnet = at(prism(8, BONNET_R, BONNET_H), z=BODY_H)
     stem = at(prism(8, STEM_R, STEM_TOP - BODY_H - BONNET_H + 2), z=BODY_H + BONNET_H - 2)
-    return [Solid(pipe, "infra_metal"), Solid(flanges[0] + flanges[1], "trim_black"),
+    return [Solid(pipe, "pipe_metal"), Solid(flanges[0] + flanges[1], "trim_black"),
             Solid(body, "interior_panel"), Solid(bonnet, "interior_panel"), Solid(stem, "trim_black")]
 
 

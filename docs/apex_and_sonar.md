@@ -55,3 +55,8 @@ Minimal, and expected to change a lot.
 ## Losing the sub (`DiveDirector`)
 
 On contact: a roar and crunch, then the lights die. After 6 s the host resets the sub, leaks, monster, noise and crew positions, and the dive starts over. M5 adds objectives and surfacing.
+
+
+## Territory (M5.19)
+
+The apex lives on the terrain's territory mask (`TerrainSite.in_territory`), flooded up from the deepest ground. It wanders and steers only inside the mask, at least `ApexMonster.GROUND_CLEARANCE_M` above the ground. A sound whose perceived position lies outside the mask is remembered with its weight multiplied by `exp(-d / EDGE_FADE_M)` (25 m), `d` being the distance past the edge (`ApexMonster.interest_at`), so noise well outside its range draws no hunt.

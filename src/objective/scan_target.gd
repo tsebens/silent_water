@@ -7,14 +7,17 @@ extends Node3D
 ## Pinger level at 1 m. Audible on the hydrophone from a few hundred metres.
 const PINGER_DB: float = 105.0
 
+## The station-list entry the array anchors to.
+@export var station_id: StringName = DiveTerrain.OBJECTIVE_STATION
+
 
 func _ready() -> void:
-	# The array sits where the site spec's objective constraint puts it.
-	var site: CanyonSite = get_node_or_null("../Site") as CanyonSite
-	if site != null and site.spec != null:
-		var at: Vector3 = site.spec.objective_position()
-		if at.is_finite():
-			position = at
+	# The array stands on the pad the terrain placed for its station.
+	var site: TerrainSite = get_node_or_null("../Site") as TerrainSite
+	if site != null and site.output != null:
+		var placed: TerrainPlacement.Placed = site.placement(station_id)
+		if placed != null:
+			position = Vector3(placed.x, placed.y, placed.z)
 	add_to_group(&"scan_target")
 	add_to_group(&"outside_sources")
 	_build()
@@ -30,13 +33,9 @@ func outside_stream() -> AudioStream:
 
 func _build() -> void:
 	var pal: Palette = Palette.main()
-	var steel: StandardMaterial3D = StandardMaterial3D.new()
-	steel.albedo_color = pal.color(&"infra_metal_light")
+	var steel: WorldRoleMaterial = WorldRoleMaterial.make(&"infra_metal_light", 0.5)
 	steel.metallic = 0.6
-	steel.roughness = 0.5
-	var dark: StandardMaterial3D = StandardMaterial3D.new()
-	dark.albedo_color = pal.color(&"sub_grey_dark")
-	dark.roughness = 0.7
+	var dark: WorldRoleMaterial = WorldRoleMaterial.make(&"sub_grey_dark", 0.7)
 	var parts: Array[Array] = [
 		# [size, position, material]
 		[Vector3(6.0, 0.5, 6.0), Vector3(0, 0.25, 0), dark],       # base plate
@@ -52,7 +51,7 @@ func _build() -> void:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		var box: BoxMesh = BoxMesh.new()
 		box.size = p[0] as Vector3
-		box.material = p[2] as StandardMaterial3D
+		box.material = p[2] as Material
 		mi.mesh = box
 		mi.position = p[1] as Vector3
 		add_child(mi)

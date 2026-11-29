@@ -531,3 +531,19 @@ under white and red light, as for stations.
 
 A building module used by one facility is a local solid in that facility's GLB. On its **second use** it becomes a
 `facility_parts` scene, the same rule as the kit (section 3).
+
+### 10.6 Exterior sites
+
+Unmanned infrastructure (the sensor array, drone bay, air depot, junctions, deterrent pylon) is laid out as an
+**exterior site**, not a rooms-and-doors floorplan. A site program has `site` (pad margin, the sub's size),
+`clearances`, `elements` (boxes and cylinders with `base_y`, `height`, `role`, `tags`), `cables` (`path`, `gauge_m`,
+`break_at`), `service_points` (`element`, `at`, `y`, `stand_y`, `faces`), `sub_hover` (with an optional `dock`) and
+`approach` and `cameras`.
+
+`cadkit site <program.yaml> [out_dir]` checks it and writes `report.txt`, `site_plan.png`, `site_elevation.png` and
+`layout.json` (default: `renders/` beside the program); it exits non-zero on a failed check. The checks: the flat pad
+it needs; each service point's working-height band, clear water in front, and that it sits on its element; each
+cable's ends, length and break on its run; sensor-post spacing; the sub's keel clearance (docked: the collar is in
+the arm's underside, the hatch is under it); and the approach corridor at the sub's height. `tools/facility_plan/blockout.py`
+reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
+station's reads `cadkit.facility.load`.

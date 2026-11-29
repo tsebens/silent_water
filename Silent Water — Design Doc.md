@@ -42,7 +42,7 @@ Hull damage and supplies carry from dive to dive within an expedition; repairs a
 
 One descent, the objectives, and an ascent to the expedition ship. A dive ends when the sub surfaces or is lost.
 
-**Descent target (decision 2026-11-27, #877):** a fully flooded sub with no thrust or planes drops straight to 250 m in roughly 60 s (terminal sink about 4.7 m/s), and a full blow from depth rises in a comparable time (about 60 s from 250 m). Only vertical drag (`drag.y`, now 0.028) changed; buoyancy, tank capacity and forward and sideways drag are as before (top forward speed still about 3 m/s). Tristan expects to retune after play: how the compressed pressure audio sounds, and whether 60 s feels right.
+**Descent target (decision 2026-11-27, #877; revised 2026-11-28, #887):** a fully flooded sub with no thrust or planes drops straight to 250 m at a terminal sink of about 2 m/s, in about two minutes (measured 124 s from the surface), and a full blow from depth rises in a comparable time (125 s from 250 m). M5.7 first set about 4.7 m/s (60 s), which played too fast. Only vertical drag (`drag.y`, now 0.15) changed; buoyancy, tank capacity and forward and sideways drag are as before (top forward speed still about 3 m/s). Tristan expects to retune after play: how the pressure audio paces over the longer drop, and whether 2 m/s feels right.
 
 ### Expedition
 
@@ -99,6 +99,7 @@ The original concept also had a charts station. It became the **map table** (M7)
 ### Weight and buoyancy
 
 - Everything has weight: the sub, its loadout, cargo, salvage, crew and rescued survivors.
+- **Survivors:** each rescued survivor adds 80 kg (placeholder, tunable: `SurvivorsAboard.mass_per_survivor_kg`). The sub controller feeds the total to the physics model as a separate survivor mass term, so the sub rides heavier, has less reserve buoyancy and needs more ballast air to hold depth.
 - Weight limits buoyancy and climb rate. A failed ballast tank can leave an overloaded sub unable to rise.
 - Ways out: ditch salvage, or release emergency drop weights once, as real deep-sea subs like Alvin can. The release is a guarded emergency button at the engineering station, and it **costs** something real, so it is not the default way to end every dive (what it costs is open).
 - Optional: crew position shifts the sub's trim, and the pilot has to correct.
@@ -300,7 +301,7 @@ Two needles: one for the sub's noise, one for the ocean's background noise. When
 ### Hiding
 
 - **Masking:** vents, currents, whale calls and rockslides, natural or triggered. Noise works both ways: it hides you and blinds your sonar.
-- **Bottom and walls:** hugging the seafloor or a canyon wall hides the sub from sonar; open water exposes it.
+- **Bottom and walls:** hugging the seafloor or a cliff face hides the sub from sonar; open water exposes it.
 - **Thermocline (candidate):** temperature layers bend sound, so a sub can hide below one. It can act as a quiet boundary between depth zones.
 - **Silent running:** systems shut down in stages, breaker by breaker on the electrical panel (see *Power and electrics*). Turning the generator off and running on the battery is the first step. The scrubber fans are among the last to go; without them, CO2 builds up, so silence has a clock.
 
@@ -377,10 +378,13 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 
 ### Maps
 
-- **Vertical, deeper than wide:** canyons or shafts with shelves at tiers of depth.
-- The first shelf is close, so dives start fast. Deeper shelves bring more pressure, breakdowns, danger and reward.
-- The deeper the crew works, the longer and riskier the climb back out.
+- **Wide sites, deep range.** Each dive is a generated site about 1.7 x 2.75 km (the golden ratio) spanning a preset depth range, currently ground from 60 m to 650 m down. The map is wider than it is deep in plan, and deep in range: the vertical spaces are **chasms, pits and terraces**, with shelves, plains, seamounts and channels between them.
+- **The start is over the shallowest ground,** so the seabed appears soon after the descent begins and dives start fast. The start is always outside the apex's territory.
+- **The apex keeps to a territory of deep ground.** Its territory is seeded in the deepest ground and grows upward until it covers a set share of the map. Past its edge the apex loses interest quickly, a behavioural edge rather than a wall, so the crew chooses when to enter the threat. Most stations lie inside the territory.
+- Deeper ground brings more pressure, breakdowns, danger and reward. The deeper the crew works, the longer and riskier the climb back out.
+- Stations sit on levelled pads at depths that suit them, spread across the site, with no outlier.
 - Descent and ascent are played, never cutscenes. Open water exposes the sub; walls and the bottom give cover. The ascent is where desperate escapes happen.
+- Every dive is a new site from a seed; every peer builds the same map from it.
 - The dive ends when the sub surfaces and the ship recovers it.
 
 ### Objective types
@@ -421,9 +425,30 @@ Every dive has a **point budget**, and every piece of work in it costs points. T
 - A facility's state is part of the budget, not a fixed script: power may already be on, the air may be fine, the place may be dry. Each problem the crew must solve is a line item.
 - **The budget buys work, not infrastructure** (Tristan, 2026-11-29). A site costs nothing for being there; only the jobs at it cost points. How many sites a map holds is a separate site-density setting.
 - **Help sites have their own budget** (Tristan, 2026-11-29). Sites that help once restored (air depot, deterrent pylon, sensor array) create no work, so they sit outside the work budget and are bought from a separate **help budget**, set by difficulty.
-- **Size and difficulty vary independently** (#910, Tristan, 2026-11-29). **Size** is the amount of work: the work budget. **Difficulty** is where and how hard that work is: the stations' depth distribution, the share of stations the apex's territory must contain, the help budget, and the apex's aggressiveness (with mid-sized threats later).
+- **Size and difficulty vary independently** (#910, Tristan, 2026-11-29). **Size** is the amount of work: the work budget. **Difficulty** is where and how hard that work is: the stations' depth distribution (how deep the work sits: deeper ground is darker, more pressured and further from the way out), the **territory share** (the share of stations the apex's territory must contain, easy about 20% to hard about 80%, which only works when the stations' depths overlap the territory), the help budget, and the apex's aggressiveness (with mid-sized threats later).
 - Junctions and cables are part of every dive's landscape and are laid out from the placed sites; the budget only buys work at a junction (a breaker, a splice), never the junction itself.
 - Choosing a dive's sites and work from a seed is the composition stage of the dive map constructor (#981): #1028. Implementing the budget and generated dives: #850.
+
+**The composition stage** (`DiveComposer`, `src/dive/`; #1028) turns a request into the dive's sites and the work at each. It has three separate controls, each a Resource:
+
+- **Work budget** (dive size, `WorkCostTable`): the points of work the crew must do. Only jobs cost points.
+- **Help budget** (difficulty, `DifficultyProfile`): points for help sites, bought apart from the work budget.
+- **Site density** (`SiteDensity`): a range for the total number of sites on the map; the composition sub-seed picks the count within it.
+
+The **site catalogue** (`SiteCatalogue`) holds one `SiteType` per kind of site: ground needs (footprint radius, maximum pad relief, depth range, feature attractors), its work options, state flags with weights, its help cost (if it is a help site), and a count limit per dive. The difficulty profile adds the depth distribution (mean and spread), the territory share (passed to the terrain gate unchanged) and the help budget.
+
+Composition runs six stages, all drawn from one sub-seed:
+
+1. **Main objective.** A site type that can offer a main-capable option whose chain (prerequisites first) is one to three steps and fits the work budget; its instance rolls its states.
+2. **Side work.** Repeatedly add work at a site already in the dive or open a new site and take work there, until nothing fits the work budget. A set state flag turns its problem options into line items. A reuse bias (default 0.6) is the chance each step stays at an existing site, so work gathers at fewer sites. A new site that gets no work is not kept.
+3. **Help.** Help sites are added at their help cost until none fits the help budget. They carry no work.
+4. **Density.** Sites with nothing to do are added, within count limits, until the map holds the density count. If work and help already exceed it none are added; work and help are never cut to meet density.
+5. **Depths.** Each site gets a depth drawn from the difficulty's distribution, clamped to its type's range, with a depth band around it.
+6. **Output.** A **site list** for the terrain, one entry per instance (id, type, depth and band, footprint, maximum relief, attractors), each marked required (the main objective's sites), work, help or empty; and the **dive plan** (`DivePlan`): the work per instance in order with costs, the budget and leftover, how many steps are the main objective, and the help sites with their costs.
+
+**Determinism.** Everything derives from the composition sub-seed (which is distinct from the terrain's), the request and the catalogue, so the same inputs give the same dive on every peer. Nothing is synced, and tests check a digest of the output.
+
+**Recomposition.** The constructor may ask for the plan again with instance ids to drop, the sites the map could not place. Composition removes them with their work or help, then refills the freed work and help budget from a seed derived from the sub-seed and the dropped ids. Empty sites are dropped first. A dropped site's type is not added again in the same recomposition. Density is not refilled. A required site is never dropped: asking for one fails, and the constructor takes a new terrain seed instead.
 
 ### Diving outside the sub
 
@@ -482,7 +507,7 @@ The floorplan (#853) is laid out for play first: routes, loops and dead ends, do
 
 ### Unmanned infrastructure
 
-Draft (#927). Machines people visit, not places people live: the commonest sites in a dive, and the loneliest. No galley, no bunks, no air inside by default. Everything is built for the crews who come to maintain it: service hatches and panels at a diver's working height, grab rails, mooring points for the sub, work lights, clear labels. Power comes down a cable from a larger station or from a small sealed source on site, so "the power's out" means a cut line to follow or a dead cell to swap. Comms go by cable to a surface buoy, or through a nearby station. The look is the style board's concrete and ribs at a smaller scale: single heavy monoliths, plinths and ribbed housings, little glass, amber running lights and a red beacon, a lone object in the dark. Some sites (the automated lab, the drone bay) may have a small dry interior one or two crew can enter. Sites are not tied to particular terrain: each is laid out in its own frame and declares the flat pad it needs, and a dive places it wherever one fits, at the edge of a chasm or not (Tristan, 2026-11-28). The sensor array's layout is `assets/models/facilities/sensor_array/program.yaml`, checked and drawn by `tools/facility_plan/site.py`; its locked concept art is in `assets/models/concepts/infrastructure/sensor_array/concept/`.
+Draft (#927). Machines people visit, not places people live: the commonest sites in a dive, and the loneliest. No galley, no bunks, no air inside by default. Everything is built for the crews who come to maintain it: service hatches and panels at a diver's working height, grab rails, mooring points for the sub, work lights, clear labels. Power comes down a cable from a larger station or from a small sealed source on site, so "the power's out" means a cut line to follow or a dead cell to swap. Comms go by cable to a surface buoy, or through a nearby station. The look is the style board's concrete and ribs at a smaller scale: single heavy monoliths, plinths and ribbed housings, little glass, amber running lights and a red beacon, a lone object in the dark. Some sites (the automated lab, the drone bay) may have a small dry interior one or two crew can enter. Sites are not tied to particular terrain: each is laid out in its own frame and declares the flat pad it needs, and a dive places it wherever one fits, at the edge of a chasm or not (Tristan, 2026-11-28). The sensor array's layout is `assets/models/facilities/sensor_array/program.yaml`, checked and drawn by `cadkit site`; its locked concept art is in `assets/models/concepts/infrastructure/sensor_array/concept/`.
 
 | Site | What it is for | The crew's work there | Restored, it helps by |
 | --- | --- | --- | --- |
@@ -490,8 +515,8 @@ Draft (#927). Machines people visit, not places people live: the commonest sites
 | **Junction** | Where power and data cables meet and branch: a vault on the seabed, in three sizes | Follow a dead line to its break and splice it; reset or replace a junction breaker (how a station's power is restored from outside) | Powering whatever is downstream |
 | **Deterrent pylon** | Mimics the apex's call, which drives lesser predators off | Swap its cell, reset and arm it; switch it on and off | Scattering mid-tier predators, or drawing the apex where the crew wants it |
 | **Air depot** | Gas stores, battery charge and a small supply cache for visiting subs | Dock under its collar | Topping up O2, ballast air and the battery; a few scrubbers and decoys |
-| **Drone bay** | A hangar for three autonomous survey drones, with a small dry chamber | Haul a lost drone home by hand, swap its battery, relaunch it; dry-space jobs in its chamber | Sweeps that reveal an area to the crew |
-| **Automated lab** | A compact armoured instrument pod with three or four sensor module bays, a sample carousel and a dry chamber beside it | Swap a sensor module, clear a jammed intake, collect samples by hand, reboot it | Data, and samples to carry home |
+| **Drone bay** | A hangar for three autonomous survey drones, with the shared dry maintenance cube (about 4 × 3 × 3 m) behind it | Haul a lost drone home by hand, swap its battery, relaunch it; dry-space jobs in its chamber | Sweeps that reveal an area to the crew |
+| **Automated lab** | A compact armoured wedge with six science module bays (three on each sloped face), a sample carousel, and the shared dry maintenance cube beside it | Swap a science module, clear a jammed intake, collect samples by hand, reboot it | Data, and samples to carry home |
 
 #### Restored sites help the crew
 
@@ -516,7 +541,7 @@ How each site could help (to tune in play):
 
   **Route markers** stand along every line, about every 25 m: small concrete posts with a lamp. On a live line they glow **amber**; on a dead line, a dim **emergency red**, like emergency lights in a blackout, much fainter and harder to see than the amber but enough to follow the line in the dark. A break sparks; the markers turn red from the break onward. When a line is restored, its markers turn amber one by one toward the site it feeds.
 
-  Lines and junctions are part of the landscape on every dive, mission or not (#993): cables running across the seafloor break up the terrain and show the network the crew serves. Whether a line must be shut down at its live-side junction before a break is spliced is an open idea (#992). The three layouts are `assets/models/facilities/{field,trunk,hub}_junction/program.yaml`; the locked concept art is in `assets/models/concepts/infrastructure/junction/concept/`.
+  Lines and junctions are part of the landscape on every dive, mission or not: cables running across the seafloor break up the terrain and show the network the crew serves (layout: #1057). **Splicing a live line is the crew's choice** (Tristan, 2026-11-29, #1058): a diver may splice it live, faster but at the risk of a shock, or the crew first switches the line off at its live-side junction, slower and safe. The three layouts are `assets/models/facilities/{field,trunk,hub}_junction/program.yaml`; the locked concept art is in `assets/models/concepts/infrastructure/junction/concept/`.
 - **Drone bay** (Tristan, 2026-11-28): a ribbed concrete hangar on a plinth, open at the front, with **three cradles** on a charging spine, and behind them a **small dry chamber** entered through a diver's lock. The chamber holds the bay's control console, its breakers and a data coil reader, so the drone bay is also where **dry-space objectives** happen: resetting computers, recovering data coils, replacing breakers, jobs that cannot be done in the water.
   - **Usually only one drone is home.** The others are missing or out on patrol; the crew works with the one that is there. A lost drone lies dead or stuck somewhere within a few hundred metres, its beacon pinging faintly, louder as you close in.
   - **Drones are hauled by hand:** a diver finds a lost drone and pulls it back to a cradle, slowly. (An arm or a tow line on the sub, to handle things from the sub itself, is a possible later upgrade: #998.) Some missions bring replacement drones down from the surface instead.
@@ -543,6 +568,11 @@ How each site could help (to tune in play):
 - **Control.** Networked infrastructure (drones, the deterrent pylon) is commanded from the **map table** while connected: its spatial view is what keeps networked controls organized.
 - **Power.** Connected, the sub **charges its battery**, but only if its subnetwork has a live power source. The network can fragment into several subnetworks, each with its own source of a different strength (a full reactor on one, a station's backup generator on another), and charging speed follows the amperage available on the sub's subnetwork: always slower than the air depot, faster than the sub's own generator. It is not something the crew controls or manages, only a characteristic of the network that the system works out. Each junction carries a **readout** of available power and network health.
 - **Exposure.** Connecting means sitting still beside a lit structure, as at the air depot, and a field junction's connection puts a diver outside. Checking in on the network is a small risk taken often.
+- **Topology** (Tristan, 2026-11-29, #1057). Every site on the map is wired in. Field junctions serve the sites, trunk junctions gather an area, one major hub sits near the middle, and one or two heavy trunks run off the map's edge as external power sources, so the network reads as part of something larger.
+- **Dead spots** (Tristan, 2026-11-29). Some lines are dead on every dive with no job attached, so parts of the map are dark. A crew may choose to fix a break it was not asked to, because it brings a site it wants back onto its subnetwork.
+- **No mid-dive breaks** (Tristan, 2026-11-29). Lines and breakers change only through the crew's actions; creatures and slumps do not cut lines during a dive.
+- **Known beforehand** (Tristan, 2026-11-29). Cable routes, junctions and every site with its type are known from the expedition ship's survey, like the terrain, and always shown on the map table. Whether a line is live is seen only at the line itself, or through the network while connected.
+- **Concepts:** layout #1057, model and connection #1058, map table layers and control #1059, assets #1060, breaker delivery #996.
 
 ## Audio direction
 
@@ -567,15 +597,15 @@ There is no music. Ambient sound is the backbone of the game, and its absence ma
 Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy filters. Lighting and atmosphere carry the mood, and detail can be added later.
 
 - **Volumetric fog** gives underwater light beams real shape and a short reach. It is built into Godot 4.
-- **Marine snow** drifting through the lights reads instantly as deep ocean.
+- **Marine snow** drifting through the lights reads instantly as deep ocean. It does not glow: a flake shows only where light reaches it (the sun near the surface, the headlights at depth), and it is densest at 200 m, where the sunlight is gone.
 - **Strong silhouettes.** With little visible detail, creatures and structures are recognized by shape, so shape matters more than texture. Restrained surface treatment is welcome where it supports silhouette and never competes with it: the sub interior's worn industrial metal has low-contrast panel lines and light wear, and no grain or noise filter.
 - **Light is gameplay.** The difference between white and red light should be obvious at a glance.
 - **Infrastructure looks overbuilt:** rivets, heavy hatches, clear labels, backup systems, maintenance logs. Industrial, never sleek. The feel (industrial, utilitarian, competent) matters more than any specific detail.
 - **Brutalist architecture:** Raindrop builds in smooth, angular concrete and steel. Its stations have massive stacked slabs, cantilevered tiers, splayed struts, repeated ribs, and deep-set ribbon windows. Hard angular structures stand against soft, sloping organic terrain.
 - **Soft neon on the architecture:** amber, yellow and red light in lines, slots and windows, fading quickly into the dark. It sets the infrastructure apart from nature and shows how vast and isolating the ocean is. The sub's working lights stay white or red.
 - **The sub is modern and utilitarian (M7).** A near-future research sub: matte, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`.
-- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. Ambient and directional light rise over the last 40 m of ascent, so the approach to the surface is visible before the gauge shows it: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
-- **Terrain reads as real seabed.** Dive sites are continuous heightfields from a site spec (a sculpted profile plus constraints), with eroded-looking analytic detail (smooth-blended profile, strata bands, domain-warped, slope-damped noise), grid erosion passes, tuned in an in-game terrain lab. Not stacked boxes. The macro shape now lives in a `SiteSpec` Resource (`src/site/presets/canyon.tres`, with `SiteConstraint` as the base for rules). `FlatPad`, `Corridor` and `ClearColumn` constraints are applied as soft masks (detail fades inside them, the combined mask protects those cells from erosion), a validator flags conflicts, and the scan objective's position is read from the preset's `FlatPad` rather than hard-coded. Erosion (`ErosionParams`, `TerrainErosion`) samples the analytic generator onto a grid, runs a seeded hydraulic droplet pass (sediment-carrying particles carve gullies, flow diverted around protected cells, sediment conserved), a thermal pass (slump above a talus angle) and a deposition-settle pass (flat ground relaxes, steep cells untouched), never changes cells inside a constraint mask, and serves `height_at` by bilinear sampling; it is seeded and off by default, leaving `height_at` analytic. The terrain lab is a queued concept (#123).
+- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. The sun is constant and the water absorbs it by depth (zones 0 to 3 below), so the approach to the surface is visible before the gauge shows it as colour and brightness returning: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
+- **Terrain reads as real seabed.** Dive sites are continuous heightfields generated from a seed, never stacked boxes. Shelves, terraces and plains at several depths; fault cliffs; chasms with tributaries; collapse pits; seamounts; channels cut by flow with sediment fans at their mouths; mudflats in basins; sand waves on soft ground; and crags, strata ledges and scree on rock. Erosion makes the large forms look carved by water and slumping rather than drawn: flow routing, incision, slump and transport-limited sediment routing run on the coarse grid, and the fine detail (rock against sediment, crags, strata, rugosity, scree, boulders) is added per tile. Station pads are levelled into the ground so a facility sits on a believable shelf. Ground is drawn on the world role material, so depth absorption and fog treat it like everything else, and the fog hides tiles before they pop in. The look reference is the renders of `tools/terrain_sketch/`. Terrain is tuned in the Terrain Lab editor plugin (`addons/terrain_lab/`; see its README), which runs the game's generator on the same input Resources and saves named configurations.
 - Full detail and references are in [Art direction](docs/art_direction.md).
 
 ## Technical architecture
@@ -594,15 +624,47 @@ Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy f
 - **Build on local networking first.** Develop with Godot's ENet peer and several local instances, then swap to Steam. Keep peer creation behind one function.
 - A slow, heavy sub tolerates latency well.
 
+### Generated dive sites
+
+Terrain is one stage of the **dive map constructor** (#981), which coordinates composition, terrain, placement, decoration and site instantiation from one dive seed split into a sub-seed per stage. The terrain stages are the concept #980.
+
+- **Station-list interface.** The terrain takes a station list Resource and a seed. Each entry is type-agnostic: id, depth band, footprint radius, maximum pad relief and optional feature attractors (a named feature with a hard distance limit and/or a soft weight). The terrain never knows what a station is. It returns the height, sediment and rock grids, feature fields, start point, apex territory and each station's placement and pad level. A placeholder list stands in until composition exists.
+- **Stages at load:** macro landforms, an early gate, macro erosion, feature fields, start and territory, placement and a late gate. A failed gate means the next terrain seed; the retry policy belongs to the constructor.
+- **Tiles.** The ground is cut into fixed tiles drawn with distance culling, each ending just past the fog distance; collision exists only on tiles near the sub and the apex. The holographic maps use the coarse 10 m grid.
+- **Background fill.** After the macro stage the dive starts once the start area is ready. Detail (2 m cells, per tile with a margin) fills in on the `WorkerThreadPool`, nearest the start first, and queries on unfinished tiles read the coarse grid.
+- **Deterministic and unsynced.** Everything derives from the terrain sub-seed, the station list and the rules (Resources, tunable by the tuning plugin, #1004), so every peer builds the same map and nothing terrain-related is synced.
+
 ### Walking inside a moving sub
 
 Decide this on day one: the crew moves in the sub's own frame of reference, so the sub's motion never slides players around. Tilt changes the apparent direction of gravity, which also makes trim easy to build.
 
 **Decided:** the interior is a still scene. The sub's hull model moves through the outside world, and the view outside is composed from the sub's transform. Player positions sync in sub-local space, never world space.
 
+### Depth zones and the light model
+
+Decided in #874 and #881 (concept #875). The water column is divided into bands of 50 m (`WaterLight.ZONE_HEIGHT_M`, one named constant that lighting uses now and missions use later):
+
+| Zone | Depth | What it is |
+| --- | --- | --- |
+| 0 | 0 to 50 m | The surface layer. Bright; sky and sun visible from below. |
+| 1 | 50 to 100 m | Still easy to see what is going on. |
+| 2 | 100 to 150 m | Noticeably darker. |
+| 3 | 150 to 200 m | Very dark: light is barely there at the top, gone by the bottom. The surface cannot be seen. Dark blue water. |
+| 4 | 200 to 250 m | Absolutely black. |
+
+The zone count and height are what play will tune; the light profile is stated against zones, so it follows.
+
+- **The sun is constant.** Its energy and colour never change with the sub's depth. Darkness comes from absorption.
+- **Absorption is per channel** (`WaterLight`, mirrored by `water_light.gdshaderinc`): red is gone within zone 0, green fades through zones 1 and 2, blue lingers into zone 3 and is cut to exactly zero at 200 m (`LIGHT_GONE_DEPTH_M`).
+- **Two terms, built in different places** (#881). The sun path, by the depth of the lit surface, is applied in the world materials (`WorldRoleMaterial`, directional light only; spot and omni lights, which are the crew's own, are untouched). The view path, the water between the eye and the surface, is a post pass (`water_path.gdshader`): per-channel Beer-Lambert attenuation over the length of water on the line of sight, clipped at the drawn waterline and at the hull, plus the water's own scattered colour. It replaces the environment's distance fog under water, and above the drawn waterline the medium is air.
+- **Transparents attenuate themselves.** The post pass is applied to opaque geometry; things drawn after it (marine snow, the ocean surface's underside, the dome glass) apply the same view-path attenuation in their own shaders through `water_light.gdshaderinc`, so they agree with the world behind them. The surface sits at depth 0, where the sun-path factor is 1.
+- **No ambient light at depth.** Skylight is absorbed on the same curve, so below zone 3 there is no light except what the crew brings. Lights have to matter.
+- **Marine snow is unlit** by any glow: it is lit by the sun and the headlights like everything else.
+- **World roles absorb, interior roles don't.** The cabin is lit by cabin lights in the still frame and never absorbs ([palette](docs/palette.md)).
+
 ### Rendered versus physics surface
 
-Physics puts the surface at world y = 0: `is_surfaced()`, depth gauges, audio, the lighting ramp, the flood vent and leaks all read physics depth. The *drawn* sea sits lower, so that the surfaced sub looks to float with the water a third of the way up the pilot's dome and the pilot sees sky in the upper two thirds. `OceanSurface.render_offset_m()` derives the offset from the empty, fully blown sub's waterline (`SubPhysicsModel` mass and displacement through the hull section from `SubLayout`) and the dome's centre and diameter; `OceanSurface.SURFACE_Y` is the negative of it, computed once at startup, and only the ocean mesh, marine snow, the terrain lab and the dev overlay read it. **Known choice (#165):** seen from outside, the hull would ride high, because the water is drawn below where physics floats it.
+Physics puts the surface at world y = 0: `is_surfaced()`, depth gauges, audio, the lighting ramp, the flood vent and leaks all read physics depth. The *drawn* sea sits lower, so that the surfaced sub looks to float with the water a third of the way up the pilot's dome and the pilot sees sky in the upper two thirds. `OceanSurface.render_offset_m()` derives the offset from the empty, fully blown sub's waterline (`SubPhysicsModel` mass and displacement through the hull section from `SubLayout`) and the dome's centre and diameter; `OceanSurface.SURFACE_Y` is the negative of it, computed once at startup, and only the ocean mesh, marine snow and the dev overlay read it. **Known choice (#165):** seen from outside, the hull would ride high, because the water is drawn below where physics floats it.
 
 ### Interactables
 

@@ -73,6 +73,7 @@ func _ready() -> void:
 	_material.shader = SHADER
 	_material.render_priority = RENDER_PRIORITY
 	_material.set_shader_parameter(&"surface_y", OceanSurface.SURFACE_Y)
+	RenderingServer.global_shader_parameter_set(SurfaceLighting.WATERLINE_GLOBAL, OceanSurface.SURFACE_Y)
 	_material.set_shader_parameter(&"hull_half_extents", SubController.HULL_SIZE * 0.5)
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(2.0, 2.0)

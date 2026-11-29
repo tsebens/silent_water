@@ -10,6 +10,8 @@ extends Node3D
 
 ## The shared worn-metal interior shader (see docs/art_direction.md).
 const WORN_METAL: Shader = preload("res://src/sub/worn_metal.gdshader")
+## The dome glass shader: clear glass that attenuates itself over the water outside (water_light.gdshaderinc).
+const DOME_GLASS: Shader = preload("res://src/sub/dome_glass.gdshader")
 
 ## Default worn-metal parameters, applied to every interior part.
 const METAL_WEAR_AMOUNT: float = 0.35
@@ -61,7 +63,7 @@ const FITTING_LOOK: Array = [&"trim_black", 0.0, 0.85]
 
 var _metals: Array[ShaderMaterial] = []
 var _roles: Array[StringName] = []
-var _glass: StandardMaterial3D
+var _glass: ShaderMaterial
 
 
 ## The colour a role gets from the palette.
@@ -74,25 +76,22 @@ func _refresh_colors() -> void:
 	for i: int in range(_metals.size()):
 		_metals[i].set_shader_parameter("base_tone", _role_color(_roles[i]))
 	if _glass != null:
-		_glass.albedo_color = _role_color(&"glass")
-		_glass.albedo_color.a = 0.07
+		var c: Color = _role_color(&"glass")
+		c.a = 0.07
+		_glass.set_shader_parameter(&"glass_color", c)
 
 
 func _material_for(part_name: String) -> Material:
 	var pal: Palette = Palette.main()
 	if not pal.changed.is_connected(_refresh_colors):
 		pal.changed.connect(_refresh_colors)
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.roughness = 0.85
 	if part_name == GLASS_PART:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.roughness = 0.04
-		m.metallic = 0.2
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
-		_glass = m
+		var g: ShaderMaterial = ShaderMaterial.new()
+		g.shader = DOME_GLASS
+		g.set_shader_parameter(&"hull_half_extents", SubController.HULL_SIZE * 0.5)
+		_glass = g
 		_refresh_colors()
-		return m
+		return g
 	var look: Array = FITTING_LOOK
 	if METAL_LOOKS.has(part_name):
 		look = METAL_LOOKS[part_name]
@@ -102,6 +101,9 @@ func _material_for(part_name: String) -> Material:
 	sm.set_shader_parameter("scale", METAL_SCALE)
 	sm.set_shader_parameter("metallic_amount", float(look[1]))
 	sm.set_shader_parameter("roughness_amount", float(look[2]))
+	# Seen from the water the hull takes the sun's absorption at its depth, like a world role (#879).
+	sm.set_shader_parameter(&"absorb_from_outside", true)
+	sm.set_shader_parameter(&"hull_half_extents", SubController.HULL_SIZE * 0.5)
 	_metals.append(sm)
 	_roles.append(look[0] as StringName)
 	_refresh_colors()

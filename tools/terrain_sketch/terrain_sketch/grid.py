@@ -32,7 +32,7 @@ class MapPreset:
 
 
 def smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
-    """Polynomial smooth minimum with blend radius k (the same form CanyonSite uses)."""
+    """Polynomial smooth minimum with blend radius k (the same form the game's terrain code uses)."""
     t = np.clip(0.5 + 0.5 * (b - a) / k, 0.0, 1.0)
     return b + (a - b) * t - k * t * (1.0 - t)
 

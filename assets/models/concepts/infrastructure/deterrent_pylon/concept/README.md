@@ -13,7 +13,7 @@ countermeasures station. Locked by Tristan on 2026-11-28.
 | `deterrent_pylon_three_quarter.png` | Three-quarter | v6, a refine of v2, a paint-over of `three_quarter` |
 | `deterrent_pylon_service_detail.png` | A diver at the cell bay and arming panel | v4, a paint-over of `diver_service` |
 
-Layout: `assets/models/facilities/deterrent_pylon/program.yaml` (checked by `tools/facility_plan/site.py`); greybox
+Layout: `assets/models/facilities/deterrent_pylon/program.yaml` (checked by `cadkit site`); greybox
 renders in its `renders/blockout/`.
 
 Lessons: a solid glowing band just under the dark emitter drum read as a face; the lamp ring is drawn as separate lamps

@@ -4,7 +4,7 @@
 # gantry: an arm on two pairs of legs with the collar in its underside, so the sub slides in beneath it and mates its
 # dorsal hatch. Up through the collar, a small dry transfer chamber with the supply locker (scrubbers, a decoy or two).
 # A gas main runs overhead from the tanks to the arm. Reserves: about three times the sub's capacity.
-# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
 #
 # Local frame: metres, centred on the tank yard's front, y up from the seabed (y = 0); the front, where the gantry
 # stands and the sub comes in, is toward -z.
