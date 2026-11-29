@@ -571,7 +571,8 @@ issues.
    close, at most three rounds, and says in the pull request what still differs. It does **not** post a look review or
    apply `look-review`.
 4. **Rig**, in the build script (the cadkit skeleton API), for anything that moves or sways. Rigid assets (hard corals,
-   shells, sponges that don't sway) skip the rig and the steps after it.
+   shells, sponges that don't sway) skip only the rig, the movement behaviour and the demo (steps 4 to 6); they
+   still get their decoration entry and pull request (steps 7 and 8).
 5. **Movement behaviour:** procedural, driven by a tuning Resource, **reusing a shared behaviour where one fits** (the
    fish swim `SwimModifier`, and the shared pulse and sway behaviours once they exist) before writing a new one.
 6. **Demo scene** beside the asset (`<slug>_rig_demo.tscn`), on the shared demo camera and stage.
