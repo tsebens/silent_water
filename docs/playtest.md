@@ -124,6 +124,10 @@ Arousal fades about 30 seconds after you go quiet. Patrolling lasts a minute or 
 | F3 | Simulate normal speech on your mic |
 | Shift+F3 | Simulate a shout |
 
+## Terrain tuning
+
+The dive site's terrain is tuned in the Terrain Lab editor plugin, not in the game. See [`addons/terrain_lab/README.md`](../addons/terrain_lab/README.md) for its hotkeys, saved configurations and layers.
+
 ## Surfacing light
 
 Ascend slowly through the last 50 m (zone 0). By day the water should visibly brighten well before the depth gauge reads near zero; by night (`-- --night`) the same cue should be there but subtle. Report whether either is too strong, too weak or too late. Presets live in `src/world/presets/`.
