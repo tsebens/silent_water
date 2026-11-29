@@ -1,0 +1,36 @@
+slug: dry_cube
+group: facilities
+kind: facility
+summary: 'Dry maintenance cube: ribbed concrete, 4 x 3 x 3 m, with a diver''s lock (1.5 x 2 x 2.5 m) on +X; interior
+  has a console, breaker panel, data coil reader and spares locker. Static; anchors only.'
+tags:
+- facility
+- dry cube
+- chamber
+- diver lock
+- maintenance
+- drone bay
+- automated lab
+scene: res://assets/models/facilities/dry_cube/dry_cube.tscn
+behaviour:
+  script: null
+anchors:
+- breakers
+- chamber
+- console
+- data_coil
+- diver_lock
+- locker
+footprint_mm:
+- 5500.0
+- 3000.0
+mount: floor at Y=0, cube centred on X and Z, lock and its outer door toward +X
+triangles: 488
+built_by: tools/cadkit/scenes/dry_cube.py
+files:
+- component.yaml
+- dry_cube.tscn
+- dry_cube_exterior.glb
+- dry_cube_interior.glb
+- review/.gdignore
+- review/cameras.json
