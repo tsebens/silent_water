@@ -42,7 +42,7 @@ Hull damage and supplies carry from dive to dive within an expedition; repairs a
 
 One descent, the objectives, and an ascent to the expedition ship. A dive ends when the sub surfaces or is lost.
 
-**Descent target (decision 2026-11-27, #877):** a fully flooded sub with no thrust or planes drops straight to 250 m in roughly 60 s (terminal sink about 4.7 m/s), and a full blow from depth rises in a comparable time (about 60 s from 250 m). Only vertical drag (`drag.y`, now 0.028) changed; buoyancy, tank capacity and forward and sideways drag are as before (top forward speed still about 3 m/s). Tristan expects to retune after play: how the compressed pressure audio sounds, and whether 60 s feels right.
+**Descent target (decision 2026-11-27, #877; revised 2026-11-28, #887):** a fully flooded sub with no thrust or planes drops straight to 250 m at a terminal sink of about 2 m/s, in about two minutes (measured 124 s from the surface), and a full blow from depth rises in a comparable time (125 s from 250 m). M5.7 first set about 4.7 m/s (60 s), which played too fast. Only vertical drag (`drag.y`, now 0.15) changed; buoyancy, tank capacity and forward and sideways drag are as before (top forward speed still about 3 m/s). Tristan expects to retune after play: how the pressure audio paces over the longer drop, and whether 2 m/s feels right.
 
 ### Expedition
 
