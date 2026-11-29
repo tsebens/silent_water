@@ -1,0 +1,41 @@
+slug: lab_variants
+issue: 927
+stage: new
+description: 'Exploration of a Raindrop automated lab: a small unmanned seabed instrument
+  station, about 2 to 3 m across, whose body exists to carry a set of the crew''s
+  standard science modules. Each module is the same unit the crew''s submarine uses
+  in its science bay: a grey steel face plate about 34 cm wide and 28 cm tall, with
+  two rails, two quick-release latches with orange tabs, chunky orange side handles
+  on posts, a small teal-lit screen and a toggle switch, slotted into a heavy armoured
+  bay frame in the station''s body so it can be pulled out and swapped by hand. Each
+  site is ONLY this: a low concrete plinth; on it the station''s armoured body in
+  brutalist board-marked concrete with heavy steel edges and safety-yellow steel panels;
+  its science modules in their bays; a thin steel mast with a red beacon; a short
+  sampling-intake mast; a thick orange-sheathed cable running away across the seabed;
+  and a diver in a heavy dark diving suit with an orange-trimmed helmet standing beside
+  it for scale. A crab or a small fish or two on and around it. The style board''s
+  brutalism at a small scale: chamfers, ribs, steel frames and bolts, overbuilt and
+  weathered but maintained, safety markings as plain colour blocks (no legible text).
+  Lighting: the modules'' small teal screens and amber status lamps, the red beacon,
+  the diver''s helmet lamp, soft and fading fast into dark teal-to-black water, marine
+  snow. Fully submerged; no water surface, no other buildings, no submarine, no railings,
+  nothing sleek. When painting over a greybox render: keep the camera, the composition
+  and every mass, and add no new structures. The grey boxes are the station''s body
+  and plinth; each small grey plate with a teal screen and orange handles is one science
+  module; the tan post with a round top is the diver; the thin pole with a red tip
+  is the beacon mast; the other thin pole is the intake; the dark line is the cable.'
+created: '2026-11-29T00:14:19Z'
+lineage: []
+locked: null
+decisions: []
+brief: null
+cleanups: []
+checks: []
+godot_checks: []
+exports: []
+imports: []
+pivots: []
+costs: []
+budget_usd: 10.0
+renames: []
+class: architecture
