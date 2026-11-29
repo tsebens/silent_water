@@ -29,7 +29,8 @@ ROLE_COL = {"node": (150, 160, 168), "plinth": (95, 100, 106), "post": (175, 180
             "beacon": (220, 70, 60), "pinger": (220, 70, 60), "light": (240, 200, 120), "cable_bay": (110, 115, 120),
             "fin": (140, 146, 152), "lamp_ring": (240, 170, 80), "emitter": (70, 74, 80),
             "tank": (165, 150, 120), "gantry": (120, 124, 130), "chamber": (150, 160, 168),
-            "cradle": (120, 124, 130), "drone": (200, 180, 90)}
+            "cradle": (120, 124, 130), "drone": (200, 180, 90),
+            "intake": (120, 124, 130), "module": (210, 210, 205), "diver": (205, 140, 64)}
 
 
 def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
