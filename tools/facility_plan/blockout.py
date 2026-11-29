@@ -464,7 +464,8 @@ def build_site(layout: dict) -> None:
     for s in layout.get("service_points", []):  # a housing or hatch frame at each, with a lit bar above it
         x, z = s["at"]
         fx, fz = {"south": (0, -1), "north": (0, 1), "west": (-1, 0), "east": (1, 0)}[s["faces"]]
-        w, h, d = 0.9, 0.7, 0.25
+        w, h = s.get("size", [0.9, 0.7])  # a small site's hatches are smaller
+        d = 0.25 if w > 0.5 else 0.08
         cx, cz = x + fx * d / 2, z + fz * d / 2
         hx, hz = (w / 2, d / 2) if fx == 0 else (d / 2, w / 2)
         box(f"{s['id']}_hatch", cx - hx, cx + hx, s["y"] - h / 2, s["y"] + h / 2, cz - hz, cz + hz, "frame", "exterior")

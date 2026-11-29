@@ -1,51 +1,31 @@
-ok   needs a flat pad 27 x 34 m (x -13..14, z -10..23), front toward -z
-ok   service point module_1 sits on pod_base
-ok   service point module_1: 0.8 m above where the diver hangs (band 0.6-1.8)
-ok   service point module_1 is within pod_base's height
-ok   service point module_1: 1.5 m of clear water in front
-ok   service point module_2 sits on pod_base
-ok   service point module_2: 0.8 m above where the diver hangs (band 0.6-1.8)
-ok   service point module_2 is within pod_base's height
-ok   service point module_2: 1.5 m of clear water in front
-ok   service point module_3 sits on pod_base
-ok   service point module_3: 0.8 m above where the diver hangs (band 0.6-1.8)
-ok   service point module_3 is within pod_base's height
-ok   service point module_3: 1.5 m of clear water in front
-ok   service point module_4 sits on pod_base
-ok   service point module_4: 0.8 m above where the diver hangs (band 0.6-1.8)
-ok   service point module_4 is within pod_base's height
-ok   service point module_4: 1.5 m of clear water in front
-ok   service point carousel sits on pod_base
-ok   service point carousel: 0.8 m above where the diver hangs (band 0.6-1.8)
-ok   service point carousel is within pod_base's height
-ok   service point carousel: 1.5 m of clear water in front
-ok   service point intake_head sits on intake
-ok   service point intake_head: 1.1 m above where the diver hangs (band 0.6-1.8)
-ok   service point intake_head is within intake's height
-ok   service point intake_head: 1.5 m of clear water in front
+ok   needs a flat pad 24 x 24 m (x -11..14, z -6..18), front toward -z
+ok   service point carousel_hatch sits on carousel
+ok   service point carousel_hatch: 0.6 m above where the diver hangs (band 0.6-1.8)
+ok   service point carousel_hatch is within carousel's height
+ok   service point carousel_hatch: 1.2 m of clear water in front
 ok   service point power_cell sits on cell_housing
-ok   service point power_cell: 0.9 m above where the diver hangs (band 0.6-1.8)
+ok   service point power_cell: 0.6 m above where the diver hangs (band 0.6-1.8)
 ok   service point power_cell is within cell_housing's height
-ok   service point power_cell: 1.5 m of clear water in front
+ok   service point power_cell: 1.2 m of clear water in front
+ok   service point intake_head sits on intake
+ok   service point intake_head: 0.9 m above where the diver hangs (band 0.6-1.8)
+ok   service point intake_head is within intake's height
+ok   service point intake_head: 1.2 m of clear water in front
 ok   service point diver_lock sits on lock
 ok   service point diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
 ok   service point diver_lock is within lock's height
-ok   service point diver_lock: 1.5 m of clear water in front
-ok   cable lab_link starts at pod_base
+ok   service point diver_lock: 1.2 m of clear water in front
+ok   cable lab_link starts at pod
 ok   cable lab_link ends at chamber
-ok   cable lab_link: 8 m
+ok   cable lab_link: 7 m
 ok   cable network_in starts at chamber
-ok   sub hovers at [0, -14] with its keel at y = 2.0 m over open seabed
-ok   approach from (0, -80) to (0, -14), 8 m wide at the sub's height, is clear
+ok   sub hovers at [0, -12] with its keel at y = 2.0 m over open seabed
+ok   approach from (0, -80) to (0, -12), 8 m wide at the sub's height, is clear
 
 # swims
-module_1 (swap_module): 10 m swim from the sub's lock-out
-module_2 (swap_module): 10 m swim from the sub's lock-out
-module_3 (swap_module): 13 m swim from the sub's lock-out
-module_4 (swap_module): 13 m swim from the sub's lock-out
-carousel (collect_samples): 18 m swim from the sub's lock-out
-intake_head (clear_intake): 19 m swim from the sub's lock-out
-power_cell (power_cell): 17 m swim from the sub's lock-out
-diver_lock (enter_dry): 30 m swim from the sub's lock-out
+carousel_hatch (collect_samples): 12 m swim from the sub's lock-out
+power_cell (power_cell): 12 m swim from the sub's lock-out
+intake_head (clear_intake): 13 m swim from the sub's lock-out
+diver_lock (enter_dry): 24 m swim from the sub's lock-out
 
 0 problem(s)
