@@ -39,7 +39,7 @@ func test_transparents_include_the_water_model_and_set_its_uniforms() -> void:
 	var surface: OceanSurface = OceanSurface.new()
 	runner.add_child(surface)
 	var om: ShaderMaterial = surface.material_override as ShaderMaterial
-	expect(om.get_shader_parameter(&"hull_half_extents") == SubController.HULL_SIZE * 0.5, "surface hull set")
+	expect(om.get_shader_parameter(&"hull_size") == SubLayout.hull_size(), "surface hull set")
 	surface.free()
 	var model: SubModel = SubModel.new()
 	var glass: ShaderMaterial = model._material_for(SubModel.GLASS_PART) as ShaderMaterial
