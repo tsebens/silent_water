@@ -318,6 +318,7 @@ def build() -> dict:
         "program": "assets/models/facilities/air_depot/program.yaml",
         "anchors": {n: "Marker3D at the program's " + n for n in pos},
         "instances": {"valve_panel": "valve_wheel x2 (5x scale)", "gauges": "gauge x3 (O2, AIR, CHARGE)"},
+        "mount": "site frame: metres, ground at Y=0, the gantry and valve station toward -Z; needs the flat pad `cadkit site` reports",
         "frame": "the program's site frame: metres, ground at Y=0, the front toward -Z",
         "bounds_m": {"min": [round(c, 3) for c in lo], "max": [round(c, 3) for c in hi]},
         "triangles": rep["triangles"],

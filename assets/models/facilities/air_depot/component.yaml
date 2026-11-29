@@ -28,6 +28,8 @@ anchors:
 instances:
   valve_panel: valve_wheel x2 (5x scale)
   gauges: gauge x3 (O2, AIR, CHARGE)
+mount: 'site frame: metres, ground at Y=0, the gantry and valve station toward -Z; needs the flat pad `cadkit site`
+  reports'
 frame: 'the program''s site frame: metres, ground at Y=0, the front toward -Z'
 bounds_m:
   min:
