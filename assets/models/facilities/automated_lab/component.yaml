@@ -41,8 +41,8 @@ uses:
 - probe_module
 - camera_module
 footprint_mm:
-- 6800
-- 13100
+- 6500
+- 13600
 mount: 'site frame: ground at Y=0, front toward -Z; sub_hover is at the sub''s keel'
 triangles: 11183
 built_by: tools/cadkit/scenes/automated_lab.py

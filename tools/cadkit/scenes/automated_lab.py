@@ -100,7 +100,7 @@ class Lab:
         # the face is 45 degrees: the ridge stands as high over the eave as the half width
         expect(abs((self.ridge_y - self.eave_y) - self.hz) < 1.0,
                f"the pod's faces are not 45 degrees: ridge {self.ridge_y - self.eave_y:.0f} over the eave, half width {self.hz:.0f}")
-        self.pad_x, self.pad_z = 4200.0 + 2600.0, 11600.0 + 1500.0    # extent of the plinths: x -2.6..4.2, z -1.5..11.6
+        self.pad_x, self.pad_z = 3900.0 + 2600.0, 12100.0 + 1500.0    # extent of the plinths: x -2.6..3.9, z -1.5..12.1
         self.cube_at = (0.0, _mm(el["cube_plinth"].top), _mm(sum(el["cube_chamber"].box[2:4]) / 2))
 
     # ---- the bays ------------------------------------------------------------------------------------------------
