@@ -1,0 +1,77 @@
+class_name TerrainGenerator
+extends RefCounted
+## The terrain stages in order, behind one call: landforms, early gate, macro erosion, feature fields, start and
+## territory, placement, late gate. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
+## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
+## try the next seed is the constructor's policy (#981).
+
+static func generate(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int) -> TerrainOutput:
+	var out: TerrainOutput = TerrainOutput.new()
+	out.seed_value = seed_value
+	var t0: int = Time.get_ticks_msec()
+	var t: int = t0
+
+	var forms: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, stations, seed_value)
+	t = _mark(out, &"landforms", t)
+	out.height = forms.height
+	out.log.append_array(forms.log)
+
+	out.early_verdict = TerrainEarlyGate.check(forms.height, preset, rules, stations)
+	t = _mark(out, &"early_gate", t)
+	out.log.append_array(out.early_verdict.log)
+	if not out.early_verdict.ok:
+		return _stop(out, &"early_gate", out.early_verdict.reasons, t0)
+
+	var eroded: MacroErosion.Result = MacroErosion.run(forms, preset, rules, seed_value)
+	t = _mark(out, &"erosion", t)
+	out.height = eroded.height
+	out.sediment = eroded.sediment
+	out.accumulation = eroded.accumulation
+	out.log.append_array(eroded.log)
+
+	var feat: TerrainFeatures.Result = TerrainFeatures.run(eroded.height, forms.forms, preset, rules, seed_value)
+	t = _mark(out, &"features", t)
+	out.features = feat.fields
+	out.vents = feat.vents
+	out.log.append_array(feat.log)
+
+	var terr: TerrainTerritory.Result = TerrainTerritory.run(eroded.height, rules, seed_value)
+	t = _mark(out, &"territory", t)
+	out.start = terr.start
+	out.apex_seed = terr.apex_seed
+	out.territory = terr.territory
+	out.territory_cells = terr.cell_count
+	out.log.append_array(terr.log)
+
+	var placed: TerrainPlacement.Result = TerrainPlacement.run(eroded.height, preset, rules, stations, feat.fields,
+			terr.territory, seed_value)
+	t = _mark(out, &"placement", t)
+	out.placements = placed.by_id
+	for id: StringName in placed.by_id:
+		out.pad_levels[id] = (placed.by_id[id] as TerrainPlacement.Placed).y
+	out.log.append_array(placed.log)
+
+	out.late_verdict = TerrainLateGate.check(eroded.height, preset, rules, stations, placed, terr, feat.fields)
+	t = _mark(out, &"late_gate", t)
+	out.log.append_array(out.late_verdict.log)
+	if not out.late_verdict.ok:
+		return _stop(out, &"late_gate", out.late_verdict.reasons, t0)
+	out.ok = true
+	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
+	out.log.append("terrain: seed %d viable, %d ms" % [seed_value, out.timings_ms[&"total"]])
+	return out
+
+
+static func _mark(out: TerrainOutput, stage: StringName, since: int) -> int:
+	var now: int = Time.get_ticks_msec()
+	out.timings_ms[stage] = now - since
+	return now
+
+
+static func _stop(out: TerrainOutput, stage: StringName, reasons: PackedStringArray, t0: int) -> TerrainOutput:
+	out.ok = false
+	out.stopped_at = stage
+	out.reasons = reasons
+	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
+	out.log.append("terrain: seed %d rejected at the %s, %d ms" % [out.seed_value, stage, out.timings_ms[&"total"]])
+	return out

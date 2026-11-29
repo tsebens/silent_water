@@ -197,3 +197,9 @@ and `src/terrain/early_gate.gd` (`TerrainEarlyGate.check`), tested in `tests/uni
 0.7 s per map in the cloud container. The GDScript noise is FastNoiseLite and the random draws are Godot's, so a seed
 gives a different map from the prototype's, with the same character; the interval-stabbing bands match it exactly.
 The early gate leaves hard attractor limits to placement, since the feature fields do not exist before erosion.
+
+Placement (`src/terrain/placement.gd`), the late gate (`late_gate.gd`) and the entry point
+`TerrainGenerator.generate(preset, stations, rules, seed)` returning a `TerrainOutput` are ported too, tested in
+`tests/unit/test_terrain_placement.gd`. With the placeholder list at a 40% territory share, 15 of seeds 1..30 and 18 of
+seeds 31..60 are viable (the prototype's 19 of 30); the chasm limit on station_a is the most common rejection. A full
+map takes about 6.5 s in the cloud container, the feature fields (3.6 s) being the largest stage.
