@@ -2,7 +2,7 @@
 
 Numpy prototype of the macro terrain generator for large, procedurally generated dive sites (#952). It is the
 concept art for the terrain: agree the look and the rules here on hillshade renders, then port the agreed
-algorithms to GDScript under `src/site/` beside `CanyonSite`, which stays as it is.
+algorithms to GDScript under `src/terrain/`.
 
 ```
 uv run sketch render --seeds 3 7 11 --out <dir>   # one hillshade per seed, stations placed, log and depth histogram

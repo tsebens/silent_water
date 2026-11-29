@@ -382,7 +382,7 @@ class Plan:
             d.rectangle([a, b], fill=fill, outline=(150, 160, 168), width=2)
             if (b[0] - a[0]) > 40 and (b[1] - a[1]) > 22:
                 f = font(max(10, min(16, int(scale * 0.55))))
-                label = "" if r.use == "Corridor" else r.use
+                label = "" if r.corridor else r.use
                 if len(r.levels) > 1:
                     label += " ↕ " + ", ".join(r.levels)
                 words, lines, line = label.split(), [], ""
