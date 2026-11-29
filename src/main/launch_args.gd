@@ -8,7 +8,6 @@ extends RefCounted
 ##   --port <n>            port for host or join
 ##   --name <s>            display name for this player
 ##   --seed <n>            terrain seed for the dive site (the same on every peer)
-##   --terrain-lab         open the terrain lab (a developer scene, no session)
 ## Both `--key value` and `--key=value` forms are accepted.
 
 var host: bool = false
@@ -16,7 +15,6 @@ var join: bool = false
 var address: String = Net.DEFAULT_ADDRESS
 var port: int = Net.DEFAULT_PORT
 var player_name: String = ""
-var terrain_lab: bool = false
 var site_seed: int = DiveTerrain.DEFAULT_SEED
 var errors: PackedStringArray = PackedStringArray()
 
@@ -64,8 +62,6 @@ static func parse(args: PackedStringArray) -> LaunchArgs:
 					result.site_seed = int(value)
 				else:
 					result.errors.append("invalid seed: '%s'" % value)
-			"--terrain-lab":
-				result.terrain_lab = true
 			"--name":
 				if not has_inline_value and next_is_value:
 					i += 1

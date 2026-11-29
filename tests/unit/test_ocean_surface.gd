@@ -319,7 +319,7 @@ func test_snow_density_zero_above_rendered_surface() -> void:
 
 ## Only these files may read the rendered surface; everything else stays on physics depth.
 func test_only_allowed_files_read_rendered_surface() -> void:
-	var allowed: PackedStringArray = ["src/world/ocean_surface.gd", "src/world/marine_snow.gd", "src/world/water_path.gd", "src/lab/terrain_lab.gd", "src/debug/dev_overlay.gd"]
+	var allowed: PackedStringArray = ["src/world/ocean_surface.gd", "src/world/marine_snow.gd", "src/world/water_path.gd", "src/debug/dev_overlay.gd"]
 	var offenders: PackedStringArray = []
 	var stack: Array[String] = ["res://src"]
 	while not stack.is_empty():

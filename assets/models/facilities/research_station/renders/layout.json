@@ -445,7 +445,7 @@
     9,
     11
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -468,7 +468,7 @@
     16,
     18
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -491,7 +491,7 @@
     11,
     16
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -514,7 +514,7 @@
     11,
     16
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -797,7 +797,7 @@
     9,
     11
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -820,7 +820,7 @@
     16,
     18
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -843,7 +843,7 @@
     11,
     16
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
@@ -866,7 +866,7 @@
     11,
     16
    ],
-   "use": "Corridor",
+   "use": "Passage",
    "structure": "main",
    "zone": "main",
    "corridor": true,
