@@ -19,6 +19,10 @@ clearances:
   approach_width_m: 8.0
   max_cable_m: 100.0
 
+include:
+  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, -7.1],
+     notes: "The hard dock (#1001): the shared access cube (#1007) in front of the vault. The sub settles onto its roof for power and data, and the crew climbs down into it and out of its side lock; the vault stays small."}
+
 elements:
   - {id: vault, role: node, box: [-3, 3, -2, 2], base_y: -1, height: 2.6,
      notes: Half-sunk in the seabed; 1.6 m stands proud. The breaker bay is behind the front hatch.}
@@ -44,10 +48,9 @@ elements:
   - {id: marker_out_4_1, role: marker, cylinder: {at: [26.9, 8.11], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_4_2, role: marker, cylinder: {at: [50.4, 16.66], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_4_3, role: marker, cylinder: {at: [73.89, 25.21], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: dock_saddle, role: cradle, box: [-2.4, 2.4, -1.2, 1.2], base_y: 1.6, height: 0.4,
-     notes: "The hard dock (#1001): a saddle on the vault's roof. The sub settles onto it from above and a connector mates a port in its belly, plugging it into the junction's subnetwork."}
 
 cables:
+  - {id: cube_link, from: vault, to: cube_chamber, gauge_m: 0.2, path: [[1.4, -2], [1.4, -5.6]], notes: Power and data between the vault and the access cube.}
   - {id: feed_in, from: gland_feed_in, to: offsite, gauge_m: 0.45, path: [[-1.5, 2], [-20.9, 79.61]]}
   - {id: out_1, from: gland_out_1, to: offsite, gauge_m: 0.3, path: [[-3, 0.68], [-78.18, 28.05]]}
   - {id: out_2, from: gland_out_2, to: offsite, gauge_m: 0.3, path: [[-1.27, 2], [-35.08, 74.5]]}
@@ -61,15 +64,15 @@ service_points:
   - {id: readout, element: vault, at: [-1.8, -2], y: 1.1, stand_y: 0.0, faces: south, size: [0.5, 0.35],
      tags: [objective_read_network], notes: "The readout: the subnetwork's available power and health (JunctionReadout)."}
 
-sub_hover: {at: [0, 0], heading: x, dock: {element: dock_saddle, from: below, port_at: [0, 0]}}
-approach: {from: [0, -80], to: [0, 0]}
+sub_hover: {at: [0, -7.1], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, -7.1]}}
+approach: {from: [0, -80], to: [0, -7.1]}
 
 cameras:
   - {id: approach, pos: [10, 4, -42], look: [0, 1, 0], lens: 30}
   - {id: three_quarter, pos: [-24, 10.6, -26], look: [0, 0.5, 2], lens: 28}
-  - {id: diver_hatch, pos: [2.5, 1.6, -6], look: [0, 1.0, -2], lens: 24, hide: [sub]}
+  - {id: diver_hatch, pos: [5.5, 1.7, -3.6], look: [-0.5, 1.0, -2], lens: 24, hide: [sub]}
   - {id: along_line, pos: [39.91, 2.0, 77.77], look: [0, 0.8, 0], lens: 32, hide: [sub],
      notes: "Low along the dead line, looking back to the vault: dim red markers past the break, amber ones on the live lines."}
   - {id: overview, pos: [0, 70, -60], look: [0, 0, 20], lens: 30}
-  - {id: docked, pos: [12, 2.0, -15], look: [0, 3.1, 0], lens: 26,
-     notes: "The sub resting on the vault's dock, from the seabed: plugged into the network."}
+  - {id: docked, pos: [13, 2.5, -21.1], look: [0, 3.0, -5.6], lens: 26,
+     notes: "The sub docked on the access cube in front of the vault, from the seabed."}

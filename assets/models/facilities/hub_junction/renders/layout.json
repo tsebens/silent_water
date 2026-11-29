@@ -449,20 +449,95 @@
    ]
   },
   {
-   "id": "dock_saddle",
+   "id": "cube_plinth",
+   "role": "plinth",
+   "box": [
+    -2.6,
+    3.9,
+    -10.2,
+    -6.0
+   ],
+   "height": 0.5,
+   "base_y": 0.0
+  },
+  {
+   "id": "cube_chamber",
+   "role": "chamber",
+   "box": [
+    -2,
+    2,
+    -9.6,
+    -6.6
+   ],
+   "base_y": 0.5,
+   "height": 3.0,
+   "tags": [
+    "objective_reboot",
+    "objective_data_coil",
+    "objective_replace_breaker"
+   ],
+   "notes": "The dry cube. The site's console",
+   "its breakers": null,
+   "a data coil reader and a spares locker.": null
+  },
+  {
+   "id": "cube_lock",
+   "role": "node",
+   "box": [
+    2,
+    3.5,
+    -9.1,
+    -7.1
+   ],
+   "base_y": 0.5,
+   "height": 2.5,
+   "notes": "The diver's lock between the cube and the water."
+  },
+  {
+   "id": "cube_dock_saddle",
    "role": "cradle",
    "box": [
-    -2.4,
-    2.4,
-    -1.2,
-    1.2
+    -1.6,
+    1.6,
+    -9.3,
+    -6.9
    ],
-   "base_y": 2,
-   "height": 0.4,
-   "notes": "The hard dock (#1001): a saddle on the vault's roof. The sub settles onto it from above and a connector mates a port in its belly, plugging it into the junction's subnetwork."
+   "base_y": 3.5,
+   "height": 0.35,
+   "notes": "The dock on the roof: the sub settles onto it, the connector at its centre gives power and data, and the hatch there mates the sub's floor lock-out."
+  },
+  {
+   "id": "cube_work_light",
+   "role": "light",
+   "cylinder": {
+    "at": [
+     3.6,
+     -9.9
+    ],
+    "radius": 0.08
+   },
+   "base_y": 0.5,
+   "height": 1.6
   }
  ],
  "cables": [
+  {
+   "id": "cube_link",
+   "from": "vault",
+   "to": "cube_chamber",
+   "gauge_m": 0.2,
+   "path": [
+    [
+     1.4,
+     -3
+    ],
+    [
+     1.4,
+     -6.6
+    ]
+   ],
+   "notes": "Power and data between the vault and the access cube."
+  },
   {
    "id": "feed_in",
    "from": "gland_feed_in",
@@ -615,23 +690,38 @@
     "objective_read_network"
    ],
    "notes": "The readout: the subnetwork's available power and health (JunctionReadout)."
+  },
+  {
+   "id": "cube_diver_lock",
+   "element": "cube_lock",
+   "at": [
+    3.5,
+    -8.1
+   ],
+   "y": 1.7,
+   "stand_y": 0.5,
+   "faces": "east",
+   "tags": [
+    "objective_enter_dry"
+   ],
+   "notes": "The outer door of the diver's lock."
   }
  ],
  "sub_hover": {
   "at": [
    0,
-   0
+   -8.1
   ],
   "heading": "x",
   "dock": {
-   "element": "dock_saddle",
+   "element": "cube_dock_saddle",
    "from": "below",
    "port_at": [
     0,
-    0
+    -8.1
    ]
   },
-  "keel_y": 2.4
+  "keel_y": 3.85
  },
  "sub": {
   "length_m": 10.0,
@@ -671,12 +761,12 @@
   {
    "id": "diver_hatch",
    "pos": [
-    2.5,
-    1.6,
-    -7
+    5.5,
+    1.7,
+    -4.6
    ],
    "look": [
-    0,
+    -0.5,
     1.0,
     -3
    ],
@@ -720,17 +810,17 @@
   {
    "id": "docked",
    "pos": [
-    12,
-    2.0,
-    -15
+    13,
+    2.5,
+    -22.1
    ],
    "look": [
     0,
-    3.5,
-    0
+    3.0,
+    -6.6
    ],
    "lens": 26,
-   "notes": "The sub resting on the vault's dock, from the seabed: plugged into the network."
+   "notes": "The sub docked on the access cube in front of the vault, from the seabed."
   }
  ]
 }

@@ -1,4 +1,4 @@
-ok   needs a flat pad 23 x 17 m (x -11..11, z -8..9), front toward -z
+ok   needs a flat pad 23 x 25 m (x -11..11, z -15..9), front toward -z
 ok   service point breaker_bay sits on vault
 ok   service point breaker_bay: 1.0 m above where the diver hangs (band 0.6-1.8)
 ok   service point breaker_bay is within vault's height
@@ -7,6 +7,13 @@ ok   service point readout sits on vault
 ok   service point readout: 1.1 m above where the diver hangs (band 0.6-1.8)
 ok   service point readout is within vault's height
 ok   service point readout: 1.5 m of clear water in front
+ok   service point cube_diver_lock sits on cube_lock
+ok   service point cube_diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point cube_diver_lock is within cube_lock's height
+ok   service point cube_diver_lock: 1.5 m of clear water in front
+ok   cable cube_link starts at vault
+ok   cable cube_link ends at cube_chamber
+ok   cable cube_link: 4 m
 ok   cable feed_in starts at gland_feed_in
 ok   cable trunk_1 starts at gland_trunk_1
 ok   cable trunk_2 starts at gland_trunk_2
@@ -15,13 +22,14 @@ ok   cable trunk_4 starts at gland_trunk_4
 ok   cable trunk_5 starts at gland_trunk_5
 ok   cable trunk_5's break lies on its run
 ok   cable trunk_6 starts at gland_trunk_6
-ok   the connector at [0, 0] is on dock_saddle
+ok   the connector at [0, -8.1] is on cube_dock_saddle
 ok   the sub's belly port is over the connector
-ok   resting on dock_saddle, the sub's keel is at y = 2.4 m with nothing else under its hull
-ok   approach from (0, -80) to (0, 0), 8 m wide at the sub's height, is clear, then the sub settles 2 m onto the dock
+ok   resting on cube_dock_saddle, the sub's keel is at y = 3.9 m with nothing else under its hull
+ok   approach from (0, -80) to (0, -8.1), 8 m wide at the sub's height, is clear, then the sub settles 2 m onto the dock
 
 # swims
-breaker_bay (reset, replace_breaker): 3 m swim from the sub's lock-out
-readout (read_network): 5 m swim from the sub's lock-out
+breaker_bay (reset, replace_breaker): 6 m swim from the sub's lock-out
+readout (read_network): 7 m swim from the sub's lock-out
+cube_diver_lock (enter_dry): 4 m swim from the sub's lock-out
 
 0 problem(s)
