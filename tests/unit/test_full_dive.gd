@@ -6,12 +6,14 @@ extends TestCase
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
 const TIME_LIMIT_SEC: float = 20.0 * 60.0
-## Hover point near the array, off the wall, a little above the shelf.
-const HOVER: Vector3 = Vector3(24, CanyonSite.SHELF2_TOP + 10.0, -250)
+## Cruise depth: the highest ground in the preset is at y -60, so crossing the site at -40 clears all of it.
+const CRUISE_Y: float = -40.0
 ## Close enough to the hover point to start scanning (the scanner reaches 30 m).
 const ARRIVE_M: float = 20.0
 
 var game: Game
+## Hover point a little above the scan array, set from the array's pad.
+var hover: Vector3 = Vector3.ZERO
 var c: SubController
 var scan: ScanObjective
 var director: DiveDirector
@@ -28,6 +30,7 @@ func before_each() -> void:
 	c = game.get_node("SubController") as SubController
 	scan = game.get_node("ScanObjective") as ScanObjective
 	director = game.get_node("DiveDirector") as DiveDirector
+	hover = (game.get_node("World/ScanTarget") as Node3D).position + Vector3(0.0, 12.0, 0.0)
 	var apex: ApexMonster = game.get_node("World/Apex") as ApexMonster
 	apex.brain_enabled = false
 	apex.speed_unaware = 0.0
@@ -96,20 +99,21 @@ func test_autopilot_completes_a_dive() -> void:
 	while t < TIME_LIMIT_SEC and not completed:
 		match phase:
 			"descend":
-				# Sink in place to working depth first, then cross at depth.
+				# Sink in place to cruise depth first, then cross over the ridges.
 				_put("Pilot/Throttle", 0.0)
 				_put("Pilot/Rudder", 0.0)
-				_hold_depth(HOVER.y)
-				if absf(c.model.position.y - HOVER.y) < 8.0:
+				_hold_depth(CRUISE_Y)
+				if absf(c.model.position.y - CRUISE_Y) < 8.0:
 					phase = "transit"
 			"transit":
-				var flat: float = _steer_to(HOVER)
-				_hold_depth(HOVER.y)
-				if flat < ARRIVE_M and absf(c.model.position.y - HOVER.y) < 6.0:
+				# Cross at cruise depth; go down onto the pad only on the final approach.
+				var flat: float = _steer_to(hover)
+				_hold_depth(CRUISE_Y if flat > 45.0 else hover.y)
+				if flat < ARRIVE_M and absf(c.model.position.y - hover.y) < 6.0:
 					phase = "scan"
 			"scan":
-				_steer_to(HOVER)
-				_hold_depth(HOVER.y)
+				_steer_to(hover)
+				_hold_depth(hover.y)
 				if scan.in_position():
 					_put("Science/Station/Panel/Bay0/Module/ArmSwitch", 1.0)
 					if scan_started_at < 0.0:
@@ -125,8 +129,8 @@ func test_autopilot_completes_a_dive() -> void:
 		await runner.get_tree().physics_frame
 		t += dt
 		if fmod(t, 60.0) < dt:
-			print("[full dive] t=%.0f %s pos=%s speed=%.2f air=%.1f tank=%.1f vy=%.2f" % [t, phase, c.model.position.snapped(Vector3.ONE), c.speed, c.model.air_t, c.model.tank_water_t, c.model.velocity.y])
+			print("[full dive] hover=%s yaw=%.2f t=%.0f %s pos=%s speed=%.2f air=%.1f tank=%.1f vy=%.2f" % [hover, c.model.angles.y, t, phase, c.model.position.snapped(Vector3.ONE), c.speed, c.model.air_t, c.model.tank_water_t, c.model.velocity.y])
 	print("[full dive] %s after %.0f s (scan began %.0f s), air left %.0f%%, max depth %.0f m" % [
 		"complete" if completed else "stuck in phase " + phase, t, scan_started_at, c.air_fraction * 100.0, director.max_depth])
 	expect(completed, "autopilot should finish the dive (stuck in %s at %s)" % [phase, c.model.position])
-	expect(director.max_depth > 120.0, "it actually went deep")
+	expect(director.max_depth > 60.0, "it actually went down to the array")

@@ -2,7 +2,7 @@ extends TestCase
 ## The generated anglerfish (organics, M20): a static faceted model about 20 cm mouth to tail, centred, mouth toward +Z.
 
 const SCENE: String = "res://assets/models/organics/anglerfish/anglerfish.tscn"
-const ROLES: Array[String] = ["interior_dark", "trim_black", "infra_metal", "concrete"]
+const ROLES: Array[String] = ["organic_umber", "organic_cavity", "infra_metal", "concrete"]
 const TRIANGLE_BUDGET: int = 8000
 
 

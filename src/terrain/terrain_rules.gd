@@ -7,3 +7,4 @@ extends Resource
 @export var feature: FeatureRules = FeatureRules.new()
 @export var layout: LayoutRules = LayoutRules.new()
 @export var gate: GateRules = GateRules.new()
+@export var detail: DetailRules = DetailRules.new()

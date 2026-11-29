@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/network/junction_readout.gd" id="1"]
+
+[node name="JunctionReadout" type="Node3D" node_paths=PackedStringArray("label")]
+script = ExtResource("1")
+label = NodePath("Text")
+
+[node name="Text" type="Label3D" parent="."]
+pixel_size = 0.004
+font_size = 48
+outline_size = 0
+text = "POWER 0 A"

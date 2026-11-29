@@ -63,6 +63,10 @@ jobs:
           uv run pytest -q
           uv run cadkit verify
 
+      - name: Terrain texture generator tests
+        working-directory: tools/terrain_textures
+        run: uv run pytest -q
+
       - uses: ./.github/actions/setup-godot
 
       - name: Check project

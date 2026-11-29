@@ -11,6 +11,9 @@ var params: DiveSuitParams
 ## Seconds of air left.
 var air: float
 var worn: bool = false
+## Seconds of stagger left, and the length of the stagger it began with.
+var stagger_left: float = 0.0
+var stagger_total: float = 0.0
 
 
 func _init(p: DiveSuitParams = null) -> void:
@@ -33,6 +36,7 @@ func set_worn(value: bool) -> void:
 ## Advance by [param dt] seconds. Worn drains; not worn holds, or refills when
 ## [param refilling] is true.
 func step(dt: float, refilling: bool = false) -> void:
+	stagger_left = maxf(stagger_left - dt, 0.0)
 	if worn:
 		air = maxf(air - params.drain_rate * dt, 0.0)
 	elif refilling:
@@ -57,9 +61,37 @@ func view_narrowing() -> float:
 	return params.view_narrowing_worn if worn else 0.0
 
 
-## Walk-speed multiplier. 1 when not worn.
+## Walk-speed multiplier. 1 when not worn; reduced while staggered by a shock.
 func speed_multiplier() -> float:
-	return params.speed_multiplier_worn if worn else 1.0
+	if not worn:
+		return 1.0
+	return params.speed_multiplier_worn * _stagger_factor()
+
+
+## Shock the wearer. [param severity] is 0 to 1: it drains a fraction of the
+## air supply and starts a stagger that lengthens with severity. An unworn suit
+## is unaffected, because the shock never reaches the diver.
+func apply_shock(severity: float) -> void:
+	var s: float = clampf(severity, 0.0, 1.0)
+	if not worn or s <= 0.0:
+		return
+	air = maxf(air - s * params.shock_air_fraction * params.air_capacity_seconds, 0.0)
+	var length: float = s * params.shock_stagger_seconds
+	if length > stagger_left:
+		stagger_left = length
+		stagger_total = length
+
+
+func is_staggered() -> bool:
+	return worn and stagger_left > 0.0
+
+
+## 1 with no stagger, easing from the shock multiplier back to 1 as it runs out.
+func _stagger_factor() -> float:
+	if stagger_left <= 0.0 or stagger_total <= 0.0:
+		return 1.0
+	var t: float = stagger_left / stagger_total
+	return lerpf(1.0, params.shock_speed_multiplier, t)
 
 
 ## Low-air warning level: WARN_NONE, WARN_LOW or WARN_CRITICAL. Only while worn.

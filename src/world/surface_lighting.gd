@@ -6,8 +6,9 @@ extends Node
 ## preset's ambient. Sky, light colour and strength come from the active LightPreset (day by default, no cycle).
 ## The ocean surface shader takes its colours from the same preset.
 
-## Depth over which marine snow builds up (m).
-const RAMP_DEPTH: float = 40.0
+## Names of the shader globals the transparents read (water_light.gdshaderinc), with `WorldRoleMaterial.DEPTH_ROW`.
+const SCATTER_BASE: StringName = &"water_scatter_base"
+const WATERLINE_GLOBAL: StringName = &"water_surface_y"
 const DAY: LightPreset = preload("res://src/world/presets/day.tres")
 const NIGHT: LightPreset = preload("res://src/world/presets/night.tres")
 
@@ -90,6 +91,9 @@ func _apply() -> void:
 	_sun.light_color = preset.light_color
 	var a: Vector3 = ambient_vector(preset)
 	RenderingServer.global_shader_parameter_set(WorldRoleMaterial.AMBIENT, a)
+	# What the transparents (surface underside, snow, dome glass) need to attenuate themselves like the water pass.
+	var sc: Color = WaterPath.scatter_base(preset)
+	RenderingServer.global_shader_parameter_set(SCATTER_BASE, Vector3(sc.r, sc.g, sc.b))
 	if environment_node == null or environment_node.environment == null:
 		return
 	var env: Environment = environment_node.environment

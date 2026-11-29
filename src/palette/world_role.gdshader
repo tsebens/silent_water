@@ -7,8 +7,6 @@ render_mode ambient_light_disabled, specular_schlick_ggx; // RENDER_MODES
 
 #include "res://src/world/water_light.gdshaderinc"
 
-// The world's y row of the sub pose, so a vertex in render space gets its world height: y_world = dot(xyz, p) + w.
-global uniform vec4 world_depth_row;
 // The active preset's ambient colour at the surface (colour times energy).
 global uniform vec3 world_ambient;
 

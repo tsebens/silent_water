@@ -18,8 +18,12 @@ clearances:
   hover_clear_m: 2.0
   approach_width_m: 8.0
 
+include:
+  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, 14.6],
+     notes: "The shared access cube (#1007) behind the hangar: the sub docks on its roof and the crew climbs down into it; divers use its side lock."}
+
 elements:
-  - {id: plinth,      role: plinth,    box: [-10, 10, -4, 13], height: 1.0}
+  - {id: plinth,      role: plinth,    box: [-10, 10, -4, 12], height: 1.0}
   - {id: wall_w,      role: node,      box: [-8.5, -7.5, -3, 8], base_y: 1.0, height: 4.5}
   - {id: wall_e,      role: node,      box: [7.5, 8.5, -3, 8], base_y: 1.0, height: 4.5}
   - {id: rib_w_1,     role: fin,       box: [-9.5, -8.5, -2.4, -1.6], base_y: 1.0, height: 4.2}
@@ -37,11 +41,6 @@ elements:
   - {id: cradle_e,    role: cradle,    box: [3.6, 5.4, -2.5, 6.5], base_y: 1.0, height: 0.5, notes: Empty; its drone is the lost one.}
   - {id: drone_home,  role: drone,     box: [-4.9, -4.1, 0.5, 3.5], base_y: 1.5, height: 0.9,
      notes: The one drone at home, racked and charging; a 3 m survey drone.}
-  - {id: chamber,     role: chamber,   box: [-6, 6, 8, 13], base_y: 1.0, height: 4.0,
-     tags: [objective_reset_computer, objective_data_coil, objective_replace_breaker],
-     notes: The small dry chamber, for one or two crew. The bay's console, its breakers and a data coil reader.}
-  - {id: lock,        role: node,      box: [6, 8.5, 9, 12], base_y: 1.0, height: 3.5,
-     notes: The diver's lock into the dry chamber; flood, enter, drain.}
   - {id: mast,        role: mast,      cylinder: {at: [7.5, 7], radius: 0.18}, base_y: 6.7, height: 3.0}
   - {id: beacon,      role: beacon,    cylinder: {at: [7.5, 7], radius: 0.3}, base_y: 9.7, height: 0.4}
   - {id: pinger,      role: pinger,    cylinder: {at: [-7.5, -2.5], radius: 0.35}, base_y: 6.7, height: 0.8,
@@ -52,17 +51,16 @@ elements:
      notes: "A lost drone, dead on the seabed about 55 m out, its beacon pinging faintly. Placed by the dive; hauled home by hand."}
 
 cables:
-  - {id: power_in, from: chamber, to: offsite, path: [[0, 13], [0, 40], [30, 80]],
+  - {id: cube_link, from: plinth, to: cube_chamber, gauge_m: 0.15, path: [[0, 12], [0, 13.1]], notes: Data and power between the hangar and the access cube.}
+  - {id: power_in, from: cube_chamber, to: offsite, path: [[0, 16.1], [0, 40], [30, 80]],
      notes: Power from the network, toward the nearest junction. A dead bay means a cut here or tripped breakers inside.}
 
 service_points:
   - {id: drone_battery, element: drone_home, at: [-4.1, 2], y: 2.0, stand_y: 1.0, faces: east, tags: [objective_swap_battery],
      notes: The drone's battery hatch, beside its cradle; fresh batteries come from the chamber.}
-  - {id: diver_lock,    element: lock, at: [8.5, 10.5], y: 2.2, stand_y: 1.0, faces: east, tags: [objective_enter_dry],
-     notes: The outer door of the diver's lock into the dry chamber.}
 
-sub_hover: {at: [0, -16], heading: x}
-approach: {from: [0, -80], to: [0, -16]}
+sub_hover: {at: [0, 14.6], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, 14.6]}}
+approach: {from: [0, 80], to: [0, 14.6]}
 
 cameras:
   - {id: approach, pos: [12, 5, -45], look: [0, 3, 4], lens: 28, hide: [sub]}
@@ -71,6 +69,6 @@ cameras:
      notes: "Into the hangar: one drone racked in the west cradle, two empty cradles."}
   - {id: lost_drone, pos: [-41, 1.6, -54], look: [0, 3, 2], lens: 28, hide: [sub],
      notes: "Low beside the lost drone on the seabed, the bay's lights far off."}
-  - {id: rear_three_quarter, pos: [24, 7, 30], look: [2, 2.5, 9], lens: 28, hide: [sub],
-     notes: "From behind and to the east: the dry chamber behind the hangar and the diver's lock on its side."}
+  - {id: rear_three_quarter, pos: [20, 9, 30], look: [0, 3, 12], lens: 28,
+     notes: "From behind: the sub docked on the access cube behind the hangar."}
   - {id: overview, pos: [0, 45, -40], look: [0, 2, 4], lens: 30}

@@ -40,6 +40,10 @@ xvfb-run -a tools/shot.sh <camera> --sheet 0,20,100 --out sheet.png      # depth
 
 Cameras are the program's ids (`midships_forward`, `pilot_view`, ...), `pilot_eye` and `outside_<bow|stern|port|starboard|top|bottom>`; `--light night` for night. Each shot takes roughly 10 to 60 s on the runner, so keep `--size` modest (960x540) and `--frames` at its default. The sheet's captions say which renderer drew it. Commit the PNG, embed it by commit permalink in the look review, and attach nothing else. If it cannot render, say so in the review with the tail of its `.log` (next to the PNG) pasted in; never delete the attempt and say nothing.
 
+## Organic asset arcs
+
+An arc for an `organics` asset (creatures, plants, corals) follows `docs/asset_process.md`, **section 11**, and is **never look-gated**: render the sheets, compare them with the concept art yourself, fix what is plainly off (at most three rounds), then carry on to the PR. Do not post a look review or apply `look-review`. Say in the PR what still differs from the concept art. Reuse a shared movement behaviour before writing a new one.
+
 ## Build mode
 
 ### Input

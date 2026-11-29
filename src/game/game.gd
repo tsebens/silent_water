@@ -14,7 +14,20 @@ const SPAWN_POINTS: Array[Vector3] = [
 @onready var sub_frame: SubFrame = $SubFrame
 @onready var players: Node3D = $Players
 
+## Shallowest and deepest swim band of the apex (world y).
+const APEX_Y_BAND: Vector2 = Vector2(-640.0, -30.0)
+## The terrain seed; every peer must use the same (`--seed <n>` on each).
+var site_seed: int = DiveTerrain.DEFAULT_SEED
+var site: TerrainSite = null
+
 var _active: bool = false
+
+
+## The site is built as the Game enters the tree, before any child's _ready, so the sub, the apex and the scan
+## target read the ground they will be placed on.
+func _enter_tree() -> void:
+	site_seed = LaunchArgs.parse(OS.get_cmdline_user_args()).site_seed
+	_build_site()
 
 
 func _ready() -> void:
@@ -23,6 +36,36 @@ func _ready() -> void:
 	sub_frame.add_to_group(&"sub_frame")
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
+
+
+func _build_site() -> void:
+	site = get_node_or_null("World/Site") as TerrainSite
+	var out: TerrainOutput = DiveTerrain.output(site_seed)
+	if site == null or out == null:
+		push_error("No dive terrain for seed %d" % site_seed)
+		return
+	site.build(out)
+	# Fine detail fills in on the worker pool; a headless run (tests, the autotest) stays on the macro ground.
+	if DisplayServer.get_name() != "headless":
+		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), TerrainRules.new(), site_seed)
+	(get_node("SubController") as SubController).start_position = DiveTerrain.sub_start(out)
+	var apex: ApexMonster = get_node("World/Apex") as ApexMonster
+	var b: Rect2 = site.territory_bounds()
+	apex.site = site
+	apex.territory = AABB(Vector3(b.position.x, APEX_Y_BAND.x, b.position.y), Vector3(b.size.x, APEX_Y_BAND.y - APEX_Y_BAND.x, b.size.y))
+	var seed_pt: Vector3 = site.apex_seed_point()
+	apex.spawn_position = seed_pt + Vector3(0.0, ApexMonster.GROUND_CLEARANCE_M * 2.0, 0.0)
+
+
+func _process(_delta: float) -> void:
+	if site == null or site.output == null:
+		return
+	var view: Vector3 = sub_frame.sub_transform.origin
+	var focus: Array[Vector3] = [view]
+	var apex: ApexMonster = get_node_or_null("World/Apex") as ApexMonster
+	if apex != null and apex.active:
+		focus.append(apex.position)
+	site.update_focus(view, focus)
 
 
 func start_session() -> void:

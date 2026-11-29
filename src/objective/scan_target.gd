@@ -7,14 +7,17 @@ extends Node3D
 ## Pinger level at 1 m. Audible on the hydrophone from a few hundred metres.
 const PINGER_DB: float = 105.0
 
+## The station-list entry the array anchors to.
+@export var station_id: StringName = DiveTerrain.OBJECTIVE_STATION
+
 
 func _ready() -> void:
-	# The array sits where the site spec's objective constraint puts it.
-	var site: CanyonSite = get_node_or_null("../Site") as CanyonSite
-	if site != null and site.spec != null:
-		var at: Vector3 = site.spec.objective_position()
-		if at.is_finite():
-			position = at
+	# The array stands on the pad the terrain placed for its station.
+	var site: TerrainSite = get_node_or_null("../Site") as TerrainSite
+	if site != null and site.output != null:
+		var placed: TerrainPlacement.Placed = site.placement(station_id)
+		if placed != null:
+			position = Vector3(placed.x, placed.y, placed.z)
 	add_to_group(&"scan_target")
 	add_to_group(&"outside_sources")
 	_build()

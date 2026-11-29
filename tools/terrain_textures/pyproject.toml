@@ -1,0 +1,12 @@
+[project]
+name = "terrain-textures"
+version = "0.1.0"
+description = "Seeded generator for the terrain layers' tileable detail and normal textures (greyscale; colour comes from the palette)."
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pillow>=10"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["."]

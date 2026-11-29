@@ -43,12 +43,6 @@ const GRAVITY: float = 9.81
 ## Fragment ripple layer: spatial frequency (rad/m) and normal strength.
 @export var ripple_scale: float = 1.5
 @export var ripple_strength: float = 0.35
-## Hull volume the surface is never drawn inside (render space; the interior
-## is still, so the box sits at the origin).
-@export var hull_center: Vector3 = Vector3.ZERO
-@export var hull_half_extents: Vector3 = SubController.HULL_SIZE * 0.5
-@export var hull_basis: Basis = Basis.IDENTITY
-
 const MIN_CELLS_PER_WAVELENGTH: float = 3.0
 
 var _sub_frame: SubFrame
@@ -166,9 +160,9 @@ static func render_offset_m() -> float:
 	return physics_waterline_y - rendered_waterline_y
 
 
-## Depth (m below the rendered surface) at which marine snow reaches full density. One shared constant with the
-## light ramp: the snow is full where the sunlight runs out.
-const SNOW_PEAK_DEPTH: float = SurfaceLighting.RAMP_DEPTH
+## Depth (m below the rendered surface) at which marine snow reaches full density: where the absorption curve reaches
+## zero and the sunlight has run out.
+const SNOW_PEAK_DEPTH: float = WaterLight.LIGHT_GONE_DEPTH_M
 ## Exponent of the density curve `(depth / peak) ^ SNOW_CURVE_POWER`. Mirrored by marine_snow.gdshader.
 const SNOW_CURVE_POWER: float = 2.0
 
@@ -179,11 +173,22 @@ static func snow_density(depth: float, base_density: float = 1.0) -> float:
 	return base_density * pow(clampf(depth / SNOW_PEAK_DEPTH, 0.0, 1.0), SNOW_CURVE_POWER)
 
 
-## True when a render-space point lies inside the hull volume (centre, half
-## extents, orientation). Mirrors the discard in ocean_surface.gdshader.
-static func inside_hull(point: Vector3, center: Vector3, half_extents: Vector3, basis: Basis) -> bool:
-	var local: Vector3 = basis.inverse() * (point - center)
-	return absf(local.x) < half_extents.x and absf(local.y) < half_extents.y and absf(local.z) < half_extents.z
+## True when a render-space point lies inside the hull's outer skin (the real superellipse and the dome; the interior
+## is still, so render space is the interior frame). Mirrors the discard in ocean_surface.gdshader.
+static func inside_hull(point: Vector3) -> bool:
+	return SubLayout.inside_outer_hull(point.x, point.y, point.z)
+
+
+## Hands the hull's shape (all from SubLayout) to a material: centre, size (width, height, length), the plan / profile /
+## section exponents and the dome sphere (xyz, radius).
+static func set_hull(m: ShaderMaterial) -> void:
+	var dome: Dictionary = SubLayout.dome()
+	var c: Vector3 = dome["centre"]
+	m.set_shader_parameter(&"hull_centre", Vector3(0.0, SubLayout.hull_centre_y(), 0.0))
+	m.set_shader_parameter(&"hull_size", SubLayout.hull_size())
+	m.set_shader_parameter(&"hull_exponents", Vector3(SubLayout.hull_param("plan_exponent"),
+		SubLayout.hull_param("profile_exponent"), SubLayout.hull_param("section_exponent")))
+	m.set_shader_parameter(&"hull_dome", Vector4(c.x, c.y, c.z, float(dome["radius"])))
 
 
 ## Builds a reusable material using the wave shader. With no waves given it
@@ -238,9 +243,7 @@ func apply_settings(m: ShaderMaterial) -> void:
 	m.set_shader_parameter(&"transmission", transmission)
 	m.set_shader_parameter(&"ripple_scale", ripple_scale)
 	m.set_shader_parameter(&"ripple_strength", ripple_strength)
-	m.set_shader_parameter(&"hull_center", hull_center)
-	m.set_shader_parameter(&"hull_half_extents", hull_half_extents)
-	m.set_shader_parameter(&"hull_basis", hull_basis)
+	set_hull(m)
 
 
 ## Sets the surface colours (from the active light preset).
