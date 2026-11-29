@@ -1,0 +1,49 @@
+# Facility brief (#1050), as the concept issue gave it. The layout is program.yaml; the build is tools/cadkit/scenes/deterrent_pylon.py.
+facility: deterrent_pylon
+class: unmanned
+
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/deterrent_pylon/concept/deterrent_pylon_primary.png
+      role: primary
+      view: looking up from its foot
+      camera: from_below
+    - path: assets/models/concepts/infrastructure/deterrent_pylon/concept/deterrent_pylon_three_quarter.png
+      role: context
+      view: three-quarter
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/deterrent_pylon/concept/deterrent_pylon_approach.png
+      role: context
+      view: the approach, the sub alongside
+      camera: approach
+    - path: assets/models/concepts/infrastructure/deterrent_pylon/concept/deterrent_pylon_service_detail.png
+      role: context
+      view: a diver at the cell bay and arming panel
+      camera: diver_service
+  doc: assets/models/concepts/infrastructure/deterrent_pylon/concept/README.md
+  compare_on:
+    - overall massing and silhouette: the tall column, its buttress fins, the plinth
+    - the emitter and its housing at the top
+    - the lamp ring as separate lamps on a collar (never one glowing band)
+    - the cell bay and arming panel at a diver's working height
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
+    # the front image (deterrent_pylon_front.png) moved the camera; it is context only, not for comparison
+
+program: assets/models/facilities/deterrent_pylon/program.yaml
+
+functions:
+  - {id: cell_bay, kind: power, anchor: CellBay, status: anchor only}
+  - {id: arm_panel, kind: objective, anchor: ArmPanel, status: anchor only}
+  - {id: call, kind: objective, anchor: Emitter, binds: the noise model, status: anchor only}
+  - {id: lamp_ring, kind: power, anchor: LampRing, binds: the cell's charge (Lamp00.. go out one by one), status: anchor only}
+  - {id: network_control, kind: comms, anchor: NetworkControl, binds: the seabed network and the map table (#1001), status: anchor only}
+
+constraints:
+  frame: the program's site frame, metres, y up from the seabed at 0, the front toward -z
+  triangle_budget: 60000
+  ground: a flat pad, as the program's report gives it
+  overhangs: none
+  sub_envelope: the sub hovers at the program's sub_hover, 10 x 3.8 x 3 m plus the tower

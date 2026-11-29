@@ -1,0 +1,66 @@
+[
+ {
+  "name": "three_quarter",
+  "pos": [
+   -5,
+   2.6,
+   -5.5
+  ],
+  "look_at": [
+   0,
+   0.9,
+   0.2
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 100
+ },
+ {
+  "name": "north_east",
+  "pos": [
+   3.4,
+   2.6,
+   4.9
+  ],
+  "look_at": [
+   0,
+   0.9,
+   0
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 100
+ },
+ {
+  "name": "approach",
+  "pos": [
+   7,
+   3.5,
+   -20
+  ],
+  "look_at": [
+   0,
+   1.2,
+   2
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 100
+ },
+ {
+  "name": "site",
+  "pos": [
+   -15,
+   9,
+   -14
+  ],
+  "look_at": [
+   0,
+   1,
+   5
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 100
+ }
+]
