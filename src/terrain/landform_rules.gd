@@ -1,0 +1,41 @@
+class_name LandformRules
+extends Resource
+## Macro landform parameters (stage 1). Defaults are the prototype's constants.
+
+@export_group("Base field")
+@export var warp_wavelength_m: float = 1500.0
+@export var warp_amount_m: float = 300.0
+@export var field_wavelength_m: float = 1400.0
+@export var field_octaves: int = 4
+@export var level_share_concentration: float = 6.0
+@export var tilt_range: Vector2 = Vector2(0.04, 0.12)
+## Soft clamp radius at the preset's shallow and deep limits (m).
+@export var clamp_blend_m: float = 15.0
+@export_group("Scarps")
+@export var scarp_count: Vector2i = Vector2i(1, 2)
+@export var scarp_step_range: Vector2 = Vector2(0.2, 0.4)
+@export var scarp_blend_m: float = 45.0
+@export var scarp_segment_m: float = 420.0
+@export_group("Seamounts")
+@export var seamount_count: Vector2i = Vector2i(1, 2)
+@export var seamount_radius_m: Vector2 = Vector2(260.0, 460.0)
+## Height as a share of the depth span.
+@export var seamount_height_frac: Vector2 = Vector2(0.45, 0.7)
+@export var seamount_crater_chance: float = 0.35
+@export_group("Chasms")
+## Maps above this area (km2) get a second chasm.
+@export var second_chasm_area_km2: float = 3.5
+@export var chasm_half_width_m: Vector2 = Vector2(90.0, 170.0)
+@export var chasm_depth_frac: Vector2 = Vector2(0.35, 0.6)
+@export var chasm_segment_m: float = 380.0
+@export var tributary_count: Vector2i = Vector2i(1, 2)
+@export var tributary_width_scale: float = 0.5
+@export var tributary_depth_scale: float = 0.55
+@export var chasm_blend_m: float = 10.0
+@export_group("Pits")
+@export var pit_count: Vector2i = Vector2i(2, 4)
+@export var pit_radius_m: Vector2 = Vector2(70.0, 160.0)
+@export var pit_depth_frac: Vector2 = Vector2(0.18, 0.4)
+@export var pit_blend_m: float = 8.0
+## Landforms keep this far from the map edge when placed (m).
+@export var edge_margin_m: float = 150.0

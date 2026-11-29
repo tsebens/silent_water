@@ -189,3 +189,11 @@ The placeholder list gives three stations an attractor (a chasm within 200 m, a 
 within 150 m). At a 40% territory share, 19 of 30 seeds pass with the loosened cliff rule, against 26 with no
 attractors; the chasm and vent limits each reject 4 or 5 seeds, the cliff limit none. Soft weights cost no
 viability.
+
+## Port status
+
+Stage 1 (landforms) and the early gate are ported: `src/terrain/landforms.gd` (`TerrainLandforms.build`, `terrace_bands`)
+and `src/terrain/early_gate.gd` (`TerrainEarlyGate.check`), tested in `tests/unit/test_terrain_landforms.gd`. About
+0.7 s per map in the cloud container. The GDScript noise is FastNoiseLite and the random draws are Godot's, so a seed
+gives a different map from the prototype's, with the same character; the interval-stabbing bands match it exactly.
+The early gate leaves hard attractor limits to placement, since the feature fields do not exist before erosion.

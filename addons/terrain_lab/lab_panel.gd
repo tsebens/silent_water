@@ -1,0 +1,288 @@
+@tool
+class_name TerrainLabPanel
+extends HSplitContainer
+## The Terrain Lab main-screen tab. Thin UI over TerrainLabConfigModel, TerrainLabPropertyTree and
+## TerrainLabSeed: the configuration dropdown, the seed, and the nested parameter groups. The map view and
+## results (later arcs) go to the right of the left panel.
+
+const META_SECTION: String = "terrain_lab"
+const META_KEY: String = "collapsed"
+
+## Top-level groups and the live Resource each shows (Sites is a placeholder in this arc).
+const LAYOUT: Array[Dictionary] = [
+	{"label": "Terrain", "parts": [["Map preset", "preset"], ["Landform", "rules.landform"], ["Erosion", "rules.erosion"]]},
+	{"label": "Feature identification", "parts": [["Features", "rules.feature"]]},
+	{"label": "Sites", "parts": []},
+	{"label": "Layout", "parts": [["Layout", "rules.layout"]]},
+	{"label": "Gates", "parts": [["Gates", "rules.gate"]]},
+]
+
+var model: TerrainLabConfigModel = TerrainLabConfigModel.new()
+
+var _dropdown: OptionButton
+var _seed_edit: LineEdit
+var _tree_box: VBoxContainer
+var _name_dialog: ConfirmationDialog
+var _name_edit: LineEdit
+var _status: Label
+var _collapsed: Dictionary = {}
+
+
+func _init() -> void:
+	model.load_placeholder_stations()
+	if model.names().has("default"):
+		model.apply("default")
+	_collapsed = _load_collapsed()
+	_build_ui()
+	_refresh_dropdown()
+	_refresh_seed()
+	_rebuild_tree()
+
+
+func _build_ui() -> void:
+	var left: VBoxContainer = VBoxContainer.new()
+	left.custom_minimum_size = Vector2(360, 0)
+	add_child(left)
+
+	_dropdown = OptionButton.new()
+	_dropdown.item_selected.connect(_on_config_selected)
+	left.add_child(_dropdown)
+	var row: HBoxContainer = HBoxContainer.new()
+	left.add_child(row)
+	for spec: Array in [["Save as…", _on_save_as], ["Save", _on_save], ["Delete", _on_delete]]:
+		var b: Button = Button.new()
+		b.text = spec[0] as String
+		b.pressed.connect(spec[1] as Callable)
+		row.add_child(b)
+
+	var seed_row: HBoxContainer = HBoxContainer.new()
+	left.add_child(seed_row)
+	var seed_label: Label = Label.new()
+	seed_label.text = "Seed"
+	seed_row.add_child(seed_label)
+	_seed_edit = LineEdit.new()
+	_seed_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_seed_edit.text_submitted.connect(_on_seed_submitted)
+	_seed_edit.focus_exited.connect(func() -> void: _on_seed_submitted(_seed_edit.text))
+	seed_row.add_child(_seed_edit)
+	var rnd: Button = Button.new()
+	rnd.text = "Randomize"
+	rnd.pressed.connect(_on_randomize)
+	seed_row.add_child(rnd)
+
+	_status = Label.new()
+	left.add_child(_status)
+
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(scroll)
+	_tree_box = VBoxContainer.new()
+	_tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(_tree_box)
+
+	_name_dialog = ConfirmationDialog.new()
+	_name_dialog.title = "Save configuration as"
+	_name_edit = LineEdit.new()
+	_name_edit.placeholder_text = "name"
+	_name_dialog.add_child(_name_edit)
+	_name_dialog.confirmed.connect(_on_name_confirmed)
+	add_child(_name_dialog)
+
+
+func _live(path: String) -> Resource:
+	var cur: Variant = model
+	for part: String in path.split("."):
+		cur = (cur as Object).get(part)
+	return cur as Resource
+
+
+func _rebuild_tree() -> void:
+	for c: Node in _tree_box.get_children():
+		c.queue_free()
+	for top: Dictionary in LAYOUT:
+		var top_node: Dictionary = {"kind": "group", "label": top["label"], "key": top["label"], "children": [] as Array[Dictionary]}
+		for part: Array in top["parts"] as Array:
+			(top_node["children"] as Array[Dictionary]).append(
+				TerrainLabPropertyTree.build(_live(part[1] as String), part[0] as String, top["label"] as String))
+		_tree_box.add_child(_group_ui(top_node, top["parts"] == []))
+
+
+func _group_ui(node: Dictionary, placeholder: bool = false) -> Control:
+	var key: String = node["key"] as String
+	var box: VBoxContainer = VBoxContainer.new()
+	var head: Button = Button.new()
+	head.toggle_mode = true
+	head.flat = true
+	head.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	box.add_child(head)
+	var body: VBoxContainer = VBoxContainer.new()
+	var margin: MarginContainer = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 12)
+	margin.add_child(body)
+	box.add_child(margin)
+	if placeholder:
+		var l: Label = Label.new()
+		l.text = "Station list: placeholder (its own arc)."
+		body.add_child(l)
+	for c: Dictionary in node["children"] as Array[Dictionary]:
+		body.add_child(_group_ui(c) if c["kind"] == "group" else _property_ui(c))
+	var open: bool = not _collapsed.has(key)
+	head.button_pressed = open
+	margin.visible = open
+	head.text = ("▾ " if open else "▸ ") + (node["label"] as String)
+	head.toggled.connect(func(on: bool) -> void:
+		margin.visible = on
+		head.text = ("▾ " if on else "▸ ") + (node["label"] as String)
+		if on:
+			_collapsed.erase(key)
+		else:
+			_collapsed[key] = true
+		_save_collapsed())
+	return box
+
+
+func _property_ui(item: Dictionary) -> Control:
+	var res: Resource = item["owner"] as Resource
+	var pname: String = item["name"] as String
+	var row: HBoxContainer = HBoxContainer.new()
+	var label: Label = Label.new()
+	label.text = item["label"] as String
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.clip_text = true
+	row.add_child(label)
+	match item["kind"]:
+		"bool":
+			var cb: CheckBox = CheckBox.new()
+			cb.button_pressed = res.get(pname) as bool
+			cb.toggled.connect(func(on: bool) -> void: res.set(pname, on))
+			row.add_child(cb)
+		"int", "float":
+			var sb: SpinBox = SpinBox.new()
+			sb.min_value = item["min"] as float
+			sb.max_value = item["max"] as float
+			sb.step = item["step"] as float
+			sb.allow_greater = true
+			sb.allow_lesser = true
+			sb.value = res.get(pname) as float
+			var is_int: bool = item["kind"] == "int"
+			sb.value_changed.connect(func(v: float) -> void: res.set(pname, int(v) if is_int else v))
+			row.add_child(sb)
+		"enum":
+			var ob: OptionButton = OptionButton.new()
+			var current: Variant = res.get(pname)
+			for o: Dictionary in item["options"] as Array[Dictionary]:
+				ob.add_item(o["label"] as String, o["value"] as int)
+			if current is int:
+				ob.select(ob.get_item_index(current as int))
+			ob.item_selected.connect(func(i: int) -> void: res.set(pname, ob.get_item_id(i)))
+			row.add_child(ob)
+		"vector":
+			var v: Variant = res.get(pname)
+			var comps: Array[String] = ["x", "y", "z"]
+			var n: int = 3 if (v is Vector3 or v is Vector3i) else 2
+			for i: int in n:
+				var sb: SpinBox = SpinBox.new()
+				sb.min_value = -1.0e9
+				sb.max_value = 1.0e9
+				sb.step = 1.0 if (v is Vector2i or v is Vector3i) else 0.001
+				sb.value = v[comps[i]] as float
+				sb.value_changed.connect(func(x: float) -> void:
+					var cur: Variant = res.get(pname)
+					cur[comps[i]] = x
+					res.set(pname, cur))
+				row.add_child(sb)
+		"curve":
+			var cb: Button = Button.new()
+			cb.text = "Edit curve"
+			cb.pressed.connect(func() -> void: EditorInterface.inspect_object(res.get(pname) as Object))
+			row.add_child(cb)
+		"text":
+			var le: LineEdit = LineEdit.new()
+			le.text = str(res.get(pname))
+			le.text_submitted.connect(func(t: String) -> void: res.set(pname, t))
+			row.add_child(le)
+		_:
+			var l: Label = Label.new()
+			l.text = "(edit in inspector)"
+			row.add_child(l)
+	return row
+
+
+func _refresh_dropdown() -> void:
+	_dropdown.clear()
+	_dropdown.add_item("(unsaved)")
+	var sel: int = 0
+	for n: String in model.names():
+		_dropdown.add_item(n)
+		if n == model.selected:
+			sel = _dropdown.item_count - 1
+	_dropdown.select(sel)
+
+
+func _refresh_seed() -> void:
+	_seed_edit.text = str(model.seed_model.value)
+
+
+func _say(text: String) -> void:
+	_status.text = text
+
+
+func _on_config_selected(i: int) -> void:
+	if i == 0:
+		model.selected = ""
+		return
+	var err: Error = model.apply(_dropdown.get_item_text(i))
+	_say("Applied %s" % model.selected if err == OK else "Apply failed: %s" % error_string(err))
+	_refresh_seed()
+	_rebuild_tree()
+
+
+func _on_save_as() -> void:
+	_name_edit.text = ""
+	_name_dialog.popup_centered(Vector2i(300, 100))
+
+
+func _on_name_confirmed() -> void:
+	var err: Error = model.save_as(_name_edit.text)
+	_say("Saved %s" % model.selected if err == OK else "Save as failed: %s" % error_string(err))
+	if err == OK:
+		EditorInterface.get_resource_filesystem().scan()
+	_refresh_dropdown()
+
+
+func _on_save() -> void:
+	var err: Error = model.save()
+	_say("Saved %s" % model.selected if err == OK else "Save failed: %s" % error_string(err))
+
+
+func _on_delete() -> void:
+	var name: String = model.selected
+	var err: Error = model.delete(name)
+	_say("Deleted %s" % name if err == OK else "Delete failed: %s" % error_string(err))
+	if err == OK:
+		EditorInterface.get_resource_filesystem().scan()
+	_refresh_dropdown()
+
+
+func _on_seed_submitted(text: String) -> void:
+	if not model.seed_model.parse(text):
+		_say("Seed must be a whole number from 0 to %d" % TerrainLabSeed.MAX_SEED)
+	_refresh_seed()
+
+
+func _on_randomize() -> void:
+	model.seed_model.randomize_seed()
+	_refresh_seed()
+
+
+func _load_collapsed() -> Dictionary:
+	if not Engine.is_editor_hint():
+		return {}
+	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, META_KEY, {})
+	return (v as Dictionary).duplicate() if v is Dictionary else {}
+
+
+func _save_collapsed() -> void:
+	if Engine.is_editor_hint():
+		EditorInterface.get_editor_settings().set_project_metadata(META_SECTION, META_KEY, _collapsed)
