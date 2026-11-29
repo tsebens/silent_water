@@ -8,8 +8,9 @@ This document is the spec for asset work. The role prompts in `.github/agents/` 
 document disagree, this document wins. The evidence behind each rule is in
 [`research/scene_assembly_spike.md`](research/scene_assembly_spike.md).
 
-Out of scope: organic assets (creatures, terrain), which use the image-to-3D route in Asset Studio
-([`asset_pipeline.md`](asset_pipeline.md)), and the hull, which is generated from `program.yaml` by a parametric script.
+Organic assets (creatures, terrain) keep the image-to-3D route in Asset Studio ([`asset_pipeline.md`](asset_pipeline.md))
+for production; building them through cadkit (the `organics` group) is an experiment under M20. The hull is out of scope:
+it is generated from `program.yaml` by a parametric script.
 
 ## 1. The split
 
@@ -24,7 +25,8 @@ Out of scope: organic assets (creatures, terrain), which use the image-to-3D rou
   fails a pull request whose generated files differ from what their scripts make.
 - **A solid that will be addressed on its own gets its own GLB now**, even while it is static: a lens a later
   behaviour will light, a needle, a cap. One mesh cannot have one of its parts lit or moved alone.
-- **Low-poly by construction.** Round things are prisms with an explicit side count. Edges are chamfered, never
+- **Budgeted by construction.** Triangle budgets are for performance, not a low-poly style (decision #1153): surface
+  detail belongs in materials, not geometry. Round things are prisms with an explicit side count. Edges are chamfered, never
   filleted. **Solids name palette roles, never colours** (`Solid(shape, "control_interface")`): on import each surface
   gets the role's shared material, so a palette change reaches every asset with no rebuild. Pick roles by the
   palette's rules (orange for interaction, light grey for switches and selectors, red for buttons, yellow for large
@@ -38,6 +40,9 @@ Frames (metres in Godot, millimetres in CAD): X right, Y up, Z out of the mount 
 | `panels` | A board of controls that mounts on something (a rail, a wall, a desk) | As a kit part: back on Z=0, centred |
 | `furniture` | Seats and the like | On the floor at Y=0; an occupant faces -Z |
 | `stations` | Floor-standing, with an operator's position | Floor at Y=0, back on Z=0, operator at +Z facing -Z |
+| `organics` | Creatures and other organic forms (M20 experiment) | Centred on the origin, Y up, nose toward +Z; no mount face or floor, no mount checks |
+| `facility_parts` | Pieces of a facility (rooms, corridors, bulkheads) | Floor frame at Y=0, centred on X, outer face toward +Z, 0.5 m grid; no mount checks |
+| `facilities` | A facility structure placed on the seabed ledge | Site frame: ground at Y=0, X along the ledge, chasm toward -Z; no mount checks |
 
 ## 2. The library, and scanning it
 
@@ -112,7 +117,7 @@ Refinements:
 - **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split.**
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
-12,000. `cadkit build` fails a scene over its group's budget. A scene whose look gate approved a larger budget
+12,000; organics 8,000 (the creature class); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene whose look gate approved a larger budget
 records it as `triangle_budget` in its catalogue entry (the life_support station: 24,000; the navball: 10,000, #467), and that replaces the group's.
 
 ## 4. When a part needs to differ: three tiers
@@ -142,7 +147,8 @@ commits a copy as `brief.yaml` beside the scene.
 - `summary`: what the station is, in the art direction's words.
 - `concept.images`: each with its repo `path`, its `role` (primary or context), its `view` in words and a `camera`
   name for the review. **Concept art must be committed before the issue is labelled**: agents cannot fetch images
-  attached to an issue. `concept.doc` if there is one.
+  attached to an issue. Committed concept art is a final production image, made on Nano Banana Pro after exploring on 2.1
+  ([`asset_pipeline.md`](asset_pipeline.md), "Which image model"). `concept.doc` if there is one.
 - `concept.compare_on`: what the review may judge (massing, screen size, where controls sit and in what order, seat
   position, colour blocking). Name only things the asset itself contains: the review renders the asset alone, so
   "size relative to the rail" can't be judged unless the brief asks for that piece of rail as a context solid.
@@ -180,6 +186,10 @@ the station when the instanced scene's declared `depth_mm.behind_origin` or `in_
 names the station, anchor and depths. A station with no `mounts` key has not opted in and is not checked. Stations
 not yet converted (life_support, sonar_console) are exactly those; pilot_station and map_table have converted (#596); the
 conversion arcs add `mounts` to each, so there is no allow-list to empty.
+
+### 5.2 Facility geometry checks
+
+A `facilities` build script measures what it built with `cadkit.facility_checks` (millimetres, site frame): `expect_opening` (clear width and height of a wall's opening, probed on the solid), `expect_grounded`, `expect_overhang_supported` (struts reach the ground or the cliff face), `expect_interior_inside` (a minimum wall on every side, so no coplanar faces), and the dock checks `expect_collar_clear`, `expect_dock_envelope` (the 10 x 3.8 x 3 m hull under the arm) and `expect_clear_approach` (a straight approach from the chasm). Each fails with a message naming the part. A scene in any other group that calls one fails its build.
 
 ## 6. The loop, stage by stage
 
@@ -319,7 +329,13 @@ button gates the button's arc and he sees the button. Leaves under a gated arc a
 2. **Build.** The development agent builds as in 6.4, pushes, renders the sheets from the pushed head, and posts
    `## Look review: ready for approval` on the arc: what was built, every sheet by commit permalink (for a station,
    the `*_vs_concept.png` sheets first), the check summaries, and anything it judged doubtful. Then it applies
-   `look-review`, which notifies Tristan, and ends with the arc still `claimed`. No pull request yet.
+   `look-review`, which notifies Tristan, and ends with the arc still `claimed`. No pull request yet. An arc that changes
+   the *world* (fog, palette, sky, surface, lighting) carries in-game sheets made by `tools/shot.sh --sheet` at the
+   depths the concept names (default surface, 20 m, 100 m) in place of cadkit sheets; their captions name the renderer.
+   The command is `xvfb-run -a tools/shot.sh <camera> --sheet 0,20,100 --out sheet.png` (`--light night`, `--size WxH`
+   and `--renderer` are also supported; the Godot log is written beside the PNG as `sheet.log`). The sheet is committed
+   and embedded by commit permalink like any other. A world arc that cannot render says so in the review with the tail
+   of that log pasted in; it never deletes the attempt.
 3. **Tristan's answer**, given in the session the notification opens, or by hand:
    - **Approve:** a `## Look review: approved` comment (with any small notes), then remove `look-review` and add
      `look-approved`. A development run integrates `dev`, does the small notes, opens the pull request and hands it
@@ -384,8 +400,9 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit verify` | The same, then report generated files that are stale or hand-edited (CI runs this) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
+| `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
 
-A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `stations`), `USES`
+A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `facility_parts`, `facilities`), `USES`
 and `build()`. There is no list of scenes: adding a scene adds files and edits none. The helpers are in
 `cadkit.solids` (shapes, `expect`, GLB export), `cadkit.tscn` (the scene writer) and `cadkit.library` (paths, entries,
 the panel module). Read an existing script of the same kind before writing one:
@@ -462,3 +479,72 @@ The game's tests need only Godot: the GLBs are committed.
 - Renders show a blank chart screen (it draws only in a running game) and no figure for scale.
 - The review agent judges the look from committed sheets; it does not re-render.
 - One station has been built with the process, by hand in one session. The first pipeline-built station is the test.
+
+## 10. Facilities
+
+A facility is a structure or a whole site: a building on a ledge, a tunnel, a docking arm. It enters the pipeline as a
+concept issue from `.github/ISSUE_TEMPLATE/facility_brief.md`, and is built under the same loop as a station
+(section 6) with the differences below. The design is in the design doc, "Facilities".
+
+### 10.1 Groups, frames and budgets
+
+| Group | What | Frame | Budget (triangles per scene) |
+| --- | --- | --- | --- |
+| `facility_parts` | Modular building pieces reused across facilities: wall and slab panels, buttress fins, struts, ribbon window slots, door and hatch frames, corridor and tunnel segments, the docking collar, masts, stacks, neon strips | Floor at Y=0, centred on X, outer face toward +Z, 0.5 m grid | 2,000 |
+| `facilities` | An assembled structure or a whole facility | The floorplan's site frame: ground at Y=0, X along the ledge, the chasm toward -Z | 60,000 per structure scene |
+
+Budgets are set for about 100 m of visibility: the silhouette reads from 100 m, detail matters within 30 m, and
+Godot's automatic mesh LOD does the rest. A structure's exterior and interior are **separate GLBs** within its scene, so
+either can be culled. The cross-section need not be truthful: players see only the inside and the outside, so the
+shell may be bigger than the rooms and the space between solid. Neither group has mount checks.
+
+### 10.2 The program is the layout
+
+The facility's `program.yaml` is authoritative for layout, as `functions` is for a station: rooms, doors and their
+kinds, tunnels, watertight zones, objective anchors and routes. The build script reads it with
+`cadkit.facility.load(path)` and instances `facility_parts` per wall, slab, door and tunnel. If the concept art
+disagrees with the program, the program wins.
+
+### 10.3 Checks
+
+`cadkit plan <program.yaml>` checks the program's numbers and writes `site.png`, one `plan_<view>.png` per view,
+`report.txt` and `layout.json`, naming every failing part: door widths (suited diver 1.0 m, carry 1.2 m, hatches exempt),
+carry-route corridor width 1.6 m, headroom 2.4 m, floor space per bunk, rooms inside their structures without overlap,
+a door on every room, a loop on every level, watertight doors between watertight zones, a dark-start route with no
+powered door, and the rescue carry route.
+
+A constraint without a check is not met (6.4), so the build script also measures what it built with the helpers in
+`cadkit.facility_checks` (5.2): `expect_opening` for the clearances of the generated openings, `expect_grounded`
+and `expect_overhang_supported` for nothing floating, `expect_interior_inside` for the interior inside the exterior,
+and `expect_collar_clear`, `expect_dock_envelope` and `expect_clear_approach` for the dock. These run only for
+`facilities` scenes, so other builds are no slower.
+
+### 10.4 Review under sea light
+
+The interior-lit review would tell nothing about an exterior. `tests/scene_shot.gd` has a `"light": "sea"` camera
+preset: dark teal ambient and fog with about 100 m reach (`"reach"` overrides it), a white work light from the sub's
+side, and glow so the infrastructure neon shows. A scene larger than 20 m across also gets a sea-lit automatic camera.
+A facility's `review/cameras.json` reuses its greybox cameras (`chasm_approach`, `overview`, ...), so `cadkit sheet`
+writes `*_vs_concept.png` beside the concept art painted from the same camera, and adds one interior camera per level
+under white and red light, as for stations.
+
+### 10.5 The break-off rule
+
+A building module used by one facility is a local solid in that facility's GLB. On its **second use** it becomes a
+`facility_parts` scene, the same rule as the kit (section 3).
+
+### 10.6 Exterior sites
+
+Unmanned infrastructure (the sensor array, drone bay, air depot, junctions, deterrent pylon) is laid out as an
+**exterior site**, not a rooms-and-doors floorplan. A site program has `site` (pad margin, the sub's size),
+`clearances`, `elements` (boxes and cylinders with `base_y`, `height`, `role`, `tags`), `cables` (`path`, `gauge_m`,
+`break_at`), `service_points` (`element`, `at`, `y`, `stand_y`, `faces`), `sub_hover` (with an optional `dock`) and
+`approach` and `cameras`.
+
+`cadkit site <program.yaml> [out_dir]` checks it and writes `report.txt`, `site_plan.png`, `site_elevation.png` and
+`layout.json` (default: `renders/` beside the program); it exits non-zero on a failed check. The checks: the flat pad
+it needs; each service point's working-height band, clear water in front, and that it sits on its element; each
+cable's ends, length and break on its run; sensor-post spacing; the sub's keel clearance (docked: the collar is in
+the arm's underside, the hatch is under it); and the approach corridor at the sub's height. `tools/facility_plan/blockout.py`
+reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
+station's reads `cadkit.facility.load`.

@@ -6,7 +6,7 @@ extends CanvasLayer
 ## Drawn over the normal view:
 ##   left       console: engine output, warnings, errors and game events
 ##              (host events reach clients too)
-##   top right  3D minimap: water surface, canyon, sub (green), apex (red),
+##   top right  3D minimap: water surface, terrain, sub (green), apex (red),
 ##              array (yellow), recent sound events (white), the apex's
 ##              memories (orange), slowly orbiting
 ##   right      live stats for the sub, the noise (with recent sound events
@@ -15,8 +15,8 @@ extends CanvasLayer
 
 const MAP_SIZE: Vector2i = Vector2i(360, 270)
 const MAP_ORBIT_DEG_PER_SEC: float = 8.0
-const MAP_CENTER: Vector3 = Vector3(0, -110, -200)
-const MAP_DISTANCE: float = 520.0
+const MAP_CENTER: Vector3 = Vector3(0, -250, 0)
+const MAP_DISTANCE: float = 2600.0
 const CONSOLE_LINES: int = 60
 
 const KIND_COLORS: Dictionary = {
@@ -64,9 +64,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		DevSettings.single_player = not DevSettings.single_player
 		print("[dev] single-player mode %s" % ("on" if DevSettings.single_player else "off"))
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"dev_toggle_night"):
-		DevSettings.toggle_night()
-		print("[dev] light preset: %s" % ("night" if DevSettings.night else "day"))
+	elif event.is_action_pressed(&"dev_impairment_level"):
+		var lvl: int = DevSettings.cycle_impairment_level()
+		print("[dev] bad-air view: %s" % ("off (real)" if lvl < 0 else "level %d (strength %.2f)" % [lvl + 1, DevSettings.forced_impairment()]))
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"dev_toggle_apex") and game != null:
 		var apex: ApexMonster = game.get_node_or_null("World/Apex") as ApexMonster
@@ -192,10 +192,14 @@ func _populate_map() -> void:
 			_map_world_root.add_child(copy)
 	var water: MeshInstance3D = MeshInstance3D.new()
 	var plane: PlaneMesh = PlaneMesh.new()
-	plane.size = Vector2(CanyonSite.HALF_WIDTH * 2.0 + 80.0, CanyonSite.SOUTH_Z - CanyonSite.NORTH_Z + 80.0)
+	var span: Vector2 = Vector2(1800.0, 2900.0)
+	var grid: TerrainGrid = (site as TerrainSite).output.height if site is TerrainSite and (site as TerrainSite).output != null else null
+	if grid != null:
+		span = Vector2(grid.width_m(), grid.length_m()) + Vector2(80.0, 80.0)
+	plane.size = span
 	water.mesh = plane
 	water.material_override = _map_material(Color(0.2, 0.5, 0.9, 0.3))
-	water.position = Vector3(0, 0, (CanyonSite.SOUTH_Z + CanyonSite.NORTH_Z) * 0.5)
+	water.position = Vector3(grid.x_of(grid.nx / 2) if grid != null else 0.0, 0, grid.z_of(grid.nz / 2) if grid != null else 0.0)
 	_map_world_root.add_child(water)
 
 
@@ -319,8 +323,10 @@ static func stats_text(g: Game) -> String:
 	var b: float = c.buoyancy
 	var b_word: String = "NEUTRAL" if absf(b) < 0.02 else ("POSITIVE (rising)" if b > 0.0 else "NEGATIVE (sinking)")
 	lines.append("MODE  %s  (F5)" % ("single-player: helm runs ballast" if DevSettings.single_player else "crew"))
-	lines.append("LIGHT  %s  (F7)" % ("night" if DevSettings.night else "day"))
+	lines.append("LIGHT  %s  (--night)" % ("night" if DevSettings.night else "day"))
+	lines.append("BAD-AIR VIEW  %s  (F8)" % ("real" if DevSettings.impairment_level < 0 else "forced level %d" % (DevSettings.impairment_level + 1)))
 	lines.append("SUB")
+	lines.append("  rendered sea %.2f m below physics surface" % OceanSurface.render_offset_m())
 	lines.append("  depth %.1f m   speed %+.2f m/s   heading %03.0f   pitch %+.0f°" % [c.depth, c.speed, c.heading_deg, c.pitch_deg])
 	lines.append("  vertical %+.2f m/s   buoyancy %s %+.2f m/s²" % [c.vertical_speed, b_word, b])
 	lines.append("  engine %+.0f%%   tank %.0f%%   air %.0f%%   bilge %.1f t%s" % [

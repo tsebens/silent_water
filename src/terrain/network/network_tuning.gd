@@ -1,0 +1,60 @@
+class_name NetworkTuning
+extends Resource
+## Every parameter of the network layout stage, so the Terrain Lab can show it later.
+
+## Junction counts.
+@export var trunk_junction_count: Vector2i = Vector2i(3, 5)
+@export var hub_count: int = 1
+@export var external_trunk_count: Vector2i = Vector2i(1, 2)
+## Hub line count range (heavy gauge).
+@export var hub_line_count: Vector2i = Vector2i(4, 8)
+## Lines out of a field junction (to sites) and of a trunk junction (at least).
+@export var field_line_count: int = 2
+@export var trunk_min_lines: int = 4
+
+## Spacing (m).
+@export var field_offset_m: float = 40.0
+@export var trunk_spacing_m: float = 350.0
+@export var junction_min_separation_m: float = 60.0
+
+## Footprint radius (m) and pad relief (m) per junction size, indexed by NetworkJunction.Size.
+@export var footprint_m: PackedFloat32Array = PackedFloat32Array([8.0, 12.0, 18.0])
+@export var pad_relief_m: PackedFloat32Array = PackedFloat32Array([2.0, 3.0, 4.0])
+
+## Routing costs over the macro grid.
+@export var slope_cost: float = 4.0
+@export var chasm_cost: float = 60.0
+@export var cliff_cost: float = 40.0
+
+## Source strength ranges (amperage) per source type; &"external" is the off-map trunks.
+@export var source_strength: Dictionary = {
+	&"external": Vector2(400.0, 600.0),
+	&"reactor": Vector2(250.0, 400.0),
+	&"generator": Vector2(60.0, 120.0),
+}
+
+## Fraction of lines that are dead with no work attached.
+@export_range(0.0, 1.0) var dead_line_fraction: float = 0.12
+
+## Distance between route markers (m).
+@export var marker_spacing_m: float = 25.0
+
+
+## The strength range for a source type, falling back to the external range.
+func strength_range(kind: StringName) -> Vector2:
+	if source_strength.has(kind):
+		return source_strength[kind]
+	return source_strength.get(&"external", Vector2.ZERO)
+
+
+## True when ranges are ordered and the sizes and fractions are usable.
+func is_valid() -> bool:
+	if footprint_m.size() != 3 or pad_relief_m.size() != 3 or marker_spacing_m <= 0.0:
+		return false
+	if dead_line_fraction < 0.0 or dead_line_fraction > 1.0:
+		return false
+	for k: Variant in source_strength:
+		var r: Vector2 = source_strength[k]
+		if r.x > r.y or r.x < 0.0:
+			return false
+	return trunk_junction_count.x <= trunk_junction_count.y and hub_line_count.x <= hub_line_count.y

@@ -16,6 +16,19 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    post-import script gives each surface the shared role material. Code asks for a swatch by name:
    `Palette.main().color(&"light_readout")`.
 
+4. **World roles absorb, interior roles don't.** A role is either an interior role (`RoleMaterial`, a
+   StandardMaterial3D) or a world role (`WorldRoleMaterial`, a ShaderMaterial with the same `swatch`, `glow`, `stripe`,
+   `stripe_width` and `opacity` settings). The sun reaches a world surface through the water above it, so a world
+   role multiplies directional light by `absorb(depth of the fragment)` (`src/world/water_light.gdshaderinc`, mirrored
+   by `WaterLight`): red is gone by 50 m, the rest by 200 m, and every world surface is black below that, whatever
+   depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
+   world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
+   is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
+   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `concrete*`
+   and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
+   used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
+   interior `pipe_metal`).
+
 **To change a shade,** edit one swatch: open `palette.tres` in the inspector, or call `Palette.main().set_color()`.
 Every role that uses the swatch, and every asset with that role, follows at once, in the editor and in the game, with
 no rebuild or re-import. **To change a rule** ("levers are yellow"), point the role at another swatch. **To add a
@@ -41,7 +54,15 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
   infrastructure, red threat.
 - **Map markers and pins are neon purple** (`map_marker`): outside the indicator colours and clear on a black and cyan
   chart.
-- **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
+- **Creatures**
+
+| Role | Swatches | For |
+| --- | --- | --- |
+| `fish_back` | `sub_grey_dark` | A fish's darker blue-grey back |
+| `fish_flank` | `sub_control_grey` | A fish's pale silver flank and belly |
+| `fish_fin` | `infra_metal_light` | A fish's fins and tail |
+
+**Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
 - **The sub's interior** is brighter on average than the world outside, so the two never blur together. Its light is
   dim and warm: bright enough to tell colours apart, only just.
@@ -59,12 +80,15 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 | Paint swatch | What it is |
 | --- | --- |
+| `creature_rust` | Creatures: muted rust-brown (the crab's carapace and legs) |
+| `creature_bone` | Creatures: bone (the crab's claws and underside) |
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
 | `env_teal` | Background: lit water, near fog |
 | `env_water` | Ocean water, before light sources modulate it |
+| `sky_day` | The daytime sky overhead, taken from the blue above the waves in `assets/media/water_palette_reference.png`; the horizon haze and surface reflection derive from it |
 | `floor_sand` | Sea floor: light sand |
-| `floor_silt` | Sea floor: dark silt (same value as env_teal in the notes) |
+| `floor_silt` | Sea floor: dark silt (deliberately kept at the old muted teal-grey value, 0.196 / 0.294 / 0.290; it no longer follows `env_teal`, which lifted to lit turquoise, because silt is sediment and must stay dark and dull) |
 | `floor_rock` | Sea floor: rock |
 | `floor_rock_light` | Sea floor: weathered rock |
 | `floor_rock_black` | Sea floor: dark rock |
@@ -158,7 +182,31 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `infra_metal` | `infra_metal` | Infrastructure metal |
 | `infra_metal_light` | `infra_metal_light` | Infrastructure metal, lighter |
 
-Environment, sea floor, life and flora have swatches but no roles yet: those assets come from the image-to-3D route
+**Organics**
+
+| Role | Swatches | For |
+| --- | --- | --- |
+| `organic_ochre` | `sub_yellow` | Upper side of cadkit organics (the sea star). Stand-in until organics get their own swatches |
+| `organic_umber` | `infra_concrete_dark` | Undersides of cadkit organics, and the anglerfish body. Stand-in, as above |
+| `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
+| `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
+| `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
+| `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
+| `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
+| `seaweed_stipe` | `floor_rock_black` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
+| `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
+| `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+
+**Life**
+
+| Role | Swatches | For |
+| --- | --- | --- |
+| `octopus_skin` | `floor_rock_light` | Octopus arm skin |
+| `octopus_sucker` | `infra_concrete_dark` | Octopus arm suckers |
+| `octopus_spot` | `env_teal` | Octopus small flat teal spots on mantle and arms |
+| `octopus_eye` | `info_black` | Octopus pupil slits |
+
+Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).
 
 ## Swatch sheets

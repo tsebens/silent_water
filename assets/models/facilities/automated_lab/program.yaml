@@ -1,0 +1,70 @@
+# Automated lab, draft 2 (#927): the wedge (Tristan, 2026-11-29, chosen from six module arrangements in variants/).
+# A low, trawl-resistant gable like real seafloor observatory shrouds, its six science module bays set into its two
+# sloped faces, three on each: the same modules and standard interface as the sub's science bay (#529), which has three.
+# The sample carousel's hatch is on the east gable end, the power cell housing (a satellite lab's own power) on the
+# west end, the sampling intake on a short mast at a corner of the plinth, a beacon mast on the ridge. Beside it,
+# cabled for data and power, the shared dry maintenance chamber (#1007). A networked lab is fed from the network through
+# the chamber; a satellite lab runs on its cell and has no network cable. The diver figure (1.8 m) is for scale.
+# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+#
+# Local frame: metres, centred on the pod, y up from the seabed (y = 0); the front, where the sub comes in, is toward -z.
+
+site:
+  pad_margin_m: 4.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.2
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+
+elements:
+  - {id: plinth,       role: plinth,    box: [-1.9, 1.9, -1.5, 1.5], height: 0.3}
+  - {id: pod,          role: node,      box: [-1.2, 1.2, -0.9, 0.9], base_y: 0.3, height: 1.25, gable_eave: 0.35,
+     notes: The armoured gable; its ridge at 1.55 m. Six module bays in its sloped faces.}
+  - {id: module_1, role: module, cylinder: {at: [-0.5, -0.45], radius: 0.17}, base_y: 0.96, height: 0.28, pitch: 45}
+  - {id: module_2, role: module, cylinder: {at: [0, -0.45], radius: 0.17}, base_y: 0.96, height: 0.28, pitch: 45}
+  - {id: module_3, role: module, cylinder: {at: [0.5, -0.45], radius: 0.17}, base_y: 0.96, height: 0.28, pitch: 45}
+  - {id: module_4, role: module, cylinder: {at: [-0.5, 0.45], radius: 0.17}, base_y: 0.96, height: 0.28, yaw: 180, pitch: 45}
+  - {id: module_5, role: module, cylinder: {at: [0, 0.45], radius: 0.17}, base_y: 0.96, height: 0.28, yaw: 180, pitch: 45}
+  - {id: module_6, role: module, cylinder: {at: [0.5, 0.45], radius: 0.17}, base_y: 0.96, height: 0.28, yaw: 180, pitch: 45}
+  - {id: carousel,     role: cable_bay, box: [1.2, 1.45, -0.4, 0.4], base_y: 0.3, height: 0.9,
+     notes: The sample carousel behind its hatch on the east gable end; a diver swaps the full cassette.}
+  - {id: cell_housing, role: cable_bay, box: [-1.45, -1.2, -0.4, 0.4], base_y: 0.3, height: 0.8,
+     notes: The power cell housing on the west gable end.}
+  - {id: intake,       role: intake,    cylinder: {at: [1.6, 1.2], radius: 0.08}, base_y: 0.3, height: 1.6,
+     notes: The sampling intake on a short mast. It clogs or jams.}
+  - {id: mast,         role: mast,      cylinder: {at: [-0.9, 0], radius: 0.05}, base_y: 1.4, height: 0.8}
+  - {id: beacon,       role: beacon,    cylinder: {at: [-0.9, 0], radius: 0.09}, base_y: 2.2, height: 0.12}
+  - {id: work_light_w, role: light,     cylinder: {at: [-2.4, -1.9], radius: 0.06}, height: 1.6}
+  - {id: work_light_e, role: light,     cylinder: {at: [2.4, -1.9], radius: 0.06}, height: 1.6}
+  - {id: diver,        role: diver,     cylinder: {at: [1.9, -2.0], radius: 0.22}, height: 1.8, notes: For scale.}
+  - {id: chamber_plinth, role: plinth,  box: [-2.6, 4.2, 7.4, 11.6], height: 0.5}
+  - {id: chamber,      role: chamber,   box: [-2, 2, 8, 11], base_y: 0.5, height: 3.0,
+     tags: [objective_reboot, objective_data_coil, objective_replace_breaker],
+     notes: The shared dry maintenance cube (#1007), about 4 x 3 x 3 m. The lab's console, breakers, data store and a spares locker.}
+  - {id: lock,         role: node,      box: [2, 3.5, 8.5, 10.5], base_y: 0.5, height: 2.5, notes: The diver's lock into the dry chamber.}
+
+cables:
+  - {id: lab_link, from: pod, to: chamber, gauge_m: 0.15, path: [[0, 0.9], [0, 8]], notes: Data and power between the pod and the dry chamber.}
+  - {id: network_in, from: chamber, to: offsite, path: [[-2, 9.5], [-30, 30], [-60, 70]],
+     notes: The networked variant's line to the nearest junction. A satellite lab has none.}
+
+service_points:
+  - {id: carousel_hatch, element: carousel, at: [1.45, 0], y: 0.95, stand_y: 0.3, faces: east, size: [0.5, 0.45], tags: [objective_collect_samples]}
+  - {id: power_cell, element: cell_housing, at: [-1.45, 0], y: 0.95, stand_y: 0.3, faces: west, size: [0.45, 0.35], tags: [objective_power_cell]}
+  - {id: intake_head, element: intake, at: [1.68, 1.2], y: 1.2, stand_y: 0.3, faces: east, size: [0.14, 0.14], tags: [objective_clear_intake]}
+  - {id: diver_lock, element: lock, at: [3.5, 9.5], y: 1.7, stand_y: 0.5, faces: east, tags: [objective_enter_dry]}
+
+sub_hover: {at: [0, -12], heading: x}
+approach: {from: [0, -80], to: [0, -12]}
+
+cameras:
+  - {id: three_quarter, pos: [-5, 2.6, -5.5], look: [0, 0.9, 0.2], lens: 28, hide: [sub],
+     notes: "The south face's three modules, the west end's cell housing, the diver for scale."}
+  - {id: north_east, pos: [3.4, 2.6, 4.9], look: [0, 0.9, 0], lens: 28, hide: [sub],
+     notes: "The north face's three modules, the carousel hatch on the east end, the intake mast."}
+  - {id: approach, pos: [7, 3.5, -20], look: [0, 1.2, 2], lens: 30, hide: [sub]}
+  - {id: site, pos: [-15, 9, -14], look: [0, 1, 5], lens: 28,
+     notes: "The whole site: the wedge, the cable to the dry chamber, the sub hovering in front."}

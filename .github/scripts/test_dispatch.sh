@@ -226,8 +226,7 @@ gh() {
 }
 out=$(recover_orphans "42")
 check "orphan: dead run is logged" 1 "$(grep -c '#40 is an orphan' <<<"$out")"
-check "orphan: claimed removed" 1 "$(grep -c 'gh issue edit 40 -R '"$REPO"' --remove-label claimed' "$CALLS")"
-check "orphan: ready added" 1 "$(grep -c 'gh issue edit 40 -R '"$REPO"' --add-label ready' "$CALLS")"
+check "orphan: claimed -> ready in one edit" 1 "$(grep -c 'gh issue edit 40 -R '"$REPO"' --remove-label claimed --add-label ready' "$CALLS")"
 check "orphan: comment carries marker" 1 "$(grep -zc 'gh issue comment 40.*dispatcher:orphan-reverted' "$CALLS")"
 check "orphan: live run left alone" 0 "$(grep -c 'issue [a-z]* 41 ' "$CALLS")"
 check "orphan: open PR left alone" 0 "$(grep -c 'issue [a-z]* 42 ' "$CALLS")"
@@ -241,7 +240,7 @@ DRY_RUN=true
 out=$(recover_orphans "42")
 check "orphan dry run: nothing mutated" "" "$(cat "$CALLS")"
 check "orphan dry run: plans revert and comment" 1 "$(grep -c '^    #40 comment: orphan notice' <<<"$out")"
-check "orphan dry run: plans revert to ready" 1 "$(grep -c '^    #40 +ready' <<<"$out")"
+check "orphan dry run: plans revert to ready" 1 "$(grep -c '^    #40 -claimed +ready' <<<"$out")"
 DRY_RUN=false
 rm -f "$CALLS"
 
@@ -306,7 +305,7 @@ reset_incident
 ARCS='[{"number":571,"created_at":"2026-11-26T04:13:13Z","labels":["arc","blocked"],"body":""}]'
 PROJECT_ITEMS='[{"item_id":"I571","number":571,"state":"OPEN","status":"Ready"}]'
 mirror_board_ready >/dev/null
-check "promote: closed blockers, blocked arc on board Ready -> blocked off, ready on" $'gh issue edit 571 -R '"$REPO"$' --remove-label blocked\ngh issue edit 571 -R '"$REPO"' --add-label ready' "$(cat "$CALLS")"
+check "promote: closed blockers, blocked arc on board Ready -> blocked off, ready on" $'gh issue edit 571 -R '"$REPO"' --remove-label blocked --add-label ready' "$(cat "$CALLS")"
 
 # 3. A failed or untrustworthy blocker read is an open blocker, in both steps.
 for case in "body:560" "deps:560" "issue:557"; do
@@ -343,7 +342,7 @@ check "left blocked: still not promoted while open" 0 "$(promoted)"
 ISSUE_STATE[557]=closed; : >"$CALLS"
 out=$(unblock_arcs)
 check "unblock: once blockers close, blocked -> ready and board Ready" \
-  $'gh issue edit 560 -R '"$REPO"$' --remove-label blocked\ngh issue edit 560 -R '"$REPO"$' --add-label ready\ngh api graphql -f project=P -f item=I560 -f field=F -f option=OPT_READY -f query=\n    mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {\n      updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: $field,\n        value: {singleSelectOptionId: $option}}) { projectV2Item { id } }\n    }' "$(cat "$CALLS")"
+  $'gh issue edit 560 -R '"$REPO"$' --remove-label blocked --add-label ready\ngh api graphql -f project=P -f item=I560 -f field=F -f option=OPT_READY -f query=\n    mutation($project: ID!, $item: ID!, $field: ID!, $option: String!) {\n      updateProjectV2ItemFieldValue(input: {projectId: $project, itemId: $item, fieldId: $field,\n        value: {singleSelectOptionId: $option}}) { projectV2Item { id } }\n    }' "$(cat "$CALLS")"
 # Native dependencies count too.
 reset_incident; DEPS_OF[560]="558"
 ARCS='[{"number":560,"created_at":"2026-11-26T04:13:13Z","labels":["arc","blocked"],"body":""}]'
@@ -372,6 +371,11 @@ reset_incident; BODY_OF[582]=$'Blocked by: #\n'
 out=$(escalate_if_malformed 582 "$(open_blockers_of 582)"); rc=$?
 check "escalate_if_malformed: returns 0 for a malformed line" 0 $rc
 check "escalate_if_malformed: needs-human and assignee" 2 "$(grep -c 'needs-human\|add-assignee tsebens' "$CALLS")"
+# The escalation comment suggests the concept's other arcs.
+reset_incident; BODY_OF[590]=$'Blocked by: Arc 2\nConcept: #936\n'
+ARCS='[{"number":590,"title":"A","labels":["arc"],"body":"Blocked by: Arc 2\nConcept: #936\n"},{"number":591,"title":"M1.2 · Sibling","labels":["arc"],"body":"Concept: #936\n"},{"number":592,"title":"Other","labels":["arc"],"body":"Concept: #9360\n"}]'
+escalate_if_malformed 590 "$(open_blockers_of 590)" >/dev/null
+check "escalation comment suggests sibling arcs only" "1:0:0" "$(grep -c -- '- #591 M1.2 · Sibling' "$CALLS"):$(grep -c -- '- #592' "$CALLS"):$(grep -c -- '- #590' "$CALLS")"
 # Well-formed lines still promote.
 for pair in "none|Blocked by: none" "closed|Blocked by: #5" "bold|**Blocked by:** #5, #9"; do
   reset_incident; ISSUE_STATE[5]=closed; BODY_OF[583]="${pair#*|}"
@@ -436,6 +440,59 @@ check "anomaly: slow reopen is normal" "" "$(log_arc_anomalies 650 "$T_SLOW")"
 check "anomaly: merged PR with Closes" "  anomaly: open arc #650 has a PR merged at 2026-11-26T10:00:00Z with Closes #650" "$(log_arc_anomalies 650 "$T_MERGED")"
 check "anomaly: Refs or unmerged PR is not one" "" "$(log_arc_anomalies 650 "$T_MENTION")"
 check "anomaly: Closes #65 does not match #650" "" "$(log_arc_anomalies 65 "$T_MERGED")"
+
+# swap_label: exactly one gh call, carrying both flags.
+CALLS=$(mktemp)
+gh() { echo "gh $*" >>"$CALLS"; }
+: >"$CALLS"; swap_label 7 blocked ready >/dev/null
+check "swap_label: one gh call" 1 "$(grep -c . "$CALLS")"
+check "swap_label: remove and add in one edit" "gh issue edit 7 -R $REPO --remove-label blocked --add-label ready" "$(cat "$CALLS")"
+DRY_RUN=true; : >"$CALLS"; swap_label 7 blocked ready >/dev/null; DRY_RUN=false
+check "swap_label: dry run makes no call" "" "$(cat "$CALLS")"
+
+# Stranded arcs: arc but no state label. needs-human and look-gate arcs are left alone.
+SAVED_ARCS="$ARCS"
+ARCS='[
+  {"number": 30, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc"], "body": ""},
+  {"number": 31, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","needs-human"], "body": ""},
+  {"number": 32, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","look-gate"], "body": ""},
+  {"number": 33, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","look-review"], "body": ""},
+  {"number": 34, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 35, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","claimed"], "body": ""}
+]'
+: >"$CALLS"
+gh() { if [[ "$*" == *"/comments"* ]]; then return 0; else echo "gh $*" >>"$CALLS"; fi; }
+recover_stranded >/dev/null
+check "stranded: only the bare arc is put back on blocked, with the marker" \
+  $'gh issue edit 30 -R '"$REPO"$' --add-label blocked\ngh issue comment 30 -R '"$REPO"' --body Dispatcher: this open arc carried none of `blocked`, `ready`, `claimed` or `in-review` (a label swap was probably interrupted); putting it back on `blocked`. Unblock promotes it if its blockers are closed. A second stranding escalates to `needs-human`.
+'"$STRANDED_MARKER" "$(cat "$CALLS")"
+: >"$CALLS"
+gh() { if [[ "$*" == *"/comments"* ]]; then echo "$STRANDED_MARKER"; else echo "gh $*" >>"$CALLS"; fi; }
+recover_stranded >/dev/null
+check "stranded twice: escalates to needs-human, never blocked/ready/claimed" \
+  $'gh issue comment 30 -R '"$REPO"$' --body Dispatcher: this arc lost its state label again (it was already put back on `blocked` once), so it needs a human.\ngh issue edit 30 -R '"$REPO"' --add-label needs-human --add-assignee tsebens' "$(cat "$CALLS")"
+ARCS="$SAVED_ARCS"
+
+# Retry: the real wrapper against a stub gh binary that fails with HTTP 504 a set number of times.
+BIN=$(mktemp -d); COUNT="$BIN/count"
+cat >"$BIN/gh" <<'STUB'
+#!/usr/bin/env bash
+n=$(cat "$GH_STUB_COUNT" 2>/dev/null || echo 0); n=$((n + 1)); echo "$n" >"$GH_STUB_COUNT"
+if [ "$n" -le "$GH_STUB_FAILS" ]; then echo "gh: HTTP 504: Gateway Timeout" >&2; exit 1; fi
+echo ok
+STUB
+chmod +x "$BIN/gh"
+unset -f gh
+DISPATCH_LIB_ONLY=1 PIPELINE_PAUSED=false source ./dispatch.sh
+set +e
+export GH_STUB_COUNT="$COUNT" GH_RETRY_SLEEP=0
+export GH_STUB_FAILS=1; rm -f "$COUNT"
+out=$(PATH="$BIN:$PATH" gh api x 2>/dev/null); rc=$?
+check "retry: 504 then 200 succeeds" "0 ok 2" "$rc $out $(cat "$COUNT")"
+GH_STUB_FAILS=3; rm -f "$COUNT"
+out=$(PATH="$BIN:$PATH" gh api x 2>/dev/null); rc=$?
+check "retry: three 504s fail after three tries" "1  3" "$rc $out $(cat "$COUNT")"
+rm -rf "$BIN"
 rm -f "$CALLS"
 
 exit $fails

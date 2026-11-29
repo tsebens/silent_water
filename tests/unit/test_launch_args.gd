@@ -40,6 +40,8 @@ func test_host_and_join_conflict() -> void:
 	expect_eq(a.errors.size(), 1)
 
 
-func test_terrain_lab_flag() -> void:
-	expect(LaunchArgs.parse(PackedStringArray(["--terrain-lab"])).terrain_lab)
-	expect(not LaunchArgs.parse(PackedStringArray()).terrain_lab)
+func test_seed_flag() -> void:
+	expect_eq(LaunchArgs.parse(PackedStringArray(["--seed", "42"])).site_seed, 42)
+	expect_eq(LaunchArgs.parse(PackedStringArray(["--seed=7"])).site_seed, 7)
+	expect_eq(LaunchArgs.parse(PackedStringArray()).site_seed, DiveTerrain.DEFAULT_SEED)
+	expect_eq(LaunchArgs.parse(PackedStringArray(["--seed", "x"])).errors.size(), 1)

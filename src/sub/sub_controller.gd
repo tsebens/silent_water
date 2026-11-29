@@ -40,8 +40,8 @@ const STRIKE_INTENSITY: float = 0.3
 @export var planes: SpringAxis
 @export var flood_valve: Interactable
 @export var blow_valve: Interactable
-## Starting position in the world.
-@export var start_position: Vector3 = CanyonSite.START_POSITION
+## Starting position in the world: the surface. [Game] sets it above the terrain's start point.
+@export var start_position: Vector3 = Vector3.ZERO
 ## Ballast water at the start of a dive (tonnes). Empty: the sub floats.
 @export var start_tank_t: float = 0.0
 ## When false the model is not stepped (tests that drive the pose directly).
@@ -76,6 +76,12 @@ func _ready() -> void:
 	add_to_group(&"noise_sources")
 
 
+## Host: spends [param tonnes] of ballast air for something other than blowing
+## (a decoy launch). False, nothing spent, when there is not enough.
+func spend_air(tonnes: float) -> bool:
+	return model.spend_air(tonnes)
+
+
 ## Host: back to the start of the dive with every control at rest.
 func reset_dive() -> void:
 	model = SubPhysicsModel.new()
@@ -89,9 +95,21 @@ func reset_dive() -> void:
 	enabled = true
 
 
+## Feeds the model the mass of the survivors aboard (the roster's count times
+## the per-survivor mass), in tonnes. Cheap to repeat; it only writes on change.
+func _sync_survivor_mass() -> void:
+	if not is_inside_tree():
+		return
+	var sv: SurvivorsAboard = get_tree().get_first_node_in_group(SurvivorsAboard.GROUP) as SurvivorsAboard
+	var tonnes: float = sv.total_mass_kg() / 1000.0 if sv != null else 0.0
+	if not is_equal_approx(tonnes, model.survivors_t):
+		model.survivors_t = tonnes
+
+
 func _physics_process(delta: float) -> void:
 	if not enabled or not is_multiplayer_authority() or sub_frame == null:
 		return
+	_sync_survivor_mass()
 	var before: Vector3 = model.position
 	var ordered: float = SubPhysicsModel.throttle_order(throttle.get_value(), throttle_dead_zone) if throttle != null else 0.0
 	var rudder_input: float = rudder.get_value() if rudder != null else 0.0

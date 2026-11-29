@@ -4,6 +4,8 @@
 # Each run:
 #   0. exit if PIPELINE_PAUSED=true
 #   1. mirror board Status=Ready onto the `ready` label (so Tristan can promote from the board), unless the arc has open blockers
+#   1b. recover stranded arcs: an open arc with `arc` but no state label (a transient API error between a remove and an
+#      add left it so) goes back to `blocked`, once; stranded again, it gets `needs-human`. Unblock then promotes it
 #   2. unblock: `blocked` arcs whose blockers are all closed become `ready`
 #   2b. recover: a `claimed` arc whose build run died (no live run, no open arc PR, past the grace period) goes back to
 #      `ready` once; orphaned again, it gets `needs-human`
@@ -49,6 +51,29 @@ if [ "${PIPELINE_PAUSED:-false}" = "true" ]; then
 fi
 
 log() { echo "$*"; }
+
+# Every `gh` call in this script goes through this wrapper: an HTTP 5xx is retried (GH_RETRY_ATTEMPTS tries in all,
+# default 3, sleeping GH_RETRY_SLEEP seconds times the attempt number, default 2) for reads and writes alike. Any
+# other failure, and a 5xx that outlasts the retries, returns gh's own exit status with its output, so callers still
+# fail loudly. Tests that stub `gh` replace this function.
+gh() {
+  local attempt=1 max="${GH_RETRY_ATTEMPTS:-3}" out err rc
+  out=$(mktemp); err=$(mktemp)
+  while :; do
+    rc=0
+    command gh "$@" >"$out" 2>"$err" || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$attempt" -lt "$max" ] && grep -qE 'HTTP 5[0-9][0-9]' "$err"; then
+      echo "    gh $1: $(grep -m1 -oE 'HTTP 5[0-9][0-9]' "$err"), retrying (attempt $attempt of $max)" >&2
+      sleep $(( ${GH_RETRY_SLEEP:-2} * attempt ))
+      attempt=$((attempt + 1))
+      continue
+    fi
+    break
+  done
+  cat "$out"; cat "$err" >&2
+  rm -f "$out" "$err"
+  return "$rc"
+}
 act() { if [ "$DRY_RUN" = "true" ]; then log "    (dry) $*"; else "$@"; fi; }
 
 # ---------------------------------------------------------------------------
@@ -90,6 +115,8 @@ arc_body() { echo "$ARCS" | jq -r --argjson n "$1" '.[] | select(.number == $n) 
 
 add_label()    { log "    #$1 +$2"; act gh issue edit "$1" -R "$REPO" --add-label "$2" >/dev/null; }
 remove_label() { log "    #$1 -$2"; act gh issue edit "$1" -R "$REPO" --remove-label "$2" >/dev/null; }
+# Swap one state label for another in a single edit, so a failure between the two can never strand the issue.
+swap_label()   { log "    #$1 -$2 +$3"; act gh issue edit "$1" -R "$REPO" --remove-label "$2" --add-label "$3" >/dev/null; }
 comment()      { act gh issue comment "$1" -R "$REPO" --body "$2" >/dev/null; }
 
 issue_is_closed() { # number -> 0 if closed. A failed lookup (deleted, inaccessible) counts as still open.
@@ -226,11 +253,49 @@ recover_orphans() {
       act gh issue edit "$n" -R "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
       log "    #$n +needs-human"
     else
-      remove_label "$n" claimed
-      add_label "$n" ready
+      swap_label "$n" claimed ready
       log "    #$n comment: orphan notice naming run ${run_id}"
       comment "$n" "Dispatcher: the development run for this arc (${run_id}) is dead and no PR exists; returning it to \`ready\` for another attempt. A second orphaning escalates to \`needs-human\`.
 $ORPHAN_MARKER"
+    fi
+  done
+}
+
+# ---------------------------------------------------------------------------
+# Stranded arcs: open, `arc`, and none of the state labels.
+# ---------------------------------------------------------------------------
+
+STRANDED_MARKER="<!-- dispatcher:stranded-reverted -->"
+STATE_LABELS=("blocked" "ready" "claimed" "in-review")
+
+arc_stranded() { # number -> 0 if the arc carries no state label and is not parked (needs-human, look gate)
+  local l
+  arc_has "$1" needs-human && return 1
+  arc_has "$1" look-gate && return 1
+  in_look_phase "$1" && return 1
+  for l in "${STATE_LABELS[@]}"; do arc_has "$1" "$l" && return 1; done
+  return 0
+}
+
+arc_stranded_before() { # number
+  gh api --paginate "repos/$REPO/issues/$1/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "$STRANDED_MARKER"
+}
+
+# Never writes `ready` or `claimed`: the arc goes back to `blocked` and Unblock, right after, decides.
+recover_stranded() {
+  local n
+  for n in $(echo "$ARCS" | jq -r '.[].number'); do
+    arc_stranded "$n" || continue
+    log "  #$n is stranded: open arc with no state label"
+    if arc_stranded_before "$n"; then
+      log "  #$n was already recovered once; escalating"
+      comment "$n" "Dispatcher: this arc lost its state label again (it was already put back on \`blocked\` once), so it needs a human."
+      act gh issue edit "$n" -R "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
+      log "    #$n +needs-human"
+    else
+      add_label "$n" blocked
+      comment "$n" "Dispatcher: this open arc carried none of \`blocked\`, \`ready\`, \`claimed\` or \`in-review\` (a label swap was probably interrupted); putting it back on \`blocked\`. Unblock promotes it if its blockers are closed. A second stranding escalates to \`needs-human\`.
+$STRANDED_MARKER"
     fi
   done
 }
@@ -376,11 +441,26 @@ close_finished_milestones() { # same arguments as closable_milestones
 # Run.
 # ---------------------------------------------------------------------------
 
+# Other open arcs of the same concept as arc $1 ("Concept: #N"), one "- #n title" line each. Advisory only.
+suggest_blockers() { # number
+  local c
+  c=$(arc_body "$1" | grep -i -m1 -E '^\**concept:?\**:?' | grep -oE '#[0-9]+' | head -1 | tr -d '#' || true)
+  [ -n "$c" ] || return 0
+  echo "$ARCS" | jq -r --argjson n "$1" --arg c "$c" '.[] | select(.number != $n)
+    | select(.body | test("(^|\n)\\**[Cc]oncept:?\\**:? *#" + $c + "([^0-9]|$)")) | "- #\(.number) \(.title // "")"'
+}
+
 # A malformed `Blocked by:` line cannot be trusted either way: escalate once (needs-human is terminal, so later
 # passes skip the arc). $2 is the open_blockers_of output.
 escalate_if_malformed() { # number open-blockers
+  local sugg
   case "$2" in *'?malformed-blocked-by-line'*) ;; *) return 1 ;; esac
   log "  #$1 has a malformed Blocked by: line; escalating"
+  sugg=$(suggest_blockers "$1")
+  comment "$1" "Dispatcher: the \`Blocked by:\` line of this arc is malformed (each entry must be \`none\` or \`#<digits>\`, comma-separated), so it is held and needs a human.${sugg:+
+Likely intended blockers (the other arcs of the same concept):
+$sugg}
+Fix the line and the arc can proceed."
   add_label "$1" needs-human
   act gh issue edit "$1" -R "$REPO" --add-assignee tsebens >/dev/null
   return 0
@@ -400,8 +480,7 @@ mirror_board_ready() {
       continue
     fi
     log "  #$n is Ready on the board; promoting"
-    arc_has "$n" blocked && remove_label "$n" blocked
-    add_label "$n" ready
+    if arc_has "$n" blocked; then swap_label "$n" blocked ready; else add_label "$n" ready; fi
   done
 }
 
@@ -414,8 +493,7 @@ unblock_arcs() {
     if escalate_if_malformed "$n" "$open"; then continue; fi
     if [ -z "$open" ]; then
       log "  #$n: all blockers closed"
-      remove_label "$n" blocked
-      add_label "$n" ready
+      swap_label "$n" blocked ready
       set_board_status "$n" "Ready"
     else
       log "  #$n: waiting on ${open% }"
@@ -494,6 +572,10 @@ log "1. Mirror board Ready -> label ready"
 mirror_board_ready
 load_arcs
 
+log "1b. Recover stranded arcs"
+recover_stranded
+load_arcs
+
 log "2. Unblock"
 unblock_arcs
 load_arcs
@@ -541,14 +623,12 @@ for n in $(arcs_with ready); do
     continue
   fi
   log "  claiming #$n"
-  remove_label "$n" ready
-  add_label "$n" claimed
+  swap_label "$n" ready claimed
   if [ "$DRY_RUN" = "true" ]; then
     run_url="(dry run)"
   elif ! run_url=$(start_development "$n"); then
     log "  could not start a development run for #$n; reverting to ready"
-    remove_label "$n" claimed
-    add_label "$n" ready
+    swap_label "$n" claimed ready
     continue
   fi
   comment "$n" "Dispatcher: claimed and started a development run${run_url:+: $run_url}"

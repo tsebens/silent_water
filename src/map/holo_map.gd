@@ -395,7 +395,7 @@ func _build_terrain() -> void:
 func _copy_meshes(node: Node, xform: Transform3D, mat: ShaderMaterial) -> void:
 	for child: Node in node.get_children():
 		var n3: Node3D = child as Node3D
-		if n3 == null or n3.name == &"Terrain":
+		if n3 == null or n3.name == &"Terrain" or n3 is TerrainTile:
 			continue  # The full-detail surface; maps use map_meshes().
 		var t: Transform3D = xform * n3.transform
 		var mi: MeshInstance3D = n3 as MeshInstance3D

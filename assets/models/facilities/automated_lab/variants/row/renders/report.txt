@@ -1,0 +1,7 @@
+ok   needs a flat pad 8 x 6 m (x -4..4, z -3..3), front toward -z
+ok   cable network_in starts at pod
+ok   sub hovers at [0, -14] with its keel at y = 2.0 m over open seabed
+
+# swims
+
+0 problem(s)

@@ -15,12 +15,16 @@ extends Node
 ##   uses distance, so Crew2 is moved next to it first).
 ##   Crew1 then tours every placed station (TOUR) from 3.2 s, one per TOUR_STEP seconds: it stands in the aisle beside
 ##   each one, logs `AUTOTEST_VISIT <id>` and lists it under `visits` in its report (#581).
+##   Crew1 collapses at COLLAPSE_AT (host forces its CO2 past 7%) and is rescued at RESCUE_AT; each instance reports whether it saw both.
 ##   At 10.0 (engine fully spooled, so noise is steady) the host tells every
 ##   instance to report at once; clients then quit, and the host quits once
 ##   they are gone. The host holds the report for up to REPORT_GRACE while any
 ##   peer's last voice report is older than VOICE_FRESH, so a lost unreliable
 ##   packet or a scheduler stall near the snapshot can't read a timed-out voice
 ##   as silence (#86). After the grace it reports regardless.
+##   Each instance then holds its own report until the compared values have stopped changing (SETTLE_WINDOW),
+##   for at most SETTLE_MAX, so a snapshot taken mid-sync isn't read as a divergence (#1123).
+##   After the bound it reports regardless, so a real divergence still shows.
 
 const REPORT_AT: float = 10.0
 ## Longest the host waits past REPORT_AT for fresh voice reports (s).
@@ -35,6 +39,20 @@ const TOUR_STEP: float = 0.9
 ## How far into the aisle (m) the visitor stands from a station's floor position, and the longest it may end up from it.
 const TOUR_STAND_OFF: float = 0.7
 const TOUR_REACH: float = 1.6
+## Crew1 collapses (CO2 forced past 7%) and is rescued (forced back down): every instance must see both (#808).
+const COLLAPSE_AT: float = 7.9
+const RESCUE_AT: float = 8.7
+const COLLAPSE_CO2_PPM: float = 90000.0
+## How long the compared values must sit unchanged before an instance reports (s). A few sync intervals.
+const SETTLE_WINDOW: float = 0.3
+## Longest an instance holds its report waiting for that (s).
+const SETTLE_MAX: float = 2.0
+## How far a value may move from where the window started and still count as unchanged.
+## Each is the resolution the report rounds to (or a little over): the comparison's own tolerances are in tools/compare_autotest.py.
+const SETTLE_TOL: Dictionary = {
+	"throttle": 0.002, "flood": 0.002, "rudder": 0.002, "depth": 0.02, "tank": 0.002,
+	"sub_db": 0.05, "ambient_db": 0.05, "apex_pos": 0.5, "player": 0.02,
+}
 const STATIONS: String = "Interior/Stations/"
 
 var role: String = ""
@@ -42,6 +60,11 @@ var _game: Game
 var _t: float = -1.0
 var _done: PackedStringArray = PackedStringArray()
 var _visits: PackedStringArray = PackedStringArray()
+var _saw_collapse: bool = false
+var _saw_rescue: bool = false
+var _held: float = 0.0
+var _stable: float = 0.0
+var _ref: Dictionary = {}
 
 
 func setup(game: Game, player_name: String) -> void:
@@ -91,10 +114,13 @@ func _physics_process(delta: float) -> void:
 				var r: float = 120.0
 				flood.drag(Vector2(-sin(a), cos(a)) * r * TAU * 1.5 * delta)
 			_once("release", 3.0, func() -> void: flood.end_interaction())
+			_once("collapse", COLLAPSE_AT, func() -> void: _force_crew1_co2(COLLAPSE_CO2_PPM))
+			_once("rescue", RESCUE_AT, func() -> void: _force_crew1_co2(-1.0))
 			if me != null:
 				for i: int in TOUR.size():
 					var id: StringName = TOUR[i]
 					_once("visit_" + String(id), TOUR_START + TOUR_STEP * float(i), func() -> void: _visit(me, id))
+	_watch_collapse()
 	# The host tells everyone when to report so all snapshots are simultaneous.
 	if Net.is_host() and not _done.has("report"):
 		var ages: Array[float] = []
@@ -102,8 +128,91 @@ func _physics_process(delta: float) -> void:
 			ages.append(Acoustics.voice_age(peer))
 		if report_due(_t, ages):
 			_rpc_report.rpc()
-	if role == "Crew1" and _done.has("report") and multiplayer.get_peers().is_empty():
+	if _done.has("report") and not _done.has("reported"):
+		_settle_step(delta)
+	if role == "Crew1" and _done.has("reported") and multiplayer.get_peers().is_empty():
 		_once("quit", 0.0, func() -> void: get_tree().quit(0))
+
+
+## One physics frame of waiting to report: restart the stable timer whenever the compared values move, report when settled or at the bound.
+func _settle_step(delta: float) -> void:
+	var now: Dictionary = _settle_values()
+	_held += delta
+	if _ref.is_empty() or values_changed(_ref, now):
+		_ref = now
+		_stable = 0.0
+	else:
+		_stable += delta
+	if settle_due(_held, _stable):
+		_done.append("reported")
+		_report()
+
+
+## The values tools/compare_autotest.py compares across instances, flattened for the settle check.
+func _settle_values() -> Dictionary:
+	var controller: SubController = _game.get_node("SubController") as SubController
+	var v: Dictionary = {
+		"throttle": (_node("Pilot/Throttle") as Interactable).get_value(),
+		"flood": (_node("Ballast/Panel/FloodWheel") as Interactable).get_value(),
+		"rudder": (_node("Pilot/Rudder") as Interactable).get_value(),
+		"depth": controller.depth,
+		"tank": controller.tank_fraction,
+		"sub_db": Acoustics.sub_db(),
+		"ambient_db": Acoustics.ambient_db(),
+		"apex_state": (_game.get_node("World/Apex") as ApexMonster).state(),
+		"apex_pos": (_game.get_node("World/Apex") as ApexMonster).position,
+	}
+	for p: Node in _game.players.get_children():
+		v["player_" + str(p.name)] = (p as Player).position
+	return v
+
+
+## Whether any value in [param now] has moved past its tolerance from [param ref]. Keys missing from either side count as changed.
+static func values_changed(ref: Dictionary, now: Dictionary) -> bool:
+	if ref.size() != now.size():
+		return true
+	for key: String in now:
+		if not ref.has(key):
+			return true
+		var tol: float = float(SETTLE_TOL.get("player" if key.begins_with("player_") else key, 0.0))
+		var a: Variant = ref[key]
+		var b: Variant = now[key]
+		if a is Vector3:
+			if (a as Vector3).distance_to(b as Vector3) > tol:
+				return true
+		elif a is float:
+			if absf((a as float) - (b as float)) > tol:
+				return true
+		elif a != b:
+			return true
+	return false
+
+
+## Whether to report: the values have been stable for the window, or the hold has reached the bound.
+static func settle_due(held: float, stable: float) -> bool:
+	return stable >= SETTLE_WINDOW or held >= SETTLE_MAX
+
+
+func _crew1() -> Player:
+	return _game.players.get_node_or_null("1") as Player
+
+
+## Host: pushes Crew1's own air past the incapacitation line, or back to the cabin's.
+func _force_crew1_co2(ppm: float) -> void:
+	var p: Player = _crew1()
+	if p != null:
+		(p.get_node("Impairment") as PlayerImpairment).force_co2_ppm = ppm
+
+
+## Every instance notes whether it saw Crew1 lie down and then stand back up.
+func _watch_collapse() -> void:
+	var p: Player = _crew1()
+	if p == null:
+		return
+	if p.is_down() and p.down_blend > 0.5:
+		_saw_collapse = true
+	elif _saw_collapse and not p.is_down():
+		_saw_rescue = true
 
 
 ## Whether the host should snapshot now, given the session time and how long
@@ -156,7 +265,6 @@ static func _vec(v: Vector3) -> Array:
 @rpc("authority", "call_local", "reliable")
 func _rpc_report() -> void:
 	_done.append("report")
-	_report()
 
 
 func _report() -> void:
@@ -187,6 +295,9 @@ func _report() -> void:
 		"apex_pos": _vec((_game.get_node("World/Apex") as ApexMonster).position),
 		"ambient_db": snappedf(Acoustics.ambient_db(), 0.01),
 		"visits": Array(_visits),
+		"saw_collapse": _saw_collapse,
+		"saw_rescue": _saw_rescue,
+		"crew1_down": _crew1() != null and _crew1().is_down(),
 	}
 	if Net.is_host():
 		var voices: Dictionary = {}

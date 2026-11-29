@@ -8,11 +8,12 @@ const GENERATED: PackedStringArray = ["res://assets/models/kit", "res://assets/m
 const INFORMATION: PackedStringArray = ["light_readout"]
 
 
-func _roles() -> Array[RoleMaterial]:
-	var out: Array[RoleMaterial] = []
+## Every role, interior (RoleMaterial) and world (WorldRoleMaterial) alike.
+func _roles() -> Array[Material]:
+	var out: Array[Material] = []
 	for f: String in DirAccess.get_files_at(ROLES_DIR):
 		if f.ends_with(".tres"):
-			out.append(load(ROLES_DIR + f) as RoleMaterial)
+			out.append(load(ROLES_DIR + f) as Material)
 	return out
 
 
@@ -56,12 +57,17 @@ func test_palette_loads_with_paint_and_light() -> void:
 
 func test_every_role_names_swatches_that_exist() -> void:
 	var pal: Palette = Palette.main()
-	var roles: Array[RoleMaterial] = _roles()
+	var roles: Array[Material] = _roles()
 	expect(roles.size() >= 20, "roles present (%d)" % roles.size())
-	for r: RoleMaterial in roles:
-		expect(r.swatch != &"" and pal.paint.has(r.swatch), "%s: paint swatch '%s'" % [r.role_name(), r.swatch])
-		expect(r.glow == &"" or pal.light.has(r.glow), "%s: light swatch '%s'" % [r.role_name(), r.glow])
-		expect(r.stripe == &"" or pal.paint.has(r.stripe), "%s: stripe swatch '%s'" % [r.role_name(), r.stripe])
+	for r: Material in roles:
+		var name: String = r.resource_path.get_file().get_basename()
+		var swatch: StringName = r.get(&"swatch")
+		var glow: StringName = r.get(&"glow")
+		var stripe: StringName = r.get(&"stripe")
+		expect(r is RoleMaterial or r is WorldRoleMaterial, "%s is a role material" % name)
+		expect(swatch != &"" and pal.paint.has(swatch), "%s: paint swatch '%s'" % [name, swatch])
+		expect(glow == &"" or pal.light.has(glow), "%s: light swatch '%s'" % [name, glow])
+		expect(stripe == &"" or pal.paint.has(stripe), "%s: stripe swatch '%s'" % [name, stripe])
 
 
 func test_a_palette_change_reaches_every_role_that_uses_the_swatch() -> void:

@@ -15,7 +15,7 @@ static func apply(node: Node) -> void:
 		var mesh: Mesh = mi.mesh
 		for s: int in mesh.get_surface_count():
 			var current: Material = mesh.surface_get_material(s)
-			var role: RoleMaterial = RoleMaterial.lookup(current.resource_name if current != null else "")
+			var role: Material = RoleMaterial.lookup_any(current.resource_name if current != null else "")
 			if role != null:
 				mesh.surface_set_material(s, role)
 				continue

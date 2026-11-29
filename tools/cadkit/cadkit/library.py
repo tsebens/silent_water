@@ -25,12 +25,13 @@ MODELS = REPO / "assets" / "models"
 MODELS_RES = "res://assets/models"
 PALETTE_FILE = REPO / "assets" / "palette" / "palette.tres"
 ROLES_DIR = REPO / "assets" / "palette" / "roles"
-GROUPS = ("kit", "furniture", "panels", "stations")
+GROUPS = ("kit", "furniture", "panels", "stations", "organics", "facility_parts", "facilities")
 
 MODULE_MM = 60.0          # the control-panel module: bases come in whole modules
 BASE_GAP_MM = 4.0         # a base is a module minus this, so neighbouring bases never touch
 PLATE_T_MM = 6.0          # base plate thickness: controls mount their parts at Z = PLATE_T_MM
-TRIANGLE_BUDGET = {"kit": 1500, "furniture": 3000, "panels": 4000, "stations": 12000}   # per scene, by group
+TRIANGLE_BUDGET = {"kit": 1500, "furniture": 3000, "panels": 4000, "stations": 12000, "organics": 8000,
+                   "facility_parts": 2000, "facilities": 60000}   # per scene, by group
 
 _root: Path = MODELS
 _written: list[Path] = []
@@ -93,13 +94,14 @@ def scene_path(slug: str) -> str:
     return entry(slug)["scene"]
 
 
-def write_entry(group: str, slug: str, body: dict) -> Path:
-    """Write a scene's catalogue entry. Call it last: it lists the files the build wrote."""
+def write_entry(group: str, slug: str, body: dict, bones: list[str] | None = None) -> Path:
+    """Write a scene's catalogue entry. Call it last: it lists the files the build wrote.
+    A skinned scene passes its bone names (`skeleton.names()`); an entry without bones has no `bones` key."""
     p = out_dir(group, slug) / "component.yaml"
     p.parent.mkdir(parents=True, exist_ok=True)
     files = sorted({f.name if f.parent == p.parent else f.relative_to(p.parent).as_posix() for f in _written
                     if p.parent in f.parents} | {"component.yaml"})
-    full = {"slug": slug, "group": group, **body, "built_by": f"tools/cadkit/scenes/{slug}.py", "files": files}
+    full = {"slug": slug, "group": group, **body, **({"bones": list(bones)} if bones else {}), "built_by": f"tools/cadkit/scenes/{slug}.py", "files": files}
     p.write_text(yaml.safe_dump(full, sort_keys=False, width=110))
     note(p)
     return p

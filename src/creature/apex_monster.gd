@@ -46,6 +46,13 @@ const HEARD_HOLD_SEC: float = 1.25
 ## Where the monster lives; it never leaves this box (world space).
 @export var territory: AABB = AABB(Vector3(-300, -120, -300), Vector3(600, 100, 600))
 @export var spawn_position: Vector3 = Vector3(150, -60, -200)
+## The terrain whose territory mask confines the apex (set by [Game]). Null: the [member territory] box alone.
+## The box then bounds the mask in x and z and sets the swim band in y.
+var site: TerrainSite = null
+## Metres above the ground the apex keeps to.
+const GROUND_CLEARANCE_M: float = 8.0
+## Past the territory edge a sound's weight falls by e every this many metres: its interest fades fast.
+const EDGE_FADE_M: float = 25.0
 @export_group("Speeds (m/s)")
 @export var speed_unaware: float = 2.0
 @export var speed_patrol: float = 4.5
@@ -207,7 +214,16 @@ func _physics_process(delta: float) -> void:
 
 func _on_heard(event: SoundEvent) -> void:
 	if active and multiplayer.is_server():
-		memories.add(event, Acoustics.now())
+		var m: SoundMemory = memories.add(event, Acoustics.now())
+		m.intensity *= interest_at(event.perceived_position)
+
+
+## How much of a sound's weight survives at [param p]: 1 inside the territory, falling fast past its edge.
+func interest_at(p: Vector3) -> float:
+	if site == null:
+		return 1.0
+	var d: float = site.territory_distance(p.x, p.z)
+	return 1.0 if d <= 0.0 else exp(-d / EDGE_FADE_M)
 
 
 ## The memory the apex chases: loudest, weighted toward the recent. Null when
@@ -396,7 +412,15 @@ func _speed_for_state() -> float:
 
 
 func _random_point_in_territory() -> Vector3:
-	return territory.position + Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * territory.size
+	var p: Vector3 = territory.position + Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * territory.size
+	if site == null:
+		return p
+	# Rejection-sample the mask; a few tries, then settle for a pull inside.
+	for i: int in range(24):
+		if site.in_territory(p.x, p.z):
+			break
+		p = territory.position + Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * territory.size
+	return _clamp_to_territory(p)
 
 
 func _random_flat(radius: float) -> Vector3:
@@ -406,18 +430,22 @@ func _random_flat(radius: float) -> Vector3:
 
 
 func _clamp_to_territory(p: Vector3) -> Vector3:
-	return p.clamp(territory.position, territory.end)
+	var q: Vector3 = p.clamp(territory.position, territory.end)
+	if site == null:
+		return q
+	var xz: Vector2 = site.pull_into_territory(q.x, q.z)
+	q.x = xz.x
+	q.z = xz.y
+	q.y = maxf(q.y, site.height_at(q.x, q.z) + GROUND_CLEARANCE_M)
+	return q.clamp(territory.position, territory.end)
 
 
 ## Low-poly coelacanth-like silhouette from primitives: shape over texture.
 func _build_body() -> void:
-	var skin: StandardMaterial3D = StandardMaterial3D.new()
-	skin.albedo_color = Palette.main().color(&"floor_rock_black")
-	skin.roughness = 0.8
-	var fin_mat: StandardMaterial3D = StandardMaterial3D.new()
-	fin_mat.albedo_color = Palette.main().color(&"floor_rock_black").darkened(0.25)
-	fin_mat.roughness = 0.9
-	fin_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var skin: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock_black", 0.8)
+	var fin_mat: WorldRoleMaterial = WorldRoleMaterial.make(&"floor_rock_black", 0.9)
+	fin_mat.shade = 0.75
+	fin_mat.double_sided = true
 
 	var body: MeshInstance3D = MeshInstance3D.new()
 	var capsule: CapsuleMesh = CapsuleMesh.new()

@@ -163,7 +163,7 @@ Scope: One authored example target per new objective type (a sweep area, a probe
 Acceptance:
 - [ ] Unit test: each example objective can be completed headless by its module and logs.
 - [ ] `tools/check.sh` passes.
-Touches: src/site, src/dive, tests/unit/test_science_example_targets.gd
+Touches: src/terrain, src/dive, tests/unit/test_science_example_targets.gd
 Blocked by: Arc 13, #566 (`src/dive/session_log.gd`)
 Size: S
 
