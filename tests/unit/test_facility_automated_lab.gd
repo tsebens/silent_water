@@ -3,14 +3,14 @@ extends TestCase
 ## assets/models/facilities/automated_lab/program.yaml. Anchors sit at the program's positions; six science modules.
 
 const SCENE: String = "res://assets/models/facilities/automated_lab/automated_lab.tscn"
-## Program positions, metres, site frame (y up, front toward -z). sub_hover's y is the sub's keel (2.0 m clear).
+## Program positions, metres, site frame (y up, front toward -z). sub_hover's y is the sub's keel (resting on the cube roof saddle).
 const ANCHORS: Dictionary = {
 	&"carousel_hatch": Vector3(1.45, 0.95, 0.0),
 	&"power_cell": Vector3(-1.45, 0.95, 0.0),
 	&"intake_head": Vector3(1.68, 1.2, 1.2),
-	&"diver_lock": Vector3(3.5, 1.7, 9.5),
-	&"chamber": Vector3(0.0, 2.0, 9.5),
-	&"sub_hover": Vector3(0.0, 2.0, -12.0),
+	&"diver_lock": Vector3(3.5, 1.7, 10.0),
+	&"chamber": Vector3(0.0, 2.0, 10.0),
+	&"sub_hover": Vector3(0.0, 3.85, 10.0),
 	&"beacon": Vector3(-0.9, 2.26, 0.0),
 	&"module_1": Vector3(-0.5, 1.1, -0.45),
 	&"module_2": Vector3(0.0, 1.1, -0.45),

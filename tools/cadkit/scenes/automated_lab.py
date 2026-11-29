@@ -101,7 +101,7 @@ class Lab:
         expect(abs((self.ridge_y - self.eave_y) - self.hz) < 1.0,
                f"the pod's faces are not 45 degrees: ridge {self.ridge_y - self.eave_y:.0f} over the eave, half width {self.hz:.0f}")
         self.pad_x, self.pad_z = 4200.0 + 2600.0, 11600.0 + 1500.0    # extent of the plinths: x -2.6..4.2, z -1.5..11.6
-        self.cube_at = (0.0, _mm(el["chamber_plinth"].top), _mm(sum(el["chamber"].box[2:4]) / 2))
+        self.cube_at = (0.0, _mm(el["cube_plinth"].top), _mm(sum(el["cube_chamber"].box[2:4]) / 2))
 
     # ---- the bays ------------------------------------------------------------------------------------------------
 
@@ -163,7 +163,7 @@ class Lab:
         cell = el["cell_housing"]
         housings = (_slab(*(_mm(v) for v in carousel.box[:2]), _mm(carousel.base), _mm(carousel.top), *(_mm(v) for v in carousel.box[2:]), 20.0)
                     + _slab(*(_mm(v) for v in cell.box[:2]), _mm(cell.base), _mm(cell.top), *(_mm(v) for v in cell.box[2:]), 20.0))
-        cp = el["chamber_plinth"]
+        cp = el["cube_plinth"]
         c0, c1, d0, d1 = (_mm(v) for v in cp.box)
         chamber_plinth = _slab(c0, c1, 0, _mm(cp.height), d0, d1, 20.0)
         return {"plinth": plinth, "pod": pod, "housings": housings, "chamber_plinth": chamber_plinth, "pod_solid": pod_solid}
@@ -191,13 +191,13 @@ class Lab:
                 "work_lights": lights[0] + lights[1], "work_lamps": lamps[0] + lamps[1]}
 
     def cable_paths(self) -> dict[str, list[tuple[float, float, float]]]:
-        cp = self.el["chamber_plinth"]
+        cp = self.el["cube_plinth"]
         top = _mm(cp.top)
         r = CABLE_R
         lab_link = [(0.0, 500.0, 800.0), (0.0, 500.0, 1800.0), (0.0, r, 2300.0), (0.0, r, 7000.0),
-                    (0.0, top + r + 80.0, 7300.0), (0.0, top + r + 80.0, 8050.0)]
+                    (0.0, top + r + 80.0, 7300.0), (0.0, top + r + 80.0, 8650.0)]
         far = self.site.p["cables"][1]["path"]
-        ni = [(-1900.0, 850.0, 9500.0), (-3000.0, 850.0, 9500.0), (-3800.0, r, 9900.0),
+        ni = [(-1900.0, 850.0, 10000.0), (-3000.0, 850.0, 10000.0), (-3800.0, r, 10300.0),
               (_mm(far[1][0]), r, _mm(far[1][1])), (_mm(far[2][0]), r, _mm(far[2][1]))]
         return {"lab_link": lab_link, "network_in": ni}
 
@@ -231,10 +231,10 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
     cx, cy, cz = lab.cube_at
     cube_box = ((cx - 2000.0, cy, cz - 1500.0), (cx + 3500.0, cy + 3000.0, cz + 1500.0))
     # the program's chamber box is where the cube stands
-    ch = el["chamber"]
+    ch = el["cube_chamber"]
     expect(abs(_mm(ch.box[0]) - cube_box[0][0]) < 1 and abs(_mm(ch.box[1]) - (cx + 2000.0)) < 1 and abs(_mm(ch.base) - cy) < 1,
            "the cube instance does not stand on the program's chamber box")
-    expect(abs(_mm(prog.els["lock"].box[1]) - cube_box[1][0]) < 1, "the cube's lock does not end where the program's lock does")
+    expect(abs(_mm(prog.els["cube_lock"].box[1]) - cube_box[1][0]) < 1, "the cube's lock does not end where the program's lock does")
 
     # the obstacles for the water and keel checks: every built solid, by name, with its bbox
     parts = {**{k: v for k, v in ext.items() if k != "pod_solid"}, **masts, **cables}
@@ -262,7 +262,7 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
     expect(hatch["footprint_mm"] == [HATCH_W, HATCH_H], f"service_hatch is {hatch['footprint_mm']}; the script was written for {HATCH_W:g} x {HATCH_H:g}")
     placed = {}
     for sp in prog.p["service_points"]:
-        name = sp["id"]
+        name = sp["id"].removeprefix("cube_")      # the included cube's points are prefixed by the include
         y_mm, stand = _mm(sp["y"]), _mm(sp.get("stand_y", 0.0))
         if name in HATCH_SCALE:
             s = HATCH_SCALE[name]
@@ -322,7 +322,7 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
     expect(_inside(ext["pod_solid"], paths["lab_link"][0]), "lab_link's start is not inside the pod's solid")
     expect(inb(paths["lab_link"][-1], cube_box), "lab_link does not end in the dry cube")
     expect(inb(paths["network_in"][0], cube_box), "network_in does not start at the dry cube")
-    cp_top = _mm(el["chamber_plinth"].top)
+    cp_top = _mm(el["cube_plinth"].top)
     expect(paths["lab_link"][-2][1] - CABLE_R >= cp_top - 1, "lab_link crosses the cube's plinth below its top")
     for name, pts in paths.items():
         cb = next(c for c in prog.p["cables"] if c["id"] == name)
@@ -336,6 +336,16 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
     hb = prog.hover_box()
     foot = ((_mm(hb[0]), 0.0, _mm(hb[2])), (_mm(hb[1]), keel, _mm(hb[3])))
     under = {k: bb[1][1] for k, bb in boxes.items() if _overlap_xz(bb, foot) and bb[0][1] < keel}
+    dock = prog.p["sub_hover"].get("dock")
+    if dock and dock.get("from") == "below":
+        # the sub rests on the access cube's roof saddle (#1007; the saddle itself arrives with the access cube scene):
+        # nothing of the lab but the cube may stand under the hull, and the hull comes down onto the saddle's top
+        saddle = el[dock["element"]]
+        expect(abs(keel - _mm(saddle.top)) < 1, f"the sub's keel ({keel:.0f} mm) is not the saddle's top ({_mm(saddle.top):.0f} mm)")
+        expect(abs(cube_box[1][1] - _mm(saddle.base)) < 1, "the dry cube's roof is not where the program's saddle starts")
+        other = [k for k in under if k not in ("dry_cube", "chamber_plinth", "lab_link", "network_in")]   # the cube, its plinth and the cables that feed it
+        expect(not other, f"resting on the cube, the sub's hull has {', '.join(other)} under it")
+        return placed
     top = max(list(under.values()) + [0.0])
     need = _mm(prog.c["hover_clear_m"])
     expect(keel - top >= need - 0.01, f"sub_hover keel at {keel:.0f} mm is only {keel - top:.0f} mm above {', '.join(under) or 'the seabed'}; it needs {need:.0f}")
@@ -346,8 +356,8 @@ def anchors(lab: Lab) -> dict[str, tuple[float, float, float]]:
     el = lab.el
     pts = {}
     for sp in lab.site.p["service_points"]:
-        pts[sp["id"]] = (sp["at"][0], sp["y"], sp["at"][1])
-    ch = el["chamber"]
+        pts[sp["id"].removeprefix("cube_")] = (sp["at"][0], sp["y"], sp["at"][1])
+    ch = el["cube_chamber"]
     pts["chamber"] = ((ch.box[0] + ch.box[1]) / 2, ch.base + ch.height / 2, (ch.box[2] + ch.box[3]) / 2)
     hx, hz = lab.site.p["sub_hover"]["at"]
     pts["sub_hover"] = (hx, lab.site.keel_y, hz)
