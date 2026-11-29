@@ -1,0 +1,43 @@
+facility: automated_lab
+class: unmanned
+
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/automated_lab/concept/automated_lab_primary.png
+      role: primary
+      view: north-east, three modules on the north face, the power cell end, a diver for scale
+      camera: north_east
+    - path: assets/models/concepts/infrastructure/automated_lab/concept/automated_lab_three_quarter.png
+      role: context
+      view: three-quarter, the south face's modules, the dry cube behind
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/automated_lab/concept/automated_lab_site.png
+      role: context
+      view: the whole site, the wedge, the cable and the dry cube
+      camera: site
+  doc: assets/models/concepts/infrastructure/automated_lab/concept/README.md
+  compare_on:
+    - overall massing: the low gable on its plinth, the ribbed ridge, the dry cube beside it
+    - six module bays, three on each sloped face, each a science module at the sub's scale
+    - the carousel hatch and power cell housing on the gable ends, the intake mast, the beacon on the ridge
+  ignore:
+    - lighting mood, fog, sea life
+    - the diver (a scale figure, not part of the build)
+    - surroundings and terrain beyond the pad
+
+program: assets/models/facilities/automated_lab/program.yaml   # its variants/ folder is exploration, not to build
+
+functions:
+  - {id: modules, kind: objective, anchor: "module_1 .. module_6", binds: the kit scene science_module_frame (assets/models/kit/science_module_frame) and the science modules (#529), status: anchor only, the function is not implemented yet}
+  - {id: collect_samples, kind: objective, anchor: carousel_hatch, status: anchor only}
+  - {id: clear_intake, kind: objective, anchor: intake_head, status: anchor only}
+  - {id: power_cell, kind: power, anchor: power_cell, status: anchor only}
+  - {id: dry_cube, kind: objective, anchor: "chamber, diver_lock", binds: the shared dry maintenance cube (#1007), status: anchor only}
+  - {id: network, kind: comms, anchor: the network_in cable, binds: the seabed network (#1001), status: anchor only}
+
+constraints:
+  frame: the program's site frame, metres, y up from the seabed at 0, the front toward -z
+  triangle_budget: 60000
+  ground: a flat pad, as the program's report gives it
+  overhangs: none
+  sub_envelope: the sub hovers at the program's sub_hover, 10 x 3.8 x 3 m plus the tower
