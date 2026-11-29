@@ -11,6 +11,10 @@ extends Resource
 @export var costs: PackedInt32Array = PackedInt32Array()
 ## Steps in the main objective (its prerequisites and itself); they are the first items. 0 if none fit.
 @export var main_steps: int = 0
+## The sites in the dive, in the order they were added. Empty for a plan from [DiveGenerator].
+@export var sites: Array[SiteInstance] = []
+## The instance id each item belongs to. Parallel to [member items]; empty for a plan from [DiveGenerator].
+@export var item_sites: Array[StringName] = []
 
 
 func total_cost() -> int:
@@ -41,3 +45,11 @@ func names() -> Array[StringName]:
 	for o: WorkOption in items:
 		out.append(o.option_name)
 	return out
+
+
+## Distinct sites that carry at least one item.
+func working_site_count() -> int:
+	var seen: Dictionary = {}
+	for id: StringName in item_sites:
+		seen[id] = true
+	return seen.size()

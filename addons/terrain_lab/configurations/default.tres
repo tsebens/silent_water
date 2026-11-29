@@ -1,0 +1,118 @@
+[gd_resource type="Resource" script_class="TerrainConfiguration" format=3]
+
+[ext_resource type="Script" path="res://src/terrain/map_preset.gd" id="1_q3myt"]
+[ext_resource type="Script" path="res://src/terrain/erosion_rules.gd" id="2_177pm"]
+[ext_resource type="Script" path="res://src/terrain/feature_rules.gd" id="3_53xbb"]
+[ext_resource type="Script" path="res://src/terrain/gate_rules.gd" id="4_2o683"]
+[ext_resource type="Script" path="res://src/terrain/landform_rules.gd" id="5_q1rcs"]
+[ext_resource type="Script" path="res://src/terrain/layout_rules.gd" id="6_4ek4d"]
+[ext_resource type="Script" path="res://src/terrain/terrain_rules.gd" id="7_wynk2"]
+[ext_resource type="Script" path="res://addons/terrain_lab/terrain_configuration.gd" id="8_t6623"]
+[ext_resource type="Script" path="res://src/terrain/station_list.gd" id="9_a0wk2"]
+[ext_resource type="Script" path="res://src/terrain/station_entry.gd" id="10_l0dsa"]
+[ext_resource type="Script" path="res://src/terrain/feature_attractor.gd" id="11_mp2fu"]
+
+[sub_resource type="Resource" id="Resource_lc5bu"]
+script = ExtResource("1_q3myt")
+
+[sub_resource type="Resource" id="Resource_3i0rg"]
+script = ExtResource("2_177pm")
+
+[sub_resource type="Resource" id="Resource_shy01"]
+script = ExtResource("3_53xbb")
+
+[sub_resource type="Resource" id="Resource_1toi8"]
+script = ExtResource("4_2o683")
+
+[sub_resource type="Resource" id="Resource_m0ojf"]
+script = ExtResource("5_q1rcs")
+
+[sub_resource type="Resource" id="Resource_5fdmx"]
+script = ExtResource("6_4ek4d")
+
+[sub_resource type="Resource" id="Resource_ipdes"]
+script = ExtResource("7_wynk2")
+landform = SubResource("Resource_m0ojf")
+erosion = SubResource("Resource_3i0rg")
+feature = SubResource("Resource_shy01")
+layout = SubResource("Resource_5fdmx")
+gate = SubResource("Resource_1toi8")
+
+[sub_resource type="Resource" id="Resource_b833v"]
+script = ExtResource("11_mp2fu")
+feature = &"chasm"
+max_m = 200.0
+weight = 1.0
+
+[sub_resource type="Resource" id="Resource_afaxg"]
+script = ExtResource("10_l0dsa")
+id = &"station_a"
+depth_band = Vector2(-320, -200)
+footprint_m = 60.0
+max_relief_m = 16.0
+attractors = Array[ExtResource("11_mp2fu")]([SubResource("Resource_b833v")])
+
+[sub_resource type="Resource" id="Resource_71lar"]
+script = ExtResource("10_l0dsa")
+id = &"station_b"
+depth_band = Vector2(-160, -80)
+footprint_m = 30.0
+
+[sub_resource type="Resource" id="Resource_4sbk4"]
+script = ExtResource("10_l0dsa")
+id = &"station_c"
+depth_band = Vector2(-240, -120)
+footprint_m = 35.0
+max_relief_m = 9.0
+
+[sub_resource type="Resource" id="Resource_36y28"]
+script = ExtResource("10_l0dsa")
+id = &"station_d"
+depth_band = Vector2(-520, -340)
+
+[sub_resource type="Resource" id="Resource_xby45"]
+script = ExtResource("11_mp2fu")
+max_m = 250.0
+weight = 0.5
+
+[sub_resource type="Resource" id="Resource_35uq4"]
+script = ExtResource("10_l0dsa")
+id = &"station_e"
+depth_band = Vector2(-520, -340)
+attractors = Array[ExtResource("11_mp2fu")]([SubResource("Resource_xby45")])
+
+[sub_resource type="Resource" id="Resource_c4xse"]
+script = ExtResource("10_l0dsa")
+id = &"station_f"
+depth_band = Vector2(-520, -340)
+
+[sub_resource type="Resource" id="Resource_fpll1"]
+script = ExtResource("10_l0dsa")
+id = &"station_g"
+depth_band = Vector2(-110, -60)
+footprint_m = 12.0
+max_relief_m = 5.0
+
+[sub_resource type="Resource" id="Resource_c3m7c"]
+script = ExtResource("11_mp2fu")
+feature = &"vent"
+max_m = 150.0
+weight = 1.0
+
+[sub_resource type="Resource" id="Resource_1fb5f"]
+script = ExtResource("10_l0dsa")
+id = &"station_h"
+depth_band = Vector2(-650, -500)
+footprint_m = 30.0
+max_relief_m = 25.0
+attractors = Array[ExtResource("11_mp2fu")]([SubResource("Resource_c3m7c")])
+
+[sub_resource type="Resource" id="Resource_mcn2x"]
+script = ExtResource("9_a0wk2")
+stations = Array[ExtResource("10_l0dsa")]([SubResource("Resource_afaxg"), SubResource("Resource_71lar"), SubResource("Resource_4sbk4"), SubResource("Resource_36y28"), SubResource("Resource_35uq4"), SubResource("Resource_c4xse"), SubResource("Resource_fpll1"), SubResource("Resource_1fb5f")])
+
+[resource]
+script = ExtResource("8_t6623")
+preset = SubResource("Resource_lc5bu")
+rules = SubResource("Resource_ipdes")
+stations = SubResource("Resource_mcn2x")
