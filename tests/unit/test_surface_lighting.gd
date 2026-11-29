@@ -2,29 +2,53 @@ extends TestCase
 ## Surfacing light ramp and day/night presets.
 
 
-func test_intensity_monotonic_over_ramp_and_constant_below() -> void:
-	var prev: float = -1.0
-	var d: float = SurfaceLighting.RAMP_DEPTH + 20.0
-	while d >= -1.0:
-		var i: float = SurfaceLighting.light_intensity(SurfaceLighting.DAY, d)
-		expect(i >= prev - 0.000001, "intensity decreased as depth decreased at %.1f" % d)
-		prev = i
-		d -= 0.5
-	expect_near(SurfaceLighting.light_intensity(SurfaceLighting.DAY, SurfaceLighting.RAMP_DEPTH), 0.0)
-	expect_near(SurfaceLighting.light_intensity(SurfaceLighting.DAY, 200.0), 0.0)
-	expect_near(SurfaceLighting.light_intensity(SurfaceLighting.DAY, SurfaceLighting.RAMP_DEPTH + 1.0),
-		SurfaceLighting.light_intensity(SurfaceLighting.DAY, 300.0))
-	expect(SurfaceLighting.light_intensity(SurfaceLighting.DAY, 5.0) > 0.0, "light visible near surface")
-	expect_near(SurfaceLighting.light_intensity(SurfaceLighting.DAY, 0.0), SurfaceLighting.DAY.sun_energy)
+func test_sun_energy_and_colour_are_the_presets_at_every_depth() -> void:
+	var node: SurfaceLighting = SurfaceLighting.new()
+	node._sun = DirectionalLight3D.new()
+	for p: LightPreset in [SurfaceLighting.DAY, SurfaceLighting.NIGHT]:
+		node.preset = p
+		for d: float in [-2.0, 0.0, 20.0, 40.0, 100.0, 200.0, 250.0]:
+			node._apply()
+			expect_near(node._sun.light_energy, p.sun_energy)
+			expect(node._sun.light_color.is_equal_approx(p.light_color), "%s sun colour at %.0f m" % [p.preset_name, d])
+	node._sun.free()
+	node.free()
+
+
+func test_environment_ambient_does_not_fade_with_depth() -> void:
+	var env: Environment = Environment.new()
+	env.ambient_light_energy = 0.15
+	var we: WorldEnvironment = WorldEnvironment.new()
+	we.environment = env
+	var node: SurfaceLighting = SurfaceLighting.new()
+	node.environment_node = we
+	node._sun = DirectionalLight3D.new()
+	node._apply()
+	var colour: Color = env.ambient_light_color
+	for d: float in [0.0, 30.0, 100.0, 250.0]:
+		node._apply()
+		expect(env.ambient_light_color.is_equal_approx(colour), "ambient colour at %.0f m" % d)
+		expect_near(env.ambient_light_energy, 0.15)
+	node._sun.free()
+	node.free()
+	we.free()
+
+
+func test_sun_lights_only_the_world_layer_and_ambient_is_the_presets() -> void:
+	var node: SurfaceLighting = SurfaceLighting.new()
+	runner.add_child(node)
+	var sun: DirectionalLight3D = node.get_node("Sun") as DirectionalLight3D
+	expect(sun.light_cull_mask == WorldRoleMaterial.WORLD_LAYER, "the sun lights the world layer only")
+	expect(sun.light_cull_mask & 1 == 0, "and not the default (cabin) layer")
+	var a: Vector3 = SurfaceLighting.ambient_vector(SurfaceLighting.DAY)
+	expect_near(a.x, SurfaceLighting.DAY.light_color.r * SurfaceLighting.DAY.ambient_energy)
+	node.queue_free()
 
 
 func test_day_and_night_differ_and_day_is_default() -> void:
-	var day: float = SurfaceLighting.light_intensity(SurfaceLighting.DAY, 10.0)
-	var night: float = SurfaceLighting.light_intensity(SurfaceLighting.NIGHT, 10.0)
-	expect(day > night, "day brighter than night")
-	expect(night > 0.0, "night still has a faint cue")
-	expect(not SurfaceLighting.light_color_at(SurfaceLighting.DAY, 10.0).is_equal_approx(
-		SurfaceLighting.light_color_at(SurfaceLighting.NIGHT, 10.0)), "colours differ")
+	expect(SurfaceLighting.DAY.sun_energy > SurfaceLighting.NIGHT.sun_energy, "day brighter than night")
+	expect(SurfaceLighting.NIGHT.sun_energy > 0.0, "night still has a faint cue")
+	expect(not SurfaceLighting.DAY.light_color.is_equal_approx(SurfaceLighting.NIGHT.light_color), "colours differ")
 	var node: SurfaceLighting = SurfaceLighting.new()
 	expect(node.preset == SurfaceLighting.DAY, "day by default")
 	node.free()
@@ -48,7 +72,7 @@ func test_environment_fog_is_the_air_haze_at_every_depth() -> void:
 		node.preset = p
 		expect_near(p.air_fog_density, 0.001, 0.0005)
 		for d: float in [-2.0, 0.0, 20.0, 100.0, 250.0]:
-			node._apply(d)
+			node._apply()
 			expect_near(env.fog_density, p.air_fog_density)
 			expect(env.fog_light_color.is_equal_approx(p.sky_color), "%s haze is the sky colour at %.0f m" % [p.preset_name, d])
 			expect_near(env.fog_sky_affect, 0.0)

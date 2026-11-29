@@ -16,6 +16,19 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    post-import script gives each surface the shared role material. Code asks for a swatch by name:
    `Palette.main().color(&"light_readout")`.
 
+4. **World roles absorb, interior roles don't.** A role is either an interior role (`RoleMaterial`, a
+   StandardMaterial3D) or a world role (`WorldRoleMaterial`, a ShaderMaterial with the same `swatch`, `glow`, `stripe`,
+   `stripe_width` and `opacity` settings). The sun reaches a world surface through the water above it, so a world
+   role multiplies directional light by `absorb(depth of the fragment)` (`src/world/water_light.gdshaderinc`, mirrored
+   by `WaterLight`): red is gone by 50 m, the rest by 200 m, and every world surface is black below that, whatever
+   depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
+   world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
+   is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
+   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `concrete*`
+   and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
+   used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
+   interior `pipe_metal`).
+
 **To change a shade,** edit one swatch: open `palette.tres` in the inspector, or call `Palette.main().set_color()`.
 Every role that uses the swatch, and every asset with that role, follows at once, in the editor and in the game, with
 no rebuild or re-import. **To change a rule** ("levers are yellow"), point the role at another swatch. **To add a
