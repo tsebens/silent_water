@@ -24,6 +24,10 @@ var _planned: Dictionary = {}  # "instance|option" -> true
 var _counts: Dictionary = {}  # type id -> instances so far
 var _help_remaining: int = 0
 var _roles: Dictionary = {}  # instance id -> SiteEntry.Role
+var _excluded: Dictionary = {}  # type id -> true; types that a recomposition may not add again
+
+## Why the last [method recompose] returned null; empty after a success.
+var last_error: String = ""
 
 
 func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTable, difficulties: DifficultyTable = null, density: SiteDensity = null) -> DivePlan:
@@ -36,6 +40,7 @@ func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTabl
 	_planned = {}
 	_counts = {}
 	_roles = {}
+	_excluded = {}
 	_plan = DivePlan.new()
 	_plan.size_name = request.size_name
 	_plan.seed_value = _seed
@@ -57,6 +62,83 @@ func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTabl
 		_empty_sites(density.count_for(_seed))
 	_build_site_list(profile)
 	return _plan
+
+
+## Recomposition: compose as [method compose] does, then drop the sites in [param drops] (instance ids the map could
+## not place) with their work or help, and refill the freed work and help budget from the same sub-seed. Empty sites
+## are dropped first. The types of the dropped sites are not added again, so the refill never puts the same type back
+## in the slot. Density is not refilled: a dropped empty site simply goes.
+## Returns null and sets [member last_error] if an id is unknown or names a required site (the main objective's); the
+## constructor then takes a new terrain seed instead.
+func recompose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTable, drops: Array[StringName], difficulties: DifficultyTable = null, density: SiteDensity = null) -> DivePlan:
+	last_error = ""
+	var plan: DivePlan = compose(request, catalogue, table, difficulties, density)
+	if table.budget_for(request.size_name) == WorkCostTable.UNKNOWN:
+		last_error = "unknown dive size '%s'" % request.size_name
+		return null
+	var required: Dictionary = {}
+	for i: int in plan.main_steps:
+		required[plan.item_sites[i]] = true
+	var ids: Dictionary = {}
+	for inst: SiteInstance in plan.sites:
+		ids[inst.instance_id] = inst
+	var unique: Array[StringName] = []
+	for id: StringName in drops:
+		if not ids.has(id):
+			last_error = "cannot drop '%s': no such site in this plan" % id
+			return null
+		if required.has(id):
+			last_error = "cannot drop '%s': it is a required site (main objective); take a new terrain seed" % id
+			return null
+		if not unique.has(id):
+			unique.append(id)
+	if unique.is_empty():
+		return plan
+	# Empty sites first, then the rest, each in the order given.
+	var ordered: Array[StringName] = []
+	for id: StringName in unique:
+		if not plan.item_sites.has(id) and not plan.help_sites.has(id):
+			ordered.append(id)
+	for id: StringName in unique:
+		if not ordered.has(id):
+			ordered.append(id)
+	for id: StringName in ordered:
+		_drop(ids[id] as SiteInstance)
+	var key: Array = [_seed, "recompose"]
+	var sorted_ids: Array = unique.duplicate()
+	sorted_ids.sort()
+	key.append_array(sorted_ids)
+	_rng.seed = hash(key)
+	_side_work()
+	var profile: DifficultyProfile = difficulties.find(request.difficulty_name) if difficulties != null else null
+	if profile != null:
+		_help_sites()
+	_build_site_list(profile)
+	return _plan
+
+
+## Removes [param inst], its items and its help purchase, and gives their cost back to the budgets.
+func _drop(inst: SiteInstance) -> void:
+	var id: StringName = inst.instance_id
+	var i: int = 0
+	while i < _plan.items.size():
+		if _plan.item_sites[i] == id:
+			_remaining += _plan.costs[i]
+			_planned.erase(_key(id, _plan.items[i].option_name))
+			_plan.items.remove_at(i)
+			_plan.costs.remove_at(i)
+			_plan.item_sites.remove_at(i)
+		else:
+			i += 1
+	var h: int = _plan.help_sites.find(id)
+	if h >= 0:
+		_help_remaining += _plan.help_costs[h]
+		_plan.help_sites.remove_at(h)
+		_plan.help_costs.remove_at(h)
+	_roles.erase(id)
+	_selectors.erase(id)
+	_plan.sites.erase(inst)
+	_excluded[inst.type_id] = true
 
 
 ## Stage 3: new help sites, each at its type's help cost, until none fits the help budget. They carry no work.
@@ -273,6 +355,8 @@ func _selector_for(t: SiteType, id: StringName, states: Array[StringName]) -> Wo
 
 ## Whether the count limit still allows another instance of [param t].
 func _type_open(t: SiteType) -> bool:
+	if _excluded.has(t.type_id):
+		return false
 	return t.max_per_dive <= 0 or int(_counts.get(t.type_id, 0)) < t.max_per_dive
 
 
