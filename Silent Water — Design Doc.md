@@ -98,6 +98,7 @@ The original concept also had a charts station. It became the **map table** (M7)
 ### Weight and buoyancy
 
 - Everything has weight: the sub, its loadout, cargo, salvage, crew and rescued survivors.
+- **Survivors:** each rescued survivor adds 80 kg (placeholder, tunable: `SurvivorsAboard.mass_per_survivor_kg`). The sub controller feeds the total to the physics model as a separate survivor mass term, so the sub rides heavier, has less reserve buoyancy and needs more ballast air to hold depth.
 - Weight limits buoyancy and climb rate. A failed ballast tank can leave an overloaded sub unable to rise.
 - Ways out: ditch salvage, or release emergency drop weights once, as real deep-sea subs like Alvin can. The release is a guarded emergency button at the engineering station, and it **costs** something real, so it is not the default way to end every dive (what it costs is open).
 - Optional: crew position shifts the sub's trim, and the pilot has to correct.
