@@ -428,6 +428,27 @@ Every dive has a **point budget**, and every piece of work in it costs points. T
 - Junctions and cables are part of every dive's landscape and are laid out from the placed sites; the budget only buys work at a junction (a breaker, a splice), never the junction itself.
 - Choosing a dive's sites and work from a seed is the composition stage of the dive map constructor (#981): #1028. Implementing the budget and generated dives: #850.
 
+**The composition stage** (`DiveComposer`, `src/dive/`; #1028) turns a request into the dive's sites and the work at each. It has three separate controls, each a Resource:
+
+- **Work budget** (dive size, `WorkCostTable`): the points of work the crew must do. Only jobs cost points.
+- **Help budget** (difficulty, `DifficultyProfile`): points for help sites, bought apart from the work budget.
+- **Site density** (`SiteDensity`): a range for the total number of sites on the map; the composition sub-seed picks the count within it.
+
+The **site catalogue** (`SiteCatalogue`) holds one `SiteType` per kind of site: ground needs (footprint radius, maximum pad relief, depth range, feature attractors), its work options, state flags with weights, its help cost (if it is a help site), and a count limit per dive. The difficulty profile adds the depth distribution (mean and spread), the territory share (passed to the terrain gate unchanged) and the help budget.
+
+Composition runs six stages, all drawn from one sub-seed:
+
+1. **Main objective.** A site type that can offer a main-capable option whose chain (prerequisites first) is one to three steps and fits the work budget; its instance rolls its states.
+2. **Side work.** Repeatedly add work at a site already in the dive or open a new site and take work there, until nothing fits the work budget. A set state flag turns its problem options into line items. A reuse bias (default 0.6) is the chance each step stays at an existing site, so work gathers at fewer sites. A new site that gets no work is not kept.
+3. **Help.** Help sites are added at their help cost until none fits the help budget. They carry no work.
+4. **Density.** Sites with nothing to do are added, within count limits, until the map holds the density count. If work and help already exceed it none are added; work and help are never cut to meet density.
+5. **Depths.** Each site gets a depth drawn from the difficulty's distribution, clamped to its type's range, with a depth band around it.
+6. **Output.** A **site list** for the terrain, one entry per instance (id, type, depth and band, footprint, maximum relief, attractors), each marked required (the main objective's sites), work, help or empty; and the **dive plan** (`DivePlan`): the work per instance in order with costs, the budget and leftover, how many steps are the main objective, and the help sites with their costs.
+
+**Determinism.** Everything derives from the composition sub-seed (which is distinct from the terrain's), the request and the catalogue, so the same inputs give the same dive on every peer. Nothing is synced, and tests check a digest of the output.
+
+**Recomposition.** The constructor may ask for the plan again with instance ids to drop, the sites the map could not place. Composition removes them with their work or help, then refills the freed work and help budget from a seed derived from the sub-seed and the dropped ids. Empty sites are dropped first. A dropped site's type is not added again in the same recomposition. Density is not refilled. A required site is never dropped: asking for one fails, and the constructor takes a new terrain seed instead.
+
 ### Diving outside the sub
 
 - The diver talks only over the suit radio, is the most exposed crew member, and depends on the sonar operator for warnings.
