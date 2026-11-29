@@ -25,7 +25,8 @@ it is generated from `program.yaml` by a parametric script.
   fails a pull request whose generated files differ from what their scripts make.
 - **A solid that will be addressed on its own gets its own GLB now**, even while it is static: a lens a later
   behaviour will light, a needle, a cap. One mesh cannot have one of its parts lit or moved alone.
-- **Low-poly by construction.** Round things are prisms with an explicit side count. Edges are chamfered, never
+- **Budgeted by construction.** Triangle budgets are for performance, not a low-poly style (decision #1153): surface
+  detail belongs in materials, not geometry. Round things are prisms with an explicit side count. Edges are chamfered, never
   filleted. **Solids name palette roles, never colours** (`Solid(shape, "control_interface")`): on import each surface
   gets the role's shared material, so a palette change reaches every asset with no rebuild. Pick roles by the
   palette's rules (orange for interaction, light grey for switches and selectors, red for buttons, yellow for large
