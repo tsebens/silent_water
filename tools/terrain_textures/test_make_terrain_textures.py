@@ -1,0 +1,70 @@
+"""Run with `uv run pytest` in tools/terrain_textures."""
+import io
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+import make_terrain_textures as mt
+
+ASSETS = Path(__file__).resolve().parents[2] / "assets" / "terrain"
+
+
+def _bytes(img: Image.Image) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
+
+
+def test_same_seed_is_byte_identical(tmp_path):
+    a = mt.write(tmp_path / "a", 7)
+    b = mt.write(tmp_path / "b", 7)
+    assert [p.name for p in a] == [p.name for p in b]
+    for pa, pb in zip(a, b):
+        assert pa.read_bytes() == pb.read_bytes()
+
+
+def test_different_seed_differs():
+    x, y = mt.generate(1), mt.generate(2)
+    assert _bytes(x["rock_detail"]) != _bytes(y["rock_detail"])
+
+
+def test_expected_files(tmp_path):
+    names = {p.name for p in mt.write(tmp_path)}
+    want = {f"{l}_{k}.png" for l in mt.LAYERS for k in ("detail", "normal")} | {"macro_variation.png"}
+    assert names == want
+
+
+def _edge_ok(a: np.ndarray) -> bool:
+    a = a.astype(float)
+    wrap = max(np.abs(a[:, 0] - a[:, -1]).mean(), np.abs(a[0] - a[-1]).mean())
+    inner = max(np.abs(a[:, 1:] - a[:, :-1]).mean(), np.abs(a[1:] - a[:-1]).mean())
+    return wrap <= inner * 1.5 + 1.0
+
+
+def test_opposite_edges_match():
+    for stem, img in mt.generate(mt.DEFAULT_SEED).items():
+        assert _edge_ok(np.asarray(img)), stem
+
+
+def test_normals_unit_length():
+    for layer in mt.LAYERS:
+        n = np.asarray(mt.generate(3)[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
+        assert np.abs(np.linalg.norm(n, axis=-1) - 1).max() < 0.03, layer
+        assert n[..., 2].min() > 0, layer
+
+
+def test_detail_has_contrast():
+    for layer in mt.LAYERS:
+        assert np.asarray(mt.generate(3)[f"{layer}_detail"]).std() > 20, layer
+
+
+def test_cliff_rock_has_no_strata():
+    """Row means of an isotropic texture do not vary far more than column means."""
+    a = np.asarray(mt.generate(mt.DEFAULT_SEED)["cliff_rock_detail"]).astype(float)
+    assert a.mean(axis=1).std() < 2.0 * a.mean(axis=0).std() + 3.0
+
+
+def test_committed_pngs_are_default_seed_output(tmp_path):
+    for p in mt.write(tmp_path, mt.DEFAULT_SEED):
+        assert (ASSETS / p.name).read_bytes() == p.read_bytes(), p.name
