@@ -1,0 +1,142 @@
+extends TestCase
+## TerrainLandforms and TerrainEarlyGate. Neither touches the scene tree or an autoload.
+
+const PLACEHOLDER: String = "res://src/terrain/placeholder_stations.tres"
+
+
+func _stations() -> StationList:
+	return load(PLACEHOLDER) as StationList
+
+
+func _entry(id: StringName, band: Vector2, footprint: float = 20.0, relief: float = 8.0) -> StationEntry:
+	var e: StationEntry = StationEntry.new()
+	e.id = id
+	e.depth_band = band
+	e.footprint_m = footprint
+	e.max_relief_m = relief
+	return e
+
+
+func _list(entries: Array[StationEntry]) -> StationList:
+	var l: StationList = StationList.new()
+	l.stations = entries
+	return l
+
+
+func test_interval_stabbing_matches_prototype() -> void:
+	# Prototype (tools/terrain_sketch, terrace_bands on stations_example.json): three flats.
+	var bands: Array[Vector2] = TerrainLandforms.terrace_bands(_stations(), MapPreset.new())
+	var expected: Array[Vector2] = [Vector2(-516, -504), Vector2(-232, -208), Vector2(-104, -86)]
+	expect_eq(bands.size(), expected.size(), "number of flats")
+	for k: int in range(mini(bands.size(), expected.size())):
+		expect_near(bands[k].x, expected[k].x, 0.01, "flat %d deep end" % k)
+		expect_near(bands[k].y, expected[k].y, 0.01, "flat %d shallow end" % k)
+
+
+func test_stabbing_serves_every_band() -> void:
+	var l: StationList = _list([_entry(&"a", Vector2(-300, -100)), _entry(&"b", Vector2(-200, -50)),
+			_entry(&"c", Vector2(-600, -500))])
+	var bands: Array[Vector2] = TerrainLandforms.terrace_bands(l, MapPreset.new())
+	expect_eq(bands.size(), 2, "two flats serve three overlapping bands")
+	for s: StationEntry in l.stations:
+		var served: bool = false
+		for b: Vector2 in bands:
+			if b.x >= s.depth_band.x and b.y <= s.depth_band.y:
+				served = true
+		expect(served, "%s has a flat in its band" % s.id)
+
+
+func test_no_stations_gives_three_flats() -> void:
+	expect_eq(TerrainLandforms.terrace_bands(StationList.new(), MapPreset.new()).size(), 3)
+
+
+func test_same_seed_same_heights() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var rules: TerrainRules = TerrainRules.new()
+	var a: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), 7)
+	var b: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), 7)
+	expect_eq(a.height.data, b.height.data, "same seed, same inputs")
+	expect_eq(a.forms.size(), b.forms.size())
+	print("  ", a.log[0])
+	expect(a.elapsed_ms < 5000, "landforms took %d ms" % a.elapsed_ms)
+
+
+func test_different_seeds_differ() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var rules: TerrainRules = TerrainRules.new()
+	var a: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), 7)
+	var b: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), 8)
+	var differ: int = 0
+	for k: int in range(a.height.data.size()):
+		if absf(a.height.data[k] - b.height.data[k]) > 1.0:
+			differ += 1
+	expect(differ > a.height.data.size() / 4, "seeds 7 and 8 differ in %d cells" % differ)
+
+
+func test_heights_within_depth_range_and_forms_present() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var res: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), 3)
+	expect_eq(res.height.nx, preset.nx())
+	expect_eq(res.height.nz, preset.nz())
+	var lo: float = INF
+	var hi: float = -INF
+	for v: float in res.height.data:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	expect(lo >= preset.depth_deep - 0.01, "lowest %f" % lo)
+	expect(hi <= preset.depth_shallow + 0.01, "highest %f" % hi)
+	expect(hi - lo > 150.0, "relief %f" % (hi - lo))
+	var kinds: Dictionary = {}
+	for f: TerrainLandforms.Form in res.forms:
+		kinds[f.kind] = true
+	for k: StringName in [&"scarp", &"seamount", &"chasm", &"tributary", &"pit"]:
+		expect(kinds.has(k), "a %s was placed" % k)
+
+
+func test_early_gate_passes_on_generated_terrain() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var rules: TerrainRules = TerrainRules.new()
+	var passed: int = 0
+	for seed_value: int in range(1, 6):
+		var res: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), seed_value)
+		var v: TerrainEarlyGate.Verdict = TerrainEarlyGate.check(res.height, preset, rules, _stations())
+		if v.ok:
+			passed += 1
+	expect(passed >= 3, "early gate passed %d of 5 seeds" % passed)
+
+
+func test_early_gate_on_constructed_grids() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var rules: TerrainRules = TerrainRules.new()
+	var flat: TerrainGrid = TerrainGrid.for_preset(preset, -200.0)
+	var ok_list: StationList = _list([_entry(&"a", Vector2(-250, -150))])
+	expect(TerrainEarlyGate.check(flat, preset, rules, ok_list).ok, "flat ground in band passes")
+	# Wrong depth.
+	var deep_list: StationList = _list([_entry(&"a", Vector2(-250, -150)), _entry(&"b", Vector2(-600, -500))])
+	var v: TerrainEarlyGate.Verdict = TerrainEarlyGate.check(flat, preset, rules, deep_list)
+	expect(not v.ok, "no ground in the second band")
+	expect_eq(v.reasons.size(), 1)
+	expect(v.reasons[0].begins_with("b:"), v.reasons[0])
+	# Rough ground fails on relief but passes with a loose limit.
+	var rough: TerrainGrid = TerrainGrid.for_preset(preset, -200.0)
+	for k: int in range(rough.data.size()):
+		rough.data[k] = -200.0 + (30.0 if (k % 2) == 0 else 0.0)
+	var tight: StationList = _list([_entry(&"a", Vector2(-250, -150), 20.0, 8.0)])
+	var loose: StationList = _list([_entry(&"a", Vector2(-250, -150), 20.0, 40.0)])
+	expect(not TerrainEarlyGate.check(rough, preset, rules, tight).ok, "30 m relief over an 8 m limit")
+	expect(TerrainEarlyGate.check(rough, preset, rules, loose).ok, "30 m relief under a 40 m limit")
+	# Ground only inside the edge margin does not count.
+	var edge: TerrainGrid = TerrainGrid.for_preset(preset, -600.0)
+	for i: int in range(edge.nx):
+		edge.set_cell(i, 0, -200.0)
+	expect(not TerrainEarlyGate.check(edge, preset, rules, ok_list).ok, "ground on the edge row is inside the margin")
+
+
+func test_stage_needs_no_scene_tree() -> void:
+	# Plain RefCounted statics: callable from an EditorScript or a thread, with no node, autoload or tree use.
+	var preset: MapPreset = MapPreset.new()
+	preset.width_m = 600.0
+	preset.length_m = 900.0
+	var res: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), StationList.new(), 1)
+	expect_eq(res.height.nx, 61)
+	expect_eq(res.height.nz, 91)
