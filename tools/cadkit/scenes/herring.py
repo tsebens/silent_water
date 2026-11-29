@@ -37,9 +37,10 @@ TAIL_PTS = [(7, -86), (15, -98), (25, -111), (38, -125), (27, -121), (14, -113),
             (-14, -113), (-27, -121), (-38, -125), (-25, -111), (-15, -98), (-7, -86)]       # (y, z)
 DORSAL_PTS = [(24, 30), (36, 17), (50, 0), (34, -4), (24, -12)]
 PECT_PTS = [(-10, 84), (-17, 66), (-28, 44), (-19, 55), (-12, 72)]
-# operculum (gill cover): a crescent plate on each side of the head. Its straight edge is the forward one (z 89) and
+# operculum (gill cover): a crescent plate on each side of the head. Its straight edge is the forward one (z 92) and
 # its convex margin faces the tail, the rearmost point of it lying on the step where the head meets the body (z 75).
-GILL_PTS = [(13, 89), (13, 82), (6, 76), (-4, 75), (-13, 79), (-19, 86), (-21, 89)]
+GILL_PTS = [(9, 92), (9, 85), (5, 79), (-1, 75), (-7, 78), (-10, 84), (-11, 92)]
+GILL_X = 10.4                                   # plate centre: its outer face (11.2) is inside the head's widest section (11.6)
 PELVIC_PTS = [(-25, 10), (-40, -6), (-27, -9)]
 
 
@@ -106,7 +107,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     dorsal = _plate(DORSAL_PTS)
     pect = _paired(PECT_PTS, 9.0, 28.0)
     pelvic = _paired(PELVIC_PTS, 3.5, 30.0)
-    gills = [at(_plate(GILL_PTS), x=11.3 * s) for s in (1, -1)]
+    gills = [at(_plate(GILL_PTS), x=GILL_X * s) for s in (1, -1)]
     eyes_ring = [at(prism(8, 6.5, 1.8), x=8.4 * s, y=4.0, z=100.0, ry=90 * s) for s in (1, -1)]
     eyes_pupil = [at(prism(8, 3.6, 2.6), x=8.4 * s, y=4.0, z=100.0, ry=90 * s) for s in (1, -1)]
 
@@ -138,8 +139,9 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     for g in gills:
         glo, ghi = bbox_mm(g)
         expect(abs(glo[2] - HEAD_Z) < 0.5, f"the gill plate's rearmost margin is at z {glo[2]:.1f}, not on the head step (z {HEAD_Z})")
+        expect(ghi[0] <= 11.6 and glo[0] >= -11.6 and ghi[0] - glo[0] < 12, "the gill plate stands proud of the head's width")
         fwd = [v for v in g.vertices() if v.Z > ghi[2] - 0.5]
-        expect(len(fwd) >= 4 and max(v.Y for v in fwd) - min(v.Y for v in fwd) > 30.0,
+        expect(len(fwd) >= 4 and max(v.Y for v in fwd) - min(v.Y for v in fwd) > 15.0,
                "the gill plates' straight edge is not the forward one: the convex edge must face the tail")
     # the eyes sit on the head, forward of the middle: the nose is the +Z end
     expect(all(bbox_mm(e)[0][2] > 0 for e in eyes_ring), "the eyes are on the head, toward +Z")
