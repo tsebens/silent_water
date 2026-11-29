@@ -562,14 +562,14 @@ There is no music. Ambient sound is the backbone of the game, and its absence ma
 Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy filters. Lighting and atmosphere carry the mood, and detail can be added later.
 
 - **Volumetric fog** gives underwater light beams real shape and a short reach. It is built into Godot 4.
-- **Marine snow** drifting through the lights reads instantly as deep ocean.
+- **Marine snow** drifting through the lights reads instantly as deep ocean. It does not glow: a flake shows only where light reaches it (the sun near the surface, the headlights at depth), and it is densest at 200 m, where the sunlight is gone.
 - **Strong silhouettes.** With little visible detail, creatures and structures are recognized by shape, so shape matters more than texture. Restrained surface treatment is welcome where it supports silhouette and never competes with it: the sub interior's worn industrial metal has low-contrast panel lines and light wear, and no grain or noise filter.
 - **Light is gameplay.** The difference between white and red light should be obvious at a glance.
 - **Infrastructure looks overbuilt:** rivets, heavy hatches, clear labels, backup systems, maintenance logs. Industrial, never sleek. The feel (industrial, utilitarian, competent) matters more than any specific detail.
 - **Brutalist architecture:** Raindrop builds in smooth, angular concrete and steel. Its stations have massive stacked slabs, cantilevered tiers, splayed struts, repeated ribs, and deep-set ribbon windows. Hard angular structures stand against soft, sloping organic terrain.
 - **Soft neon on the architecture:** amber, yellow and red light in lines, slots and windows, fading quickly into the dark. It sets the infrastructure apart from nature and shows how vast and isolating the ocean is. The sub's working lights stay white or red.
 - **The sub is modern and utilitarian (M7).** A near-future research sub: matte, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`.
-- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. Ambient and directional light rise over the last 40 m of ascent, so the approach to the surface is visible before the gauge shows it: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
+- **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. The sun is constant and the water absorbs it by depth (zones 0 to 3 below), so the approach to the surface is visible before the gauge shows it as colour and brightness returning: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
 - **Terrain reads as real seabed.** Dive sites are continuous heightfields from a site spec (a sculpted profile plus constraints), with eroded-looking analytic detail (smooth-blended profile, strata bands, domain-warped, slope-damped noise), grid erosion passes, tuned in an in-game terrain lab. Not stacked boxes. The macro shape now lives in a `SiteSpec` Resource (`src/site/presets/canyon.tres`, with `SiteConstraint` as the base for rules). `FlatPad`, `Corridor` and `ClearColumn` constraints are applied as soft masks (detail fades inside them, the combined mask protects those cells from erosion), a validator flags conflicts, and the scan objective's position is read from the preset's `FlatPad` rather than hard-coded. Erosion (`ErosionParams`, `TerrainErosion`) samples the analytic generator onto a grid, runs a seeded hydraulic droplet pass (sediment-carrying particles carve gullies, flow diverted around protected cells, sediment conserved), a thermal pass (slump above a talus angle) and a deposition-settle pass (flat ground relaxes, steep cells untouched), never changes cells inside a constraint mask, and serves `height_at` by bilinear sampling; it is seeded and off by default, leaving `height_at` analytic. The terrain lab is a queued concept (#123).
 - Full detail and references are in [Art direction](docs/art_direction.md).
 
@@ -594,6 +594,28 @@ Low-poly models with crisp, clean rendering. No grain, static, dither or fuzzy f
 Decide this on day one: the crew moves in the sub's own frame of reference, so the sub's motion never slides players around. Tilt changes the apparent direction of gravity, which also makes trim easy to build.
 
 **Decided:** the interior is a still scene. The sub's hull model moves through the outside world, and the view outside is composed from the sub's transform. Player positions sync in sub-local space, never world space.
+
+### Depth zones and the light model
+
+Decided in #874 and #881 (concept #875). The water column is divided into bands of 50 m (`WaterLight.ZONE_HEIGHT_M`, one named constant that lighting uses now and missions use later):
+
+| Zone | Depth | What it is |
+| --- | --- | --- |
+| 0 | 0 to 50 m | The surface layer. Bright; sky and sun visible from below. |
+| 1 | 50 to 100 m | Still easy to see what is going on. |
+| 2 | 100 to 150 m | Noticeably darker. |
+| 3 | 150 to 200 m | Very dark: light is barely there at the top, gone by the bottom. The surface cannot be seen. Dark blue water. |
+| 4 | 200 to 250 m | Absolutely black. |
+
+The zone count and height are what play will tune; the light profile is stated against zones, so it follows.
+
+- **The sun is constant.** Its energy and colour never change with the sub's depth. Darkness comes from absorption.
+- **Absorption is per channel** (`WaterLight`, mirrored by `water_light.gdshaderinc`): red is gone within zone 0, green fades through zones 1 and 2, blue lingers into zone 3 and is cut to exactly zero at 200 m (`LIGHT_GONE_DEPTH_M`).
+- **Two terms, built in different places** (#881). The sun path, by the depth of the lit surface, is applied in the world materials (`WorldRoleMaterial`, directional light only; spot and omni lights, which are the crew's own, are untouched). The view path, the water between the eye and the surface, is a post pass (`water_path.gdshader`): per-channel Beer-Lambert attenuation over the length of water on the line of sight, clipped at the drawn waterline and at the hull, plus the water's own scattered colour. It replaces the environment's distance fog under water, and above the drawn waterline the medium is air.
+- **Transparents attenuate themselves.** The post pass is applied to opaque geometry; things drawn after it (marine snow, the ocean surface's underside, the dome glass) apply the same view-path attenuation in their own shaders through `water_light.gdshaderinc`, so they agree with the world behind them. The surface sits at depth 0, where the sun-path factor is 1.
+- **No ambient light at depth.** Skylight is absorbed on the same curve, so below zone 3 there is no light except what the crew brings. Lights have to matter.
+- **Marine snow is unlit** by any glow: it is lit by the sun and the headlights like everything else.
+- **World roles absorb, interior roles don't.** The cabin is lit by cabin lights in the still frame and never absorbs ([palette](docs/palette.md)).
 
 ### Rendered versus physics surface
 

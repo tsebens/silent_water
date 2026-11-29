@@ -166,9 +166,9 @@ static func render_offset_m() -> float:
 	return physics_waterline_y - rendered_waterline_y
 
 
-## Depth (m below the rendered surface) at which marine snow reaches full density. One shared constant with the
-## light ramp: the snow is full where the sunlight runs out.
-const SNOW_PEAK_DEPTH: float = SurfaceLighting.RAMP_DEPTH
+## Depth (m below the rendered surface) at which marine snow reaches full density: where the absorption curve reaches
+## zero and the sunlight has run out.
+const SNOW_PEAK_DEPTH: float = WaterLight.LIGHT_GONE_DEPTH_M
 ## Exponent of the density curve `(depth / peak) ^ SNOW_CURVE_POWER`. Mirrored by marine_snow.gdshader.
 const SNOW_CURVE_POWER: float = 2.0
 

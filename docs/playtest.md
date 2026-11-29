@@ -153,7 +153,7 @@ The lab starts from the canyon preset (`src/site/presets/canyon.tres`) and edits
 
 ## Surfacing light
 
-Ascend slowly through the last 40 m. By day the water should visibly brighten well before the depth gauge reads near zero; by night (`-- --night`) the same cue should be there but subtle. Report whether either is too strong, too weak or too late. Presets live in `src/world/presets/`.
+Ascend slowly through the last 50 m (zone 0). By day the water should visibly brighten well before the depth gauge reads near zero; by night (`-- --night`) the same cue should be there but subtle. Report whether either is too strong, too weak or too late. Presets live in `src/world/presets/`.
 
 ## During and after
 
