@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/lab/demo_camera.gd" id="1"]
+
+[node name="DemoCamera" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+current = true
+
+[node name="Legend" type="CanvasLayer" parent="."]
+
+[node name="Panel" type="PanelContainer" parent="Legend"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -260.0
+offset_top = -190.0
+offset_right = -12.0
+offset_bottom = -12.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="Keys" type="Label" parent="Legend/Panel"]
+layout_mode = 2
+text = "WASD    move focus
+Q / E   down / up
+Shift   faster
+RMB     orbit
+MMB     pan
+Wheel   zoom
+F, Home reset view
+P       perspective / ortho"
