@@ -2,7 +2,7 @@
 # vault and a fan of sensor posts reaching out in front of it, joined by cables. Not tied to any terrain: a dive puts
 # it on a flat pad wherever it fits, sometimes at the edge of a chasm (the fan then faces the drop), often not.
 # Built for visitors (design doc, "Facilities" → "Unmanned infrastructure"): service hatches at a diver's working
-# height, a hover point for the sub over the node, labels and work lights. tools/facility_plan/site.py checks and
+# height, a hover point for the sub over the node, labels and work lights. `cadkit site` checks and
 # draws it; tools/facility_plan/blockout.py greyboxes it.
 #
 # Local frame: metres, centred on the node, y up from the seabed (y = 0); the site's front, where the posts fan out

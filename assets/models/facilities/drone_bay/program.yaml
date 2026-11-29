@@ -3,7 +3,7 @@
 # and behind them a small dry chamber entered through a diver's lock (the bay's console, breakers and a data coil
 # reader: dry-space jobs). Usually only one drone is home; the west cradle holds it. A lost drone lies out on the seabed,
 # its beacon pinging, to be hauled home by hand. Drones launch out of the open front.
-# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
 #
 # Local frame: metres, centred on the hangar's front, y up from the seabed (y = 0); the front, where the drones launch
 # and the sub comes in, is toward -z.
