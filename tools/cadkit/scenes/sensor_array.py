@@ -126,6 +126,39 @@ def amber_strip(L: Layout) -> bd.Shape:
                  bx(x0 + 100.0, x1 - 100.0, y, y + 90.0, z1 + 202.0, z1 + 222.0)])
 
 
+def face_box(sp: dict, w: float, y0: float, y1: float, out0: float, out1: float) -> bd.Shape:
+    """A slab on the wall of a service point's face: w wide about the point, y0..y1, standing out0..out1 from the wall."""
+    x, z = mm(sp["at"][0]), mm(sp["at"][1])
+    dx, dz = FACE_DIR[sp["faces"]]
+    if dz:
+        zs = sorted((z + dz * out0, z + dz * out1))
+        return bx(x - w / 2, x + w / 2, y0, y1, zs[0], zs[1])
+    xs = sorted((x + dx * out0, x + dx * out1))
+    return bx(xs[0], xs[1], y0, y1, z - w / 2, z + w / 2)
+
+
+def hatch_dressing(L: Layout) -> tuple[bd.Shape, bd.Shape]:
+    """(dark surround plates behind each node/cable-bay hatch, big amber lamp bars above them). Local to this site, so the
+    shared service_hatch part is untouched: the frame reads dark against the concrete and the lamp is large."""
+    plates, bars = [], []
+    for sp in L.p["service_points"]:
+        if sp["element"].startswith("post"):
+            continue
+        y = mm(sp["y"])
+        plates.append(face_box(sp, HATCH_W + 260.0, y - HATCH_H / 2 - 130.0, y + HATCH_H / 2 + 130.0, 0.0, 8.0))
+        bars.append(face_box(sp, 1250.0, y + HATCH_H / 2 + 190.0, y + HATCH_H / 2 + 390.0, 0.0, 25.0))
+    return fuse(plates), fuse(bars)
+
+
+def post_lamps(L: Layout) -> tuple[bd.Shape, bd.Shape]:
+    """(amber collars round each post's head, amber bars on each post's pod face above the hatch). The posts face -z."""
+    collars, bars = [], []
+    for _, x, z in L.posts():
+        collars.append(column(16, POST_R + 50.0, 4250.0, 4600.0, x, z))
+        bars.append(bx(x - 550.0, x + 550.0, 2150.0, 2350.0, z - POST_R - 25.0, z - POST_R + 10.0))
+    return fuse(collars), fuse(bars)
+
+
 def mast_parts(L: Layout) -> tuple[bd.Shape, bd.Shape, bd.Shape, bd.Shape, bd.Shape]:
     """(mast, pinger body, amber ring, beacon, pinger dark band)."""
     x, z, r, y0, y1 = L.cyl("node_mast")
@@ -336,6 +369,8 @@ def build() -> dict:
     mast, pinger, ring, beacon, band = mast_parts(L)
     lw = {n: work_light(L, n) for n in ("work_light_w", "work_light_e")}
     strip = amber_strip(L)
+    plates, hbars = hatch_dressing(L)
+    collars, pbars = post_lamps(L)
     ext_shapes: dict[str, bd.Shape] = {"plinth": base, "node": node, "node_body": node_only, "cable_bay": bay, "mast": mast,
                                        "pinger": pinger, "beacon": beacon}
     for n, (pole, head, face) in lw.items():
@@ -367,7 +402,8 @@ def build() -> dict:
     glb_ext = export_solids_glb(
         [Solid(base, "concrete_dark"), Solid(node, "concrete"), Solid(bay, "infra_metal"), Solid(mast, "infra_metal"),
          Solid(pinger, "infra_metal_light"), Solid(band, "trim_black"), Solid(ring, "infra_lamp_amber"),
-         Solid(beacon, "infra_lamp_red"), Solid(strip, "infra_lamp_amber")]
+         Solid(beacon, "infra_lamp_red"), Solid(strip, "infra_lamp_amber"),
+         Solid(plates, "trim_black"), Solid(hbars, "infra_lamp_amber"), Solid(collars, "infra_lamp_amber"), Solid(pbars, "infra_lamp_amber")]
         + [s for n, (pole, head, face) in lw.items() for s in (Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work"))],
         d / f"{SLUG}_exterior.glb", "SensorArrayExterior")
     glb_cab = export_solids_glb(csolids, d / f"{SLUG}_cables.glb", "SensorArrayCables")

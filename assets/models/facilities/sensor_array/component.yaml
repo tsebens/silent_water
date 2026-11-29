@@ -40,7 +40,7 @@ mount: 'the program''s site frame: ground at Y=0, front toward -z; sensor posts 
 uses:
 - sensor_post
 - service_hatch
-triangles: 6628
+triangles: 7156
 built_by: tools/cadkit/scenes/sensor_array.py
 files:
 - component.yaml
