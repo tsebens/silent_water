@@ -419,7 +419,11 @@ Every dive has a **point budget**, and every piece of work in it costs points. T
 | Rescue crew | 40 |
 
 - A facility's state is part of the budget, not a fixed script: power may already be on, the air may be fine, the place may be dry. Each problem the crew must solve is a line item.
-- Implementing the budget and generated dives: #850.
+- **The budget buys work, not infrastructure** (Tristan, 2026-11-29). A site costs nothing for being there; only the jobs at it cost points. How many sites a map holds is a separate site-density setting.
+- **Help sites have their own budget** (Tristan, 2026-11-29). Sites that help once restored (air depot, deterrent pylon, sensor array) create no work, so they sit outside the work budget and are bought from a separate **help budget**, set by difficulty.
+- **Size and difficulty vary independently** (#910, Tristan, 2026-11-29). **Size** is the amount of work: the work budget. **Difficulty** is where and how hard that work is: the stations' depth distribution, the share of stations the apex's territory must contain, the help budget, and the apex's aggressiveness (with mid-sized threats later).
+- Junctions and cables are part of every dive's landscape and are laid out from the placed sites; the budget only buys work at a junction (a breaker, a splice), never the junction itself.
+- Choosing a dive's sites and work from a seed is the composition stage of the dive map constructor (#981): #1028. Implementing the budget and generated dives: #850.
 
 ### Diving outside the sub
 
