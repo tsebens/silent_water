@@ -29,6 +29,7 @@ M = 1000.0                                  # the program is in metres, CAD in m
 RIB_BACK_T = 600.0                          # header wall over the spine, to the roof
 BEAM_D, BEAM_W = 300.0, 400.0               # soffit beams under the roof slab
 CRADLE_RAIL_W, CRADLE_RAIL_H = 200.0, 500.0
+LINK = 150.0                                # the cube_link conduit
 CABLE = 300.0                               # the power_in stub's section
 
 
@@ -115,6 +116,10 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
     z_back = element_box(s.els["cube_chamber"])[5]
     y_run = element_box(s.els["cube_chamber"])[2] + 400.0
     drop_z = pz1 + 300.0
+    # cube_link: a low conduit on the seabed between the hangar plinth's back edge and the cube plinth's front edge
+    link_z0 = element_box(s.els["plinth"])[5] - 100.0
+    link_z1 = element_box(s.els["cube_plinth"])[4] + 100.0
+    link = bx(-LINK / 2, LINK / 2, 0.0, LINK, link_z0, link_z1)
     cable = [bx(cx - CABLE / 2, cx + CABLE / 2, y_run, y_run + CABLE, z_back, drop_z + CABLE),
              bx(cx - CABLE / 2, cx + CABLE / 2, 0.0, y_run + CABLE, drop_z, drop_z + CABLE),
              bx(cx - CABLE / 2, cx + CABLE / 2, 0.0, CABLE, drop_z, drop_z + 3500.0)]
@@ -133,12 +138,14 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
     expect_grounded(mast, "mast", ground_y=ry1)
     expect_grounded(pinger, "pinger", ground_y=ry1)
     expect_grounded(union(cable[1:]), "power_in stub")
+    expect_grounded(link, "cube_link conduit")
+    expect(link_z1 > link_z0, "cube_link has no run between the plinths")
     expect_overhang_supported(roof, "roof slab over the open front", walls, ground_y=base)
     # the roof really is on both walls, one each side
     for name, w in walls.items():
         wlo, whi = bbox_mm(w)
         expect(rx0 < wlo[0] and whi[0] < rx1, f"roof slab does not span {name}")
-    exterior_shape = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams, mast, beacon, pinger, band, *lights, *heads, *cable])
+    exterior_shape = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams, mast, beacon, pinger, band, *lights, *heads, *cable, link])
     # the open front: clear for the drones to launch (a 3 m survey drone: 6 m wide, 3.5 m high), measured in the built shape
     fz = element_box(s.els["roof"])[4] + 300.0
     floor = element_box(s.els["plinth"])[3]
@@ -147,7 +154,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
               Solid(union(ribs), "concrete"), Solid(union([roof, *beams]), "concrete"),
               Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
               Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work"),
-              Solid(union(cable), "trim_black")]
+              Solid(union([*cable, link]), "trim_black")]
     obstacles = {"plinth": plinth, "wall_w": walls["wall_w"], "wall_e": walls["wall_e"], "roof": roof, "spine": spine,
                  **{f"rib {i}": r for i, r in enumerate(ribs)}, "work_light_w": union([lights[0], heads[0]]),
                  "work_light_e": union([lights[1], heads[1]]), "mast": mast}

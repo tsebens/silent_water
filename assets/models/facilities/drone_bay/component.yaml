@@ -30,7 +30,7 @@ footprint_mm:
 - 32000.0
 - 27000.0
 mount: 'the program''s site frame: seabed at Y=0, front toward -Z; the lost drone lies off the pad'
-triangles: 1772
+triangles: 1784
 built_by: tools/cadkit/scenes/drone_bay.py
 files:
 - component.yaml
