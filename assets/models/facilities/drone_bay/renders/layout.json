@@ -17,7 +17,7 @@
     -10,
     10,
     -4,
-    13
+    12
    ],
    "height": 1.0
   },
@@ -200,19 +200,20 @@
    "id": "chamber",
    "role": "chamber",
    "box": [
-    -6,
-    6,
+    -2,
+    2,
     8,
-    13
+    11
    ],
    "base_y": 1.0,
-   "height": 4.0,
+   "height": 3.0,
    "tags": [
     "objective_reset_computer",
     "objective_data_coil",
     "objective_replace_breaker"
    ],
-   "notes": "The small dry chamber",
+   "notes": "The shared dry maintenance cube (#1007)",
+   "about 4 x 3 x 3 m": null,
    "for one or two crew. The bay's console": null,
    "its breakers and a data coil reader.": null
   },
@@ -220,13 +221,13 @@
    "id": "lock",
    "role": "node",
    "box": [
-    6,
+    2,
+    3.5,
     8.5,
-    9,
-    12
+    10.5
    ],
    "base_y": 1.0,
-   "height": 3.5,
+   "height": 2.5,
    "notes": "The diver's lock into the dry chamber; flood",
    "enter": null,
    "drain.": null
@@ -320,7 +321,7 @@
    "path": [
     [
      0,
-     13
+     11
     ],
     [
      0,
@@ -356,8 +357,8 @@
    "id": "diver_lock",
    "element": "lock",
    "at": [
-    8.5,
-    10.5
+    3.5,
+    9.5
    ],
    "y": 2.2,
    "stand_y": 1.0,
@@ -453,14 +454,14 @@
   {
    "id": "rear_three_quarter",
    "pos": [
-    24,
-    7,
-    30
+    16,
+    6,
+    22
    ],
    "look": [
-    2,
-    2.5,
-    9
+    1,
+    2.2,
+    8
    ],
    "lens": 28,
    "hide": [

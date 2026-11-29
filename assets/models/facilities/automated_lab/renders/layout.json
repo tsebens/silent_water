@@ -229,10 +229,10 @@
    "id": "chamber_plinth",
    "role": "plinth",
    "box": [
-    -7,
-    9.5,
-    7,
-    14
+    -2.6,
+    4.2,
+    7.4,
+    11.6
    ],
    "height": 0.5
   },
@@ -240,19 +240,20 @@
    "id": "chamber",
    "role": "chamber",
    "box": [
-    -6,
-    6,
+    -2,
+    2,
     8,
-    13
+    11
    ],
    "base_y": 0.5,
-   "height": 4.0,
+   "height": 3.0,
    "tags": [
     "objective_reboot",
     "objective_data_coil",
     "objective_replace_breaker"
    ],
-   "notes": "The shared dry maintenance chamber (#1007). The lab's console",
+   "notes": "The shared dry maintenance cube (#1007)",
+   "about 4 x 3 x 3 m. The lab's console": null,
    "breakers": null,
    "data store and a spares locker.": null
   },
@@ -260,13 +261,13 @@
    "id": "lock",
    "role": "node",
    "box": [
-    6,
+    2,
+    3.5,
     8.5,
-    9,
-    12
+    10.5
    ],
    "base_y": 0.5,
-   "height": 3.5,
+   "height": 2.5,
    "notes": "The diver's lock into the dry chamber."
   }
  ],
@@ -294,8 +295,8 @@
    "to": "offsite",
    "path": [
     [
-     -6,
-     11
+     -2,
+     9.5
     ],
     [
      -30,
@@ -368,8 +369,8 @@
    "id": "diver_lock",
    "element": "lock",
    "at": [
-    8.5,
-    10.5
+    3.5,
+    9.5
    ],
    "y": 1.7,
    "stand_y": 0.5,

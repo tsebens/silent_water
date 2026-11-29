@@ -1,4 +1,4 @@
-ok   needs a flat pad 24 x 24 m (x -11..14, z -6..18), front toward -z
+ok   needs a flat pad 15 x 22 m (x -7..8, z -6..16), front toward -z
 ok   service point carousel_hatch sits on carousel
 ok   service point carousel_hatch: 0.6 m above where the diver hangs (band 0.6-1.8)
 ok   service point carousel_hatch is within carousel's height
@@ -26,6 +26,6 @@ ok   approach from (0, -80) to (0, -12), 8 m wide at the sub's height, is clear
 carousel_hatch (collect_samples): 12 m swim from the sub's lock-out
 power_cell (power_cell): 12 m swim from the sub's lock-out
 intake_head (clear_intake): 13 m swim from the sub's lock-out
-diver_lock (enter_dry): 24 m swim from the sub's lock-out
+diver_lock (enter_dry): 22 m swim from the sub's lock-out
 
 0 problem(s)

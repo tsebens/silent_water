@@ -16,3 +16,6 @@ seabed network (#1001). Locked by Tristan on 2026-11-28.
 
 Layout: `assets/models/facilities/drone_bay/program.yaml` (checked by `tools/facility_plan/site.py`); greybox renders in
 its `renders/blockout/`. v6-v10 replay v1-v5's prompts on Nano Banana 2.1, the comparison behind #1000.
+
+The dry chamber has since been shrunk to the shared dry maintenance cube, about 4 x 3 x 3 m (#1007, Tristan,
+2026-11-29); the layout and greybox show the cube, while `drone_bay_dry_chamber.png` still shows the earlier, larger block.
