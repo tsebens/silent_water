@@ -12,6 +12,8 @@ var preset: MapPreset = MapPreset.new()
 var rules: TerrainRules = TerrainRules.new()
 var stations: StationList = StationList.new()
 var seed_model: TerrainLabSeed = TerrainLabSeed.new()
+## The Sites input list; edits the live `stations`.
+var sites: TerrainLabSitesModel = TerrainLabSitesModel.new(stations)
 ## Name of the configuration last saved or applied; "" when none.
 var selected: String = ""
 
@@ -50,7 +52,10 @@ func names() -> PackedStringArray:
 
 ## Snapshot of the live inputs and seed.
 func snapshot() -> TerrainConfiguration:
-	return TerrainConfiguration.capture(preset, rules, stations, seed_model.value)
+	var c: TerrainConfiguration = TerrainConfiguration.capture(preset, rules, stations, seed_model.value)
+	c.sites_source = sites.source
+	c.sites_size = sites.size_name
+	return c
 
 
 ## Saves the live inputs under a new name; refuses a name already taken. OK, or an Error code.
@@ -81,6 +86,7 @@ func apply(name: String) -> Error:
 		return ERR_FILE_CORRUPT
 	c.apply_to(preset, rules, stations)
 	seed_model.set_value(c.seed_value)
+	sites.adopt(c.sites_source, c.sites_size)
 	selected = slug
 	return OK
 
@@ -101,6 +107,7 @@ func load_placeholder_stations() -> void:
 	var s: StationList = load(PLACEHOLDER_STATIONS) as StationList
 	if s != null:
 		TerrainConfiguration.copy_into(s, stations)
+	sites.adopt(TerrainLabSitesModel.Source.CUSTOM, sites.size_name)
 
 
 func _write(slug: String) -> Error:
