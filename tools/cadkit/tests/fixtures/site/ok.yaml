@@ -1,0 +1,25 @@
+# A small passing site: a node with a service hatch, one post, a cable with a break, a sub docked under an arm.
+site:
+  pad_margin_m: 5.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+clearances:
+  service_height_m: [0.6, 1.8]
+  service_room_m: 1.5
+  hover_clear_m: 2.0
+  approach_width_m: 8.0
+  post_spacing_m: 12.0
+  max_cable_m: 70.0
+elements:
+  - {id: node, role: node, box: [-3, 3, -2, 2], height: 3.0}
+  - {id: post_1, role: post, cylinder: {at: [0, -30], radius: 0.9}, height: 5.0}
+  - {id: arm, role: gantry, box: [20, 30, -2, 2], base_y: 8.0, height: 1.0}
+service_points:
+  - {id: hatch, element: node, at: [-3, 0], y: 1.2, faces: west, tags: [objective_repair]}
+cables:
+  - {id: c1, from: node, to: post_1, path: [[0, -2], [0, -29]], break_at: [0, -10]}
+sub_hover:
+  at: [25, 0]
+  dock: {element: arm, collar_at: [25, 0]}
+approach:
+  from: [25, -40]
+  to: [25, -6]
