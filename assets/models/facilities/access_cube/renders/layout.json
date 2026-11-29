@@ -1,0 +1,174 @@
+{
+ "kind": "site",
+ "site": {
+  "pad_margin_m": 3.0,
+  "sub": {
+   "length_m": 10.0,
+   "width_m": 3.8,
+   "height_m": 3.0,
+   "tower_m": 1.5
+  }
+ },
+ "elements": [
+  {
+   "id": "plinth",
+   "role": "plinth",
+   "box": [
+    -2.6,
+    3.9,
+    -2.1,
+    2.1
+   ],
+   "height": 0.5
+  },
+  {
+   "id": "chamber",
+   "role": "chamber",
+   "box": [
+    -2,
+    2,
+    -1.5,
+    1.5
+   ],
+   "base_y": 0.5,
+   "height": 3.0,
+   "tags": [
+    "objective_reboot",
+    "objective_data_coil",
+    "objective_replace_breaker"
+   ],
+   "notes": "The dry cube. The site's console",
+   "its breakers": null,
+   "a data coil reader and a spares locker.": null
+  },
+  {
+   "id": "lock",
+   "role": "node",
+   "box": [
+    2,
+    3.5,
+    -1,
+    1
+   ],
+   "base_y": 0.5,
+   "height": 2.5,
+   "notes": "The diver's lock between the cube and the water."
+  },
+  {
+   "id": "dock_saddle",
+   "role": "cradle",
+   "box": [
+    -1.6,
+    1.6,
+    -1.2,
+    1.2
+   ],
+   "base_y": 3.5,
+   "height": 0.35,
+   "notes": "The dock on the roof: the sub settles onto it, the connector at its centre gives power and data, and the hatch there mates the sub's floor lock-out."
+  },
+  {
+   "id": "work_light",
+   "role": "light",
+   "cylinder": {
+    "at": [
+     3.6,
+     -1.8
+    ],
+    "radius": 0.08
+   },
+   "base_y": 0.5,
+   "height": 1.6
+  }
+ ],
+ "cables": [],
+ "service_points": [
+  {
+   "id": "diver_lock",
+   "element": "lock",
+   "at": [
+    3.5,
+    0
+   ],
+   "y": 1.7,
+   "stand_y": 0.5,
+   "faces": "east",
+   "tags": [
+    "objective_enter_dry"
+   ],
+   "notes": "The outer door of the diver's lock."
+  }
+ ],
+ "sub_hover": {
+  "at": [
+   0,
+   0
+  ],
+  "heading": "x",
+  "dock": {
+   "element": "dock_saddle",
+   "from": "below",
+   "port_at": [
+    0,
+    0
+   ]
+  },
+  "keel_y": 3.85
+ },
+ "sub": {
+  "length_m": 10.0,
+  "width_m": 3.8,
+  "height_m": 3.0,
+  "tower_m": 1.5
+ },
+ "cameras": [
+  {
+   "id": "docked",
+   "pos": [
+    -12,
+    5.5,
+    -13
+   ],
+   "look": [
+    0.5,
+    3.2,
+    0
+   ],
+   "lens": 24,
+   "notes": "The sub resting on the cube: the crew climbs down into it."
+  },
+  {
+   "id": "cube",
+   "pos": [
+    8.5,
+    5.5,
+    -7.5
+   ],
+   "look": [
+    0.6,
+    2.0,
+    0
+   ],
+   "lens": 28,
+   "hide": [
+    "sub"
+   ],
+   "notes": "The cube alone: the saddle and hatch on the roof, the lock on its side."
+  },
+  {
+   "id": "diver_lock",
+   "pos": [
+    8.5,
+    1.8,
+    -4.5
+   ],
+   "look": [
+    3.2,
+    1.6,
+    0
+   ],
+   "lens": 26,
+   "notes": "A diver at the lock, the docked sub's hull overhead."
+  }
+ ]
+}
