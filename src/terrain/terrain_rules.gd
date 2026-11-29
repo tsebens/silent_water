@@ -1,0 +1,9 @@
+class_name TerrainRules
+extends Resource
+## Every tunable of the terrain stages, grouped as the Terrain Lab plugin shows them.
+
+@export var landform: LandformRules = LandformRules.new()
+@export var erosion: ErosionRules = ErosionRules.new()
+@export var feature: FeatureRules = FeatureRules.new()
+@export var layout: LayoutRules = LayoutRules.new()
+@export var gate: GateRules = GateRules.new()

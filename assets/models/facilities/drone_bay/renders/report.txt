@@ -1,0 +1,18 @@
+ok   needs a flat pad 32 x 28 m (x -16..16, z -10..18), front toward -z
+ok   service point drone_battery sits on drone_home
+ok   service point drone_battery: 1.0 m above where the diver hangs (band 0.6-1.8)
+ok   service point drone_battery is within drone_home's height
+ok   service point drone_battery: 1.5 m of clear water in front
+ok   service point diver_lock sits on lock
+ok   service point diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point diver_lock is within lock's height
+ok   service point diver_lock: 1.5 m of clear water in front
+ok   cable power_in starts at chamber
+ok   sub hovers at [0, -16] with its keel at y = 2.0 m over open seabed
+ok   approach from (0, -80) to (0, -16), 8 m wide at the sub's height, is clear
+
+# swims
+drone_battery (swap_battery): 18 m swim from the sub's lock-out
+diver_lock (enter_dry): 28 m swim from the sub's lock-out
+
+0 problem(s)

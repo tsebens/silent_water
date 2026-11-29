@@ -32,7 +32,8 @@ FACES = {"south": (0.0, -1.0), "north": (0.0, 1.0), "west": (-1.0, 0.0), "east":
 ROLE_COL = {"node": (150, 160, 168), "plinth": (95, 100, 106), "post": (175, 180, 186), "mast": (120, 124, 130),
             "beacon": (220, 70, 60), "pinger": (220, 70, 60), "light": (240, 200, 120), "cable_bay": (110, 115, 120),
             "fin": (140, 146, 152), "lamp_ring": (240, 170, 80), "emitter": (70, 74, 80),
-            "tank": (165, 150, 120), "gantry": (120, 124, 130), "chamber": (150, 160, 168)}
+            "tank": (165, 150, 120), "gantry": (120, 124, 130), "chamber": (150, 160, 168),
+            "cradle": (120, 124, 130), "drone": (200, 180, 90)}
 
 
 def font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -123,7 +124,7 @@ class Site:
             for e in self.els.values():
                 x0, x1, z0, z1 = e.bounds()
                 self.check(z0 >= edge - TOL or "overhang" in e.tags, f"{e.id} stands on the shelf (z from {z0:.1f})")
-        b = [e.bounds() for e in self.els.values() if e.role != "marker"]  # route markers stand along the lines, off the pad
+        b = [e.bounds() for e in self.els.values() if e.role != "marker" and "offpad" not in e.tags]  # route markers, strays
         mg = self.p["site"].get("pad_margin_m", 5.0)
         self.pad = (min(v[0] for v in b) - mg, max(v[1] for v in b) + mg, min(v[2] for v in b) - mg, max(v[3] for v in b) + mg)
         self.check(True, f"needs a flat pad {self.pad[1] - self.pad[0]:.0f} x {self.pad[3] - self.pad[2]:.0f} m "

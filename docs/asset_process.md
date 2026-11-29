@@ -146,7 +146,8 @@ commits a copy as `brief.yaml` beside the scene.
 - `summary`: what the station is, in the art direction's words.
 - `concept.images`: each with its repo `path`, its `role` (primary or context), its `view` in words and a `camera`
   name for the review. **Concept art must be committed before the issue is labelled**: agents cannot fetch images
-  attached to an issue. `concept.doc` if there is one.
+  attached to an issue. Committed concept art is a final production image, made on Nano Banana Pro after exploring on 2.1
+  ([`asset_pipeline.md`](asset_pipeline.md), "Which image model"). `concept.doc` if there is one.
 - `concept.compare_on`: what the review may judge (massing, screen size, where controls sit and in what order, seat
   position, colour blocking). Name only things the asset itself contains: the review renders the asset alone, so
   "size relative to the rail" can't be judged unless the brief asks for that piece of rail as a context solid.

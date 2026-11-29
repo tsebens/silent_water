@@ -1,0 +1,78 @@
+[gd_resource type="Resource" script_class="StationList" format=3]
+
+[ext_resource type="Script" path="res://src/terrain/station_list.gd" id="1_rf2re"]
+[ext_resource type="Script" path="res://src/terrain/station_entry.gd" id="2_uke8s"]
+[ext_resource type="Script" path="res://src/terrain/feature_attractor.gd" id="3_u68d2"]
+
+[sub_resource type="Resource" id="Resource_7hedn"]
+script = ExtResource("3_u68d2")
+feature = &"chasm"
+max_m = 200.0
+weight = 1.0
+
+[sub_resource type="Resource" id="Resource_gu3wv"]
+script = ExtResource("2_uke8s")
+id = &"station_a"
+depth_band = Vector2(-320, -200)
+footprint_m = 60.0
+max_relief_m = 16.0
+attractors = Array[ExtResource("3_u68d2")]([SubResource("Resource_7hedn")])
+
+[sub_resource type="Resource" id="Resource_35suq"]
+script = ExtResource("2_uke8s")
+id = &"station_b"
+depth_band = Vector2(-160, -80)
+footprint_m = 30.0
+
+[sub_resource type="Resource" id="Resource_n5g7g"]
+script = ExtResource("2_uke8s")
+id = &"station_c"
+depth_band = Vector2(-240, -120)
+footprint_m = 35.0
+max_relief_m = 9.0
+
+[sub_resource type="Resource" id="Resource_0jyku"]
+script = ExtResource("2_uke8s")
+id = &"station_d"
+depth_band = Vector2(-520, -340)
+
+[sub_resource type="Resource" id="Resource_mj1mr"]
+script = ExtResource("3_u68d2")
+max_m = 250.0
+weight = 0.5
+
+[sub_resource type="Resource" id="Resource_sgeb5"]
+script = ExtResource("2_uke8s")
+id = &"station_e"
+depth_band = Vector2(-520, -340)
+attractors = Array[ExtResource("3_u68d2")]([SubResource("Resource_mj1mr")])
+
+[sub_resource type="Resource" id="Resource_cwbqm"]
+script = ExtResource("2_uke8s")
+id = &"station_f"
+depth_band = Vector2(-520, -340)
+
+[sub_resource type="Resource" id="Resource_xikfx"]
+script = ExtResource("2_uke8s")
+id = &"station_g"
+depth_band = Vector2(-110, -60)
+footprint_m = 12.0
+max_relief_m = 5.0
+
+[sub_resource type="Resource" id="Resource_qfu8n"]
+script = ExtResource("3_u68d2")
+feature = &"vent"
+max_m = 150.0
+weight = 1.0
+
+[sub_resource type="Resource" id="Resource_l64ay"]
+script = ExtResource("2_uke8s")
+id = &"station_h"
+depth_band = Vector2(-650, -500)
+footprint_m = 30.0
+max_relief_m = 25.0
+attractors = Array[ExtResource("3_u68d2")]([SubResource("Resource_qfu8n")])
+
+[resource]
+script = ExtResource("1_rf2re")
+stations = Array[ExtResource("2_uke8s")]([SubResource("Resource_gu3wv"), SubResource("Resource_35suq"), SubResource("Resource_n5g7g"), SubResource("Resource_0jyku"), SubResource("Resource_sgeb5"), SubResource("Resource_cwbqm"), SubResource("Resource_xikfx"), SubResource("Resource_l64ay")])
