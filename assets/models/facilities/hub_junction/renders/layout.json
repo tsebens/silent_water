@@ -449,30 +449,17 @@
    ]
   },
   {
-   "id": "dock_tower",
-   "role": "gantry",
+   "id": "dock_saddle",
+   "role": "cradle",
    "box": [
-    5.2,
-    6.8,
-    -4,
-    -3
+    -2.4,
+    2.4,
+    -1.2,
+    1.2
    ],
-   "height": 7.7,
-   "notes": "The dock's tower",
-   "standing clear of the sub's approach lane.": null
-  },
-  {
-   "id": "dock_arm",
-   "role": "node",
-   "box": [
-    -1.4,
-    6.8,
-    -8.9,
-    -3
-   ],
-   "base_y": 6.5,
-   "height": 1.2,
-   "notes": "The hard dock (#1001): the sub rises under the arm and mates its dorsal hatch to the collar, plugging into the junction's subnetwork (JunctionDock)."
+   "base_y": 2,
+   "height": 0.4,
+   "notes": "The hard dock (#1001): a saddle on the vault's roof. The sub settles onto it from above and a connector mates a port in its belly, plugging it into the junction's subnetwork."
   }
  ],
  "cables": [
@@ -633,17 +620,18 @@
  "sub_hover": {
   "at": [
    0,
-   -7.5
+   0
   ],
   "heading": "x",
   "dock": {
-   "element": "dock_arm",
-   "collar_at": [
+   "element": "dock_saddle",
+   "from": "below",
+   "port_at": [
     0,
-    -7.5
+    0
    ]
   },
-  "keel_y": 2.0
+  "keel_y": 2.4
  },
  "sub": {
   "length_m": 10.0,
@@ -733,16 +721,16 @@
    "id": "docked",
    "pos": [
     12,
-    1.8,
-    -20.5
+    2.0,
+    -15
    ],
    "look": [
     0,
-    5.5,
-    -6.5
+    3.5,
+    0
    ],
-   "lens": 24,
-   "notes": "The sub docked under the arm, from the seabed: plugged into the network."
+   "lens": 26,
+   "notes": "The sub resting on the vault's dock, from the seabed: plugged into the network."
   }
  ]
 }

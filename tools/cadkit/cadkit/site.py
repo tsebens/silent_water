@@ -167,7 +167,19 @@ class Site:
         sub = self.p["site"]["sub"]
         clear = c.get("hover_clear_m", 2.0)
         dock = self.p["sub_hover"].get("dock")
-        if dock:  # the dorsal hatch (on top of the tower) mates to a collar in the underside of an overhead element
+        settle = 0.0  # how far the sub comes down onto a dock it rests on (it approaches that much higher)
+        if dock and dock.get("from") == "below":  # the sub settles onto a saddle; a port in its belly mates a connector
+            saddle = self.els[dock["element"]]
+            keel = saddle.top
+            port = tuple(dock["port_at"])
+            self.check(saddle.dist(port) == 0.0, f"the connector at {list(port)} is on {saddle.id}")
+            self.check(math.dist(port, tuple(self.p["sub_hover"]["at"])) <= 0.5, "the sub's belly port is over the connector")
+            # nothing but the saddle may rise into the hull where it rests
+            into = [e for e in self.els.values() if e is not saddle and self._overlap(hb, e) and e.top > keel + TOL]
+            self.check(not into, f"resting on {saddle.id}, the sub's keel is at y = {keel:.1f} m with nothing else under its hull"
+                                 + (f" (blocked by {', '.join(e.id for e in into)})" if into else ""))
+            settle = clear
+        elif dock:  # the dorsal hatch (on top of the tower) mates to a collar in the underside of an overhead element
             arm = self.els[dock["element"]]
             keel = arm.base - sub["height_m"] - sub["tower_m"]
             self.check(arm.dist(tuple(dock["collar_at"])) == 0.0, f"the collar at {dock['collar_at']} is in {arm.id}'s underside")
@@ -192,10 +204,11 @@ class Site:
         if ap:
             a, b = tuple(ap["from"]), tuple(ap["to"])
             half = c.get("approach_width_m", 8.0) / 2
-            lo_y, hi_y = keel - 0.5, keel + sub["height_m"] + sub["tower_m"] - 0.05
+            lo_y, hi_y = keel + settle - 0.5, keel + settle + sub["height_m"] + sub["tower_m"] - 0.05
             hit = [e.id for e in self.els.values()
                    if min(e.dist(q) for q in self._samples(a, b)) < half and e.base < hi_y and e.top > lo_y]
             self.check(not hit, f"approach from {a} to {b}, {2 * half:.0f} m wide at the sub's height, is clear"
+                                + (f", then the sub settles {settle:g} m onto the dock" if settle else "")
                                 + (f" (crosses {', '.join(hit)})" if hit else ""))
         # report: distances a diver swims from the sub to each service point
         lines = []

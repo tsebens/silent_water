@@ -63,3 +63,30 @@ def test_run_writes_outputs(tmp_path):
     assert failed == [] and lines[-1] == "0 problem(s)"
     for name in ("report.txt", "site_plan.png", "site_elevation.png", "layout.json"):
         assert (out / name).is_file()
+
+
+def _rest_dock(p):
+    p["elements"].append({"id": "saddle", "role": "cradle", "box": [-2, 2, -1, 1], "base_y": 3.0, "height": 0.4})
+    p["sub_hover"] = {"at": [0, 0], "heading": "x", "dock": {"element": "saddle", "from": "below", "port_at": [0, 0]}}
+    p.pop("approach", None)
+
+
+def test_rest_dock_keel_on_saddle(tmp_path):
+    msgs = broken(tmp_path, _rest_dock)
+    assert not any("resting on saddle" in m or "connector" in m or "belly port" in m for m in msgs)
+
+
+def test_rest_dock_blocked_named(tmp_path):
+    def edit(p):
+        _rest_dock(p)
+        p["elements"].append({"id": "mast_x", "role": "mast", "cylinder": {"at": [3, 0.5], "radius": 0.2}, "height": 6.0})
+    msgs = broken(tmp_path, edit)
+    assert any("resting on saddle" in m and "mast_x" in m for m in msgs)
+
+
+def test_rest_dock_port_off_saddle_named(tmp_path):
+    def edit(p):
+        _rest_dock(p)
+        p["sub_hover"]["dock"]["port_at"] = [3.5, 0]
+    msgs = broken(tmp_path, edit)
+    assert any("connector at [3.5, 0] is on saddle" in m for m in msgs)
