@@ -66,14 +66,14 @@
  {
   "name": "rear_three_quarter",
   "pos": [
-   16,
-   6,
-   22
+   20,
+   9,
+   30
   ],
   "look_at": [
-   1,
-   2.2,
-   8
+   0,
+   3,
+   12
   ],
   "fov": 39.8,
   "light": "sea",

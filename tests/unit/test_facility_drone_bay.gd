@@ -11,13 +11,13 @@ const ANCHORS: Dictionary = {
 	&"cradle_e": Vector3(4.5, 1.25, 2.0),
 	&"drone_battery": Vector3(-4.1, 2.0, 2.0),
 	&"lost_drone": Vector3(-36.0, 0.4, -45.5),
-	&"chamber": Vector3(0.0, 2.5, 9.5),
-	&"diver_lock": Vector3(3.5, 2.2, 9.5),
-	&"sub_hover": Vector3(0.0, 2.0, -16.0),
+	&"chamber": Vector3(0.0, 2.0, 14.6),
+	&"diver_lock": Vector3(3.5, 1.7, 14.6),
+	&"sub_hover": Vector3(0.0, 3.85, 14.6),
 	&"beacon": Vector3(7.5, 9.9, 7.0),
 }
-## The program's pad (x -16.3..16.3, z -10.3..17) plus the offpad lost drone out to (-36.4, -47).
-const PAD: AABB = AABB(Vector3(-36.5, -0.1, -47.1), Vector3(52.9, 12.0, 64.2))
+## The program's pad (x -16.3..16.3, z -10.3..22) plus the offpad lost drone out to (-36.4, -47).
+const PAD: AABB = AABB(Vector3(-36.5, -0.1, -47.1), Vector3(52.9, 12.0, 69.2))
 
 
 func _aabb_of(root: Node3D, node: Node3D) -> AABB:
@@ -58,7 +58,7 @@ func test_dry_cube_sits_at_the_chamber() -> void:
 	var cube: Node3D = bay.get_node_or_null("DryCube") as Node3D
 	expect(cube != null, "the dry cube is instanced")
 	if cube != null:
-		expect(cube.position.distance_to(Vector3(0.0, 1.0, 9.5)) <= TOL, "the cube's origin is the chamber's floor centre (%s)" % cube.position)
+		expect(cube.position.distance_to(Vector3(0.0, 0.5, 14.6)) <= TOL, "the cube's origin is the chamber's floor centre (%s)" % cube.position)
 		var lock: Marker3D = cube.get_node("diver_lock") as Marker3D
 		var program: Vector3 = ANCHORS[&"diver_lock"] as Vector3
 		var door: Vector3 = cube.position + lock.position

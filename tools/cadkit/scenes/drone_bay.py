@@ -3,7 +3,7 @@
 A ribbed concrete hangar on a plinth, open at the front (toward -Z), with side walls, external ribs, a deep roof slab
 carried by the side walls, a charging spine along the back wall, three cradles (the west one holds the racked survey
 drone), a beacon mast, a homing pinger, two work lights and the `power_in` cable stub. The shared dry maintenance cube
-(`dry_cube`) is instanced at the program's `chamber`/`lock`; a lost drone lies on the seabed off the pad.
+(`dry_cube`) is instanced at the program's `cube_chamber`/`cube_lock` (the included access cube); a lost drone lies on the seabed off the pad.
 Exterior, interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
 the program. Frame: the program's site frame (metres in the scene, millimetres in CAD): y up from the seabed (0), the
 front toward -Z. The layout is `cadkit.site.load(program.yaml)`: every element is read from it, none is retyped here.
@@ -108,11 +108,12 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
         lights.append(cyl(x, z, e.r * M, 0.0, top - 300.0))
         heads.append(bx(x - 300.0, x + 300.0, top - 300.0, top, z - 250.0, z + 250.0))
     # power_in: out of the cube's back wall, over the plinth edge, down and along the seabed (a stub; the run is the world's)
-    ce = s.els["chamber"]
+    ce = s.els["cube_chamber"]
     cx = (ce.bounds()[0] + ce.bounds()[1]) / 2 * M
-    pz1 = element_box(s.els["plinth"])[5]
-    z_back = element_box(s.els["chamber"])[5]
-    y_run = element_box(s.els["chamber"])[2] + 400.0
+    cube_plinth = prog_box(s, "cube_plinth")
+    pz1 = element_box(s.els["cube_plinth"])[5]
+    z_back = element_box(s.els["cube_chamber"])[5]
+    y_run = element_box(s.els["cube_chamber"])[2] + 400.0
     drop_z = pz1 + 300.0
     cable = [bx(cx - CABLE / 2, cx + CABLE / 2, y_run, y_run + CABLE, z_back, drop_z + CABLE),
              bx(cx - CABLE / 2, cx + CABLE / 2, 0.0, y_run + CABLE, drop_z, drop_z + CABLE),
@@ -120,6 +121,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
 
     # ---- checks ----
     expect_grounded(plinth, "plinth")
+    expect_grounded(cube_plinth, "cube plinth")
     base = element_box(s.els["wall_w"])[2]
     for name, w in walls.items():
         expect_grounded(w, name, ground_y=base)
@@ -141,7 +143,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
     fz = element_box(s.els["roof"])[4] + 300.0
     floor = element_box(s.els["plinth"])[3]
     w, h = expect_opening(exterior_shape, "open front", (0.0, floor + 1500.0, fz), "x", 6000.0, 3500.0, sill_y=floor)
-    solids = [Solid(plinth, "concrete"), Solid(union(list(walls.values()) + [spine, header]), "concrete_dark"),
+    solids = [Solid(union([plinth, cube_plinth]), "concrete"), Solid(union(list(walls.values()) + [spine, header]), "concrete_dark"),
               Solid(union(ribs), "concrete"), Solid(union([roof, *beams]), "concrete"),
               Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
               Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work"),
@@ -212,12 +214,12 @@ def anchors_m(s, keel_y: float) -> dict[str, tuple[float, float, float]]:
         cx, cz = e.centre()
         return (cx, e.base + e.height / 2, cz)
 
-    sp = {p["id"]: p for p in s.p["service_points"]}
+    sp = {p["id"].removeprefix("cube_"): p for p in s.p["service_points"]}
     return {
         "cradle_w": mid("cradle_w"), "cradle_c": mid("cradle_c"), "cradle_e": mid("cradle_e"),
         "drone_battery": (sp["drone_battery"]["at"][0], sp["drone_battery"]["y"], sp["drone_battery"]["at"][1]),
         "lost_drone": mid("lost_drone"),
-        "chamber": mid("chamber"),
+        "chamber": mid("cube_chamber"),
         "diver_lock": (sp["diver_lock"]["at"][0], sp["diver_lock"]["y"], sp["diver_lock"]["at"][1]),
         "sub_hover": (s.p["sub_hover"]["at"][0], keel_y, s.p["sub_hover"]["at"][1]),
         "beacon": mid("beacon"),
@@ -265,7 +267,7 @@ def build() -> dict:
                           what="drone bay", heading=s.p["sub_hover"].get("heading", "x"))
     anchors = anchors_m(s, keel_y)
     # the diver_lock anchor sits where the program has it, and the cube's own lock door is within 0.1 m of it in plan
-    ce = s.els["chamber"]
+    ce = s.els["cube_chamber"]
     cx, cz = ce.centre()
     cube_lock = library.scene_module("dry_cube").anchors_m()["diver_lock"]            # metres, in the cube's own frame
     lx, lz = cx + cube_lock[0], cz + cube_lock[2]
@@ -283,7 +285,7 @@ def build() -> dict:
     sc.node("Exterior", instance=ext["glb"])
     sc.node("Interior", instance=inn["glb"])
     sc.node("LostDrone", instance=lst["glb"], props={"metadata/offpad": True})
-    floor = element_box(s.els["chamber"])[2] / M
+    floor = element_box(s.els["cube_chamber"])[2] / M
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, floor, cz))})
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
