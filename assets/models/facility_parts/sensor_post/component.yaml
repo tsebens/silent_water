@@ -1,0 +1,31 @@
+slug: sensor_post
+group: facility_parts
+kind: element
+summary: 'Seabed sensor post, 5.0 m tall: octagonal concrete foot (radius 1.5 m), ribbed concrete shaft (radius
+  0.9 m), dark sensor head, and a flush pod housing carrying a service_hatch at y = 1.4 m. Static; no script. PodHatch
+  is the hatch centre on its outer face, (0, 1.4, 0.9).'
+tags:
+- sensor
+- post
+- mast
+- facility
+- concrete
+- hatch
+- static
+scene: res://assets/models/facility_parts/sensor_post/sensor_post.tscn
+footprint_mm:
+- 3000.0
+- 3000.0
+stand_out_mm: 0.0
+mount: floor at Y=0, post axis through the origin, pod face toward +Z; above the 0.3 m foot nothing past z=+0.9
+anchor: PodHatch (Marker3D) at (0, 1.4, 0.9), the hatch centre on its outer face
+uses:
+- service_hatch
+triangles: 636
+built_by: tools/cadkit/scenes/sensor_post.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sensor_post.tscn
+- sensor_post_body.glb

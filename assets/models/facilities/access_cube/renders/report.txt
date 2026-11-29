@@ -1,0 +1,14 @@
+ok   needs a flat pad 12 x 10 m (x -6..7, z -5..5), front toward -z
+ok   service point diver_lock sits on lock
+ok   service point diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point diver_lock is within lock's height
+ok   service point diver_lock: 1.5 m of clear water in front
+ok   the connector at [0, 0] is on dock_saddle
+ok   the sub's belly port is over the connector
+ok   resting on dock_saddle, the sub's keel is at y = 3.9 m with nothing else under its hull
+ok   approach from (0, -60) to (0, 0), 8 m wide at the sub's height, is clear, then the sub settles 2 m onto the dock
+
+# swims
+diver_lock (enter_dry): 4 m swim from the sub's lock-out
+
+0 problem(s)
