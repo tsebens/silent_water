@@ -29,6 +29,8 @@ var _name_edit: LineEdit
 var _status: Label
 var _stages: Label
 var map_view: TerrainLabMapView
+var _readout: Label
+var _station_pick: OptionButton
 var _collapsed: Dictionary = {}
 
 
@@ -43,8 +45,10 @@ func _init() -> void:
 	map_view = TerrainLabMapView.new()
 	run_model.run_started.connect(func() -> void: map_view.set_stale(true))
 	run_model.run_finished.connect(map_view.show_output)
+	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stations())
 	shortcuts.from_dict(_load_shortcuts())
 	_collapsed = _load_collapsed()
+	map_view.layers.from_dict(_load_layers())
 	_build_ui()
 	_refresh_dropdown()
 	_refresh_seed()
@@ -106,7 +110,28 @@ func _build_ui() -> void:
 	_tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_tree_box)
 
-	add_child(map_view)
+	var centre: VBoxContainer = VBoxContainer.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	add_child(centre)
+	var bar: HFlowContainer = HFlowContainer.new()
+	centre.add_child(bar)
+	for l: StringName in TerrainLabLayerModel.ORDER:
+		if l == TerrainLabLayerModel.DEPTH:
+			continue
+		var cb: CheckBox = CheckBox.new()
+		cb.text = String(l).replace("_", " ")
+		cb.button_pressed = map_view.layers.is_on(l)
+		cb.toggled.connect(_on_layer_toggled.bind(l))
+		bar.add_child(cb)
+	_station_pick = OptionButton.new()
+	_station_pick.tooltip_text = "Station whose candidate mask the candidates layer shows"
+	_station_pick.item_selected.connect(func(_i: int) -> void: _refresh_candidates())
+	bar.add_child(_station_pick)
+	centre.add_child(map_view)
+	_readout = Label.new()
+	_readout.custom_minimum_size = Vector2(0, 44)
+	centre.add_child(_readout)
+	map_view.hover_changed.connect(func(t: String) -> void: _readout.text = t)
 
 	_name_dialog = ConfirmationDialog.new()
 	_name_dialog.title = "Save configuration as"
@@ -347,3 +372,46 @@ func _load_shortcuts() -> Dictionary:
 		return {}
 	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, "shortcuts", {})
 	return v as Dictionary if v is Dictionary else {}
+
+
+func _on_layer_toggled(on: bool, layer: StringName) -> void:
+	map_view.layers.set_on(layer, on)
+	if layer == TerrainLabLayerModel.CANDIDATES:
+		_refresh_candidates()
+	map_view.refresh_layers()
+	_save_layers()
+
+
+func _refresh_stations() -> void:
+	var sel: String = _station_pick.get_item_text(_station_pick.selected) if _station_pick.selected >= 0 else ""
+	_station_pick.clear()
+	for s: StationEntry in model.stations.stations:
+		_station_pick.add_item(String(s.id))
+		if String(s.id) == sel:
+			_station_pick.select(_station_pick.item_count - 1)
+	_refresh_candidates()
+
+
+## Recomputes the chosen station's candidate mask from the current output and configuration.
+func _refresh_candidates() -> void:
+	map_view.candidate_mask = PackedByteArray()
+	var out: TerrainOutput = run_model.output
+	if map_view.layers.is_on(TerrainLabLayerModel.CANDIDATES) and out != null and out.height != null \
+			and _station_pick.selected >= 0:
+		var cfg: TerrainConfiguration = model.snapshot()
+		var masks: Dictionary = TerrainPlacement.candidate_masks(out.height, cfg.preset, cfg.rules, cfg.stations, out.features)
+		var id: StringName = StringName(_station_pick.get_item_text(_station_pick.selected))
+		map_view.candidate_mask = masks.get(id, PackedByteArray()) as PackedByteArray
+	map_view.refresh_layers()
+
+
+func _load_layers() -> Dictionary:
+	if not Engine.is_editor_hint():
+		return {}
+	var v: Variant = EditorInterface.get_editor_settings().get_project_metadata(META_SECTION, "layers", {})
+	return v as Dictionary if v is Dictionary else {}
+
+
+func _save_layers() -> void:
+	if Engine.is_editor_hint():
+		EditorInterface.get_editor_settings().set_project_metadata(META_SECTION, "layers", map_view.layers.to_dict())

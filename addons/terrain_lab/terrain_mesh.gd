@@ -26,6 +26,8 @@ static func build_arrays(grid: TerrainGrid, tint_shallow: Color = Color.TRANSPAR
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var colors: PackedColorArray = PackedColorArray()
+	var uvs: PackedVector2Array = PackedVector2Array()
+	uvs.resize(nx * nz)
 	verts.resize(nx * nz)
 	normals.resize(nx * nz)
 	colors.resize(nx * nz)
@@ -35,6 +37,8 @@ static func build_arrays(grid: TerrainGrid, tint_shallow: Color = Color.TRANSPAR
 			var h: float = grid.data[k]
 			verts[k] = Vector3(grid.x_of(i), h, grid.z_of(j))
 			normals[k] = normal_at(grid, i, j)
+			# Pixel centres of an nx by nz overlay texture, so a one-pixel-per-cell image drapes exactly.
+			uvs[k] = Vector2((i + 0.5) / nx, (j + 0.5) / nz)
 			var t: float = 0.0 if hi <= lo else (hi - h) / (hi - lo)
 			colors[k] = tint_shallow.lerp(tint_deep, t)
 	var indices: PackedInt32Array = PackedInt32Array()
@@ -55,6 +59,7 @@ static func build_arrays(grid: TerrainGrid, tint_shallow: Color = Color.TRANSPAR
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	return arrays
 
