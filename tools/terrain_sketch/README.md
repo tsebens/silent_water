@@ -203,3 +203,12 @@ Placement (`src/terrain/placement.gd`), the late gate (`late_gate.gd`) and the e
 `tests/unit/test_terrain_placement.gd`. With the placeholder list at a 40% territory share, 15 of seeds 1..30 and 18 of
 seeds 31..60 are viable (the prototype's 19 of 30); the chasm limit on station_a is the most common rejection. A full
 map takes about 6.5 s in the cloud container, the feature fields (3.6 s) being the largest stage.
+
+The detail tile stage (`src/terrain/detail_tile.gd`, rules in `detail_rules.gd`, `TerrainRules.detail`) is ported:
+`TerrainDetailTile.build(output, stations, preset, rules, tx, tz, seed)` returns one 64 x 64 tile (65 x 65 vertices at
+2 m) with rock weight, sediment, boulders and a report per pad touching it. Materials come from the 10 m grids
+(`prepare` builds them once per map) and noise is sampled in world coordinates, so a tile does not depend on build
+order and neighbours agree on a shared edge (slump is three passes, covered by the 4-cell margin). A pad's level is the
+median of the unslumped ground in its footprint, sampled on its own, so every tile touching it levels to the same
+height; a pad over its station's `max_relief_m` is levelled but flagged `exceeds_relief`. One tile takes about 26 ms
+in the cloud container (28 ms with a pad); the macro material context about 5 ms.
