@@ -1,0 +1,185 @@
+[gd_resource type="Resource" script_class="SiteCatalogue" format=3]
+
+[ext_resource type="Script" path="res://src/dive/site_catalogue.gd" id="1_cat"]
+[ext_resource type="Script" path="res://src/dive/site_type.gd" id="2_type"]
+[ext_resource type="Script" path="res://src/dive/work_option.gd" id="3_opt"]
+
+[sub_resource type="Resource" id="Opt_array_scan"]
+script = ExtResource("3_opt")
+option_name = &"array_scan"
+kind = &"scan"
+
+[sub_resource type="Resource" id="Opt_array_survey"]
+script = ExtResource("3_opt")
+option_name = &"array_survey"
+kind = &"multibeam_survey"
+can_be_main = true
+
+[sub_resource type="Resource" id="Opt_array_repair"]
+script = ExtResource("3_opt")
+option_name = &"array_repair"
+kind = &"sensor_station_repair"
+prerequisite_kind = &"scan"
+can_be_main = true
+
+[sub_resource type="Resource" id="Opt_array_power"]
+script = ExtResource("3_opt")
+option_name = &"array_power"
+kind = &"restore_power"
+state_flag = &"power_off"
+
+[sub_resource type="Resource" id="Type_sensor_array"]
+script = ExtResource("2_type")
+type_id = &"sensor_array"
+display_name = "Sensor array"
+footprint_radius = 14.0
+max_relief = 2.5
+depth_min = 0.1
+depth_max = 0.6
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_array_scan"), SubResource("Opt_array_survey"), SubResource("Opt_array_repair"), SubResource("Opt_array_power")])
+help_cost = 15
+max_per_dive = 0
+state_flags = Array[StringName]([&"power_off"])
+state_weights = Array[float]([0.3])
+
+[sub_resource type="Resource" id="Opt_bay_scan"]
+script = ExtResource("3_opt")
+option_name = &"bay_scan"
+kind = &"scan"
+
+[sub_resource type="Resource" id="Opt_bay_coil"]
+script = ExtResource("3_opt")
+option_name = &"bay_coil"
+kind = &"data_coil"
+
+[sub_resource type="Resource" id="Opt_bay_rescue"]
+script = ExtResource("3_opt")
+option_name = &"bay_rescue"
+kind = &"rescue_crew"
+state_flag = &"drone_missing"
+can_be_main = true
+
+[sub_resource type="Resource" id="Opt_bay_power"]
+script = ExtResource("3_opt")
+option_name = &"bay_power"
+kind = &"restore_power"
+state_flag = &"power_off"
+
+[sub_resource type="Resource" id="Type_drone_bay"]
+script = ExtResource("2_type")
+type_id = &"drone_bay"
+display_name = "Drone bay"
+footprint_radius = 18.0
+max_relief = 3.0
+depth_min = 0.3
+depth_max = 0.8
+attractors = Array[StringName]([&"seabed_network"])
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_bay_scan"), SubResource("Opt_bay_coil"), SubResource("Opt_bay_rescue"), SubResource("Opt_bay_power")])
+help_cost = 0
+max_per_dive = 1
+state_flags = Array[StringName]([&"power_off", &"drone_missing"])
+state_weights = Array[float]([0.25, 0.4])
+
+[sub_resource type="Resource" id="Opt_depot_flood"]
+script = ExtResource("3_opt")
+option_name = &"depot_flood"
+kind = &"recover_flooding"
+state_flag = &"flooded"
+
+[sub_resource type="Resource" id="Type_air_depot"]
+script = ExtResource("2_type")
+type_id = &"air_depot"
+display_name = "Air depot"
+footprint_radius = 12.0
+max_relief = 2.0
+depth_min = 0.0
+depth_max = 0.5
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_depot_flood")])
+help_cost = 20
+max_per_dive = 0
+state_flags = Array[StringName]([&"flooded"])
+state_weights = Array[float]([0.2])
+
+[sub_resource type="Resource" id="Opt_pylon_power"]
+script = ExtResource("3_opt")
+option_name = &"pylon_power"
+kind = &"restore_power"
+state_flag = &"power_off"
+
+[sub_resource type="Resource" id="Type_deterrent_pylon"]
+script = ExtResource("2_type")
+type_id = &"deterrent_pylon"
+display_name = "Deterrent pylon"
+footprint_radius = 8.0
+max_relief = 1.5
+depth_min = 0.2
+depth_max = 0.9
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_pylon_power")])
+help_cost = 25
+max_per_dive = 0
+state_flags = Array[StringName]([&"power_off"])
+state_weights = Array[float]([0.3])
+
+[sub_resource type="Resource" id="Opt_station_scan"]
+script = ExtResource("3_opt")
+option_name = &"station_scan"
+kind = &"scan"
+
+[sub_resource type="Resource" id="Opt_station_coil"]
+script = ExtResource("3_opt")
+option_name = &"station_coil"
+kind = &"data_coil"
+
+[sub_resource type="Resource" id="Opt_station_charges"]
+script = ExtResource("3_opt")
+option_name = &"station_charges"
+kind = &"set_charges"
+prerequisite_kind = &"multibeam_survey"
+can_be_main = true
+
+[sub_resource type="Resource" id="Opt_station_flood"]
+script = ExtResource("3_opt")
+option_name = &"station_flood"
+kind = &"recover_flooding"
+state_flag = &"flooded"
+
+[sub_resource type="Resource" id="Opt_station_power"]
+script = ExtResource("3_opt")
+option_name = &"station_power"
+kind = &"restore_power"
+state_flag = &"power_off"
+
+[sub_resource type="Resource" id="Type_research_station"]
+script = ExtResource("2_type")
+type_id = &"research_station"
+display_name = "Research station"
+footprint_radius = 20.0
+max_relief = 3.0
+depth_min = 0.4
+depth_max = 1.0
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_station_scan"), SubResource("Opt_station_coil"), SubResource("Opt_station_charges"), SubResource("Opt_station_flood"), SubResource("Opt_station_power")])
+help_cost = 0
+max_per_dive = 1
+state_flags = Array[StringName]([&"power_off", &"flooded"])
+state_weights = Array[float]([0.3, 0.25])
+
+[sub_resource type="Resource" id="Opt_junction_splice"]
+script = ExtResource("3_opt")
+option_name = &"junction_splice"
+kind = &"data_coil"
+
+[sub_resource type="Resource" id="Type_junction"]
+script = ExtResource("2_type")
+type_id = &"junction"
+display_name = "Junction"
+footprint_radius = 6.0
+max_relief = 1.5
+depth_min = 0.0
+depth_max = 1.0
+work_options = Array[ExtResource("3_opt")]([SubResource("Opt_junction_splice")])
+help_cost = 0
+max_per_dive = 0
+
+[resource]
+script = ExtResource("1_cat")
+types = Array[ExtResource("2_type")]([SubResource("Type_sensor_array"), SubResource("Type_drone_bay"), SubResource("Type_air_depot"), SubResource("Type_deterrent_pylon"), SubResource("Type_research_station"), SubResource("Type_junction")])
