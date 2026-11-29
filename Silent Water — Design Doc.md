@@ -526,6 +526,7 @@ How each site could help (to tune in play):
   - **The shared dry maintenance cube** (#1007, about 4 × 3 × 3 m), the same one as the drone bay's, stands nearby, cabled to the pod for data and power, so every dry-space job at the drone bay works here too.
   - **A gentle, constant sound:** pumps and intakes cycling softly. A sampling lab would not want to disturb its surroundings, so it is never conspicuous, only enough for the crew to notice. It attracts small fauna, which gather around and on it as real seafloor equipment becomes a reef.
   - **Rewards:** for now, the same as other objectives; with the two currencies (#1008) it pays data.
+  - The layout is `assets/models/facilities/automated_lab/program.yaml` (the six arrangements tried are in its `variants/`); the locked concept art is in `assets/models/concepts/infrastructure/automated_lab/concept/`.
 
 - **Within one dive** (#949). Dive maps are ephemeral: a dive's map and its sites are built for that dive and torn down after, with no fixed place in the regional map and no state carried between dives. A restored site is not wrecked again mid-dive (that would turn into whack-a-mole). How long help lasts depends on the site: the deterrent's is temporary (its cell drains); the sensor array's feed lasts the rest of the dive. Continuity between dives, if wanted later, would be a points tally of effort and success, not a persistent map.
 

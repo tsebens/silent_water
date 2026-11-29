@@ -1,6 +1,6 @@
 slug: automated_lab
 issue: 927
-stage: concept
+stage: locked
 description: 'A Raindrop automated lab: a small unmanned seabed instrument station.
   The site is ONLY this: a low concrete plinth; on it one compact armoured pod in
   the shape of a low wedge, a gable about 2.4 m long and 1.5 m high, in brutalist
@@ -1124,8 +1124,20 @@ lineage:
   views: []
   options: {}
   source: {}
-locked: null
-decisions: []
+locked:
+  variant: v9
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: north-east view of the wedge. Companions v8 (three-quarter), v11
+    (the whole site). v10 drifted; dropped.'
+  at: '2026-11-29T01:43:21Z'
+decisions:
+- variant: v9
+  decision: approved
+  reviewer: Tristan
+  notes: 'Primary: north-east view of the wedge. Companions v8 (three-quarter), v11
+    (the whole site). v10 drifted; dropped.'
+  at: '2026-11-29T01:43:21Z'
 brief: null
 cleanups: []
 checks: []
