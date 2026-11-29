@@ -28,6 +28,7 @@ var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _status: Label
 var _stages: Label
+var map_view: TerrainLabMapView
 var _collapsed: Dictionary = {}
 
 
@@ -39,6 +40,9 @@ func _init() -> void:
 	add_child(run_model)
 	run_model.run_started.connect(_refresh_stages)
 	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stages())
+	map_view = TerrainLabMapView.new()
+	run_model.run_started.connect(func() -> void: map_view.set_stale(true))
+	run_model.run_finished.connect(map_view.show_output)
 	shortcuts.from_dict(_load_shortcuts())
 	_collapsed = _load_collapsed()
 	_build_ui()
@@ -101,6 +105,8 @@ func _build_ui() -> void:
 	_tree_box = VBoxContainer.new()
 	_tree_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_tree_box)
+
+	add_child(map_view)
 
 	_name_dialog = ConfirmationDialog.new()
 	_name_dialog.title = "Save configuration as"
@@ -318,6 +324,9 @@ func _shortcut_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		TerrainLabShortcuts.RANDOMIZE_RUN:
 			_on_randomize_run()
+			get_viewport().set_input_as_handled()
+		TerrainLabShortcuts.SNAP_CAMERA:
+			map_view.snap_to_default()
 			get_viewport().set_input_as_handled()
 
 
