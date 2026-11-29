@@ -72,17 +72,20 @@ func test_table_click_picks_the_real_terrain() -> void:
 	controller.enabled = false
 	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(0, -40, -100)))
 	table.holo.follow_sub = false
-	table.holo.focus = Vector3(0, -100, -200)
+	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
+	var at: Vector3 = site.start_point()
+	var ground: float = site.height_at(at.x, at.z)
+	table.holo.focus = Vector3(at.x, ground, at.z)
 	await _frames(3)
-	# A ray straight down through the display over the middle of the canyon.
+	# A ray straight down through the display over the start point's ground.
 	# Off the exact centre line: a ray along a mesh seam can slip between two triangles.
-	var over: Vector3 = table.holo.to_display(Vector3(1.3, 0, -200.7))
+	var over: Vector3 = table.holo.to_display(Vector3(at.x + 1.3, 0, at.z + 0.7))
 	var from_r: Vector3 = table.holo.global_transform * Vector3(over.x, table.holo.height + 0.2, over.z)
 	var hit: Variant = table.pick_world_from_ray(from_r, -table.holo.global_basis.y)
 	expect(hit != null, "the ray should find terrain")
 	if hit != null:
 		var p: Vector3 = hit as Vector3
-		expect(absf(p.y - (CanyonSite.FLOOR_Y)) < 15.0, "landed near the canyon floor (%s)" % p)
+		expect(absf(p.y - site.height_at(p.x, p.z)) < 15.0, "landed on the ground (%s)" % p)
 
 
 func test_sonar_contact_mark_at_bearing_and_range() -> void:

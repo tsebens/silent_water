@@ -121,10 +121,11 @@ func test_render_variants_and_translucency() -> void:
 
 
 func test_terrain_and_apex_use_world_roles() -> void:
-	var site: CanyonSite = CanyonSite.new()
+	var site: TerrainSite = TerrainSite.new()
 	runner.add_child(site)
-	var terrain: MeshInstance3D = site.find_child("Surface", true, false) as MeshInstance3D
-	expect(terrain != null and terrain.material_override is WorldRoleMaterial, "terrain is a world role")
+	site.build(DiveTerrain.output(), 64)
+	var terrain: TerrainTile = site.tiles[0]
+	expect(terrain.material_override is WorldRoleMaterial, "terrain is a world role")
 	site.queue_free()
 
 
