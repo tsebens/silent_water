@@ -90,3 +90,24 @@ def test_rest_dock_port_off_saddle_named(tmp_path):
         p["sub_hover"]["dock"]["port_at"] = [3.5, 0]
     msgs = broken(tmp_path, edit)
     assert any("connector at [3.5, 0] is on saddle" in m for m in msgs)
+
+
+def test_include_places_turns_and_prefixes(tmp_path):
+    mod = {"site": {"sub": {"length_m": 10.0, "width_m": 3.8, "height_m": 3.0, "tower_m": 1.5}},
+           "elements": [{"id": "box", "role": "node", "box": [0, 2, -1, 1], "height": 2.0},
+                        {"id": "skipme", "role": "node", "box": [5, 6, 5, 6], "height": 1.0}],
+           "service_points": [{"id": "door", "element": "box", "at": [2, 0], "y": 1.0, "faces": "east"}],
+           "sub_hover": {"at": [0, -20]}}
+    (tmp_path / "mod").mkdir()
+    (tmp_path / "mod" / "program.yaml").write_text(yaml.safe_dump(mod), encoding="utf-8")
+    (tmp_path / ".git").mkdir()
+    host = {"site": mod["site"], "elements": [], "sub_hover": {"at": [0, -30]},
+            "include": [{"id": "m", "program": "mod/program.yaml", "at": [10, 0], "yaw": 90, "y": 0.5, "skip": ["skipme"]}]}
+    (tmp_path / "host").mkdir()
+    (tmp_path / "host" / "program.yaml").write_text(yaml.safe_dump(host), encoding="utf-8")
+    from cadkit import site as cs
+    s = cs.load(tmp_path / "host" / "program.yaml")
+    assert set(s.els) == {"m_box"}
+    assert s.els["m_box"].box == (9.0, 11.0, 0.0, 2.0) and s.els["m_box"].base == 0.5
+    door = s.p["service_points"][0]
+    assert door["id"] == "m_door" and door["element"] == "m_box" and door["at"] == [10.0, 2.0] and door["faces"] == "north"

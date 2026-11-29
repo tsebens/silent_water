@@ -322,10 +322,79 @@ class Site:
         out.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
+_FACE_VEC = {"south": (0, -1), "east": (1, 0), "north": (0, 1), "west": (-1, 0)}
+
+
+def _repo_root(start: Path) -> Path:
+    for d in [start, *start.parents]:
+        if (d / "project.godot").is_file() or (d / ".git").exists():
+            return d
+    return start
+
+
+def _turn(x: float, z: float, yaw: int) -> tuple[float, float]:
+    """Turn a point about the origin by yaw (0, 90, 180 or 270 degrees; 90 turns the front, -z, to face +x)."""
+    for _ in range((yaw // 90) % 4):
+        x, z = -z, x
+    return x, z
+
+
+def expand_includes(p: dict, prog_dir: Path) -> dict:
+    """Merge each `include:` (a shared module's own site program, such as the access cube) into the site: its
+    elements, service points and cables, turned by `yaw`, moved to `at` and raised by `y`, their ids prefixed with
+    `<include id>_`; ids in `skip` are left out. Paths are repo-relative. The module's own sub_hover, approach and
+    cameras are not merged: the including site states where its sub docks."""
+    incs = p.get("include") or []
+    if not incs:
+        return p
+    root = _repo_root(prog_dir)
+    p = dict(p)
+    els, sps, cbs = list(p.get("elements", [])), list(p.get("service_points", [])), list(p.get("cables", []))
+    for inc in incs:
+        sub_p = yaml.safe_load((root / inc["program"]).read_text(encoding="utf-8"))
+        sub_p = expand_includes(sub_p, (root / inc["program"]).parent)
+        pre, (ox, oz), oy = f"{inc['id']}_", inc.get("at", [0, 0]), float(inc.get("y", 0.0))
+        yaw, skip = int(inc.get("yaw", 0)) % 360, set(inc.get("skip", []))
+        if yaw % 90:
+            raise ValueError(f"include {inc['id']}: yaw must be a multiple of 90")
+        mv = lambda x, z: (lambda t: [round(t[0] + ox, 4), round(t[1] + oz, 4)])(_turn(x, z, yaw))
+        kept = set()
+        for e in sub_p.get("elements", []):
+            if e["id"] in skip:
+                continue
+            e = dict(e, id=pre + e["id"], base_y=float(e.get("base_y", 0.0)) + oy)
+            if "box" in e:
+                x0, x1, z0, z1 = e["box"]
+                cs = [mv(x, z) for x in (x0, x1) for z in (z0, z1)]
+                e["box"] = [min(c[0] for c in cs), max(c[0] for c in cs), min(c[1] for c in cs), max(c[1] for c in cs)]
+            else:
+                e["cylinder"] = dict(e["cylinder"], at=mv(*e["cylinder"]["at"]))
+            if e.get("role") == "module":
+                e["yaw"] = (float(e.get("yaw", 0.0)) + yaw) % 360
+            els.append(e)
+            kept.add(e["id"])
+        for sp in sub_p.get("service_points", []):
+            if pre + sp["element"] not in kept:
+                continue
+            fx, fz = _turn(*_FACE_VEC[sp["faces"]], yaw)
+            face = next(k for k, v in _FACE_VEC.items() if v == (round(fx), round(fz)))
+            sps.append(dict(sp, id=pre + sp["id"], element=pre + sp["element"], at=mv(*sp["at"]), faces=face,
+                            y=float(sp["y"]) + oy, stand_y=float(sp.get("stand_y", 0.0)) + oy))
+        for cb in sub_p.get("cables", []):
+            if pre + cb["from"] not in kept:
+                continue
+            cbs.append(dict(cb, id=pre + cb["id"], **{"from": pre + cb["from"]},
+                            to=cb["to"] if cb["to"] == "offsite" else pre + cb["to"], path=[mv(*q) for q in cb["path"]],
+                            **({"break_at": mv(*cb["break_at"])} if "break_at" in cb else {})))
+    p["elements"], p["service_points"], p["cables"] = els, sps, cbs
+    return p
+
+
 def load(path: Path | str) -> Site:
-    """Read a site program.yaml into a Site (nothing is checked or drawn)."""
+    """Read a site program.yaml into a Site (nothing is checked or drawn); `include:` modules are merged in."""
     path = Path(path).resolve()
-    return Site(yaml.safe_load(path.read_text(encoding="utf-8")) | {"name": path.parent.name})
+    p = expand_includes(yaml.safe_load(path.read_text(encoding="utf-8")), path.parent)
+    return Site(p | {"name": path.parent.name})
 
 
 def check(site: Site) -> tuple[list[str], list[str]]:
