@@ -33,7 +33,8 @@ COL = {
     "objective": (0.95, 0.78, 0.20), "sub": (0.85, 0.48, 0.12), "strut": (0.36, 0.37, 0.38),
     "neon_amber": (1.0, 0.62, 0.20), "window": (1.0, 0.82, 0.52), "frame": (0.16, 0.17, 0.18),
     "beacon": (0.90, 0.15, 0.10), "cable": (0.12, 0.12, 0.13), "tank": (0.62, 0.56, 0.44),
-    "lamp_dead": (0.40, 0.07, 0.05), "drone": (0.78, 0.70, 0.32),
+    "lamp_dead": (0.40, 0.07, 0.05), "drone": (0.78, 0.70, 0.32), "module_face": (0.62, 0.64, 0.66),
+    "handle": (0.90, 0.45, 0.12), "screen": (0.20, 0.75, 0.72), "diver": (0.80, 0.55, 0.25),
 }
 KEEP_ALIVE = {"life_support", "reactor_control", "reactor_hall", "switchgear", "refuge", "lockout", "dock_airlock",
               "workshop", "dive_locker", "spares", "maint_hall", "dock_passage"}
@@ -377,6 +378,23 @@ def cylinder(name: str, x: float, z: float, r: float, y0: float, y1: float, mate
     obj_from(name, bm, material, group)
 
 
+def module(e: dict) -> None:
+    """A science module at a cylinder footprint's centre: `yaw` (degrees, 0 faces -z, 90 faces +x) and `pitch`
+    (degrees the face tilts up; 90 faces straight up). The face plate is 0.34 x 0.28 m and stands 0.1 m proud."""
+    from mathutils import Matrix
+    (cx, cz) = e["cylinder"]["at"]
+    yc = float(e.get("base_y", 0.0)) + 0.14
+    parts = [("plate", -0.17, 0.17, -0.14, 0.14, 0.0, 0.1, "module_face"),
+             ("screen", -0.1, 0.1, -0.02, 0.1, 0.1, 0.112, "screen"),
+             ("handle_l", -0.215, -0.185, -0.11, 0.11, 0.02, 0.15, "handle"),
+             ("handle_r", 0.185, 0.215, -0.11, 0.11, 0.02, 0.15, "handle")]
+    rot = Matrix.Rotation(math.radians(float(e.get("yaw", 0.0))), 4, "Z") @ Matrix.Rotation(math.radians(-float(e.get("pitch", 0.0))), 4, "X")
+    for name, x0, x1, ya, yb, d0, d1, mt in parts:
+        o = box(f"{e['id']}_{name}", x0, x1, ya, yb, -d1, -d0, mt, "exterior")  # local: the face points toward -z
+        o.matrix_world = Matrix.Translation(B(cx, yc, cz)) @ rot
+    return None
+
+
 def build_site(layout: dict) -> None:
     """An exterior site (tools/facility_plan/site.py's layout): the seabed, its elements, cables, the hovering sub."""
     box("seabed", -200, 200, -2.0, 0.0, -200, 200, "terrain", "terrain")
@@ -388,6 +406,30 @@ def build_site(layout: dict) -> None:
         y0 = float(e.get("base_y", 0.0))
         y1 = y0 + float(e["height"])
         m = mats.get(e.get("role", ""), "concrete")
+        if e.get("role") == "module":  # a science module (the sub's chassis, #529): face plate, orange handles, screen
+            module(e)
+            continue
+        if e.get("role") == "diver":  # a 1.8 m figure for scale
+            (cx, cz), r = e["cylinder"]["at"], e["cylinder"]["radius"]
+            cylinder(e["id"], cx, cz, r, y0, y1 - 0.3, "diver", "exterior", 10)
+            bm = bmesh.new()
+            bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=6, radius=0.15)
+            bmesh.ops.translate(bm, vec=B(cx, y1 - 0.15, cz), verts=bm.verts)
+            obj_from(f"{e['id']}_head", bm, "diver", "exterior")
+            continue
+        if "box" in e and "gable_eave" in e:  # a box with a gabled top: ridge along x at mid z
+            x0, x1, z0, z1 = e["box"]
+            ye, zm = y0 + float(e["gable_eave"]), (z0 + z1) / 2
+            bm = bmesh.new()
+            pts = [(z0, y0), (z1, y0), (z1, ye), (zm, y1), (z0, ye)]
+            a = [bm.verts.new(B(x0, y, z)) for z, y in pts]
+            b = [bm.verts.new(B(x1, y, z)) for z, y in pts]
+            bm.faces.new(a); bm.faces.new(b[::-1])
+            for k in range(5):
+                bm.faces.new([a[k], a[(k + 1) % 5], b[(k + 1) % 5], b[k]])
+            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+            obj_from(e["id"], bm, m, "exterior")
+            continue
         if "box" in e and e.get("role") == "drone":  # a survey drone: a torpedo-like capsule along its box's long axis
             x0, x1, z0, z1 = e["box"]
             bm = bmesh.new()
