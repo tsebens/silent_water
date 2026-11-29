@@ -40,8 +40,8 @@ const STRIKE_INTENSITY: float = 0.3
 @export var planes: SpringAxis
 @export var flood_valve: Interactable
 @export var blow_valve: Interactable
-## Starting position in the world.
-@export var start_position: Vector3 = CanyonSite.START_POSITION
+## Starting position in the world: the surface. [Game] sets it above the terrain's start point.
+@export var start_position: Vector3 = Vector3.ZERO
 ## Ballast water at the start of a dive (tonnes). Empty: the sub floats.
 @export var start_tank_t: float = 0.0
 ## When false the model is not stepped (tests that drive the pose directly).

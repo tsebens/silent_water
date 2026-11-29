@@ -45,7 +45,7 @@ The **orders** are on the board on the aft bulkhead:
 1. Scan Raindrop sensor array **S-7** on **shelf 2** (east wall, ~140 m). It has a red beacon and an acoustic **pinger** the sonar operator can find.
 2. **Surface** for recovery.
 
-You start floating at the surface with empty tanks. Flood to go down. The canyon has a close first shelf (~60 m), the array's shelf (~140 m), and the floor (~230 m), where there is a loud vent. Something big lives down there. It's blind and hunts by sound.
+You start floating at the surface with empty tanks. Flood to go down. The dive site is generated terrain (about 1.7 x 2.75 km, ground from 60 m to 650 m down) from a seed: `--seed <n>` on every instance (default `DiveTerrain.DEFAULT_SEED`). You start over the shallowest ground, outside the apex's territory. The array stands on its pad (the placeholder station-list entry `station_b`). Something big lives in the deep basin (its territory); it's blind and hunts by sound, and loses interest in noise made well past the territory edge.
 
 A dive ends when you surface after the scan (success) or when it reaches you (loss). Either way, the dive resets after a few seconds.
 
