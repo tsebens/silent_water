@@ -21,14 +21,28 @@ extends Node3D
 @export var tile_cells: int = 64
 @export_range(0.0, 1.0) var roughness: float = 0.95
 
+## Every tile of the detail layout has been filled in (see [method begin_detail]).
+signal detail_complete
+## The tiles around the start are finished; the dive may begin.
+signal start_ready
+
 var output: TerrainOutput = null
 var tiles: Array[TerrainTile] = []
 
 var _material: WorldRoleMaterial = null
+var _scheduler: TerrainTileScheduler = null
+var _detail_tiles: Dictionary = {}
+var _preset: MapPreset = null
+var _detail_done: bool = false
 
 
 func _ready() -> void:
 	add_to_group(&"terrain_site")
+
+
+func _exit_tree() -> void:
+	if _scheduler != null:
+		_scheduler.drain()
 
 
 ## Build every tile from [param out]. Safe to call again to rebuild.
@@ -51,7 +65,81 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 	WorldRoleMaterial.mark_world(self)
 
 
+## Re-tile the site on the detail grid and fill it in on the worker pool, nearest the start first. Tiles start as
+## the macro ground (so [method height_at] is the macro height) and switch to their 2 m detail as each finishes.
+## [signal start_ready] fires when the tiles around the start are done. Needs [member output] from [method build].
+func begin_detail(stations: StationList, preset: MapPreset, rules: TerrainRules, seed_value: int,
+		start_radius: float = 200.0) -> void:
+	if output == null or output.height == null:
+		return
+	var out: TerrainOutput = output
+	clear()
+	output = out
+	_preset = preset
+	_detail_done = false
+	var counts: Vector2i = TerrainDetailTile.tile_counts(preset)
+	var n: int = preset.tile_cells + 1
+	for tz: int in range(counts.y):
+		for tx: int in range(counts.x):
+			var t: TerrainTile = TerrainTile.new()
+			t.tx = tx
+			t.tz = tz
+			t.build_sampled(out.height, TerrainDetailTile.tile_origin(preset, tx, tz), n, preset.detail_cell_m, _material)
+			add_child(t)
+			tiles.append(t)
+			_detail_tiles[Vector2i(tx, tz)] = t
+	WorldRoleMaterial.mark_world(self)
+	_scheduler = TerrainTileScheduler.new(out, stations, preset, rules, seed_value, start_radius)
+	_scheduler.tile_finished.connect(_on_detail_tile)
+	_scheduler.start_ready.connect(start_ready.emit)
+	_scheduler.begin()
+	set_process(true)
+
+
+## Block until every detail tile is in (tests, loading screens).
+func finish_detail() -> void:
+	if _scheduler != null:
+		_scheduler.wait_all()
+		_check_done()
+
+
+func detail_progress() -> Vector2i:
+	if _scheduler == null:
+		return Vector2i.ZERO
+	return Vector2i(_scheduler.finished_count(), _scheduler.tile_total())
+
+
+func is_start_ready() -> bool:
+	return _scheduler != null and _scheduler.is_start_ready()
+
+
+func _process(_delta: float) -> void:
+	if _scheduler == null:
+		set_process(false)
+		return
+	_scheduler.poll()
+	_check_done()
+
+
+func _on_detail_tile(tx: int, tz: int, tile: TerrainDetailTile.Tile) -> void:
+	var t: TerrainTile = _detail_tiles.get(Vector2i(tx, tz)) as TerrainTile
+	if t != null:
+		t.set_detail(tile)
+
+
+func _check_done() -> void:
+	if _scheduler != null and _scheduler.is_done() and not _detail_done:
+		_detail_done = true
+		set_process(false)
+		detail_complete.emit()
+
+
 func clear() -> void:
+	if _scheduler != null:
+		_scheduler.drain()
+		_scheduler = null
+	_detail_tiles.clear()
+	_preset = null
 	for t: TerrainTile in tiles:
 		remove_child(t)
 		t.free()
@@ -90,8 +178,14 @@ func collision_tile_count() -> int:
 	return n
 
 
-## Ground height (world y) at (x, z), bilinear on the macro grid.
+## Ground height (world y) at (x, z): bilinear on the 2 m tile where it has finished, else on the macro grid.
 func height_at(x: float, z: float) -> float:
+	if _preset != null and not _detail_tiles.is_empty():
+		var span: float = _preset.tile_cells * _preset.detail_cell_m
+		var o: Vector2 = TerrainDetailTile.tile_origin(_preset, 0, 0)
+		var t: TerrainTile = _detail_tiles.get(Vector2i(floori((x - o.x) / span), floori((z - o.y) / span))) as TerrainTile
+		if t != null and t.detail:
+			return t.sampled_height(x, z)
 	return output.height.sample(x, z)
 
 
