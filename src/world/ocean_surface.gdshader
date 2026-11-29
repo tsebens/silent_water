@@ -8,6 +8,8 @@ shader_type spatial;
 // Never drawn inside the hull volume (discard).
 render_mode cull_disabled, shadows_disabled, unshaded, blend_mix, depth_draw_never;
 
+#include "res://src/world/water_light.gdshaderinc"
+
 const int MAX_WAVES = 6;
 // Gerstner waves, packed by OceanSurface.pack_waves (the table is generated
 // in GDScript so both sides use the same numbers):
@@ -119,7 +121,10 @@ void fragment() {
 		float patch_glow = pow(max(dot(normalize(out_dir), sun), 0.0), 8.0) * 0.5 * sun_strength;
 		vec3 transmitted = sky_color.rgb * (0.6 + patch_glow) + sun_color.rgb * disc;
 		vec3 c = mix(under_color.rgb * tint.rgb, transmitted, clamp(transmission, 0.0, 1.0)) * (0.85 + 0.3 * crest);
-		ALBEDO = c;
+		// The surface is at depth 0 (absorb = 1), so only the view path acts on it. Drawn after the water pass.
+		vec3 cam_r = INV_VIEW_MATRIX[3].xyz;
+		vec3 t = view_transmit(cam_r, rpos, hull_center, hull_half_extents);
+		ALBEDO = c * t + view_scatter(cam_r) * (vec3(1.0) - t);
 		ALPHA = clamp(alpha, 0.0, 1.0);
 	}
 }
