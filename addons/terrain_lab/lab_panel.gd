@@ -102,6 +102,11 @@ func _build_ui() -> void:
 	rr_btn.text = "Randomize + run (%s)" % shortcuts.describe(TerrainLabShortcuts.RANDOMIZE_RUN)
 	rr_btn.pressed.connect(_on_randomize_run)
 	run_row.add_child(rr_btn)
+	var pv_btn: Button = Button.new()
+	pv_btn.text = "Preview (%s)" % shortcuts.describe(TerrainLabShortcuts.OPEN_PREVIEW)
+	pv_btn.tooltip_text = "Run the current configuration and seed in the preview scene: game water, fog and lights, free camera"
+	pv_btn.pressed.connect(_on_open_preview)
+	run_row.add_child(pv_btn)
 
 	_status = Label.new()
 	left.add_child(_status)
@@ -367,6 +372,14 @@ func _shortcut_input(event: InputEvent) -> void:
 		TerrainLabShortcuts.SNAP_CAMERA:
 			map_view.snap_to_default()
 			get_viewport().set_input_as_handled()
+		TerrainLabShortcuts.OPEN_PREVIEW:
+			_on_open_preview()
+			get_viewport().set_input_as_handled()
+
+
+func _on_open_preview() -> void:
+	var err: Error = TerrainLabPreviewLauncher.launch(model.snapshot())
+	_say("Preview opened" if err == OK else "Preview failed: %s" % error_string(err))
 
 
 func _on_randomize_run() -> void:
