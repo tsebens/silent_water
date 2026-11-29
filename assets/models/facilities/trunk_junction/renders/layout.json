@@ -333,6 +333,32 @@
    "tags": [
     "live"
    ]
+  },
+  {
+   "id": "dock_tower",
+   "role": "gantry",
+   "box": [
+    5.2,
+    6.8,
+    -3,
+    -2
+   ],
+   "height": 7.7,
+   "notes": "The dock's tower",
+   "standing clear of the sub's approach lane.": null
+  },
+  {
+   "id": "dock_arm",
+   "role": "node",
+   "box": [
+    -1.4,
+    6.8,
+    -7.9,
+    -2
+   ],
+   "base_y": 6.5,
+   "height": 1.2,
+   "notes": "The hard dock (#1001): the sub rises under the arm and mates its dorsal hatch to the collar, plugging into the junction's subnetwork (JunctionDock)."
   }
  ],
  "cables": [
@@ -437,14 +463,40 @@
     "objective_replace_breaker"
    ],
    "notes": "The heavy hatch over the breaker bay: 4 big breakers, one per outgoing line, each with a status lamp."
+  },
+  {
+   "id": "readout",
+   "element": "vault",
+   "at": [
+    -1.8,
+    -2
+   ],
+   "y": 1.1,
+   "stand_y": 0.0,
+   "faces": "south",
+   "size": [
+    0.5,
+    0.35
+   ],
+   "tags": [
+    "objective_read_network"
+   ],
+   "notes": "The readout: the subnetwork's available power and health (JunctionReadout)."
   }
  ],
  "sub_hover": {
   "at": [
    0,
-   -14
+   -6.5
   ],
   "heading": "x",
+  "dock": {
+   "element": "dock_arm",
+   "collar_at": [
+    0,
+    -6.5
+   ]
+  },
   "keel_y": 2.0
  },
  "sub": {
@@ -530,6 +582,21 @@
     20
    ],
    "lens": 30
+  },
+  {
+   "id": "docked",
+   "pos": [
+    12,
+    1.8,
+    -19.5
+   ],
+   "look": [
+    0,
+    5.5,
+    -5.5
+   ],
+   "lens": 24,
+   "notes": "The sub docked under the arm, from the seabed: plugged into the network."
   }
  ]
 }
