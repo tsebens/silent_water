@@ -12,7 +12,7 @@ const META_KEY: String = "collapsed"
 const LAYOUT: Array[Dictionary] = [
 	{"label": "Terrain", "parts": [["Map preset", "preset"], ["Landform", "rules.landform"], ["Erosion", "rules.erosion"]]},
 	{"label": "Feature identification", "parts": [["Features", "rules.feature"]]},
-	{"label": "Sites", "parts": []},
+	{"label": "Sites", "parts": [], "sites": true},
 	{"label": "Layout", "parts": [["Layout", "rules.layout"]]},
 	{"label": "Gates", "parts": [["Gates", "rules.gate"]]},
 ]
@@ -31,11 +31,16 @@ var results_panel: TerrainLabResultsPanel
 var map_view: TerrainLabMapView
 var _readout: Label
 var _station_pick: OptionButton
+var sites_panel: TerrainLabSitesPanel
 var _collapsed: Dictionary = {}
 
 
 func _init() -> void:
 	model.load_placeholder_stations()
+	sites_panel = TerrainLabSitesPanel.new(model.sites)
+	sites_panel.seed_source = func() -> int: return model.seed_model.value
+	sites_panel.preset_source = func() -> MapPreset: return model.preset
+	sites_panel.list_changed.connect(_on_sites_changed)
 	if model.names().has("default"):
 		model.apply("default")
 	run_model = TerrainLabRunModel.new(model)
@@ -159,7 +164,7 @@ func _rebuild_tree() -> void:
 		for part: Array in top["parts"] as Array:
 			(top_node["children"] as Array[Dictionary]).append(
 				TerrainLabPropertyTree.build(_live(part[1] as String), part[0] as String, top["label"] as String))
-		_tree_box.add_child(_group_ui(top_node, top["parts"] == []))
+		_tree_box.add_child(_group_ui(top_node, top.get("sites", false) as bool))
 
 
 func _group_ui(node: Dictionary, placeholder: bool = false) -> Control:
@@ -176,9 +181,10 @@ func _group_ui(node: Dictionary, placeholder: bool = false) -> Control:
 	margin.add_child(body)
 	box.add_child(margin)
 	if placeholder:
-		var l: Label = Label.new()
-		l.text = "Station list: placeholder (its own arc)."
-		body.add_child(l)
+		if sites_panel.get_parent() != null:
+			sites_panel.get_parent().remove_child(sites_panel)
+		sites_panel.refresh()
+		body.add_child(sites_panel)
 	for c: Dictionary in node["children"] as Array[Dictionary]:
 		body.add_child(_group_ui(c) if c["kind"] == "group" else _property_ui(c))
 	var open: bool = not _collapsed.has(key)
@@ -276,6 +282,12 @@ func _refresh_dropdown() -> void:
 
 func _refresh_seed() -> void:
 	_seed_edit.text = str(model.seed_model.value)
+	if sites_panel != null:
+		sites_panel.reroll()
+
+
+func _on_sites_changed() -> void:
+	_refresh_stations()
 
 
 func _say(text: String) -> void:
