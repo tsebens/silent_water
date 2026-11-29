@@ -1,12 +1,17 @@
 class_name DiveComposer
 extends RefCounted
-## Composition stages 1 and 2: a main objective at one site, then side work across new and existing sites, all
-## drawn from the request's composition sub-seed. Sites cost nothing for existing; only work costs points.
+## Composition: a main objective at one site, side work across new and existing sites, help sites from the help
+## budget, empty sites up to the density count, then a depth band for each site; all drawn from the request's
+## composition sub-seed. Sites cost nothing for existing; only work costs points. Stages 3 to 6 run only when a
+## [DifficultyTable] and [SiteDensity] are passed.
 ## The same request, catalogue and cost table give the same [DivePlan].
 
 ## Chance 0 to 1 that each side-work step stays at a site already in the dive rather than opening a new one.
 ## Raising it gathers the work at fewer sites.
 var reuse_bias: float = 0.6
+
+## Half-width of the depth band around a site's drawn depth.
+const DEPTH_BAND: float = 0.05
 
 var _catalogue: SiteCatalogue
 var _table: WorkCostTable
@@ -17,9 +22,11 @@ var _remaining: int = 0
 var _selectors: Dictionary = {}  # instance id -> WorkSelector
 var _planned: Dictionary = {}  # "instance|option" -> true
 var _counts: Dictionary = {}  # type id -> instances so far
+var _help_remaining: int = 0
+var _roles: Dictionary = {}  # instance id -> SiteEntry.Role
 
 
-func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTable) -> DivePlan:
+func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTable, difficulties: DifficultyTable = null, density: SiteDensity = null) -> DivePlan:
 	_catalogue = catalogue
 	_table = table
 	_seed = request.composition_seed()
@@ -28,6 +35,7 @@ func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTabl
 	_selectors = {}
 	_planned = {}
 	_counts = {}
+	_roles = {}
 	_plan = DivePlan.new()
 	_plan.size_name = request.size_name
 	_plan.seed_value = _seed
@@ -40,7 +48,73 @@ func compose(request: DiveRequest, catalogue: SiteCatalogue, table: WorkCostTabl
 	_choose_main()
 	_plan.main_steps = _plan.items.size()
 	_side_work()
+	var profile: DifficultyProfile = difficulties.find(request.difficulty_name) if difficulties != null else null
+	if profile != null:
+		_help_remaining = profile.help_budget
+		_plan.help_budget = profile.help_budget
+		_help_sites()
+	if density != null:
+		_empty_sites(density.count_for(_seed))
+	_build_site_list(profile)
 	return _plan
+
+
+## Stage 3: new help sites, each at its type's help cost, until none fits the help budget. They carry no work.
+func _help_sites() -> void:
+	while true:
+		var types: Array[SiteType] = []
+		for t: SiteType in _catalogue.help_types():
+			if _type_open(t) and t.help_cost <= _help_remaining:
+				types.append(t)
+		if types.is_empty():
+			return
+		var t: SiteType = types[_rng.randi_range(0, types.size() - 1)]
+		var inst: SiteInstance = _add_site(t)
+		_roles[inst.instance_id] = SiteEntry.Role.HELP
+		_plan.help_sites.append(inst.instance_id)
+		_plan.help_costs.append(t.help_cost)
+		_help_remaining -= t.help_cost
+
+
+## Stage 4: sites with nothing to do until the map holds [param target]. Work and help are never cut for it.
+func _empty_sites(target: int) -> void:
+	while _plan.sites.size() < target:
+		var types: Array[SiteType] = []
+		for t: SiteType in _catalogue.types:
+			if t != null and _type_open(t):
+				types.append(t)
+		if types.is_empty():
+			return
+		_add_site(types[_rng.randi_range(0, types.size() - 1)])
+
+
+## Stages 5 and 6: a depth band per instance, then the list the terrain reads.
+func _build_site_list(profile: DifficultyProfile) -> void:
+	var list: DiveSiteList = DiveSiteList.new()
+	var required: Dictionary = {}
+	for i: int in _plan.main_steps:
+		required[_plan.item_sites[i]] = true
+	for inst: SiteInstance in _plan.sites:
+		var t: SiteType = _catalogue.find(inst.type_id)
+		var e: SiteEntry = SiteEntry.new()
+		e.instance_id = inst.instance_id
+		e.type_id = inst.type_id
+		e.required = required.has(inst.instance_id)
+		if _plan.item_sites.has(inst.instance_id):
+			e.role = SiteEntry.Role.WORK
+		else:
+			e.role = _roles.get(inst.instance_id, SiteEntry.Role.EMPTY)
+		e.footprint_radius = t.footprint_radius
+		e.max_relief = t.max_relief
+		e.attractors = t.attractors.duplicate()
+		if profile != null:
+			e.depth = profile.sample_depth(hash([_seed, String(inst.instance_id)]), t.depth_min, t.depth_max)
+		else:
+			e.depth = (t.depth_min + t.depth_max) * 0.5
+		e.depth_band_min = clampf(e.depth - DEPTH_BAND, t.depth_min, t.depth_max)
+		e.depth_band_max = clampf(e.depth + DEPTH_BAND, t.depth_min, t.depth_max)
+		list.entries.append(e)
+	_plan.site_list = list
 
 
 ## Stage 1: a main-capable type whose chain is 1 to 3 steps and fits; its instance rolls its states.
