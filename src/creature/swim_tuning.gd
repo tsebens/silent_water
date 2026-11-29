@@ -26,9 +26,23 @@ extends Resource
 @export var tail_extra_lag: float = 0.08
 @export var tail_extra_amplitude: float = 0.7
 
+@export_group("Stride")
+## Fish length (m), nose to tail.
+@export var body_length: float = 0.25
+## Body lengths travelled per wave cycle. frequency = speed / (stride x body_length).
+@export var stride: float = 1.8
+
 @export_group("Turn")
 ## Spine bend (degrees) added at full `turn`, scaled by `amplitude_curve`.
 @export var turn_bend_deg: float = 18.0
+
+@export_group("Steering")
+## Most the heading may turn (degrees per second) when a school drives the fish.
+@export var max_turn_rate_deg: float = 140.0
+## Yaw rate (degrees per second) that gives full `turn` (1.0).
+@export var full_turn_rate_deg: float = 90.0
+## Bank (degrees) per m/s^2 of lateral acceleration, before the school's cap.
+@export var bank_deg_per_accel: float = 12.0
 
 @export_group("Fins")
 @export var pectoral_frequency: float = 0.8

@@ -14,6 +14,8 @@ var turn: float = 0.0
 var pectoral_drive: float = -1.0
 ## False holds the spine and tail at rest (a hover); fins keep only their flutter.
 var body_wave_enabled: bool = true
+## Body wave frequency (Hz) set directly; negative (default) derives it from `speed`.
+var frequency_override: float = -1.0
 ## True once `setup()` found every bone.
 var ready_ok: bool = false
 
@@ -106,6 +108,11 @@ func set_turn(t: float) -> void:
 	turn = clampf(t, -1.0, 1.0)
 
 
+## Drive the wave at an exact frequency (Hz). Negative returns to the `speed` knob.
+func set_frequency(hz: float) -> void:
+	frequency_override = hz
+
+
 func get_phase() -> float:
 	return _phase
 
@@ -116,7 +123,8 @@ func set_phase(p: float) -> void:
 
 ## Advance the wave clocks by `delta` seconds.
 func advance(delta: float) -> void:
-	_phase = fmod(_phase + TAU * SwimWave.frequency(tuning, speed) * delta, TAU)
+	var hz: float = frequency_override if frequency_override >= 0.0 else SwimWave.frequency(tuning, speed)
+	_phase = fmod(_phase + TAU * hz * delta, TAU)
 	_flap = fmod(_flap + TAU * tuning.pectoral_frequency * delta, TAU)
 	_flutter = fmod(_flutter + TAU * tuning.flutter_frequency * delta, TAU)
 
