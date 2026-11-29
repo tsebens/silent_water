@@ -2,8 +2,8 @@
 
 An unmanned site (#927) that mimics the apex's call: lesser predators flee it, the apex comes to it. A ribbed concrete
 column on a buttressed plinth, a ring of amber lamps (the cell's charge gauge), an emitter drum of transducers, a
-receiver mast, and the cell bay and arming panel at a diver's working height. Switched on and off from the sub's
-countermeasures station. Locked by Tristan on 2026-11-28.
+receiver mast, and the cell bay and arming panel at a diver's working height. Switched on and off from the map table over the seabed network (#1001),
+Locked by Tristan on 2026-11-28.
 
 | File | View | Lineage |
 | --- | --- | --- |
