@@ -27,7 +27,7 @@ var _tree_box: VBoxContainer
 var _name_dialog: ConfirmationDialog
 var _name_edit: LineEdit
 var _status: Label
-var _stages: Label
+var results_panel: TerrainLabResultsPanel
 var map_view: TerrainLabMapView
 var _readout: Label
 var _station_pick: OptionButton
@@ -53,6 +53,7 @@ func _init() -> void:
 	_refresh_dropdown()
 	_refresh_seed()
 	_rebuild_tree()
+	_refresh_stages()
 
 
 func _build_ui() -> void:
@@ -99,8 +100,6 @@ func _build_ui() -> void:
 
 	_status = Label.new()
 	left.add_child(_status)
-	_stages = Label.new()
-	left.add_child(_stages)
 
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -132,6 +131,9 @@ func _build_ui() -> void:
 	_readout.custom_minimum_size = Vector2(0, 44)
 	centre.add_child(_readout)
 	map_view.hover_changed.connect(func(t: String) -> void: _readout.text = t)
+
+	results_panel = TerrainLabResultsPanel.new()
+	add_child(results_panel)
 
 	_name_dialog = ConfirmationDialog.new()
 	_name_dialog.title = "Save configuration as"
@@ -361,10 +363,7 @@ func _on_randomize_run() -> void:
 
 
 func _refresh_stages() -> void:
-	var lines: PackedStringArray = PackedStringArray()
-	for r: Dictionary in run_model.stage_status():
-		lines.append("%s: %s, %s" % [r["stage"], "-" if (r["ms"] as int) < 0 else "%d ms" % r["ms"], r["state"]])
-	_stages.text = "\n".join(lines)
+	results_panel.refresh(run_model, model.stations)
 
 
 func _load_shortcuts() -> Dictionary:
