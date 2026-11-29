@@ -43,7 +43,7 @@ func _floating_y() -> float:
 
 
 func _hover_over_array() -> void:
-	controller.model.position = CanyonSite.OBJECTIVE_POSITION + Vector3(0, 15, 0)
+	controller.model.position = (game.get_node("World/ScanTarget") as Node3D).position + Vector3(0, 15, 0)
 	controller.model.velocity = Vector3.ZERO
 	controller.model.tank_water_t = controller.model.tank_capacity_t * 0.5
 
@@ -69,7 +69,7 @@ func test_scan_completes_in_position_and_is_loud() -> void:
 
 
 func test_no_progress_when_far_from_the_array() -> void:
-	controller.model.position = Vector3(0, -80, -100)
+	controller.model.position = Vector3(controller.start_position.x, -30, controller.start_position.z)
 	controller.model.tank_water_t = controller.model.tank_capacity_t * 0.5
 	switch.host_set_value(1.0)
 	await _frames(60 * 3)
@@ -116,7 +116,7 @@ func test_cabin_lights_hold_full_level_but_not_the_headlight() -> void:
 
 
 func test_dev_overlay_stats_cover_sub_noise_and_apex() -> void:
-	controller.model.position = Vector3(0, -50, -100)
+	controller.model.position = Vector3(controller.start_position.x, -30, controller.start_position.z)
 	controller.model.tank_water_t = controller.model.tank_capacity_t
 	await _frames(30)
 	var text: String = DevOverlay.stats_text(game)

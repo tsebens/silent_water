@@ -34,6 +34,7 @@ var _scheduler: TerrainTileScheduler = null
 var _detail_tiles: Dictionary = {}
 var _preset: MapPreset = null
 var _detail_done: bool = false
+var _map_mesh: ArrayMesh = null
 
 
 func _ready() -> void:
@@ -140,6 +141,7 @@ func clear() -> void:
 		_scheduler = null
 	_detail_tiles.clear()
 	_preset = null
+	_map_mesh = null
 	for t: TerrainTile in tiles:
 		remove_child(t)
 		t.free()
@@ -207,3 +209,60 @@ func in_territory(x: float, z: float) -> bool:
 ## The [TerrainPlacement.Placed] for a station id, or null.
 func placement(id: StringName) -> TerrainPlacement.Placed:
 	return output.placements.get(id) as TerrainPlacement.Placed
+
+
+## Metres from (x, z) to the territory, 0 inside. Walks toward the apex seed in grid steps, which is inside by
+## construction, so it is an upper bound that is exact to a cell.
+func territory_distance(x: float, z: float) -> float:
+	if in_territory(x, z):
+		return 0.0
+	var seed_pt: Vector3 = apex_seed_point()
+	var from: Vector2 = Vector2(x, z)
+	var to: Vector2 = Vector2(seed_pt.x, seed_pt.z)
+	var total: float = from.distance_to(to)
+	var step: float = output.height.cell_m
+	var d: float = step
+	while d < total:
+		var p: Vector2 = from.move_toward(to, d)
+		if in_territory(p.x, p.y):
+			return d
+		d += step
+	return total
+
+
+## The nearest point inside the territory on the way to the apex seed (x, z), for pulling a stray back in.
+func pull_into_territory(x: float, z: float) -> Vector2:
+	if in_territory(x, z):
+		return Vector2(x, z)
+	var seed_pt: Vector3 = apex_seed_point()
+	var from: Vector2 = Vector2(x, z)
+	var to: Vector2 = Vector2(seed_pt.x, seed_pt.z)
+	return from.move_toward(to, territory_distance(x, z))
+
+
+## Meshes and transforms for the holographic maps: the whole 10 m grid as one surface.
+func map_meshes() -> Array:
+	if output == null or output.height == null:
+		return []
+	if _map_mesh == null:
+		var whole: TerrainTile = TerrainTile.new()
+		whole.build(output.height, 0, 0, maxi(output.height.nx, output.height.nz), null)
+		_map_mesh = whole.mesh
+		whole.free()
+	return [[_map_mesh, Transform3D.IDENTITY]]
+
+
+## World (x, z) rectangle that bounds the territory mask.
+func territory_bounds() -> Rect2:
+	var g: TerrainGrid = output.height
+	var lo: Vector2i = Vector2i(g.nx, g.nz)
+	var hi: Vector2i = Vector2i(-1, -1)
+	for j: int in range(g.nz):
+		for i: int in range(g.nx):
+			if output.territory[j * g.nx + i] != 0:
+				lo = Vector2i(mini(lo.x, i), mini(lo.y, j))
+				hi = Vector2i(maxi(hi.x, i), maxi(hi.y, j))
+	if hi.x < 0:
+		return Rect2()
+	var a: Vector2 = g.cell_to_world(lo.x, lo.y)
+	return Rect2(a, g.cell_to_world(hi.x, hi.y) - a)
