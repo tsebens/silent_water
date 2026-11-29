@@ -23,3 +23,10 @@ extends Resource
 ## Ambient values a protected wearer breathes: clean CO2 (ppm) and O2 fraction.
 @export var protected_co2_ppm: float = 400.0
 @export_range(0.0, 1.0) var protected_o2: float = 1.0
+
+## Fraction of a full air supply a shock of severity 1 drains.
+@export_range(0.0, 1.0) var shock_air_fraction: float = 0.2
+## Seconds of stagger a shock of severity 1 causes.
+@export var shock_stagger_seconds: float = 2.0
+## Walk-speed multiplier at the start of a severity-1 stagger. It eases back to 1.
+@export_range(0.0, 1.0) var shock_speed_multiplier: float = 0.3
