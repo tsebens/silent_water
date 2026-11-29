@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="DifficultyTable" format=3]
+
+[ext_resource type="Script" path="res://src/dive/difficulty_table.gd" id="1_tab"]
+[ext_resource type="Script" path="res://src/dive/difficulty_profile.gd" id="2_prof"]
+
+[sub_resource type="Resource" id="P_easy"]
+script = ExtResource("2_prof")
+difficulty_name = &"easy"
+depth_mean = 0.3
+depth_spread = 0.2
+territory_share = 0.2
+help_budget = 60
+
+[sub_resource type="Resource" id="P_standard"]
+script = ExtResource("2_prof")
+difficulty_name = &"standard"
+depth_mean = 0.5
+depth_spread = 0.25
+territory_share = 0.3
+help_budget = 40
+
+[sub_resource type="Resource" id="P_hard"]
+script = ExtResource("2_prof")
+difficulty_name = &"hard"
+depth_mean = 0.7
+depth_spread = 0.25
+territory_share = 0.45
+help_budget = 20
+
+[resource]
+script = ExtResource("1_tab")
+profiles = Array[ExtResource("2_prof")]([SubResource("P_easy"), SubResource("P_standard"), SubResource("P_hard")])
