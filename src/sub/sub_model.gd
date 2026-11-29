@@ -101,6 +101,9 @@ func _material_for(part_name: String) -> Material:
 	sm.set_shader_parameter("scale", METAL_SCALE)
 	sm.set_shader_parameter("metallic_amount", float(look[1]))
 	sm.set_shader_parameter("roughness_amount", float(look[2]))
+	# Seen from the water the hull takes the sun's absorption at its depth, like a world role (#879).
+	sm.set_shader_parameter(&"absorb_from_outside", true)
+	sm.set_shader_parameter(&"hull_half_extents", SubController.HULL_SIZE * 0.5)
 	_metals.append(sm)
 	_roles.append(look[0] as StringName)
 	_refresh_colors()
