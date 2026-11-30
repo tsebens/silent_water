@@ -1,16 +1,17 @@
 slug: whip_coral
 group: organics
 kind: organic
-summary: 'Whip coral: a static, rigid clump of eight thin unbranched pale-orange stalks of different heights, most
-  coiled into a loose spiral at the tip, covered in tiny polyps, on a small pad. Up to 1.5 m tall, smooth-shaded.
-  Sits on the floor at Y=0, centred on X/Z, front toward +Z. No script.'
+summary: 'Whip coral: a rigged clump of eight thin unbranched pale-orange stalks of different heights, most coiled
+  into a loose spiral at the tip, covered in tiny polyps, on a small pad. Up to 1.5 m tall, smooth-shaded. Sits
+  on the floor at Y=0, centred on X/Z, front toward +Z. Rigged: a root bone and a 5-bone chain per stalk (s<k>_0..s<k>_4).
+  No script.'
 tags:
 - whip coral
 - coral
 - reef
 - organic
 - seabed
-- rigid
+- rigged
 - spiral
 scene: res://assets/models/organics/whip_coral/whip_coral.tscn
 footprint_mm:
@@ -19,6 +20,48 @@ footprint_mm:
 stand_out_mm: 1386
 mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
 triangles: 4616
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s0_4
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s1_4
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s2_4
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s3_4
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+- s4_4
+- s5_0
+- s5_1
+- s5_2
+- s5_3
+- s5_4
+- s6_0
+- s6_1
+- s6_2
+- s6_3
+- s6_4
+- s7_0
+- s7_1
+- s7_2
+- s7_3
+- s7_4
 built_by: tools/cadkit/scenes/whip_coral.py
 files:
 - component.yaml
