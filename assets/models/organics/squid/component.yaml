@@ -1,0 +1,22 @@
+slug: squid
+group: organics
+kind: organic
+summary: 'Smooth-shaded squid, about 0.5 m: torpedo mantle, two triangular tail fins, head with two large eyes,
+  eight short arms and two longer clubbed tentacles, pale reddish. Static, no script.'
+tags:
+- squid
+- cephalopod
+- creature
+- organic
+- open-water
+scene: res://assets/models/organics/squid/squid.tscn
+footprint_mm:
+- 240
+- 500.0
+mount: centred on the origin, Y up, arms toward +Z
+triangles: 4308
+built_by: tools/cadkit/scenes/squid.py
+files:
+- component.yaml
+- squid.glb
+- squid.tscn
