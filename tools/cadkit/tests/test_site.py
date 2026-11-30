@@ -111,3 +111,41 @@ def test_include_places_turns_and_prefixes(tmp_path):
     assert s.els["m_box"].box == (9.0, 11.0, 0.0, 2.0) and s.els["m_box"].base == 0.5
     door = s.p["service_points"][0]
     assert door["id"] == "m_door" and door["element"] == "m_box" and door["at"] == [10.0, 2.0] and door["faces"] == "north"
+
+
+def _include_host(tmp_path, includes, host_els=()):
+    mod = {"site": {"sub": {"length_m": 10.0, "width_m": 3.8, "height_m": 3.0, "tower_m": 1.5}},
+           "elements": [{"id": "box", "role": "node", "box": [0, 2, -1, 1], "height": 2.0}], "sub_hover": {"at": [0, -20]}}
+    (tmp_path / "mod").mkdir(exist_ok=True)
+    (tmp_path / "mod" / "program.yaml").write_text(yaml.safe_dump(mod), encoding="utf-8")
+    (tmp_path / ".git").mkdir(exist_ok=True)
+    host = {"site": mod["site"], "elements": list(host_els), "sub_hover": {"at": [0, -30]}, "include": includes}
+    (tmp_path / "host").mkdir(exist_ok=True)
+    (tmp_path / "host" / "program.yaml").write_text(yaml.safe_dump(host), encoding="utf-8")
+    return tmp_path / "host" / "program.yaml"
+
+
+def test_include_unknown_skip_named(tmp_path):
+    prog = _include_host(tmp_path, [{"id": "m", "program": "mod/program.yaml", "skip": ["bxo"]}])
+    with pytest.raises(ValueError, match=r"include m: skip id 'bxo'"):
+        site.load(prog)
+
+
+def test_include_missing_program_named(tmp_path):
+    prog = _include_host(tmp_path, [{"id": "m", "program": "mod/nope.yaml"}])
+    with pytest.raises(ValueError, match=r"include m: program mod/nope.yaml not found"):
+        site.load(prog)
+
+
+def test_include_duplicate_id_named(tmp_path):
+    inc = {"id": "m", "program": "mod/program.yaml"}
+    prog = _include_host(tmp_path, [inc, dict(inc, at=[10, 0])])
+    with pytest.raises(ValueError, match=r"include m: duplicate include id"):
+        site.load(prog)
+
+
+def test_include_prefixed_collision_named(tmp_path):
+    host_el = {"id": "m_box", "role": "node", "box": [20, 22, 0, 2], "height": 1.0}
+    prog = _include_host(tmp_path, [{"id": "m", "program": "mod/program.yaml"}], [host_el])
+    with pytest.raises(ValueError, match=r"include m: element id 'm_box' collides"):
+        site.load(prog)

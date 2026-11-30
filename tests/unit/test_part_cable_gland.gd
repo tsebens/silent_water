@@ -1,0 +1,62 @@
+extends TestCase
+## The cable gland facility part: three sizes, each 1 m tall, flange radius per size, a Cable anchor on the axis.
+
+const DIR: String = "res://assets/models/facility_parts/cable_gland/cable_gland_%s.tscn"
+const RADII: Dictionary = {"field": 0.57, "trunk": 0.78, "hub": 1.43}
+const TRIANGLE_BUDGET: int = 1000
+
+
+func _make(size: String) -> Node3D:
+	var n: Node3D = (load(DIR % size) as PackedScene).instantiate() as Node3D
+	runner.add_child(n)
+	return n
+
+
+func _bounds(n: Node3D) -> AABB:
+	var box: AABB = AABB()
+	var first: bool = true
+	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		var b: AABB = n.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	return box
+
+
+func _triangles(root: Node) -> int:
+	var total: int = 0
+	for m: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (m as MeshInstance3D).mesh
+		for s: int in mesh.get_surface_count():
+			total += (mesh.surface_get_array_len(s) if mesh.surface_get_array_index_len(s) == 0 else mesh.surface_get_array_index_len(s)) / 3
+	return total
+
+
+func test_three_sizes_load_with_the_cable_anchor() -> void:
+	for size: String in RADII:
+		var n: Node3D = _make(size)
+		expect(n != null, "%s loads" % size)
+		expect(n.get_script() == null, "%s has no script" % size)
+		var a: Node3D = n.get_node_or_null("Cable") as Node3D
+		expect(a != null, "%s has a Cable anchor" % size)
+		if a != null:
+			expect(absf(a.position.x) < 0.001 and absf(a.position.z) < 0.001, "%s Cable on the axis: %s" % [size, a.position])
+		n.queue_free()
+
+
+func test_each_size_has_its_radius_and_is_1m_tall() -> void:
+	for size: String in RADII:
+		var n: Node3D = _make(size)
+		var box: AABB = _bounds(n)
+		var r: float = RADII[size]
+		expect(absf(box.size.x * 0.5 - r) < 0.02 and absf(box.size.z * 0.5 - r) < 0.02, "%s radius %.2f: %s" % [size, r, box])
+		expect(absf(box.position.y) < 0.001 and absf(box.end.y - 1.0) < 0.001, "%s grounded and 1.0 m tall: %s" % [size, box])
+		n.queue_free()
+
+
+func test_triangles_are_under_budget() -> void:
+	for size: String in RADII:
+		var n: Node3D = _make(size)
+		var t: int = _triangles(n)
+		expect(t > 0 and t < TRIANGLE_BUDGET, "%s: %d triangles, budget under %d" % [size, t, TRIANGLE_BUDGET])
+		n.queue_free()

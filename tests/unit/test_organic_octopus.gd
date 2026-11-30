@@ -33,6 +33,11 @@ func test_loads_static_with_eight_arms() -> void:
 		if c.scene_file_path == ARM_GLB:
 			arms += 1
 	expect(arms == 8, "eight arm instances: %d" % arms)
+	var skeletons: int = 0
+	for c: Node in oct.get_children():
+		if c.scene_file_path == ARM_GLB and c.find_children("*", "Skeleton3D", true, false).size() == 1:
+			skeletons += 1
+	expect(skeletons == 8, "each arm instance has its own Skeleton3D: %d" % skeletons)
 	oct.queue_free()
 
 
