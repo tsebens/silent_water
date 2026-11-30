@@ -48,7 +48,7 @@ func _build_site() -> void:
 	site.build(out)
 	# Fine detail fills in on the worker pool; a headless run (tests, the autotest) stays on the macro ground.
 	if DisplayServer.get_name() != "headless":
-		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), TerrainRules.new(), site_seed)
+		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), DiveTerrain.dive_rules(), site_seed)
 	(get_node("SubController") as SubController).start_position = DiveTerrain.sub_start(out)
 	var apex: ApexMonster = get_node("World/Apex") as ApexMonster
 	var b: Rect2 = site.territory_bounds()

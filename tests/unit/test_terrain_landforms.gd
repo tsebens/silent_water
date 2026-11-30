@@ -84,12 +84,14 @@ func test_heights_within_depth_range_and_forms_present() -> void:
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
 	expect(lo >= preset.depth_deep - 0.01, "lowest %f" % lo)
-	expect(hi <= preset.depth_shallow + 0.01, "highest %f" % hi)
+	for k: int in range(res.height.data.size()):
+		if res.bank_mask[k] == 0:
+			expect(res.height.data[k] <= preset.depth_shallow + 0.01, "highest outside banks %f" % res.height.data[k])
 	expect(hi - lo > 150.0, "relief %f" % (hi - lo))
 	var kinds: Dictionary = {}
 	for f: TerrainLandforms.Form in res.forms:
 		kinds[f.kind] = true
-	for k: StringName in [&"scarp", &"seamount", &"chasm", &"tributary", &"pit"]:
+	for k: StringName in [&"scarp", &"seamount", &"bank", &"chasm", &"tributary", &"pit"]:
 		expect(kinds.has(k), "a %s was placed" % k)
 
 
@@ -140,3 +142,98 @@ func test_stage_needs_no_scene_tree() -> void:
 	var res: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), StationList.new(), 1)
 	expect_eq(res.height.nx, 61)
 	expect_eq(res.height.nz, 91)
+
+
+func _no_banks() -> TerrainRules:
+	var rules: TerrainRules = TerrainRules.new()
+	rules.landform.bank_count = Vector2i(0, 0)
+	return rules
+
+
+func test_zero_banks_leaves_other_forms_alone() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var off: TerrainLandforms.Result = TerrainLandforms.build(preset, _no_banks(), _stations(), 7)
+	var off2: TerrainLandforms.Result = TerrainLandforms.build(preset, _no_banks(), _stations(), 7)
+	expect_eq(off.height.data, off2.height.data, "deterministic with no banks")
+	var on: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), 7)
+	var kinds_off: Array[StringName] = []
+	for f: TerrainLandforms.Form in off.forms:
+		kinds_off.append(f.kind)
+		expect(f.kind != &"bank", "no bank form at count 0")
+	var others: Array[StringName] = []
+	for f: TerrainLandforms.Form in on.forms:
+		if f.kind != &"bank":
+			others.append(f.kind)
+	expect_eq(others, kinds_off, "banks leave the other forms where they were")
+	for v: float in off.height.data:
+		expect(v <= preset.depth_shallow + 0.01, "clamp intact with no banks")
+
+
+func test_banks_shallowest_and_clamp_elsewhere() -> void:
+	var preset: MapPreset = MapPreset.new()
+	for seed_value: int in [1, 2, 3, 4, 5, 7]:
+		var res: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), seed_value)
+		var banks: int = 0
+		for f: TerrainLandforms.Form in res.forms:
+			if f.kind == &"bank":
+				banks += 1
+		expect(banks >= 1 and banks <= 3, "seed %d: %d banks" % [seed_value, banks])
+		var hi: float = -INF
+		for k: int in range(res.height.data.size()):
+			var v: float = res.height.data[k]
+			hi = maxf(hi, v)
+			if res.bank_mask[k] == 0:
+				expect(v <= preset.depth_shallow + 0.01, "seed %d: %f outside a bank" % [seed_value, v])
+		expect(hi <= -5.0 and hi >= -50.0, "seed %d: shallowest %f" % [seed_value, hi])
+
+
+func test_banks_deterministic_and_listed() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var a: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), 11)
+	var b: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), 11)
+	var ca: Array[Vector2] = []
+	var cb: Array[Vector2] = []
+	for f: TerrainLandforms.Form in a.forms:
+		if f.kind == &"bank":
+			ca.append(f.pts[0])
+	for f: TerrainLandforms.Form in b.forms:
+		if f.kind == &"bank":
+			cb.append(f.pts[0])
+	expect(ca.size() >= 1, "bank listed in Result.forms")
+	expect_eq(ca, cb, "same seed, same banks")
+	expect_eq(a.height.data, b.height.data)
+
+
+func test_bank_top_flat_and_edge_steeper() -> void:
+	var preset: MapPreset = MapPreset.new()
+	var res: TerrainLandforms.Result = TerrainLandforms.build(preset, TerrainRules.new(), _stations(), 3)
+	var bank: TerrainLandforms.Form = null
+	for f: TerrainLandforms.Form in res.forms:
+		if f.kind == &"bank":
+			bank = f
+			break
+	expect(bank != null, "a bank exists")
+	var g: TerrainGrid = res.height
+	var top_y: float = -bank.amount
+	var core_lo: float = INF
+	var core_hi: float = -INF
+	var max_top_slope: float = 0.0
+	var max_edge_slope: float = 0.0
+	var cells: int = 0
+	for j: int in range(1, g.nz - 1):
+		for i: int in range(1, g.nx - 1):
+			var k: int = j * g.nx + i
+			if res.bank_mask[k] == 0:
+				continue
+			var slope: float = maxf(absf(g.data[k + 1] - g.data[k - 1]), absf(g.data[k + g.nx] - g.data[k - g.nx])) / (2.0 * preset.cell_m)
+			if absf(g.data[k] - top_y) < 3.0 and absf(g.data[k + 1] - top_y) < 3.0 and absf(g.data[k - 1] - top_y) < 3.0 \
+					and absf(g.data[k + g.nx] - top_y) < 3.0 and absf(g.data[k - g.nx] - top_y) < 3.0:
+				core_lo = minf(core_lo, g.data[k])
+				core_hi = maxf(core_hi, g.data[k])
+				max_top_slope = maxf(max_top_slope, slope)
+				cells += 1
+			else:
+				max_edge_slope = maxf(max_edge_slope, slope)
+	expect(cells > 50, "bank top has %d flat cells" % cells)
+	expect(core_hi - core_lo < 6.0, "top range %f under 6 m" % (core_hi - core_lo))
+	expect(max_edge_slope > 3.0 * max_top_slope, "edge slope %f steeper than top %f" % [max_edge_slope, max_top_slope])
