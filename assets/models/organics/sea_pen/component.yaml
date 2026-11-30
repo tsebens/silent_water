@@ -1,0 +1,28 @@
+slug: sea_pen
+group: organics
+kind: organic
+summary: 'Sea pen: a static, rigid 40 cm pennatulacean, a bulb-like stalk base, one plump upright quill and two
+  rows of fleshy leaves either side, pale orange, smooth-shaded. Leaves are separate parts for rigging. Base on
+  Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- sea pen
+- pennatulacean
+- octocoral
+- organic
+- seabed
+- rigid
+- soft bottom
+scene: res://assets/models/organics/sea_pen/sea_pen.tscn
+footprint_mm:
+- 297
+- 84
+stand_out_mm: 418
+mount: sits on the floor at Y=0, centred on X/Z
+triangles: 4050
+built_by: tools/cadkit/scenes/sea_pen.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sea_pen.glb
+- sea_pen.tscn
