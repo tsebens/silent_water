@@ -93,6 +93,18 @@ jobs:
         working-directory: tools/terrain_textures
         run: uv run pytest -q
 
+  rockgen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Rock generator tests
+        working-directory: tools/rockgen
+        run: uv run pytest -q
+
   # Godot unit tests in four shards (tests/test_runner.gd --shard i --shards 4); each job imports, then runs its shard.
   unit:
     runs-on: ubuntu-latest
@@ -167,7 +179,7 @@ jobs:
   # script that runs with the PAT is never the PR's own copy.
   verdict:
     if: always()
-    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, unit, shard-coverage, godot-integration]
+    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, rockgen, unit, shard-coverage, godot-integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
