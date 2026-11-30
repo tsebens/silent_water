@@ -1,6 +1,8 @@
 """Feather star (organics): a 25 cm crinoid, ten feathered arms rising from a small cup, curled cirri below.
 
-Concept #1242: assets/models/organics/feather_star/concept/. Rigid: no skeleton, script or behaviour. Frame (organics,
+Concept #1242: assets/models/organics/feather_star/concept/. Rigged (arc #1485): a `root` bone and a 3-bone chain per arm
+(`a<k>_0`..`a<k>_2`, base to tip, 31 bones). An arm's spine is skinned along its chain; its pinnules are bound rigidly to the
+arm's bone nearest them; the cup and cirri follow `root`. No script or behaviour. Frame (organics,
 asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z (the star is radially symmetric).
 
 Ten arms at 36 degrees: each a thin spine that leaves the cup nearly flat, flares outward, then bends up and slightly
@@ -15,7 +17,9 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -29,6 +33,8 @@ YELLOW, BLACK = "organic_ochre", "organic_cavity"       # existing organic roles
 CUP_Y = 62.0                    # height of the cup's rim
 SPINE_SEGS = 14
 PINNULES = 22                   # per side per arm
+ARM_BONES = 3                   # bones per arm chain, base first
+MAX_BIND_MM = 120.0             # far-binding limit: a pinnule tip is at most about 50 mm from its bone
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -69,7 +75,12 @@ def frame(az: float, rp: np.ndarray):
     return pos, radial, side
 
 
-def arm(az: float, length: float, bend: float, yellow: list, black: list) -> None:
+def spine_points(az: float, curve) -> list[np.ndarray]:
+    return [frame(az, at(curve, i / SPINE_SEGS)[0])[0] for i in range(SPINE_SEGS + 1)]
+
+
+def arm(az: float, length: float, bend: float, yellow: list, pin: dict) -> None:
+    """Spine triangles go into `yellow`; pinnule triangles into `pin[(bone, colour)]`."""
     curve = arm_curve(length, bend)
     # spine: a 4-sided tube, thicker at the root
     rings = []
@@ -101,7 +112,7 @@ def arm(az: float, length: float, bend: float, yellow: list, black: list) -> Non
         up = unit(up)
         ln = 46.0 * math.sin(math.pi * min(1.0, 0.25 + 0.75 * (t - 0.2) / 0.8) * 0.85) ** 0.7 * (1.0 - 0.45 * t) + 5
         hw = 3.4
-        dst = black if 0.3 < t < 0.8 else yellow
+        dst = pin.setdefault((min(int(t * ARM_BONES), ARM_BONES - 1), 0.3 < t < 0.8), [])
         for s in (1.0, -1.0):
             out = unit(side * s + tang * 0.45) * ln
             base = [c - tang * hw, c + up * 1.1, c + tang * hw, c - up * 1.1]
@@ -166,30 +177,59 @@ def faces(tris: list[tuple]) -> list[bd.Face]:
     return [bd.Face(bd.Wire.make_polygon([bd.Vector(*p) for p in t], close=True)) for t in tris]
 
 
-def solids() -> list[Solid]:
+def bound(tris: list[tuple], role: str, bind) -> Solid:
+    return Solid(bd.Compound(faces(tris)), role, bind, shading="smooth")
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The star bound to its skeleton, and the same parts unbound."""
     rng = np.random.default_rng(SEED)
-    yellow: list[tuple] = []
-    black: list[tuple] = []
-    cup(yellow)
+    root_y = CUP_Y - 24.0
+    bones = [Bone("root", (0.0, root_y, 0.0), (0.0, root_y + 20.0, 0.0))]
+    parts: list[tuple] = []          # (yellow or black role, triangles, bind)
+    cup_tris: list[tuple] = []
+    cup(cup_tris)
+    parts.append((YELLOW, cup_tris, Rigid("root")))
     for k in range(ARMS):
         az = 2 * math.pi * (k + 0.5) / ARMS
-        arm(az, 215.0 * rng.uniform(0.82, 1.08), rng.uniform(0.85, 1.1), yellow, black)
+        length, bend = 215.0 * rng.uniform(0.82, 1.08), rng.uniform(0.85, 1.1)
+        spine: list[tuple] = []
+        pin: dict = {}
+        arm(az, length, bend, spine, pin)
+        pts = spine_points(az, arm_curve(length, bend))
+        chain = lay_chain(f"a{k}_", pts, ARM_BONES, "root")
+        bones += chain
+        parts.append((YELLOW, spine, Chain([b.name for b in chain])))
+        for (bi, is_black), tris in sorted(pin.items()):
+            parts.append((BLACK if is_black else YELLOW, tris, Rigid(chain[bi].name)))
     for k in range(5):
-        cirrus(2 * math.pi * k / 5 + 0.3, yellow, black)
-    return [Solid(bd.Compound(faces(yellow)), YELLOW, shading="smooth"),
-            Solid(bd.Compound(faces(black)), BLACK, shading="smooth")]
+        y: list[tuple] = []
+        b: list[tuple] = []
+        cirrus(2 * math.pi * k / 5 + 0.3, y, b)
+        parts += [(YELLOW, y, Rigid("root")), (BLACK, b, Rigid("root"))]
+    skel = Skeleton(bones)
+    parts = [p for p in parts if p[1]]
+    return ([bound(t, role, bind) for role, t, bind in parts],
+            [Solid(bd.Compound(faces(t)), role, shading="smooth") for role, t, _ in parts], skel)
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, static, skel = solids()
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + ARMS * ARM_BONES, f"{len(skel.bones)} bones is not a root plus {ARM_BONES} per arm")
+    expect(all(skel.bone(f"a{k}_0").parent == "root" and all(skel.bone(f"a{k}_{i}").parent == f"a{k}_{i - 1}"
+                                                           for i in range(1, ARM_BONES)) for k in range(ARMS)),
+           "each arm's chain hangs from the root")
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 1.0, f"base on Y=0, lowest point {lo[1]:.2f} mm")
     w, dp = hi[0] - lo[0], hi[2] - lo[2]
     expect(200.0 < w < 300.0 and 200.0 < dp < 300.0, f"about 25 cm across: {w:.0f} x {dp:.0f} mm")
     expect(abs((hi[0] + lo[0]) / 2) < 20.0 and abs((hi[2] + lo[2]) / 2) < 20.0, "centred on X and Z")
     expect(hi[1] < 340.0, f"about as tall as it is wide: {hi[1]:.0f} mm")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "FeatherStar")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "FeatherStar", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("FeatherStar")
@@ -198,15 +238,16 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Feather star: a static, rigid 25 cm crinoid, ten feathered arms flaring up from a small cup with "
-                   "five curled cirri beneath, yellow and black, smooth-shaded. Base on Y=0, centred on X/Z. No script.",
-        "tags": ["feather star", "crinoid", "echinoderm", "organic", "seabed", "rigid", "reef"],
+        "summary": "Feather star: a rigged 25 cm crinoid, ten feathered arms flaring up from a small cup with "
+                   "five curled cirri beneath, yellow and black, smooth-shaded. A root bone and a 3-bone chain per arm. "
+                   "Base on Y=0, centred on X/Z. No script.",
+        "tags": ["feather star", "crinoid", "echinoderm", "organic", "seabed", "rigged", "reef"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(w), round(dp)],
         "stand_out_mm": round(hi[1]),
-        "mount": "sits on the floor at Y=0, centred on X/Z",
+        "mount": "sits on the floor at Y=0, centred on X/Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
