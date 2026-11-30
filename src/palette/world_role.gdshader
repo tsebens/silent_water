@@ -22,13 +22,46 @@ uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 1.0;
 uniform float opacity = 1.0;
 
+// Optional surface (RoleSurface): triplanar detail, normal and roughness maps in rest-pose space. Off, none of it runs.
+uniform bool use_surface = false;
+uniform sampler2D surface_detail : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_normal : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_roughness : repeat_enable, filter_linear_mipmap;
+uniform float surface_tiling = 1.0; // metres per repeat
+uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float roughness_strength : hint_range(0.0, 1.0) = 1.0;
+
+// Optional pattern (WorldRoleMaterial.pattern): a mask blends the albedo toward a second swatch. Mode 0 = mask texture,
+// 1 = gradient along a rest-pose axis, 2 = both multiplied. Off, none of it runs.
+uniform bool use_pattern = false;
+uniform vec4 pattern_albedo : source_color = vec4(1.0);
+uniform int pattern_mode = 0;
+uniform sampler2D surface_mask : repeat_enable, filter_linear_mipmap;
+uniform float pattern_contrast : hint_range(0.0, 20.0) = 1.0;
+uniform float pattern_threshold : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 pattern_axis = vec3(0.0, 1.0, 0.0);
+uniform float pattern_offset = 0.0; // metres along the axis where the gradient is half way
+uniform float pattern_softness = 0.1; // metres over which the gradient fades
+
 varying float depth_m;
 varying vec3 stripe_pos;
+varying vec3 rest_pos;
+varying vec3 rest_n;
+
+// A tangent-space normal sample, its slope scaled by `strength`.
+vec3 unpack_normal(vec4 tex, float strength) {
+	return (tex.xyz * 2.0 - 1.0) * vec3(strength, strength, 1.0);
+}
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	depth_m = -(dot(world_depth_row.xyz, p) + world_depth_row.w);
 	stripe_pos = p;
+	// Rest-pose position from UV (x, y) and UV2 (z); a mesh without them falls back to object space.
+	bool has_rest = abs(UV.x) + abs(UV.y) + abs(UV2.x) > 0.0;
+	rest_pos = has_rest ? vec3(UV.x, UV.y, UV2.x) : VERTEX;
+	rest_n = NORMAL;
 }
 
 void fragment() {
@@ -40,8 +73,46 @@ void fragment() {
 		float s = fract((stripe_pos.x + stripe_pos.y + stripe_pos.z) / stripe_period);
 		base = s < 0.5 ? albedo : stripe_albedo;
 	}
+	float rough = roughness;
+	if (use_pattern) {
+		vec3 pw = pow(abs(rest_n), vec3(4.0));
+		pw /= (pw.x + pw.y + pw.z + 1e-5);
+		float m = 1.0;
+		if (pattern_mode != 1) {
+			vec2 mx = rest_pos.zy / surface_tiling;
+			vec2 my = rest_pos.xz / surface_tiling;
+			vec2 mz = rest_pos.xy / surface_tiling;
+			m = texture(surface_mask, mx).r * pw.x + texture(surface_mask, my).r * pw.y + texture(surface_mask, mz).r * pw.z;
+		}
+		if (pattern_mode != 0) {
+			float g = smoothstep(pattern_offset - pattern_softness, pattern_offset + pattern_softness, dot(rest_pos, normalize(pattern_axis)));
+			m *= g;
+		}
+		m = clamp((m - pattern_threshold) * pattern_contrast + 0.5, 0.0, 1.0);
+		base.rgb = mix(base.rgb, pattern_albedo.rgb, m);
+	}
+	if (use_surface) {
+		vec3 w = pow(abs(rest_n), vec3(4.0));
+		w /= (w.x + w.y + w.z + 1e-5);
+		vec2 uvx = rest_pos.zy / surface_tiling;
+		vec2 uvy = rest_pos.xz / surface_tiling;
+		vec2 uvz = rest_pos.xy / surface_tiling;
+		float d = texture(surface_detail, uvx).r * w.x + texture(surface_detail, uvy).r * w.y + texture(surface_detail, uvz).r * w.z;
+		base.rgb *= mix(1.0, d, detail_strength);
+		float r = texture(surface_roughness, uvx).r * w.x + texture(surface_roughness, uvy).r * w.y + texture(surface_roughness, uvz).r * w.z;
+		rough = clamp(mix(roughness, r, roughness_strength), 0.0, 1.0);
+		// Whiteout triplanar normal blend (no tangents), in rest space.
+		vec3 tx = unpack_normal(texture(surface_normal, uvx), normal_strength);
+		vec3 ty = unpack_normal(texture(surface_normal, uvy), normal_strength);
+		vec3 tz = unpack_normal(texture(surface_normal, uvz), normal_strength);
+		tx = vec3(tx.xy + rest_n.zy, abs(tx.z) * rest_n.x);
+		ty = vec3(ty.xy + rest_n.xz, abs(ty.z) * rest_n.y);
+		tz = vec3(tz.xy + rest_n.xy, abs(tz.z) * rest_n.z);
+		vec3 n = normalize(tx.zyx * w.x + ty.xzy * w.y + tz.xyz * w.z);
+		NORMAL = normalize((mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * n)));
+	}
 	ALBEDO = base.rgb;
-	ROUGHNESS = roughness;
+	ROUGHNESS = rough;
 	METALLIC = metallic;
 	SPECULAR = specular;
 	if (emissive) {

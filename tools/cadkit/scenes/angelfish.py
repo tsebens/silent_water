@@ -47,6 +47,9 @@ ANAL_PTS = [(-66, 46), (-75, 50), (-92, 38), (-108, 15), (-120, -15), (-128, -45
 TAIL_PTS = [(10, -72), (28, -98), (42, -130), (46, -162), (30, -168), (14, -155), (0, -148), (-14, -155), (-30, -168),
             (-46, -162), (-42, -130), (-28, -98), (-10, -72)]
 PECT_PTS = [(-4, 70), (-14, 66), (-30, 52), (-32, 40), (-22, 38), (-8, 52)]
+PECT_TOE_DEG = 9.0   # the pectoral's rest yaw, tail edge out from the flank, so the swim's inward swing stops at the body
+PECT_ROOT_Z = 70.0    # PECT_PTS[0].z: the fin turns about its root
+PECT_ROOT_X = 25.0    # on the flank (the body is 22 to 24 mm half-wide there, the fin 4 mm thick), not inside it
 PELVIC_PTS = [(-80, 50), (-110, 40), (-140, 22), (-138, 14), (-115, 24), (-84, 36)]
 
 
@@ -105,6 +108,13 @@ def _paired(pts: list[tuple[float, float]], root_x: float, lean: float) -> list[
     return sides
 
 
+def _toe(x: float, z: float, side: int, root_x: float) -> tuple[float, float]:
+    """A point (x, z) turned about the pectoral root by the toe-out angle, as `at(..., ry=)` turns a solid."""
+    a = math.radians(-side * PECT_TOE_DEG)
+    ux, uz = x - side * root_x, z - PECT_ROOT_Z
+    return (side * root_x + ux * math.cos(a) + uz * math.sin(a), PECT_ROOT_Z - ux * math.sin(a) + uz * math.cos(a))
+
+
 def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
     """The angelfish's bones in the final (centred) frame."""
     spine = lay_chain("spine", [(dx, dy, HEAD_Z + dz), (dx, dy, TAIL_ROOT_Z + dz)], SPINE_BONES)
@@ -119,10 +129,13 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 
     bones.append(fin("dorsal", (0.0, *DORSAL_PTS[3]), (0.0, *DORSAL_PTS[7])))
     bones.append(fin("anal", (0.0, *ANAL_PTS[2]), (0.0, *ANAL_PTS[5])))
-    for name, pts, rx, out in (("pectoral", PECT_PTS, 20.0, 8.0), ("pelvic", PELVIC_PTS, 6.0, 6.0)):
+    for name, pts, rx, out in (("pectoral", PECT_PTS, PECT_ROOT_X, 8.0), ("pelvic", PELVIC_PTS, 6.0, 6.0)):
         tip = min(pts, key=lambda q: q[0])
         for side, tag in ((1, "l"), (-1, "r")):
-            bones.append(fin(f"{name}_{tag}", (side * rx, *pts[0]), (side * (rx + out), *tip)))
+            tx, tz = side * (rx + out), tip[1]
+            if name == "pectoral":
+                tx, tz = _toe(tx, tz, side, rx)
+            bones.append(fin(f"{name}_{tag}", (side * rx, *pts[0]), (tx, tip[0], tz)))
     return Skeleton(bones)
 
 
@@ -135,8 +148,11 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     parts += [(p, r, tail_chain) for p, r in _fin_layers(TAIL_PTS)]
     parts += [(p, r, Rigid("dorsal")) for p, r in _fin_layers(DORSAL_PTS)]
     parts += [(p, r, Rigid("anal")) for p, r in _fin_layers(ANAL_PTS)]
-    for name, pts, rx, lean in (("pectoral", PECT_PTS, 20.0, 15.0), ("pelvic", PELVIC_PTS, 6.0, 8.0)):
+    for name, pts, rx, lean in (("pectoral", PECT_PTS, PECT_ROOT_X, 14.0), ("pelvic", PELVIC_PTS, 6.0, 8.0)):
         for tag, pair in zip("lr", _paired(pts, rx, lean)):
+            if name == "pectoral":
+                side = 1 if tag == "l" else -1
+                pair = [(at(at(at(p, x=-side * rx, z=-PECT_ROOT_Z), ry=-side * PECT_TOE_DEG), x=side * rx, z=PECT_ROOT_Z), r) for p, r in pair]
             parts += [(p, r, Rigid(f"{name}_{tag}")) for p, r in pair]
     hh, hw = _lerp_section(104.0)
     for side in (1, -1):
@@ -158,6 +174,9 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(body[1][2] > 0 > body[0][2] and body[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
     expect(hi[0] - lo[0] < 0.3 * length, "a flat fish: thin across X")
     expect(sum(1 for _, r, _ in parts if r == "fish_blue") >= len(BANDS) + 3, "five blue bands and blue fin edges")
+    _, hw_root = _lerp_section(PECT_ROOT_Z)
+    expect(PECT_ROOT_X - (FIN_T + 1.0) / 2 >= hw_root, f"the pectoral's inner face ({PECT_ROOT_X - (FIN_T + 1.0) / 2:.1f} mm) is inside the "
+           f"body ({hw_root:.1f} mm half-wide at its root); the swim would clip it")
     skel = _skeleton(0.0, d[1], d[2])
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 3.0, "the tail bone ends at the tail fin's tip")

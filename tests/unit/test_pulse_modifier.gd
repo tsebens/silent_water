@@ -127,3 +127,28 @@ func test_demo_loads_moves_bones_and_keys_pick_three_intensities() -> void:
 	d.pulse.pose()
 	expect(sk.get_bone_pose_rotation(i) != before, "bones moved")
 	d.free()
+
+
+func test_splay_defaults_to_zero_and_leaves_the_pose_alone() -> void:
+	expect_near(PulseTuning.new().trail_splay_deg, 0.0)
+	for path: String in ["moon_jelly", "crystal_jelly", "atolla_jelly", "cauliflower_jelly"]:
+		var tp: String = "res://src/creature/%s_pulse_tuning.tres" % path
+		var tuning: PulseTuning = load(tp) as PulseTuning
+		expect_near(tuning.trail_splay_deg, 0.0)
+		var sc: String = "res://assets/models/organics/%s/%s.tscn" % [path, path]
+		var root: Node3D = (load(sc) as PackedScene).instantiate() as Node3D
+		runner.add_child(root)
+		var m: PulseModifier = PulseModifier.attach(root, tuning)
+		var sk: Skeleton3D = _skel(root)
+		m.set_intensity(0.8)
+		m.set_phase(TAU * 0.7)
+		m.pose()
+		var last: Dictionary = {}   ## a bone listed twice takes the later entry's depth
+		for k: int in tuning.trail_bones.size():
+			last[tuning.trail_bones[k]] = k
+		for bone_name: String in last:
+			var k: int = last[bone_name] as int
+			var i: int = sk.find_bone(bone_name)
+			var want: Quaternion = Quaternion(m._axis[i] as Vector3, PulseModifier.trail_angle(tuning, k % tuning.trail_chain_length, m.get_phase(), 0.8)) * (m._rest[i] as Quaternion)
+			expect(sk.get_bone_pose_rotation(i).is_equal_approx(want), "%s %s pose unchanged" % [path, bone_name])
+		root.queue_free()
