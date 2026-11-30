@@ -1,0 +1,149 @@
+"""clownfish: a smooth-shaded clownfish (organics), static (M26.12, concept #1222). No rig, no script.
+
+Brief: about 10 cm nose to tail, centred on the origin, Y up, nose toward +Z. A small rounded orange body, three white
+bands edged in black (behind the eye, mid-body, tail root) and rounded fins (dorsal, tail, pectoral, pelvic) each with a
+white rim and a black edge inside it. Palette roles only: `fish_orange`, `fish_white` (new roles on existing swatches)
+and `trim_black`. All solids are smooth-shaded.
+
+Bands are thin lofts of the body's own sections, pushed out a little: black (a touch wider than the white) under white,
+so the white shows with a black edge each side. Fins are three stacked plates (white rim, black, orange), each smaller
+and a little thicker than the one under it.
+"""
+import math
+
+import build123d as bd
+
+from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb
+from cadkit.library import out_dir, res, write_entry
+from cadkit.tscn import Scene
+
+SLUG, GROUP = "clownfish", "organics"
+USES: list[str] = []
+LENGTH = 100.0
+MAX_TRIANGLES = 8000
+# (z, half height, half width), nose to tail root (mm, before centring)
+SECTIONS = [(50.0, 1.5, 1.5), (48.0, 8.0, 6.5), (42.0, 14.0, 9.5), (30.0, 19.0, 11.5), (15.0, 21.5, 12.0),
+            (0.0, 20.5, 11.5), (-12.0, 15.5, 8.5), (-22.0, 8.5, 5.0), (-26.0, 7.5, 4.5)]
+RING = 16
+# white bands (z from, z to), nose to tail; the black edge adds BLACK_EDGE_MM each side
+BANDS = [(23.0, 34.0), (-7.0, 7.0), (-24.0, -18.0)]
+BLACK_EDGE_MM = 1.6
+WHITE_PUSH, BLACK_PUSH = 1.3, 0.5                # how far each band stands off the body's surface
+FIN_T = 1.4
+# fin outlines (y, z), closed; rounded by Chaikin cutting
+TAIL_PTS = [(6, -22), (11, -30), (15, -40), (13.5, -48), (7, -51), (-7, -51), (-13.5, -48), (-15, -40), (-11, -30), (-6, -22)]
+DORSAL_PTS = [(16, 24), (25, 19), (30, 12), (31, 4), (29, -3), (27, -10), (24, -16), (16, -21), (12, -12), (12, 10)]
+PECT_PTS = [(-3, 24), (-8, 22), (-14, 16), (-15, 9), (-11, 8), (-6, 13)]
+PELVIC_PTS = [(-15, 20), (-25, 14), (-28, 6), (-24, 5), (-17, 10), (-14, 12)]
+
+
+def _lerp_section(z: float) -> tuple[float, float]:
+    for (z0, h0, w0), (z1, h1, w1) in zip(SECTIONS, SECTIONS[1:]):
+        if z1 <= z <= z0:
+            t = (z0 - z) / (z0 - z1)
+            return h0 + (h1 - h0) * t, w0 + (w1 - w0) * t
+    raise ValueError(f"z {z} is outside the body")
+
+
+def _ring(z: float, hh: float, hw: float) -> bd.Wire:
+    pts = [bd.Vector(hw * math.cos(2 * math.pi * k / RING), hh * math.sin(2 * math.pi * k / RING), z) for k in range(RING)]
+    return bd.Wire.make_polygon(pts, close=True)
+
+
+def _loft(zs: list[float], push: float) -> bd.Shape:
+    return bd.Solid.make_loft([_ring(z, *(v + push for v in _lerp_section(z))) for z in zs], ruled=True)
+
+
+def _band(z_from: float, z_to: float, push: float) -> bd.Shape:
+    """Samples every ~4 mm and at each body section inside the range, so the band never cuts a corner of the body."""
+    n = max(2, int(abs(z_from - z_to) / 4.0) + 1)
+    zs = {z_from + (z_to - z_from) * i / (n - 1) for i in range(n)}
+    zs |= {z for z, _, _ in SECTIONS if min(z_from, z_to) < z < max(z_from, z_to)}
+    return _loft(sorted(zs, reverse=True), push)
+
+
+def _chaikin(pts: list[tuple[float, float]], rounds: int = 2) -> list[tuple[float, float]]:
+    for _ in range(rounds):
+        out: list[tuple[float, float]] = []
+        for i, p in enumerate(pts):
+            q = pts[(i + 1) % len(pts)]
+            out += [(0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]), (0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1])]
+        pts = out
+    return pts
+
+
+def _plate(pts: list[tuple[float, float]], thick: float) -> bd.Shape:
+    """A plate in the YZ plane from (y, z) points, `thick` about X=0."""
+    face = bd.Face(bd.Wire.make_polygon([bd.Vector(0, y, z) for y, z in pts], close=True))
+    return at(bd.extrude(face, amount=thick, dir=(1, 0, 0)), x=-thick / 2)
+
+
+def _fin_layers(pts: list[tuple[float, float]]) -> list[tuple[bd.Shape, str]]:
+    """White rim, then black, then orange, each smaller about the outline's centre and a little thicker."""
+    pts = _chaikin(pts)
+    cy = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    out = []
+    for scale, role, thick in ((1.0, "fish_white", FIN_T), (0.93, "trim_black", FIN_T + 0.5), (0.85, "fish_orange", FIN_T + 1.0)):
+        out.append((_plate([(cy + (y - cy) * scale, cz + (z - cz) * scale) for y, z in pts], thick), role))
+    return out
+
+
+def _paired(pts: list[tuple[float, float]], root_x: float, lean: float) -> list[list[tuple[bd.Shape, str]]]:
+    """A fin on each side: its root at (root_x, pts[0].y), leaning outward by `lean` degrees about Z."""
+    y0 = pts[0][0]
+    sides = []
+    for side in (1, -1):
+        sides.append([(at(at(at(s, y=-y0), rz=side * lean), x=side * root_x, y=y0), r) for s, r in _fin_layers(pts)])
+    return sides
+
+
+def solids() -> list[Solid]:
+    zs = [s[0] for s in SECTIONS]
+    parts: list[tuple[bd.Shape, str]] = [(bd.Solid.make_loft([_ring(*s[:1], *s[1:]) for s in SECTIONS], ruled=True), "fish_orange")]
+    for z0, z1 in BANDS:
+        parts.append((_band(z0 - BLACK_EDGE_MM, z1 + BLACK_EDGE_MM, BLACK_PUSH), "trim_black"))
+        parts.append((_band(z0, z1, WHITE_PUSH), "fish_white"))
+    parts += _fin_layers(TAIL_PTS) + _fin_layers(DORSAL_PTS)
+    for pair in _paired(PECT_PTS, 8.0, 12.0) + _paired(PELVIC_PTS, 4.0, 25.0):
+        parts += pair
+    hh, hw = _lerp_section(38.0)
+    for side in (1, -1):
+        parts.append((at(bd.Sphere(2.8), x=side * hw * 0.88, y=5.0, z=38.0), "trim_black"))
+    # centre the whole fish on the origin
+    lo = [min(bbox_mm(p)[0][i] for p, _ in parts) for i in range(3)]
+    hi = [max(bbox_mm(p)[1][i] for p, _ in parts) for i in range(3)]
+    d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
+    parts = [(at(p, x=d[0], y=d[1], z=d[2]), r) for p, r in parts]
+    lo = [min(bbox_mm(p)[0][i] for p, _ in parts) for i in range(3)]
+    hi = [max(bbox_mm(p)[1][i] for p, _ in parts) for i in range(3)]
+    length = hi[2] - lo[2]
+    expect(95.0 <= length <= 105.0, f"clownfish {length:.0f} mm long; the brief says about 100")
+    expect(all(abs(lo[i] + hi[i]) < 1.0 for i in range(3)), f"clownfish bounds {lo}..{hi} are not centred on the origin")
+    expect(length > hi[1] - lo[1] and length > hi[0] - lo[0], "the longest side is Z, nose to tail")
+    body = bbox_mm(parts[0][0])
+    expect(body[1][2] > 0 > body[0][2] and body[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
+    expect(sum(1 for _, r in parts if r == "fish_white") >= 3 + 1, "three white bands and white fin rims")
+    return [Solid(p, r, shading="smooth") for p, r in parts]
+
+
+def build() -> dict:
+    d = out_dir(GROUP, SLUG)
+    sol = solids()
+    rep = export_solids_glb(sol, d / f"{SLUG}.glb", "Clownfish", smooth_tol_mm=0.1, smooth_ang=0.4)
+    tris = rep["triangles"]
+    expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
+    s = Scene("Clownfish")
+    s.node("Body", instance=rep["glb"])
+    s.write(d / f"{SLUG}.tscn")
+    write_entry(GROUP, SLUG, {
+        "kind": "organic",
+        "summary": "Smooth-shaded clownfish, about 10 cm: rounded orange body, three white bands edged in black, "
+                   "rounded dorsal, tail, pectoral and pelvic fins with a white rim and black edge. Static; no script.",
+        "tags": ["clownfish", "fish", "creature", "organic", "reef"],
+        "scene": res(d / f"{SLUG}.tscn"),
+        "footprint_mm": [60, LENGTH],
+        "mount": "centred on the origin, Y up, nose toward +Z",
+        "triangles": tris,
+    })
+    return {"slug": SLUG, "triangles": tris}
