@@ -1,0 +1,28 @@
+slug: giant_isopod
+group: organics
+kind: organic
+summary: 'Giant isopod: a static, rigid 30 cm armoured crustacean in pale lilac-grey, with overlapping dorsal plates,
+  two large triangular eyes, two antennae, seven leg pairs and a fan tail. Front toward +Z, feet on Y=0, centred
+  on X/Z. No script.'
+tags:
+- giant isopod
+- isopod
+- crustacean
+- organic
+- seabed
+- deep sea
+- rigid
+scene: res://assets/models/organics/giant_isopod/giant_isopod.tscn
+footprint_mm:
+- 135
+- 300
+stand_out_mm: 89
+mount: stands on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 3290
+built_by: tools/cadkit/scenes/giant_isopod.py
+files:
+- component.yaml
+- giant_isopod.glb
+- giant_isopod.tscn
+- review/.gdignore
+- review/cameras.json

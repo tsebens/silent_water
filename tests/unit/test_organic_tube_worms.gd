@@ -1,5 +1,5 @@
 extends TestCase
-## The generated tube worm cluster: one static GLB, no script, a 1.2 m tube worm cluster, base on Y=0.
+## The generated tube worm cluster: a rigged GLB, no script (a root bone and a 3-bone chain per tube), 1.2 m, base on Y=0.
 
 const SCENE: String = "res://assets/models/organics/tube_worms/tube_worms.tscn"
 
@@ -57,4 +57,58 @@ func test_triangle_count_in_budget() -> void:
 		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 		tris += (idx.size() if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	expect(tris > 0 and tris <= 8000, "triangles within budget: %d" % tris)
+	a.queue_free()
+
+
+func _skel(root: Node3D) -> Skeleton3D:
+	var found: Array[Node] = root.find_children("*", "Skeleton3D", true, false)
+	expect_eq(found.size(), 1)
+	return found[0] as Skeleton3D
+
+
+func test_skeleton_has_the_named_bones() -> void:
+	var a: Node3D = _make()
+	var sk: Skeleton3D = _skel(a)
+	expect_eq(sk.get_bone_count(), 43)
+	expect(sk.find_bone("root") >= 0, "root bone")
+	for k: int in 14:
+		for i: int in 3:
+			var b: int = sk.find_bone("s%d_%d" % [k, i])
+			expect(b >= 0, "bone s%d_%d" % [k, i])
+			expect_eq(sk.get_bone_name(sk.get_bone_parent(b)), "root" if i == 0 else "s%d_%d" % [k, i - 1])
+	a.queue_free()
+
+
+## Mean X of the skinned vertices above 20 cm under the skeleton's current pose.
+func _skinned_top_x(mi: MeshInstance3D, sk: Skeleton3D) -> float:
+	var skin: Skin = mi.skin
+	var sum: float = 0.0
+	var n: int = 0
+	for s: int in mi.mesh.get_surface_count():
+		var arrays: Array = mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		for i: int in verts.size():
+			if verts[i].y < 0.2:
+				continue
+			var p: Vector3 = Vector3.ZERO
+			for j: int in 4:
+				var w: float = weights[i * 4 + j]
+				if w > 0.0:
+					var b: int = skin.get_bind_bone(bones[i * 4 + j]) if skin.get_bind_bone(bones[i * 4 + j]) >= 0 else sk.find_bone(skin.get_bind_name(bones[i * 4 + j]))
+					p += w * (sk.get_bone_global_pose(b) * skin.get_bind_pose(bones[i * 4 + j]) * verts[i])
+			sum += p.x
+			n += 1
+	return sum / float(maxi(n, 1))
+
+
+func test_moving_a_bone_moves_its_part() -> void:
+	var a: Node3D = _make()
+	var sk: Skeleton3D = _skel(a)
+	var mi: MeshInstance3D = _meshes(a)[0]
+	var before: float = _skinned_top_x(mi, sk)
+	sk.set_bone_pose_rotation(sk.find_bone("s0_1"), Quaternion(Vector3(0.0, 0.0, 1.0), -0.5))
+	var after: float = _skinned_top_x(mi, sk)
+	expect(absf(after - before) > 0.005, "bending s0_1 moves the tube and plume: %f -> %f" % [before, after])
 	a.queue_free()

@@ -1,0 +1,28 @@
+slug: vent_mussel_bed
+group: organics
+kind: organic
+summary: 'Vent mussel bed: a static, rigid bed about 1 m across and 25 cm tall of dozens of overlapping brown-gold
+  mussel shells (a few gaping) packed on a slab of dark rock. Sits on the floor at Y=0, centred on X/Z, front toward
+  +Z. No script.'
+tags:
+- mussel
+- mussel bed
+- vent
+- hydrothermal
+- organic
+- seabed
+- rigid
+scene: res://assets/models/organics/vent_mussel_bed/vent_mussel_bed.tscn
+footprint_mm:
+- 1013
+- 1055
+stand_out_mm: 242
+mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 6356
+built_by: tools/cadkit/scenes/vent_mussel_bed.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- vent_mussel_bed.glb
+- vent_mussel_bed.tscn
