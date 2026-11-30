@@ -200,6 +200,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
 
 **Life**
 
