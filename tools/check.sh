@@ -2,6 +2,7 @@
 # Headless project check: import, unit tests, network smoke test, three-instance autotest.
 # Usage: tools/check.sh            (exits non-zero on any failure)
 # Env:   GODOT  path to the Godot binary (default: godot)
+#        SHARD, SHARDS  run only unit-test shard SHARD (0-based) of SHARDS (default: all)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
@@ -32,9 +33,19 @@ run import 120 --import --quit; step import $?
 
 # --fixed-fps runs the simulation as fast as the CPU allows instead of in
 # real time, so tests that simulate whole dives finish in seconds.
-run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn; rc=$?
-grep -E "test\(s\) passed|^FAIL|PARSE FAIL" "$LOG_DIR/unit.log" | sed 's/^/      /'
+SHARD_ARGS=()
+if [ -n "${SHARDS:-}" ]; then SHARD_ARGS=(-- --shard "${SHARD:-0}" --shards "$SHARDS"); fi
+run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"}; rc=$?
+grep -E "test\(s\) passed|^FAIL|PARSE FAIL|^  +[0-9]+ ms" "$LOG_DIR/unit.log" | sed 's/^/      /'
 step unit $rc
+
+# Coverage check: shards for n = 1..6 each cover the full test set exactly once.
+rc=0
+for n in 1 2 3 4 5 6; do
+  run "shards_$n" 120 res://tests/test_runner.tscn -- --list-shards "$n" || rc=1
+  grep -q "SHARD COVERAGE OK" "$LOG_DIR/shards_$n.log" || rc=1
+done
+step shard_coverage $rc
 
 PORT=$(( 25000 + RANDOM % 5000 ))
 run net_host 30 res://tests/net_smoke.tscn -- --host --port "$PORT" & host_pid=$!
