@@ -1,0 +1,26 @@
+slug: hermit_crab
+group: organics
+kind: organic
+summary: 'Hermit crab, 10 cm: a pale spiral snail shell on its back, a rust-red body, two claws (+X larger), four
+  walking legs and eyes on stalks at the shell opening. Static, smooth-shaded; no script.'
+tags:
+- organic
+- crab
+- hermit_crab
+- creature
+- rigid
+- shell
+scene: res://assets/models/organics/hermit_crab/hermit_crab.tscn
+footprint_mm:
+- 96.3
+- 100.0
+stand_out_mm: 64.0
+mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
+triangles: 3128
+built_by: tools/cadkit/scenes/hermit_crab.py
+files:
+- component.yaml
+- hermit_crab.glb
+- hermit_crab.tscn
+- review/.gdignore
+- review/cameras.json

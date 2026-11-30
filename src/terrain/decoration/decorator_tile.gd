@@ -1,0 +1,95 @@
+class_name DecoratorTile
+extends Node3D
+## The scene side of terrain decoration for one tile: given the [Decorator.Placed] list for the tile, one
+## [MultiMeshInstance3D] batch per prop mesh per entry, and one [StaticBody3D] holding a box per instance for the
+## entries marked [member DecorationDef.collides]. Nothing here is replicated; every peer builds its own.
+
+## One drawable part of a prop scene: a mesh and where it sits relative to the scene root.
+class PropMesh:
+	extends RefCounted
+	var mesh: Mesh = null
+	var local: Transform3D = Transform3D.IDENTITY
+	var override: Material = null
+
+## Collision body for the colliding entries, or null if there are none.
+var body: StaticBody3D = null
+## Draw batches, one per (entry, mesh).
+var batches: Array[MultiMeshInstance3D] = []
+
+
+## The drawable parts of an entry's scene, cached in [param cache] (keyed by the def) so a scene is read once.
+static func parts_of(def: DecorationDef, cache: Dictionary) -> Array[PropMesh]:
+	if cache.has(def):
+		return cache[def]
+	var parts: Array[PropMesh] = []
+	if def.scene != null:
+		var root: Node = def.scene.instantiate()
+		_collect(root, Transform3D.IDENTITY, parts)
+		root.free()
+	cache[def] = parts
+	return parts
+
+
+static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
+	var here: Transform3D = xf
+	if n is Node3D:
+		here = xf * (n as Node3D).transform
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var p: PropMesh = PropMesh.new()
+			p.mesh = (n as MeshInstance3D).mesh
+			p.local = here
+			p.override = (n as MeshInstance3D).material_override
+			parts.append(p)
+	for c: Node in n.get_children():
+		_collect(c, here, parts)
+
+
+## Build the batches and body for [param placed]. Call once, on the main thread.
+func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
+	var by_def: Dictionary = {}
+	for p: Decorator.Placed in placed:
+		if not by_def.has(p.def):
+			by_def[p.def] = [] as Array[Decorator.Placed]
+		(by_def[p.def] as Array[Decorator.Placed]).append(p)
+	for def: DecorationDef in by_def:
+		var list: Array[Decorator.Placed] = by_def[def]
+		var parts: Array[PropMesh] = parts_of(def, cache)
+		for part: PropMesh in parts:
+			_add_batch(def, part, list)
+		if def.collides:
+			_add_bodies(parts, list)
+
+
+func _add_batch(def: DecorationDef, part: PropMesh, list: Array[Decorator.Placed]) -> void:
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = part.mesh
+	mm.instance_count = list.size()
+	for i: int in range(list.size()):
+		mm.set_instance_transform(i, list[i].transform * part.local)
+	var inst: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	inst.name = "Batch_%s_%d" % [def.id, batches.size()]
+	inst.multimesh = mm
+	inst.material_override = part.override
+	add_child(inst)
+	batches.append(inst)
+
+
+func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed]) -> void:
+	if parts.is_empty():
+		return
+	var box: AABB = AABB()
+	for k: int in range(parts.size()):
+		var a: AABB = parts[k].local * parts[k].mesh.get_aabb()
+		box = a if k == 0 else box.merge(a)
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = "Body"
+		add_child(body)
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = box.size
+	for p: Decorator.Placed in list:
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = shape
+		cs.transform = p.transform * Transform3D(Basis.IDENTITY, box.get_center())
+		body.add_child(cs)
