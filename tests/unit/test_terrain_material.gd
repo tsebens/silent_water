@@ -115,3 +115,16 @@ func test_the_header_states_the_tiling_fetch_counts() -> void:
 	var code: String = TerrainMaterial.SHADER.code
 	expect(code.contains("23 texture fetches"), "flat count")
 	expect(code.contains("at worst 63"), "worst-case count")
+
+
+func test_the_terrain_shot_height_tiling_and_bench_arguments() -> void:
+	var a: Dictionary = TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--height", "20", "--tiling", "off", "--bench", "30"]))
+	expect_eq(a["errors"].size(), 0)
+	expect_eq(a["height"], 20.0)
+	expect_eq(a["tiling"], false)
+	expect_eq(a["bench"], 30)
+	var d: Dictionary = TerrainShot.parse_args(PackedStringArray(["terrain_mud"]))
+	expect_eq(d["tiling"], true)
+	expect_eq(d["height"], 0.0)
+	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--tiling", "maybe"]))["errors"].size() > 0, "bad tiling")
+	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--height", "-3"]))["errors"].size() > 0, "bad height")
