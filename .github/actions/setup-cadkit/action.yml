@@ -16,6 +16,12 @@ runs:
       working-directory: tools/cadkit
       run: uv sync --locked
 
+    - name: Report the build environment
+      shell: bash
+      # Python, resolved build123d/OCP, CPU flags, thread counts and env vars, so the development role's log and CI's
+      # `cadkit` job log can be diffed when generated GLB bytes differ between them (#1397).
+      run: $GITHUB_ACTION_PATH/env-report.sh
+
     - name: Put cadkit on PATH
       shell: bash
       run: echo "$GITHUB_WORKSPACE/tools/cadkit/.venv/bin" >> "$GITHUB_PATH"
