@@ -113,4 +113,4 @@ func _apply_visual(v: float) -> void:
 
 
 func interaction_hint() -> String:
-	return "hold to pump, release and repeat"
+	return "hold E to pump"

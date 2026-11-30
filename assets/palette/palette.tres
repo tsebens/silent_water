@@ -19,6 +19,7 @@ paint = Dictionary[StringName, Color]({
 &"floor_rock_light": Color(0.41960785, 0.4392157, 0.4392157, 1),
 &"floor_sand": Color(0.827451, 0.84705883, 0.84705883, 1),
 &"floor_silt": Color(0.19607843, 0.29411766, 0.2901961, 1),
+&"fish_blue": Color(0.2, 0.4, 0.78, 1),
 &"flora_deep": Color(0, 0.40784314, 0.3529412, 1),
 &"flora_pale": Color(0.95686275, 0.8980392, 0.5254902, 1),
 &"flora_sage": Color(0.54901963, 0.7882353, 0.48235294, 1),

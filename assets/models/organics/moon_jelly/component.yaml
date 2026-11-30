@@ -14,8 +14,30 @@ footprint_mm:
 - 300.0
 - 300.0
 stand_out_mm: 178.2
-mount: centred on the origin, Y up, front toward +Z; no behaviour
-triangles: 6892
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
+triangles: 7216
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- rim_6
+- rim_7
+- arm0_0
+- arm0_1
+- arm0_2
+- arm1_0
+- arm1_1
+- arm1_2
+- arm2_0
+- arm2_1
+- arm2_2
+- arm3_0
+- arm3_1
+- arm3_2
 built_by: tools/cadkit/scenes/moon_jelly.py
 files:
 - component.yaml

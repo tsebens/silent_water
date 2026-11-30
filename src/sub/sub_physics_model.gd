@@ -56,23 +56,25 @@ var engine: float = 0.0
 var engine_spool_rate: float = 0.4
 ## Forward acceleration at full ahead (m/s²). Astern gives half.
 ## Thrust and fore/aft drag were both doubled in M7 (#50): same top speed,
-## twice as quick to speed up and slow down.
-var thrust_accel: float = 0.3
+## twice as quick to speed up and slow down. #1330: thrust 0.3 -> 0.45 with
+## drag.z 0.0333 -> 0.0222, so top speed 3.0 -> 4.5 m/s and about two thirds
+## of the time to reach any given speed.
+var thrust_accel: float = 0.45
 
 # --- Hydrodynamics -----------------------------------------------------------
 ## Quadratic drag coefficients in the body frame: x = sideways, y = vertical,
-## z = fore/aft. Chosen for ~3 m/s top speed. drag.y was 0.6 (~1 m/s terminal
+## z = fore/aft. Chosen for ~4.5 m/s top speed. drag.y was 0.6 (~1 m/s terminal
 ## sink) until #877, then 0.028 (~4.7 m/s) until #887. At 0.15 a full tank
 ## sinks at a terminal ~2 m/s, so the 250 m drop takes about two minutes and
 ## the pressure audio has room to play; a full blow from 250 m rises in a
 ## comparable time.
-var drag: Vector3 = Vector3(0.5, 0.15, 0.0333)
+var drag: Vector3 = Vector3(0.5, 0.15, 0.0222)
 ## Yaw acceleration per unit rudder per m/s of forward speed (rad/s² ).
-var rudder_authority: float = 0.02
+var rudder_authority: float = 0.04
 ## Yaw acceleration from the side thrusters at full rudder input (rad/s²).
-## They turn the sub even when stopped (~8.6°/s at full, steady state);
+## They turn the sub even when stopped (~17°/s at full, steady state);
 ## the rudder adds more once there's way on.
-var thruster_yaw_accel: float = 0.09
+var thruster_yaw_accel: float = 0.18
 ## False when the THRUSTERS circuit is unpowered: no turning in place.
 var thrusters_powered: bool = true
 ## Pitch acceleration per unit planes per m/s of forward speed (rad/s²).
@@ -83,7 +85,7 @@ var righting: float = 0.15
 var angular_damping: Vector3 = Vector3(0.6, 0.8, 0.8)
 ## Roll induced by turning (heel), per unit yaw rate × speed.
 var heel_factor: float = 0.05
-var max_pitch: float = deg_to_rad(30.0)
+var max_pitch: float = deg_to_rad(60.0)
 
 # --- State ---------------------------------------------------------------------
 var position: Vector3 = Vector3.ZERO
@@ -182,7 +184,7 @@ func forward_speed() -> float:
 
 
 ## Terminal forward speed at full ahead (m/s): thrust balances quadratic drag
-## along the bow, so sqrt(thrust_accel / drag.z). About 3.0 m/s by default.
+## along the bow, so sqrt(thrust_accel / drag.z). About 4.5 m/s by default.
 func top_forward_speed() -> float:
 	return sqrt(thrust_accel / drag.z)
 

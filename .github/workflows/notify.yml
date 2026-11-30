@@ -1,7 +1,6 @@
 name: "Notify Tristan"
 
-# Tells Tristan the pipeline needs him: `look-review` (a gated asset is rendered and waiting on his look approval)
-# or `needs-human` (the pipeline stopped) being ADDED to an issue or PR. It POSTs the number and the reason to the
+# Tells Tristan the pipeline needs him: `needs-human` (the pipeline stopped) being ADDED to an issue or PR. It POSTs the number and the reason to the
 # API trigger of a Claude scheduled task, which opens a fresh session that shows him the issue and relays his answer.
 # Spec: docs/process.md, "Notifying Tristan".
 #
@@ -23,7 +22,7 @@ concurrency:
 
 jobs:
   notify:
-    if: github.event.label.name == 'look-review' || github.event.label.name == 'needs-human'
+    if: github.event.label.name == 'needs-human'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
