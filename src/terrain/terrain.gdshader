@@ -20,6 +20,16 @@ shader_type spatial;
 // decoded, rotated back with their texture, and blended as vectors. Triplanar side planes get the same treatment. A uniform
 // (stochastic_tiling) turns it off for a plain texture read.
 //
+// Second scale and mid-scale variation (#1702): the dominant layer (most weight at the pixel) is read again at
+// detail_second_ratio times the first scale (4.3, not a whole number, so about 17 m), with a plain read (the first scale's
+// stochastic blend already hides its repeat) and combined with the first, so the pattern does not repeat for hundreds of
+// metres. A mid-scale (mid_scale_m, 10-30 m) brightness and roughness variation comes from one more macro_variation read:
+// a darker silt drift or a lighter scoured strip. Subtle, and colour still comes only from the palette tints.
+//
+// Final fetch counts: flat ground within the detail distance is 25 (the 23 below, plus 1 second-scale and 1 mid-scale);
+// steep fragments add 2 for the second scale's side planes and 1 for the mid-scale, so at worst 68. With tiling off: 15 flat. Beyond the
+// detail distance: 4. (The second scale and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
+//
 // Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
 // for the layers that have weight, each 2 samples, plus 3 macro variation); triplanar only on steep fragments, where each
 // detail and normal fetch becomes 3 samples (top plus the two side planes) of 2, so at worst 63. With tiling off: 13 flat
@@ -72,6 +82,12 @@ uniform bool stochastic_tiling = true;
 // Variant indices the macro noise spans (more means finer patches), and how much of a full turn the variants rotate.
 uniform float tiling_variants : hint_range(1.0, 32.0) = 8.0;
 uniform float tiling_rotation : hint_range(0.0, 1.0) = 1.0;
+// Second detail scale (#1702): ratio of its repeat to detail_scale_m (not a whole number), and how much it weighs.
+uniform float detail_second_ratio : hint_range(1.5, 8.0) = 4.3;
+uniform float detail_second_mix : hint_range(0.0, 1.0) = 0.5;
+// Mid-scale brightness and roughness variation: metres per repeat (10-30), and strength (0 is off).
+uniform float mid_scale_m : hint_range(10.0, 30.0) = 18.0;
+uniform float mid_strength : hint_range(0.0, 1.0) = 0.12;
 uniform float roughness : hint_range(0.0, 1.0) = 0.95;
 
 varying vec4 w_mrsg;
@@ -177,6 +193,27 @@ vec3 tilt(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, v
 	return mix(top, side, steep);
 }
 
+// The dominant layer's detail again at a larger scale: plain reads, top plane plus the side planes when steep.
+float detail_second(int k, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw) {
+	vec2 s = vec2(inv_m);
+	float top = 0.5;
+	float side = 0.5;
+	if (k == 0) { top = textureGrad(detail_mud, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	else if (k == 1) { top = textureGrad(detail_sand, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	else if (k == 2) { top = textureGrad(detail_gravel, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	else if (k == 3) { top = textureGrad(detail_rock, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	else { top = textureGrad(detail_cliff, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	if (steep <= 0.0) {
+		return top;
+	}
+	if (k == 0) { side = textureGrad(detail_mud, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_mud, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	else if (k == 1) { side = textureGrad(detail_sand, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_sand, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	else if (k == 2) { side = textureGrad(detail_gravel, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_gravel, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	else if (k == 3) { side = textureGrad(detail_rock, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_rock, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	else { side = textureGrad(detail_cliff, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_cliff, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	return mix(top, side, steep);
+}
+
 void fragment() {
 	float inv_m = 1.0 / detail_scale_m;
 	vec3 dpx = dFdx(local_pos);
@@ -203,6 +240,14 @@ void fragment() {
 		d[2] = mix(detail(detail_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
 		d[3] = mix(detail(detail_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
 		d[4] = mix(detail(detail_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		// Second scale on the dominant layer only: average with the first, restoring the contrast the average loses.
+		int dom = 0;
+		for (int i = 1; i < 5; i++) {
+			if (w[i] > w[dom]) { dom = i; }
+		}
+		float d2 = mix(detail_second(dom, local_pos, dpx, dpy, inv_m / detail_second_ratio, steep, sw), 0.5, far);
+		float combined = 0.5 + (d[dom] + d2 - 1.0) * 0.70710678;
+		d[dom] = mix(d[dom], clamp(combined, 0.0, 1.0), detail_second_mix);
 	}
 	float jitter[5] = float[5](noise.r, noise.g, noise.b, noise2.r, noise2.g);
 	// The large noise, on the plane that faces the surface: slow light and dark patches across the floor and cliffs.
@@ -231,8 +276,14 @@ void fragment() {
 	for (int i = 0; i < 5; i++) {
 		albedo += tints[i] * (0.7 + 0.6 * d[i]) * (b[i] / total);
 	}
-	ALBEDO = albedo * biome_tint * (1.0 + (big - 0.5) * 2.0 * macro_strength);
-	ROUGHNESS = roughness;
+	// Mid-scale drift: the macro noise's red channel at mid_scale_m, offset so it is not the layer-boundary noise.
+	float mid = texture(macro_variation, local_pos.xz / mid_scale_m + 0.31).r;
+	if (steep > 0.0) {
+		mid = mix(mid, texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / mid_scale_m + 0.31).r, steep);
+	}
+	ALBEDO = albedo * biome_tint * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
+	// Lighter scoured patches are a little smoother, darker silt a little rougher.
+	ROUGHNESS = clamp(roughness - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
 	SPECULAR = 0.3;
 
 	// The mesh normal in world axes, bent by the layers' normal maps. Skipped beyond the detail distance and for unused layers.

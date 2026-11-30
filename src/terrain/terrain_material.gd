@@ -27,6 +27,12 @@ const DEFAULT_MACRO_STRENGTH: float = 0.3
 const DEFAULT_STOCHASTIC_TILING: bool = true
 const DEFAULT_TILING_VARIANTS: float = 8.0
 const DEFAULT_TILING_ROTATION: float = 1.0
+## Second detail scale and mid-scale variation (#1702): the second scale's repeat as a ratio of the first (never whole),
+## its weight, and the mid-scale variation's size (m) and strength.
+const DEFAULT_DETAIL_SECOND_RATIO: float = 4.3
+const DEFAULT_DETAIL_SECOND_MIX: float = 0.5
+const DEFAULT_MID_SCALE_M: float = 18.0
+const DEFAULT_MID_STRENGTH: float = 0.12
 
 ## Multiplies the whole floor; white is neutral.
 @export var biome_tint: Color = Color.WHITE:
