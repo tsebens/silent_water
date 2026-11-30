@@ -11,10 +11,14 @@ import json
 import math
 
 import build123d as bd
+import numpy as np
 
 from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, prism
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
+from cadkit.solids import surfaces
 
 SLUG, GROUP = "moon_jelly", "organics"
 USES: list[str] = []
@@ -28,6 +32,9 @@ FRINGE_COUNT, FRINGE_R, FRINGE_LEN, FRINGE_W = 80, 1.0, 14.0, 148.0
 ARMS, ARM_LEN, ARM_W0, ARM_W1, ARM_T, ARM_OUT = 4, 140.0, 16.0, 8.0, 5.0, 16.0    # oral arms: length, widths, thickness, splay deg
 ARM_SECTIONS, ARM_FRILL = 16, 0.3
 MAX_TRIANGLES = 8000
+SECTORS, ARM_BONES = 8, 3                    # rim bones around the bell; bones per oral arm
+RIM_HEAD_R, CROWN_Z = 100.0, 60.0            # radius where each rim bone starts (mm); the crown bone's head height
+MAX_BIND = 170.0                             # far-binding limit (mm): the crown bone blends into the bell out to the rim bones
 SMOOTH_TOL, SMOOTH_ANG = 1.0, 0.5
 
 
@@ -88,12 +95,36 @@ def _fringe() -> list[bd.Shape]:
     return out
 
 
+def _wedge(k: int) -> bd.Shape:
+    """The sector of the bell around the rim bone `k` (45 degrees wide), as a prism to cut the bell with."""
+    half = math.pi / SECTORS
+    a = 2 * math.pi * k / SECTORS
+    pts = [(0.0, 0.0)] + [(400.0 * math.cos(a + t), 400.0 * math.sin(a + t)) for t in (-half, 0.0, half)]
+    return bd.extrude(bd.Face(bd.Wire.make_polygon([bd.Vector(x, y, -200.0) for x, y in pts], close=True)), 400.0)
+
+
+def _sector(angle_rad: float) -> int:
+    return int(((math.degrees(angle_rad) + 360.0 / SECTORS / 2 + 0.01) % 360.0) // (360.0 / SECTORS))
+
+
+def _arm_line(k: int) -> list[tuple[float, float, float]]:
+    """The centreline of oral arm k in the Z-up modelling frame (mm), root to tip."""
+    ao, kz = math.radians(ARM_OUT), math.radians(360.0 / ARMS * k)
+    out = []
+    for f in (0.0, 1.0):
+        z = 3.0 - ARM_LEN * f
+        x, zz = z * math.sin(ao) + 22.0, z * math.cos(ao) + INNER[-1][1] - 1.0
+        out.append((x * math.cos(kz), x * math.sin(kz), zz))
+    return out
+
+
 def up(shape: bd.Shape) -> bd.Shape:
     """Z-up modelling frame to Y-up."""
     return shape.rotate(axis=bd.Axis.X, angle=-90)
 
 
-def solids() -> list[Solid]:
+def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The jelly bound to its skeleton, the same parts unbound, and the skeleton."""
     bell = _bell()
     rings = [_ring(45.0 + 90.0 * k) for k in range(4)]
     arms = [_arm(k) for k in range(ARMS)]
@@ -112,20 +143,52 @@ def solids() -> list[Solid]:
     for r in rings:
         expect(bbox_mm(r)[1][2] > _surface_z(RING_RADIUS), "each horseshoe ring shows above the bell's top")
     expect(hi[2] - bhi[2] < 5.0, "nothing stands above the bell")
-    # centre the whole animal on the origin
+    # centre the whole animal
     shift = bd.Location((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -(lo[2] + hi[2]) / 2))
-    bell_s = Solid(up(bell.moved(shift)), "anemone_column", shading="smooth")
-    parts = [bell_s]
-    parts += [Solid(up(r.moved(shift)), "creature_bone", shading="smooth") for r in rings]
-    parts += [Solid(up(a.moved(shift)), "creature_bone", shading="smooth") for a in arms]
-    parts += [Solid(up(f.moved(shift)), "anemone_column") for f in fringe]
-    return parts
+    sx, sy, sz = shift.position.X, shift.position.Y, shift.position.Z
+
+    def frame(p: tuple[float, float, float]) -> tuple[float, float, float]:
+        """A point in the Z-up modelling frame, in the final centred Y-up frame."""
+        x, y, z = p[0] + sx, p[1] + sy, p[2] + sz
+        return (x, z, -y)
+
+    bones = [Bone("root", frame((0.0, 0.0, CROWN_Z)), frame((0.0, 0.0, CROWN_Z - 20.0)))]
+    for k in range(SECTORS):
+        a = 2 * math.pi * k / SECTORS
+        rz = (_surface_z(RIM_HEAD_R) + INNER[1][1]) / 2
+        bones.append(Bone(f"rim_{k}", frame((RIM_HEAD_R * math.cos(a), RIM_HEAD_R * math.sin(a), rz)),
+                          frame((BELL_R * math.cos(a), BELL_R * math.sin(a), 8.0)), "root"))
+    for k in range(ARMS):
+        pts = _arm_line(k)
+        bones += lay_chain(f"arm{k}_", [frame(p) for p in pts], ARM_BONES, "root")
+    skel = Skeleton(bones)
+
+    def bind(sector_k: int):
+        return Chain(["root", f"rim_{sector_k}"])
+
+    def parts(bound: bool) -> list[Solid]:
+        def mk(shape, role, binding, **kw):
+            return Solid(up(shape.moved(shift)), role, binding if bound else None, **kw)
+        out = []
+        for k in range(SECTORS):
+            piece = bell & _wedge(k)
+            out.append(mk(piece, "anemone_column", bind(k), shading="smooth"))
+        out += [mk(r, "creature_bone", Rigid("root"), shading="smooth") for r in rings]
+        out += [mk(a, "creature_bone", Chain([f"arm{k}_{i}" for i in range(ARM_BONES)]), shading="smooth")
+                for k, a in enumerate(arms)]
+        out += [mk(f, "anemone_column", Rigid(f"rim_{_sector(2 * math.pi * i / FRINGE_COUNT)}")) for i, f in enumerate(fringe)]
+        return out
+    return parts(True), parts(False), skel
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "MoonJelly", smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)
+    parts, static, skel = solids()
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + SECTORS + ARMS * ARM_BONES, f"{len(skel.bones)} bones is not a crown, {SECTORS} rim bones and {ARM_BONES} per arm")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "MoonJelly", smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG, skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static, smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND, static_mm=static_pos)
     tris = rep["triangles"]
     lo, hi = rep["bbox_m"]
     expect(0.285 <= hi[0] - lo[0] <= 0.315 and 0.285 <= hi[2] - lo[2] <= 0.315, f"exported {hi[0] - lo[0]:.3f} x {hi[2] - lo[2]:.3f} m; bell about 0.30 m across")
@@ -142,9 +205,9 @@ def build() -> dict:
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [300.0, 300.0],
         "stand_out_mm": round((hi[1] - lo[1]) * 1000.0, 1),
-        "mount": "centred on the origin, Y up, front toward +Z; no behaviour",
+        "mount": "centred on the origin, Y up, front toward +Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
