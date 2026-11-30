@@ -22,6 +22,8 @@ extends Node3D
 @export_range(0.0, 1.0) var roughness: float = 0.95
 ## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
+## Most spawner creatures (groups) active near the sub, nearest first; the rest are parked, hidden and not simulated (#1734). 0 means no limit.
+@export var creature_budget: int = 24
 
 ## Every tile of the detail layout has been filled in (see [method begin_detail]).
 signal detail_complete
@@ -194,6 +196,15 @@ func update_focus(view_pos: Vector3, focus_points: Array[Vector3]) -> void:
 			t.disable_collision()
 	if not focus_points.is_empty():
 		_update_decoration(focus_points[0])
+		apply_creature_budget(focus_points[0])
+
+
+## Park all but the nearest [member creature_budget] spawners of the decorated tiles, ranked from [param focus]. Returns how many are active.
+func apply_creature_budget(focus: Vector3) -> int:
+	var all: Array[Node3D] = []
+	for t: TerrainTile in _decorated:
+		all.append_array((_decorated[t] as DecoratorTile).spawners)
+	return CreatureBudget.apply(all, focus, creature_budget)
 
 
 ## Apply the decoration tiles the worker pool has finished. Returns how many were applied.
