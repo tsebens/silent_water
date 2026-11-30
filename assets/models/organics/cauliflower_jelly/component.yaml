@@ -2,7 +2,8 @@ slug: cauliflower_jelly
 group: organics
 kind: organic
 summary: 'Cauliflower jelly, 40 cm across the bell: a firm rounded purple-blue bell covered in warty bumps, a thick
-  cluster of frilly brown and orange oral arms and a few trailing filaments. Smooth-shaded, static, no script.'
+  cluster of frilly brown and orange oral arms and a few trailing filaments. Smooth-shaded, rigged (crown, a rim
+  bone per bell sector, a two-bone chain per oral arm, three shared filament chains), no script.'
 tags:
 - organic
 - jelly
@@ -14,8 +15,40 @@ footprint_mm:
 - 400.0
 - 400.0
 stand_out_mm: 460.6
-mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
 triangles: 7104
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- rim_6
+- rim_7
+- rim_8
+- rim_9
+- rim_10
+- rim_11
+- arm0_0
+- arm0_1
+- arm1_0
+- arm1_1
+- arm2_0
+- arm2_1
+- arm3_0
+- arm3_1
+- arm4_0
+- arm4_1
+- arm5_0
+- arm5_1
+- fil0_0
+- fil0_1
+- fil1_0
+- fil1_1
+- fil2_0
+- fil2_1
 built_by: tools/cadkit/scenes/cauliflower_jelly.py
 files:
 - cauliflower_jelly.glb
