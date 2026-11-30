@@ -1,0 +1,25 @@
+slug: moon_jelly
+group: organics
+kind: organic
+summary: 'Moon jelly, 30 cm across: a shallow pale saucer bell with four horseshoe rings on top, a fringe of very
+  short fine tentacles on the rim and four short frilly oral arms. Smooth-shaded, static, no script.'
+tags:
+- organic
+- jelly
+- moon jelly
+- jellyfish
+- creature
+scene: res://assets/models/organics/moon_jelly/moon_jelly.tscn
+footprint_mm:
+- 300.0
+- 300.0
+stand_out_mm: 178.2
+mount: centred on the origin, Y up, front toward +Z; no behaviour
+triangles: 6892
+built_by: tools/cadkit/scenes/moon_jelly.py
+files:
+- component.yaml
+- moon_jelly.glb
+- moon_jelly.tscn
+- review/.gdignore
+- review/cameras.json

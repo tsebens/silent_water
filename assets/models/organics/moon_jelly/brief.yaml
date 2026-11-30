@@ -1,0 +1,12 @@
+# Brief for the moon jelly (concept #1218, scene arc #1277). Only the part the review sheets read is kept here.
+asset: moon_jelly
+concept:
+  images:
+    - {path: assets/models/organics/moon_jelly/concept/moon_jelly_concept.png, role: primary, camera: concept_primary, view: three-quarter, slightly above}
+  compare_on:
+    - shallow saucer bell, about 30 cm across
+    - four pale horseshoe rings on top
+    - fringe of short tentacles and four frilly oral arms
+  ignore:
+    - translucency, lighting, background
+functions: []
