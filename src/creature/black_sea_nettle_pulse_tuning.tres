@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="PulseTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/creature/pulse_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+root_bone = &"root"
+rim_bones = PackedStringArray("rim_0", "rim_1", "rim_2", "rim_3", "rim_4", "rim_5", "rim_6", "rim_7")
+trail_bones = PackedStringArray("arm0_0", "arm0_1", "arm0_2", "arm0_3", "arm1_0", "arm1_1", "arm1_2", "arm1_3", "arm2_0", "arm2_1", "arm2_2", "arm2_3", "arm3_0", "arm3_1", "arm3_2", "arm3_3", "tent0_0", "tent0_1", "tent0_2", "tent0_3", "tent1_0", "tent1_1", "tent1_2", "tent1_3", "tent2_0", "tent2_1", "tent2_2", "tent2_3", "tent3_0", "tent3_1", "tent3_2", "tent3_3", "tent4_0", "tent4_1", "tent4_2", "tent4_3", "tent5_0", "tent5_1", "tent5_2", "tent5_3", "tent6_0", "tent6_1", "tent6_2", "tent6_3", "tent7_0", "tent7_1", "tent7_2", "tent7_3")
+trail_chain_length = 4
+min_frequency = 0.1
+max_frequency = 0.35
+squeeze_share = 0.45
+min_amplitude = 0.35
+rim_deg = 8.0
+bob_height = 0.03
+sink_height = 0.01
+trail_deg = 18.0
+trail_lag = 0.16
