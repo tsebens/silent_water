@@ -40,10 +40,11 @@ const OUTLINE_SEGMENTS: int = 48
 @export var height: float = 0.03
 ## Draw a terrain relief on a dark base rather than a tall volume.
 @export var relief: bool = true
-## World metres of depth that [member height] spans (relief only).
-@export var relief_depth_m: float = 230.0
+## World metres of depth that [member height] spans (relief only). Deepest ground is about 520 m (MapPreset.depth_deep),
+## so this spans it with a margin; anything below the floor is clipped away (#1729).
+@export var relief_depth_m: float = 550.0
 ## World Y that sits on the base of the relief.
-@export var relief_floor_y: float = -230.0
+@export var relief_floor_y: float = -550.0
 ## World metres between major contour lines (full weight).
 @export var contour_major_m: float = 25.0
 ## World metres between minor contour lines (half weight, fade when crowded).
