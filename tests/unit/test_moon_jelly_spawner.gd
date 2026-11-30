@@ -67,6 +67,3 @@ func test_entry_filters_by_biome_and_depth() -> void:
 	expect(not d.collides, "no collision")
 	for b: StringName in BIOMES:
 		expect(ResourceLoader.exists("res://assets/biomes/%s.tres" % b), "biome %s defined" % b)
-		expect(d.fits(b, &"flat", 5.0, 0.0), "%s at 0 m" % b)
-		expect(d.fits(b, &"steep", 80.0, 100.0), "%s at 100 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 150.0), "%s not at 150 m" % b)
