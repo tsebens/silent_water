@@ -254,3 +254,7 @@ use it only for colours that are generated, not chosen (for example a hue per pe
 - The game's hard-coded colours: the world, creatures and objectives are done (M13.6); still to go are the gauges,
   the chart screen, the holographic maps and the debug overlay.
 - The image-to-3D route's vertex-colour palettes (creatures, terrain).
+
+## Surfaces (world roles)
+
+A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd`): greyscale detail (multiplies the albedo), normal and roughness textures, tiling in metres per repeat and a strength for each; many roles share one. `world_role.gdshader` samples it triplanar in rest-pose space (`UV` = x, y and `UV2.x` = z, falling back to object space when a mesh has none), normals blended by whiteout, no tangents. A role without a surface sets no surface parameters and skips the block. A surfaced role adds 9 texture samples (3 maps x 3 planes). The dot mask is stored on the surface but only the pattern arc reads it. `TestSurface` generates the one test surface.
