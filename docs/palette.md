@@ -86,6 +86,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | --- | --- |
 | `creature_rust` | Creatures: muted rust-brown (the crab's carapace and legs) |
 | `creature_bone` | Creatures: bone (the crab's claws and underside) |
+| `creature_lilac` | Creatures: pale lilac-grey (the giant isopod's shell) |
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
 | `env_teal` | Background: lit water, near fog |
@@ -208,6 +209,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
+| `creature_isopod_eye` | `info_black` | The giant isopod's eyes (an existing swatch, no new paint) |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
 | `squid_skin` | `life_peach` | The squid's pale reddish mantle, head, arms and tentacle stalks (an existing swatch, no new paint) |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
