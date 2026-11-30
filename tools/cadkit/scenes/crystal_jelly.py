@@ -2,7 +2,8 @@
 small green-blue light points, four frilly oral arms and many fine long tentacles.
 
 Concept #1243: assets/models/organics/crystal_jelly/concept/. Centred on the origin (the whole animal's bounding box),
-Y up, front toward +Z (the animal is round, so the front is a convention). Rigid: no skeleton, script or behaviour.
+Y up, front toward +Z (the animal is round, so the front is a convention). Rigged (cadkit skeleton, no script or behaviour): `root`; `rim_0`..`rim_7` (bell sectors, ribs, rim ring, lights);
+`arm0_0`..`arm3_2` (a chain per oral arm); `tent0_0`..`tent7_3` (a chain per eighth of the tentacles). All hang from `root`.
 
 Everything is a hand-made shell of triangles (like the sea fan), smooth-shaded: the bell is a thin double-skinned dome,
 the ribs, rim ring, arms and tentacles are tubes swept along centrelines. Modelled Z-up (the bell's axis is Z) and
@@ -15,9 +16,11 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "crystal_jelly", "organics"
 USES: list[str] = []
@@ -32,6 +35,9 @@ TENTACLES, TENT_LEN, TENT_R = 44, (210.0, 300.0), 1.3
 ARMS, ARM_LEN, ARM_W = 4, 170.0, 13.0
 BELL, FINE, LIGHT = "glass", "anemone_tentacle", "indicator_ok"
 SEED = 11
+RIM_BONES, ARM_BONES, TENT_GROUPS, TENT_BONES = 8, 3, 8, 4   # rim bones around the bell; bones per oral arm; tentacle groups and bones per group chain
+MAX_BIND = 250.0                              # far-binding limit (mm): a tentacle chain bone is about 75 mm long and blends into its neighbour
+SMOOTH_TOL, SMOOTH_ANG = 1.0, 0.5
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -107,8 +113,9 @@ def tube(pts: list[np.ndarray], widths: list[float], thick: list[float], sides: 
     return tris
 
 
-def ribs() -> list[tuple]:
-    tris: list[tuple] = []
+def ribs() -> list[tuple[float, list[tuple]]]:
+    """(angle, triangles) per rib."""
+    out: list[tuple[float, list[tuple]]] = []
     steps = 10
     for n in range(RIBS):
         a = 2 * math.pi * n / RIBS
@@ -118,8 +125,8 @@ def ribs() -> list[tuple]:
             r = (BELL_R + 0.8) * math.sin(t) ** 0.92
             z = (BELL_H + 0.8) * (math.cos(t) ** 0.85)
             pts.append(np.array([r * math.cos(a), r * math.sin(a), z]))
-        tris += tube(pts, [RIB_R] * (steps + 1), [RIB_R] * (steps + 1), 3)
-    return tris
+        out.append((a, tube(pts, [RIB_R] * (steps + 1), [RIB_R] * (steps + 1), 3)))
+    return out
 
 
 def rim_ring() -> list[tuple]:
@@ -145,9 +152,10 @@ def lights() -> list[tuple]:
     return tris
 
 
-def tentacles() -> list[tuple]:
+def tentacles() -> list[tuple[float, list[tuple]]]:
+    """(angle, triangles) per tentacle."""
     rng = np.random.default_rng(SEED)
-    tris: list[tuple] = []
+    out: list[tuple[float, list[tuple]]] = []
     steps = 9
     for i in range(TENTACLES):
         a = 2 * math.pi * (i + rng.uniform(-0.3, 0.3)) / TENTACLES
@@ -161,13 +169,13 @@ def tentacles() -> list[tuple]:
             r = r0 - 6.0 * f + lateral
             pts.append(np.array([r * math.cos(a), r * math.sin(a), -2.0 - length * f]))
             ws.append(max(TENT_R * (1.0 - 0.7 * f), 0.4))
-        tris += tube(pts, ws, ws, 3)
-    return tris
+        out.append((a, tube(pts, ws, ws, 3)))
+    return out
 
 
-def oral_arms() -> list[tuple]:
+def oral_arms() -> list[list[tuple]]:
     rng = np.random.default_rng(SEED + 1)
-    tris: list[tuple] = []
+    out: list[list[tuple]] = []
     steps = 10
     for k in range(ARMS):
         a = 2 * math.pi * k / ARMS + 0.4
@@ -179,8 +187,8 @@ def oral_arms() -> list[tuple]:
             pts.append(np.array([r * math.cos(a), r * math.sin(a), BELL_H * 0.35 - ARM_LEN * f]))
             ws.append(ARM_W * (1.0 - 0.65 * f) * (1.0 + 0.25 * math.sin(f * 14.0 + ph)))
             th.append(1.3)
-        tris += tube(pts, ws, th, 4, up=np.array([math.cos(a), math.sin(a), 0.0]))
-    return tris
+        out.append(tube(pts, ws, th, 4, up=np.array([math.cos(a), math.sin(a), 0.0])))
+    return out
 
 
 def faces(tris: list[tuple]) -> list[bd.Face]:
@@ -192,22 +200,83 @@ def up(shape: bd.Shape) -> bd.Shape:
     return shape.rotate(axis=bd.Axis.X, angle=-90)
 
 
-def solids() -> tuple[list[Solid], bd.Shape]:
-    parts = {
-        BELL: bell(),
-        FINE: ribs() + rim_ring() + oral_arms() + tentacles(),
-        LIGHT: lights(),
-    }
-    comps = {role: up(bd.Compound(faces(t))) for role, t in parts.items()}
-    lo, hi = bbox_mm(bd.Compound(list(comps.values())))
+def _sector(angle_rad: float, n: int) -> int:
+    """Which of n equal sectors, centred on angles 2*pi*i/n, an angle in the XY plane (Z-up frame) falls in."""
+    return int(((math.degrees(angle_rad) + 180.0 / n + 360.0) % 360.0) // (360.0 / n))
+
+
+def _tri_sector(t: tuple, n: int) -> int:
+    c = (t[0] + t[1] + t[2]) / 3.0
+    return _sector(math.atan2(c[1], c[0]), n)
+
+
+def _arm_axis(k: int) -> list[np.ndarray]:
+    """Mean centreline of oral arm k (Z-up frame), root to tip."""
+    a = 2 * math.pi * k / ARMS + 0.4
+    return [np.array([r * math.cos(a), r * math.sin(a), z]) for r, z in
+            ((18.0, BELL_H * 0.35), (40.0, BELL_H * 0.35 - ARM_LEN))]
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton, bd.Shape]:
+    """The jelly bound to its skeleton, the same parts unbound, the skeleton, and the bell (centred, Y up)."""
+    bell_t = bell()
+    rib_l, tent_l, arm_l = ribs(), tentacles(), oral_arms()
+    ring_t, light_t = rim_ring(), lights()
+    allfaces = faces(bell_t + [t for _, r in rib_l for t in r] + ring_t + light_t + [t for _, r in tent_l for t in r]
+                     + [t for r in arm_l for t in r])
+    lo, hi = bbox_mm(up(bd.Compound(allfaces)))
     shift = bd.Location((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -(lo[2] + hi[2]) / 2))
-    out = [Solid(c.moved(shift), role, shading="smooth") for role, c in comps.items()]
-    return out, comps[BELL].moved(shift)
+    sx, sy, sz = shift.position.X, shift.position.Y, shift.position.Z
+
+    def fr(p) -> tuple[float, float, float]:
+        """A point in the Z-up modelling frame, in the final centred Y-up frame."""
+        return (float(p[0]) + sx, float(p[2]) + sy, float(-p[1]) + sz)
+
+    bones = [Bone("root", fr((0.0, 0.0, BELL_H * 0.9)), fr((0.0, 0.0, BELL_H * 0.5)))]
+    for k in range(RIM_BONES):
+        a = 2 * math.pi * k / RIM_BONES
+        bones.append(Bone(f"rim_{k}", fr((0.45 * BELL_R * math.cos(a), 0.45 * BELL_R * math.sin(a), BELL_H * 0.55)),
+                          fr((BELL_R * math.cos(a), BELL_R * math.sin(a), 6.0)), "root"))
+    for k in range(ARMS):
+        bones += lay_chain(f"arm{k}_", [fr(p) for p in _arm_axis(k)], ARM_BONES, "root")
+    groups: list[list[list[tuple]]] = [[] for _ in range(TENT_GROUPS)]
+    for a, t in tent_l:
+        groups[_sector(a, TENT_GROUPS)].append(t)
+    for g in range(TENT_GROUPS):
+        ga = 2 * math.pi * g / TENT_GROUPS
+        top = np.array([88.0 * math.cos(ga), 88.0 * math.sin(ga), -2.0])
+        tip = np.array([80.0 * math.cos(ga), 80.0 * math.sin(ga), -2.0 - TENT_LEN[1]])
+        bones += lay_chain(f"tent{g}_", [fr(top), fr(tip)], TENT_BONES, "root")
+    skel = Skeleton(bones)
+
+    def parts(bound: bool) -> list[Solid]:
+        def mk(tris, role, binding):
+            return Solid(up(bd.Compound(faces(tris))).moved(shift), role, binding if bound else None, shading="smooth")
+
+        def rim(k):
+            return Chain(["root", f"rim_{k}"])
+        out = []
+        for k in range(RIM_BONES):
+            out.append(mk([t for t in bell_t if _tri_sector(t, RIM_BONES) == k], BELL, rim(k)))
+        for k in range(RIM_BONES):
+            fine = [t for a, r in rib_l if _sector(a, RIM_BONES) == k for t in r] + [t for t in ring_t if _tri_sector(t, RIM_BONES) == k]
+            out.append(mk(fine, FINE, rim(k)))
+            out.append(mk([t for t in light_t if _tri_sector(t, RIM_BONES) == k], LIGHT, rim(k)))
+        for k in range(ARMS):
+            out.append(mk(arm_l[k], FINE, Chain([f"arm{k}_{i}" for i in range(ARM_BONES)])))
+        for g in range(TENT_GROUPS):
+            out.append(mk([t for r in groups[g] for t in r], FINE, Chain([f"tent{g}_{i}" for i in range(TENT_BONES)])))
+        return out
+    bell_shape = up(bd.Compound(faces(bell_t))).moved(shift)
+    return parts(True), parts(False), skel, bell_shape
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts, bell_shape = solids()
+    parts, static, skel, bell_shape = solids()
+    expect_bone_count(skel, SLUG)
+    want = 1 + RIM_BONES + ARMS * ARM_BONES + TENT_GROUPS * TENT_BONES
+    expect(len(skel.bones) == want, f"{len(skel.bones)} bones is not the {want} planned")
     blo, bhi = bbox_mm(bell_shape)
     expect(190.0 <= bhi[0] - blo[0] <= 215.0 and 190.0 <= bhi[2] - blo[2] <= 215.0,
            f"bell {bhi[0] - blo[0]:.0f} x {bhi[2] - blo[2]:.0f} mm across; the concept says about 200")
@@ -218,7 +287,9 @@ def build() -> dict:
     expect(280.0 <= hi[1] - lo[1] <= 420.0, f"bell and tentacles {hi[1] - lo[1]:.0f} mm tall; long fine tentacles")
     expect(abs(hi[1] + lo[1]) < 1.0 and abs(hi[0] + lo[0]) < 1.0, "centred on the origin")
     expect(bhi[1] > hi[1] - 3.0, "the bell is the top of the animal")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "CrystalJelly")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "CrystalJelly", skeleton=skel, smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static, smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("CrystalJelly")
@@ -229,14 +300,14 @@ def build() -> dict:
         "kind": "organic",
         "summary": "Crystal jelly, 20 cm across: a glass-clear dome bell with fine radial ribs, a rim ring set with "
                    "small green-blue light points, four frilly oral arms and many fine long tentacles. "
-                   "Smooth-shaded, static, no script.",
+                   "Smooth-shaded, rigged (root, rim bones, arm and tentacle chains), no script.",
         "tags": ["organic", "jelly", "crystal jelly", "jellyfish", "creature", "glass", "bioluminescent"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0]), round(hi[2] - lo[2])],
         "stand_out_mm": round(hi[1] - lo[1]),
-        "mount": "centred on the origin, Y up, front toward +Z; static, no script",
+        "mount": "centred on the origin, Y up, front toward +Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
