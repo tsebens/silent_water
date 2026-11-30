@@ -50,5 +50,11 @@ check "apply other fail: rc" "1" "$rc"
 check "apply other fail: comment posted" "1" "$(grep -c -- 'pr comment' "$CALLS")"
 check "apply other fail: no label" "0" "$(grep -c -- '--add-label' "$CALLS")"
 
+: >"$CALLS"; NEEDS="$(j success cancelled success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply >/dev/null; rc=$?
+check "apply arc cancelled-only: rc" "1" "$rc"
+check "apply arc cancelled-only: no gh calls" "0" "$(wc -l <"$CALLS")"
+: >"$CALLS"; NEEDS="$(j failure cancelled success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "apply arc failure+cancelled: changes-requested" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
+
 rm -f "$CALLS"
 [ "$fails" -eq 0 ] && echo "all ci_verdict tests passed" || { echo "ci_verdict tests FAILED"; exit 1; }
