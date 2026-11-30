@@ -18,6 +18,7 @@ import struct
 
 import build123d as bd
 import numpy as np
+from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
 
 from cadkit import library
@@ -26,7 +27,10 @@ IMPORT_SCRIPT = "res://assets/import/vertex_color_import.gd"
 
 
 def tessellate(shape: bd.Shape, tol_mm: float = 0.2, ang: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
-    BRepTools.Clean_s(shape.wrapped)  # drop any cached finer triangulation
+    # Reproducible: drop whatever triangulation the shape (or a face it shares with an earlier scene) carries, then
+    # mesh it here, serially, so the result depends on this shape and these tolerances only.
+    BRepTools.Clean_s(shape.wrapped)
+    BRepMesh_IncrementalMesh(shape.wrapped, tol_mm, True, ang, False)  # as build123d meshes: relative=True, parallel off
     verts, tris = shape.tessellate(tolerance=tol_mm, angular_tolerance=ang)
     return np.array([[v.X, v.Y, v.Z] for v in verts]) / 1000.0, np.array(tris, dtype=np.int64)
 
