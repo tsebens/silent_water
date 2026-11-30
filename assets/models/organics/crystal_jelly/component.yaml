@@ -1,0 +1,27 @@
+slug: crystal_jelly
+group: organics
+kind: organic
+summary: 'Crystal jelly, 20 cm across: a glass-clear dome bell with fine radial ribs, a rim ring set with small
+  green-blue light points, four frilly oral arms and many fine long tentacles. Smooth-shaded, static, no script.'
+tags:
+- organic
+- jelly
+- crystal jelly
+- jellyfish
+- creature
+- glass
+- bioluminescent
+scene: res://assets/models/organics/crystal_jelly/crystal_jelly.tscn
+footprint_mm:
+- 214
+- 214
+stand_out_mm: 384
+mount: centred on the origin, Y up, front toward +Z; static, no script
+triangles: 6440
+built_by: tools/cadkit/scenes/crystal_jelly.py
+files:
+- component.yaml
+- crystal_jelly.glb
+- crystal_jelly.tscn
+- review/.gdignore
+- review/cameras.json
