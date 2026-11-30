@@ -28,7 +28,7 @@ func _init(record: NetworkRecord) -> void:
 
 
 ## Attach a site (by id) to the junction that serves it.
-func attach_site(site_id: int, junction_id: int) -> void:
+func attach_site(site_id: Variant, junction_id: int) -> void:
 	_site_junction[site_id] = junction_id
 
 
@@ -85,7 +85,7 @@ func subnetwork_of(junction_id: int) -> int:
 	return _component.get(junction_id, -1)
 
 
-func subnetwork_of_site(site_id: int) -> int:
+func subnetwork_of_site(site_id: Variant) -> int:
 	return subnetwork_of(_site_junction.get(site_id, -1))
 
 
@@ -123,7 +123,7 @@ func junction_power(junction_id: int) -> float:
 	return amperage(subnetwork_of(junction_id))
 
 
-func site_power(site_id: int) -> float:
+func site_power(site_id: Variant) -> float:
 	return amperage(subnetwork_of_site(site_id))
 
 
