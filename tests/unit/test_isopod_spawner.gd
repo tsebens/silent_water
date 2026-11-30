@@ -95,3 +95,16 @@ func test_clearing_tile_frees_spawner_and_isopods() -> void:
 	tile.free()
 	expect(not is_instance_valid(sp), "spawner freed with its tile")
 	expect(not is_instance_valid(first), "isopod freed with its tile")
+
+
+func test_placement_is_spawner_local_off_origin() -> void:
+	var sp: IsopodSpawner = IsopodSpawner.new()
+	sp.position = Vector3(500.0, 0.0, 300.0)
+	sp.setup(_def(3, 4.0), 5)
+	runner.add_child(sp)
+	sp.step(2.0)
+	expect_eq(sp.get_child_count(), 3)
+	for c: Node in sp.get_children():
+		var n: Node3D = c as Node3D
+		expect(n.position.length() < 100.0, "creature stays beside its spawner, local %s" % n.position)
+	sp.queue_free()

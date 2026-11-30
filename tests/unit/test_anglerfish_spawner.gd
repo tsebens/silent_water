@@ -117,3 +117,16 @@ func test_places_on_the_default_seed_in_the_dark_band() -> void:
 	for p: Decorator.Placed in placed:
 		var floor_depth: float = -out.height.sample(p.transform.origin.x, p.transform.origin.z)
 		expect(BANDS.band_of(floor_depth) == &"dark", "floor under it is in the dark band, %f" % floor_depth)
+
+
+func test_placement_is_spawner_local_off_origin() -> void:
+	var sp: AnglerfishSpawner = AnglerfishSpawner.new()
+	sp.position = Vector3(500.0, 0.0, 300.0)
+	sp.setup(_def(3, 40.0), 5)
+	runner.add_child(sp)
+	sp.step(2.0)
+	expect_eq(sp.get_child_count(), 3)
+	for c: Node in sp.get_children():
+		var n: Node3D = c as Node3D
+		expect(n.position.length() < 100.0, "creature stays beside its spawner, local %s" % n.position)
+	sp.queue_free()
