@@ -25,8 +25,9 @@ Markings:
                    segment is about 16 degrees long on the sphere, widened toward the poles and capped at 70
                    degrees of longitude
     poles          the first and last rows are marked (the +-90 ladder rows, a point on the sphere)
-On a 110 mm ball, 1 degree of arc is 0.96 mm: lines are about 1 mm thick and numbers about 4.5 mm tall, which
-reads clearly to about +-40 degrees. Numbers are pre-stretched by 1 / cos(latitude) so they look upright.
+On a 110 mm ball, 1 degree of arc is 0.96 mm: lines are about 1 mm thick and numbers about 5.9 mm tall, which
+reads clearly to +-60 degrees. Lines and numbers keep the same row count at every latitude (so +-50 and +-60 match);
+only their width is pre-stretched by 1 / cos(latitude) so they look upright on the sphere.
 """
 from __future__ import annotations
 
@@ -46,7 +47,7 @@ LINE_PX = 5           # thickness of ladder and horizon lines
 TICK_PX = 5           # width of heading ticks
 TICK_SHORT = 14       # half-length of a 10 degree tick, rows
 TICK_LONG = 22        # half-length of a 30 degree tick, rows
-GLYPH_SCALE = 4       # font pixel -> texture pixels
+GLYPH_SCALE = 5       # font pixel -> texture pixels (a digit is 35 rows = 6.1 degrees tall)
 LADDER_HALF_DEG = 8.0       # half length of a ladder segment, degrees of arc
 LADDER_MAX_HALF_DEG = 35.0  # cap of its longitude half-width
 LADDER_CENTRES = (45, 135, 225, 315)
