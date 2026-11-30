@@ -12,6 +12,17 @@ const TEXTURE_STEMS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_ro
 ## Swatch of each layer, in [TerrainLayerWeights] order.
 const SWATCHES: Array[StringName] = [&"floor_mud", &"floor_sand", &"floor_gravel", &"floor_rock", &"floor_cliff_rock"]
 
+## Defaults of the steep-projection, macro and detail-distance parameters (#1175); see terrain.gdshader.
+## Surface-normal up component below which side projection takes over from top-down, and the width of the blend.
+const DEFAULT_STEEP_THRESHOLD: float = 0.75
+const DEFAULT_STEEP_BLEND: float = 0.12
+## View distance (m) beyond which detail and normal textures are skipped, and the fade width (m).
+const DEFAULT_DETAIL_DISTANCE_M: float = 60.0
+const DEFAULT_DETAIL_FADE_M: float = 25.0
+## Repeat (m) of the second, larger macro noise, and how strongly it varies the brightness.
+const DEFAULT_MACRO_LARGE_M: float = 400.0
+const DEFAULT_MACRO_STRENGTH: float = 0.3
+
 ## Multiplies the whole floor; white is neutral.
 @export var biome_tint: Color = Color.WHITE:
 	set(v):
@@ -21,6 +32,16 @@ const SWATCHES: Array[StringName] = [&"floor_mud", &"floor_sand", &"floor_gravel
 	set(v):
 		roughness = v
 		set_shader_parameter(&"roughness", v)
+## Steepness threshold: ground whose normal's up component is below this is projected from the side.
+@export_range(0.0, 1.0) var steep_threshold: float = DEFAULT_STEEP_THRESHOLD:
+	set(v):
+		steep_threshold = v
+		set_shader_parameter(&"steep_threshold", v)
+## View distance beyond which the floor is its layer colours only.
+@export var detail_distance_m: float = DEFAULT_DETAIL_DISTANCE_M:
+	set(v):
+		detail_distance_m = v
+		set_shader_parameter(&"detail_distance_m", v)
 
 
 func _init() -> void:
@@ -45,6 +66,8 @@ func apply() -> void:
 		set_shader_parameter(StringName("tint_" + LAYERS[i]), Vector3(c.r, c.g, c.b))
 	set_shader_parameter(&"biome_tint", Vector3(biome_tint.r, biome_tint.g, biome_tint.b))
 	set_shader_parameter(&"roughness", roughness)
+	set_shader_parameter(&"steep_threshold", steep_threshold)
+	set_shader_parameter(&"detail_distance_m", detail_distance_m)
 
 
 ## The material a [TerrainSite] puts on its tiles.
