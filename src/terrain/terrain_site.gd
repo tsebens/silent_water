@@ -57,7 +57,17 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	# A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
+	_drain_decoration()
+
+
+func _notification(what: int) -> void:
+	# A site freed outside the tree never gets _exit_tree; its placement jobs must still finish first.
+	if what == NOTIFICATION_PREDELETE:
+		_drain_decoration()
+
+
+## A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
+func _drain_decoration() -> void:
 	for t: TerrainTile in _pending.keys():
 		_finish_decoration(t, false)
 	if _scheduler != null:
