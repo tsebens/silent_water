@@ -48,6 +48,12 @@ extends Resource
 @export var stride_length: float = 0.45
 @export var bank_limit_deg: float = 35.0
 
+@export_group("Vertical limit")
+## When on, fish are held between [member limit_min_y] and [member limit_max_y] (school space) and never leave it.
+@export var limit_y: bool = false
+@export var limit_min_y: float = 0.0
+@export var limit_max_y: float = 0.0
+
 @export_group("Guide circle")
 @export var circle_centre: Vector3 = Vector3(0.0, -30.0, 0.0)
 @export var circle_radius: float = 20.0

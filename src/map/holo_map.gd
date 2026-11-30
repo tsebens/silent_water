@@ -95,6 +95,7 @@ var _marks_root: Node3D
 var _network_layer: NetworkBaseLayer
 var _contacts_layer: NetworkContactsLayer
 var _readout_label: Label3D
+var _card_label: Label3D
 var _picture: NetworkPicture
 var _materials: Array[ShaderMaterial] = []
 var _terrain_built: bool = false
@@ -249,6 +250,15 @@ func _build_back_panel() -> void:
 	_readout_label.text = ""
 	_readout_label.position = Vector3(0, panel_height * 0.85, 0)
 	surface.add_child(_readout_label)
+	_card_label = Label3D.new()
+	_card_label.name = "CommandCard"
+	_card_label.pixel_size = 0.0006
+	_card_label.font_size = 40
+	_card_label.modulate = readout_color()
+	_card_label.shaded = false
+	_card_label.text = ""
+	_card_label.position = Vector3(0, panel_height * 0.45, 0)
+	surface.add_child(_card_label)
 
 
 ## World metres represented by one display metre, clamped to the zoom range.
@@ -315,6 +325,9 @@ func _sync_network() -> void:
 	var rec: NetworkRecord = net.network_record() if net != null else null
 	if rec != _network_layer.record():
 		_network_layer.build(rec, _content)
+	var pic: NetworkPicture = get_tree().get_first_node_in_group(NetworkPicture.GROUP) as NetworkPicture
+	if pic != null and net != null:
+		_network_layer.bind_overlay(pic, net)
 	_network_layer.update_positions(to_display)
 	_sync_contacts()
 
@@ -327,6 +340,17 @@ func contacts_layer() -> NetworkContactsLayer:
 ## The back panel's network readout label, or null (no panel).
 func readout_label() -> Label3D:
 	return _readout_label
+
+
+## The back panel's command card label, or null (no panel).
+func command_card_label() -> Label3D:
+	return _card_label
+
+
+## Shows [param text] on the command card (empty clears it).
+func set_command_card_text(text: String) -> void:
+	if _card_label != null and _card_label.text != text:
+		_card_label.text = text
 
 
 ## Binds the contacts layer to the dive's [NetworkPicture], positions it and refreshes the readout.

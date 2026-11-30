@@ -62,6 +62,22 @@ func test_steep_and_detail_distance_parameters_exist_with_documented_defaults() 
 	expect(code.contains("macro_large_m = %.1f;" % TerrainMaterial.DEFAULT_MACRO_LARGE_M), "large macro default matches")
 
 
+func test_second_scale_and_mid_scale_defaults_match_and_the_ratio_is_not_whole() -> void:
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("detail_second_ratio : hint_range(1.5, 8.0) = %.1f;" % TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO), "ratio default matches")
+	expect(code.contains("detail_second_mix : hint_range(0.0, 1.0) = %.1f;" % TerrainMaterial.DEFAULT_DETAIL_SECOND_MIX), "mix default matches")
+	expect(code.contains("mid_scale_m : hint_range(10.0, 30.0) = %.1f;" % TerrainMaterial.DEFAULT_MID_SCALE_M), "mid size default matches")
+	expect(code.contains("mid_strength : hint_range(0.0, 1.0) = %.2f;" % TerrainMaterial.DEFAULT_MID_STRENGTH), "mid strength default matches")
+	expect(not is_equal_approx(TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO, roundf(TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO)), "ratio is not whole")
+	expect(TerrainMaterial.DEFAULT_MID_SCALE_M >= 10.0 and TerrainMaterial.DEFAULT_MID_SCALE_M <= 30.0, "mid size is 10-30 m")
+	expect(code.contains("Final fetch counts"), "header states the final fetch counts")
+	var uniforms: Dictionary = {}
+	for u: Dictionary in TerrainMaterial.make().shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	for n: StringName in [&"detail_second_ratio", &"detail_second_mix", &"mid_scale_m", &"mid_strength"]:
+		expect(uniforms.has(n), "shader has %s" % n)
+
+
 func test_the_steep_parameters_are_settable() -> void:
 	var m: TerrainMaterial = TerrainMaterial.make()
 	m.steep_threshold = 0.5

@@ -46,7 +46,7 @@ func _tweak(m: TerrainLabConfigModel, k: float) -> void:
 	m.rules.landform.pit_count = Vector2i(int(k), int(k) + 1)
 	m.rules.erosion.incise_iterations = 2 + int(k)
 	m.rules.feature.vent_spacing_m = 50.0 + k
-	m.rules.layout.area_frac = 0.1 + k / 1000.0
+	m.rules.layout.volume_frac = 0.1 + k / 1000.0
 	m.rules.gate.min_separation_m = 99.0 + k
 	m.stations.stations[0].footprint_m = 11.0 + k
 	m.stations.stations[0].attractors[0].weight = 4.0 + k
@@ -69,7 +69,7 @@ func test_round_trip_save_as_apply() -> void:
 	expect_eq(other.rules.landform.pit_count, Vector2i(5, 6))
 	expect_eq(other.rules.erosion.incise_iterations, 7)
 	expect_near(other.rules.feature.vent_spacing_m, 55.0)
-	expect_near(other.rules.layout.area_frac, 0.105)
+	expect_near(other.rules.layout.volume_frac, 0.105)
 	expect_near(other.rules.gate.min_separation_m, 104.0)
 	expect_near(other.stations.stations[0].footprint_m, 16.0)
 	expect_near(other.stations.stations[0].attractors[0].weight, 9.0)

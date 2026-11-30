@@ -17,3 +17,4 @@ bob_height = 0.03
 sink_height = 0.01
 trail_deg = 18.0
 trail_lag = 0.16
+trail_splay_deg = 4.0

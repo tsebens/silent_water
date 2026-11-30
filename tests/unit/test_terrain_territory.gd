@@ -18,9 +18,10 @@ func _terrain(nx: int, nz: int) -> TerrainGrid:
 		return -300.0 + 120.0 * sin(i * 0.21) * cos(j * 0.17) + i * 0.4 + j * 0.13)
 
 
-func _rules(area: float = 0.35, margin: float = 100.0) -> TerrainRules:
+func _rules(volume: float = 0.35, margin: float = 100.0, passage_m: float = 0.0) -> TerrainRules:
 	var r: TerrainRules = TerrainRules.new()
-	r.layout.area_frac = area
+	r.layout.volume_frac = volume
+	r.layout.min_passage_m = passage_m
 	r.layout.edge_margin_m = margin
 	return r
 
@@ -58,7 +59,7 @@ func test_territory_covers_share_is_connected_and_seeded_deep() -> void:
 	var deep5: float = sorted[int(0.05 * sorted.size())]
 	for seed_value: int in range(1, 6):
 		var res: TerrainTerritory.Result = TerrainTerritory.run(g, _rules(), seed_value)
-		expect_eq(res.cell_count, int(0.35 * 80 * 100), "covers the configured share")
+		expect_near(res.volume_share, 0.35, 0.001, "the pool holds the configured share of the water")
 		var n: int = 0
 		for b: int in res.territory:
 			n += b
@@ -137,3 +138,130 @@ func test_deterministic_per_seed_and_reports() -> void:
 	expect(a.elapsed_ms >= 0)
 	var c: TerrainTerritory.Result = TerrainTerritory.run(g, _rules(), 5)
 	expect(c.apex_cell != a.apex_cell or c.start_cell != a.start_cell, "a different seed picks different cells")
+
+
+## Two bowls (cells 5..19 and 40..54, floor -200) on a -50 plain, joined along row 15 by a channel of [param width]
+## rows at -150.
+func _two_bowls(width: int) -> TerrainGrid:
+	return _grid(60, 31, func(i: int, j: int) -> float:
+		var in_a: bool = i >= 5 and i < 20 and j >= 8 and j < 23
+		var in_b: bool = i >= 40 and i < 55 and j >= 8 and j < 23
+		if in_a or in_b:
+			return -200.0 - 0.01 * i
+		var half: int = width / 2
+		if i >= 20 and i < 40 and absi(j - 15) <= half:
+			return -150.0 - 0.01 * i
+		return -50.0)
+
+
+func _seed_a(nx: int) -> int:
+	return 15 * nx + 12
+
+
+func _target_for(g: TerrainGrid, frac: float) -> float:
+	return frac * TerrainTerritory.water_volume(g)
+
+
+func _row_runs_ok(mask: PackedByteArray, nx: int, nz: int, r: int) -> bool:
+	# Every maximal run of territory cells, along rows and columns, is at least 2r + 1 long unless the map edge cuts it.
+	for axis: int in range(2):
+		var lines: int = nz if axis == 0 else nx
+		var len: int = nx if axis == 0 else nz
+		for a: int in range(lines):
+			var run: int = 0
+			for b: int in range(len + 1):
+				var on: bool = false
+				if b < len:
+					on = mask[(a * nx + b) if axis == 0 else (b * nx + a)] != 0
+				if on:
+					run += 1
+				elif run > 0:
+					var touches_edge: bool = b - run == 0 or b == len
+					if run < 2 * r + 1 and not touches_edge:
+						return false
+					run = 0
+	return true
+
+
+func test_dilation_matches_naive_max_filter_including_edges() -> void:
+	var nx: int = 13
+	var nz: int = 9
+	var src: PackedFloat32Array = PackedFloat32Array()
+	for q: int in range(nx * nz):
+		src.append(fposmod(q * 7.31, 11.0) - 5.0)
+	for r: int in range(0, 5):
+		expect_eq(TerritoryDilation.dilate_max(src, nx, nz, r), TerritoryDilation.dilate_max_naive(src, nx, nz, r), "radius %d" % r)
+	var mask: PackedByteArray = PackedByteArray()
+	mask.resize(nx * nz)
+	mask[0] = 1
+	mask[4 * nx + 6] = 1
+	var d: PackedByteArray = TerritoryDilation.dilate_mask(mask, nx, nz, 2)
+	var n: int = 0
+	for b: int in d:
+		n += b
+	expect_eq(n, 3 * 3 + 5 * 5, "a corner cell grows a clipped 3 x 3, an interior cell a 5 x 5")
+
+
+func test_one_cell_gully_strand_without_radius_and_none_with() -> void:
+	var g: TerrainGrid = _two_bowls(1)
+	var nx: int = g.nx
+	var target: float = _target_for(g, 0.12)
+	var plain: TerrainTerritory.Flood = TerrainTerritory.flood_pool(g, _seed_a(nx), 0, target)
+	expect_eq(plain.mask[15 * nx + 30], 1, "r = 0 runs down the gully")
+	expect_eq(plain.mask[14 * nx + 30], 0, "and it is one cell wide")
+	expect_eq(plain.mask[15 * nx + 47], 1, "into the second bowl")
+	for frac: float in [0.05, 0.12, 0.2, 0.3]:
+		var f: TerrainTerritory.Flood = TerrainTerritory.flood_pool(g, _seed_a(nx), 3, _target_for(g, frac))
+		expect(_connected(f.mask, nx, g.nz, _seed_a(nx)), "r = 3 at %.2f is one piece" % frac)
+		expect(_row_runs_ok(f.mask, nx, g.nz, 3), "r = 3 at %.2f has no part narrower than 7 cells" % frac)
+
+
+func test_wide_saddle_fills_and_joins_both_bowls() -> void:
+	var g: TerrainGrid = _two_bowls(11)
+	var nx: int = g.nx
+	for r: int in [0, 3]:
+		var f: TerrainTerritory.Flood = TerrainTerritory.flood_pool(g, _seed_a(nx), r, _target_for(g, 0.25))
+		expect_eq(f.mask[15 * nx + 12], 1, "bowl A, r = %d" % r)
+		expect_eq(f.mask[15 * nx + 47], 1, "bowl B, r = %d" % r)
+		expect_eq(f.mask[15 * nx + 30], 1, "the saddle, r = %d" % r)
+		expect(_connected(f.mask, nx, g.nz, _seed_a(nx)), "joined, r = %d" % r)
+
+
+func test_pool_volume_matches_a_direct_sum_and_the_flood_stops_at_the_target() -> void:
+	var g: TerrainGrid = _terrain(80, 100)
+	var cell_vol: float = CELL * CELL * 400.0
+	for r: int in [0, 2]:
+		for frac: float in [0.1, 0.35]:
+			var target: float = _target_for(g, frac)
+			var f: TerrainTerritory.Flood = TerrainTerritory.flood_pool(g, 40 * 80 + 40, r, target)
+			var direct: float = 0.0
+			for q: int in range(g.data.size()):
+				if f.mask[q] != 0:
+					direct += maxf(0.0, f.level - g.data[q]) * CELL * CELL
+			expect_near(f.volume, direct, 0.001 * direct, "volume is the direct sum (r = %d)" % r)
+			if r == 0:
+				expect(absf(f.volume - target) <= cell_vol, "stops within a cell's worth: %.0f vs %.0f" % [f.volume, target])
+			else:
+				expect(f.volume >= target * 0.999, "r = %d reaches the target" % r)
+				expect(f.volume <= target * 1.25, "r = %d does not overshoot much: %.0f vs %.0f" % [r, f.volume, target])
+
+
+func test_radius_zero_reproduces_the_area_flood() -> void:
+	var g: TerrainGrid = _terrain(80, 100)
+	var seed_q: int = 40 * 80 + 40
+	var area: TerrainTerritory.Flood = TerrainTerritory.flood(g, seed_q, 2800)
+	var v: float = TerrainTerritory.pool_volume(g, area.mask, area.level)
+	var vol: TerrainTerritory.Flood = TerrainTerritory.flood_pool(g, seed_q, 0, v * (1.0 - 1.0e-9))
+	expect_eq(vol.mask, area.mask, "the same mask")
+	expect_eq(vol.count, 2800)
+
+
+func test_passage_radius_territory_is_thick_and_deterministic() -> void:
+	var g: TerrainGrid = _terrain(80, 100)
+	for seed_value: int in range(1, 6):
+		var res: TerrainTerritory.Result = TerrainTerritory.run(g, _rules(0.3, 100.0, 30.0), seed_value)
+		expect(_row_runs_ok(res.territory, 80, 100, 3), "seed %d: no run narrower than 7 cells" % seed_value)
+		expect(res.volume_share >= 0.299, "seed %d: volume share %.3f" % [seed_value, res.volume_share])
+		expect_near(res.area_share, float(res.cell_count) / 8000.0, 0.0001)
+		var again: TerrainTerritory.Result = TerrainTerritory.run(g, _rules(0.3, 100.0, 30.0), seed_value)
+		expect_eq(again.territory, res.territory)

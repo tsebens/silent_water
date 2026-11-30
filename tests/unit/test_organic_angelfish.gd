@@ -152,3 +152,96 @@ func test_a_fin_bone_moves_its_fin_only() -> void:
 	expect((_posed_box(f, left).get_center() - l0.get_center()).length() > 0.002, "the left pectoral fin moved")
 	expect_near((_posed_box(f, right).get_center() - r0.get_center()).length(), 0.0, 0.0001, "the right one did not")
 	f.queue_free()
+
+
+# --- pectoral clearance in the swim (M26.60) ---------------------------------------------------------------------
+
+const TUNING: String = "res://src/creature/angelfish_swim_tuning.tres"
+## Body sections (z, half height, half width) in mm, as in tools/cadkit/scenes/angelfish.py, before centring.
+const SECTIONS: Array[Vector3] = [Vector3(130, 3, 3), Vector3(125, 20, 10), Vector3(105, 48, 17), Vector3(80, 72, 22),
+		Vector3(45, 88, 24), Vector3(10, 88, 24), Vector3(-25, 70, 20), Vector3(-55, 38, 13), Vector3(-75, 18, 8),
+		Vector3(-85, 14, 6)]
+const HEAD_Z_MM: float = 95.0
+## The body is a 20-sided loft, so its flat faces sit this far inside the ellipse.
+const RING_INSET: float = 0.987
+## The previous build's widest outward pectoral reach (m from the mid-plane) per case, measured before the fix.
+const PREV_REACH: Dictionary = {"cruise": 0.0352, "hard turn": 0.0428, "idle": 0.0408}
+
+
+func _body_half(z_mm: float) -> Vector2:
+	for k: int in range(SECTIONS.size() - 1):
+		var a: Vector3 = SECTIONS[k]
+		var b: Vector3 = SECTIONS[k + 1]
+		if b.x <= z_mm and z_mm <= a.x:
+			var t: float = (a.x - z_mm) / (a.x - b.x)
+			return Vector2(lerpf(a.y, b.y, t), lerpf(a.z, b.z, t))
+	return Vector2.ZERO
+
+
+## Posed pectoral vertices (weighted to a pectoral bone only), fish space, metres.
+func _pectoral_points(f: Node3D) -> PackedVector3Array:
+	var sk: Skeleton3D = _skeleton(f)
+	var pect: Array[int] = [sk.find_bone("pectoral_l"), sk.find_bone("pectoral_r")]
+	var out: PackedVector3Array = PackedVector3Array()
+	for n: Node in f.find_children("*", "MeshInstance3D", true, false):
+		var m: MeshInstance3D = n as MeshInstance3D
+		var skin: Skin = m.skin
+		if skin == null:
+			continue
+		for s: int in range(m.mesh.get_surface_count()):
+			var arrays: Array = m.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+			for i: int in range(verts.size()):
+				var bi: int = sk.find_bone(skin.get_bind_name(bones[i * 4]))
+				if weights[i * 4] < 0.99 or not pect.has(bi):
+					continue
+				out.append(sk.get_bone_global_pose(bi) * skin.get_bind_pose(bones[i * 4]) * verts[i])
+	return out
+
+
+## How far inside the body surface the deepest point is (m, > 0 means clipping), and the widest outward reach.
+func _pectoral_measure(f: Node3D) -> Vector2:
+	var sk: Skeleton3D = _skeleton(f)
+	var head: Vector3 = sk.get_bone_global_rest(sk.find_bone("spine0")).origin
+	var dz: float = head.z * 1000.0 - HEAD_Z_MM
+	var worst: float = -1.0
+	var reach: float = 0.0
+	for p: Vector3 in _pectoral_points(f):
+		reach = maxf(reach, absf(p.x))
+		var hh_hw: Vector2 = _body_half(p.z * 1000.0 - dz)
+		if hh_hw.x <= 0.0:
+			continue
+		var y: float = p.y * 1000.0 - head.y * 1000.0
+		var hw: float = hh_hw.y * RING_INSET * sqrt(maxf(1.0 - pow(y / (hh_hw.x * RING_INSET), 2.0), 0.0))
+		worst = maxf(worst, (hw - absf(p.x) * 1000.0) / 1000.0)
+	return Vector2(worst, reach)
+
+
+## Pose the swimmer through a full flap cycle at `speed`/`turn`; returns (deepest clipping, widest reach) over it.
+func _sweep(speed: float, turn: float) -> Vector2:
+	var s: AngelfishSwimmer = (load("res://src/creature/angelfish_swimmer.tscn") as PackedScene).instantiate() as AngelfishSwimmer
+	runner.add_child(s)
+	s.set_speed(speed)
+	s.set_turn(turn)
+	var t: SwimTuning = load(TUNING) as SwimTuning
+	var steps: int = 48
+	var worst: float = -1.0
+	var reach: float = 0.0
+	for k: int in range(steps):
+		s.modifier.advance(1.0 / (t.pectoral_frequency * float(steps)))
+		s.modifier.pose()
+		var m: Vector2 = _pectoral_measure(s)
+		worst = maxf(worst, m.x)
+		reach = maxf(reach, m.y)
+	s.free()
+	return Vector2(worst, reach)
+
+
+func test_pectorals_stay_clear_of_the_body_in_the_swim() -> void:
+	for c: Array in [["cruise", 1.0, 0.0], ["hard turn", 1.0, 1.0], ["idle", 0.0, 0.0]]:
+		var r: Vector2 = _sweep(c[1] as float, c[2] as float)
+		var prev: float = PREV_REACH[c[0]] as float
+		expect(absf(r.y / prev - 1.0) <= 0.15, "%s: the outward stroke reaches %.1f mm, was %.1f mm" % [c[0], r.y * 1000.0, prev * 1000.0])
+		expect(r.x <= 0.0, "%s: a pectoral vertex is %.1f mm inside the body" % [c[0], r.x * 1000.0])
