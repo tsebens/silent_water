@@ -1,0 +1,54 @@
+extends TestCase
+## The generated bullwhip kelp: a static GLB (no script, no skeleton), 10 m tall, base on Y=0, palette roles only, within the 8,000 triangle budget.
+
+const PATH: String = "res://assets/models/organics/bullwhip_kelp/bullwhip_kelp.tscn"
+
+
+func _make() -> Node3D:
+	var n: Node3D = (load(PATH) as PackedScene).instantiate() as Node3D
+	runner.add_child(n)
+	return n
+
+
+func _meshes(root: Node3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(n as MeshInstance3D)
+	return out
+
+
+func test_bounds_match_the_height_and_base_on_floor() -> void:
+	var a: Node3D = _make()
+	expect(a.get_script() == null, "no script")
+	var ms: Array[MeshInstance3D] = _meshes(a)
+	expect_eq(ms.size(), 1)
+	var b: AABB = a.global_transform.affine_inverse() * ms[0].global_transform * ms[0].get_aabb()
+	expect_near(b.position.y, 0.0, 1e-3, "base on Y=0")
+	expect_near(b.end.y, 10.0, 0.1, "about 10 m tall")
+	expect(b.position.x < 0.0 and b.end.x > 0.0 and b.position.z < 0.0 and b.end.z > 0.0, "bounds enclose the holdfast: %s" % b)
+	a.queue_free()
+
+
+func test_surfaces_are_palette_roles() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	var names: Array[String] = []
+	for i: int in mesh.get_surface_count():
+		names.append(mesh.surface_get_material(i).resource_name)
+	for role: String in ["seaweed_stipe", "kelp_olive"]:
+		expect(names.has(role), "%s surface: %s" % [role, names])
+	for n: String in names:
+		expect(["seaweed_stipe", "kelp_olive", "kelp_gold"].has(n), "known role: %s" % n)
+	a.queue_free()
+
+
+func test_triangle_count_in_budget() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	var tris: int = 0
+	for i: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		tris += (idx.size() if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
+	expect(tris > 0 and tris <= 8000, "triangles within budget: %d" % tris)
+	a.queue_free()

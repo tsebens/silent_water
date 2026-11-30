@@ -4,6 +4,9 @@
 # Env:   GODOT  path to the Godot binary (default: godot)
 #        SHARD, SHARDS  run only unit-test shard SHARD (0-based) of SHARDS (default: all)
 #        PARTS  comma list of parts to run: import, unit, coverage, net, autotest, small (default: all).
+#        ONLY   comma list of unit-test file names (e.g. test_a.gd,test_b.gd): the unit part runs just
+#               those files (focused check, for the development role). Every name must exist in
+#               tests/unit/. Unset: the unit part runs the whole suite, as CI does.
 #               CI runs one part group per job (docs/process.md, "CI").
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -36,10 +39,24 @@ echo "Godot $GODOT_VERSION at $GODOT_PATH"
 if part import; then run import 120 --import --quit; step import $?; fi
 
 if part unit; then
+  ONLY_ARGS=()
+  if [ -n "${ONLY:-}" ]; then
+    IFS=',' read -ra only_names <<<"$ONLY"
+    for n in "${only_names[@]}"; do
+      if [ ! -f "tests/unit/$n" ]; then
+        echo "FAIL  ONLY names '$n', which is not a file in tests/unit/ (use exact names like test_a.gd)"
+        exit 1
+      fi
+    done
+    ONLY_ARGS=(--only "$ONLY")
+  fi
   # --fixed-fps runs the simulation as fast as the CPU allows instead of in
   # real time, so tests that simulate whole dives finish in seconds.
   SHARD_ARGS=()
   if [ -n "${SHARDS:-}" ]; then SHARD_ARGS=(-- --shard "${SHARD:-0}" --shards "$SHARDS"); fi
+  if [ ${#ONLY_ARGS[@]} -gt 0 ]; then
+    if [ ${#SHARD_ARGS[@]} -gt 0 ]; then SHARD_ARGS+=("${ONLY_ARGS[@]}"); else SHARD_ARGS=(-- "${ONLY_ARGS[@]}"); fi
+  fi
   run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"}; rc=$?
   grep -E "test\(s\) passed|^FAIL|PARSE FAIL|^  +[0-9]+ ms" "$LOG_DIR/unit.log" | sed 's/^/      /'
   step unit $rc

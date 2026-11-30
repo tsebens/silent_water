@@ -1,6 +1,6 @@
 extends Node
 ## Headless test entry point:
-##   godot --headless --path . res://tests/test_runner.tscn [-- --only <name>]
+##   godot --headless --path . res://tests/test_runner.tscn [-- --only <name>[,<name>...]]
 ##       [--shard <i> --shards <n>]   run only shard i (0-based) of n; src check runs in shard 0
 ##       [--list-shards <n>]          print each shard's files, fail unless they cover the set exactly
 ## 1. Loads every script under res://src to catch parse errors.
@@ -47,8 +47,7 @@ func _run_unit_tests(dir: String) -> int:
 	for path: String in files:
 		var file_start: int = Time.get_ticks_msec()
 		var children_before: Array[Node] = get_children()
-		var only: String = _only_filter()
-		if only != "" and not path.get_file().contains(only):
+		if not _matches_only(path.get_file(), _only_filter()):
 			continue
 		var script: GDScript = load(path) as GDScript
 		if script == null or not script.can_instantiate():
@@ -131,11 +130,21 @@ func _shard_count() -> int:
 	return maxi(1, _int_arg("--shards", 1))
 
 
-## `-- --only <substring>` runs just the matching test files.
+## `-- --only <substring>[,<substring>...]` runs just the matching test files.
 func _only_filter() -> String:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var i: int = args.find("--only")
 	return args[i + 1] if i != -1 and i + 1 < args.size() else ""
+
+
+## True when `file_name` contains any comma-separated term of `filter`; an empty filter matches all.
+static func _matches_only(file_name: String, filter: String) -> bool:
+	if filter == "":
+		return true
+	for term: String in filter.split(",", false):
+		if file_name.contains(term.strip_edges()):
+			return true
+	return false
 
 
 func _find_files(dir: String, ext: String) -> PackedStringArray:
