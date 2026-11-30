@@ -25,6 +25,7 @@ anchors:
 - diver_lock
 - drone_battery
 - lost_drone
+- sub_dock
 - sub_hover
 footprint_mm:
 - 32000.0

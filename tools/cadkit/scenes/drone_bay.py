@@ -14,7 +14,7 @@ import math
 import build123d as bd
 
 from cadkit import library, site as cadsite
-from cadkit.facility_checks import (_hits, _march, expect_clear_approach, expect_grounded, expect_interior_inside, expect_opening,
+from cadkit.facility_checks import (_envelope, _hits, _march, expect_clear_approach, expect_grounded, expect_interior_inside, expect_opening,
                                     expect_overhang_supported)
 from cadkit.library import note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb
@@ -229,6 +229,7 @@ def anchors_m(s, keel_y: float) -> dict[str, tuple[float, float, float]]:
         "chamber": mid("cube_chamber"),
         "diver_lock": (sp["diver_lock"]["at"][0], sp["diver_lock"]["y"], sp["diver_lock"]["at"][1]),
         "sub_hover": (s.p["sub_hover"]["at"][0], keel_y, s.p["sub_hover"]["at"][1]),
+        "sub_dock": (*s.els["cube_dock_saddle"].centre()[:1], s.els["cube_dock_saddle"].top, s.els["cube_dock_saddle"].centre()[1]),
         "beacon": mid("beacon"),
     }
 
@@ -258,30 +259,46 @@ def build() -> dict:
     keel_y = s.keel_y
     expect(keel_y >= s.c.get("hover_clear_m", 2.0) * M / M - 1e-9, f"the sub's keel is {keel_y:.1f} m up; the program needs {s.c.get('hover_clear_m', 2.0)} m")
 
-    # keel clearance under sub_hover: nothing of the bay stands in the footprint between the seabed and the keel
-    hx, hz = s.p["sub_hover"]["at"]
-    sub = s.p["site"]["sub"]
-    L, W = sub["length_m"] * M / 2, sub["width_m"] * M / 2
-    fx, fz = (L, W) if s.p["sub_hover"].get("heading", "x") == "x" else (W, L)
-    keel_zone = bx(hx * M - fx, hx * M + fx, 0.0, keel_y * M, hz * M - fz, hz * M + fz)
-    everything = {**obstacles, "lost_drone": union([x.shape for x in lost])}
-    hit = _hits(everything, keel_zone)
-    expect(not hit, f"{', '.join(hit)} stand under the hovering sub, inside its {keel_y:.1f} m keel clearance")
-    # the approach from the program's start to the hover: the sub's envelope sweeps clear of every part of the bay
-    ap = s.p["approach"]
-    top = (keel_y + sub["height_m"]) * M
-    expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (ap["to"][0] * M, top, ap["to"][1] * M), everything,
-                          what="drone bay", heading=s.p["sub_hover"].get("heading", "x"))
-    anchors = anchors_m(s, keel_y)
-    # the diver_lock anchor sits where the program has it, and the cube's own lock door is within 0.1 m of it in plan
+    # the cube instance (placed below at the chamber's floor centre) matches the program's cube_chamber, cube_lock and cube_dock_saddle
     ce = s.els["cube_chamber"]
     cx, cz = ce.centre()
-    cube_lock = library.scene_module("dry_cube").anchors_m()["diver_lock"]            # metres, in the cube's own frame
+    cube_y = element_box(s.els["cube_chamber"])[2]
+    cube_local = library.scene_module("dry_cube").anchors_m()
+    lock_e, saddle_e = s.els["cube_lock"], s.els["cube_dock_saddle"]
+    lock_mid = ((lock_e.bounds()[0] + lock_e.bounds()[1]) / 2, (lock_e.bounds()[2] + lock_e.bounds()[3]) / 2)
+    sx_, sz_ = saddle_e.centre()
+    expect(abs(cx - sx_) <= 0.1 and abs(cz - sz_) <= 0.1, f"the program's saddle is centred at ({sx_:.2f}, {sz_:.2f}) m, not on the cube at ({cx:.2f}, {cz:.2f})")
+    expect(abs(lock_mid[1] - cz) <= 0.1 and abs(lock_e.bounds()[0] - ce.bounds()[1]) <= 0.1,
+           "the program's cube_lock does not abut the cube_chamber on its +X face")
+    docked = cube_local["dock_saddle"]
+    expect(abs(cube_y / M + docked[1] - saddle_e.top) <= 0.1,
+           f"the cube instance's saddle top is at {cube_y / M + docked[1]:.2f} m; the program's cube_dock_saddle tops at {saddle_e.top:.2f} m")
+    expect(abs(cx + docked[0] - sx_) <= 0.1 and abs(cz + docked[2] - sz_) <= 0.1, "the cube instance's saddle is not at the program's cube_dock_saddle")
+    cube_lock = cube_local["diver_lock"]                                                # metres, in the cube's own frame
     lx, lz = cx + cube_lock[0], cz + cube_lock[2]
-    expect(math.hypot(lx - anchors["diver_lock"][0], lz - anchors["diver_lock"][2]) <= 0.1,
-           f"the cube's lock door lands at ({lx:.2f}, {lz:.2f}) m; the program's diver_lock is at "
-           f"({anchors['diver_lock'][0]:.2f}, {anchors['diver_lock'][2]:.2f}) m")
+    sp_lock = next(p for p in s.p["service_points"] if p["id"] == "cube_diver_lock")
+    expect(math.hypot(lx - sp_lock["at"][0], lz - sp_lock["at"][1]) <= 0.1,
+           f"the cube's lock door lands at ({lx:.2f}, {lz:.2f}) m; the program's diver_lock is at {sp_lock['at']}")
+    expect(abs(element_box(ce)[0] - (cx * M - 2000.0)) <= 100.0 and abs(element_box(lock_e)[1] - (cx * M + 3500.0)) <= 100.0,
+           "the cube instance's footprint (4 m chamber + 1.5 m lock) does not match the program's cube_chamber and cube_lock")
 
+    # the cube is the one thing that may stand under the docked hull: the sub rests on its saddle
+    cube_solid = union([prog_box(s, "cube_chamber"), prog_box(s, "cube_lock"), prog_box(s, "cube_dock_saddle")])
+    hx, hz = s.p["sub_hover"]["at"]
+    heading = s.p["sub_hover"].get("heading", "x")
+    sub = s.p["site"]["sub"]
+    top = (keel_y + sub["height_m"]) * M
+    everything = {**obstacles, "lost_drone": union([x.shape for x in lost])}
+    expect(s.p["sub_hover"].get("dock", {}).get("from") == "below", "the program's sub no longer docks from below onto the cube")
+    expect(abs(keel_y - s.els["cube_dock_saddle"].top) <= 1e-6, "the docked keel is not the saddle's top")
+    hull_env = _envelope((hx * M, top, hz * M), heading, 0.0, 0.0)
+    hit = _hits({**everything, "cube_plinth": prog_box(s, "cube_plinth")}, hull_env)
+    expect(not hit, f"{', '.join(hit)} rise into the docked sub's hull")
+    # the approach from the program's start to the docked position: the hull sweeps clear of the bay and the cube
+    ap = s.p["approach"]
+    expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (ap["to"][0] * M, top, ap["to"][1] * M),
+                          {**everything, "cube": cube_solid, "cube_plinth": prog_box(s, "cube_plinth")}, what="drone bay", heading=heading)
+    anchors = anchors_m(s, keel_y)
     ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "DroneBayExterior")
     inn = export_solids_glb(int_solids, d / f"{SLUG}_interior.glb", "DroneBayInterior")
     lst = export_solids_glb(lost, d / f"{SLUG}_lost_drone.glb", "DroneBayLostDrone")
@@ -292,7 +309,7 @@ def build() -> dict:
     sc.node("Exterior", instance=ext["glb"])
     sc.node("Interior", instance=inn["glb"])
     sc.node("LostDrone", instance=lst["glb"], props={"metadata/offpad": True})
-    floor = element_box(s.els["cube_chamber"])[2] / M
+    floor = cube_y / M
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, floor, cz))})
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
