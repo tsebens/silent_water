@@ -694,9 +694,14 @@ arc_timeline() { # number -> normalised timeline JSON, "[]" if the read fails
     2>/dev/null | jq -s 'add // []' 2>/dev/null || echo "[]"
 }
 
+arc_title() { # number -> title from the ARCS snapshot ("" if unknown)
+  echo "$ARCS" | jq -r --argjson n "$1" '.[] | select(.number == $n) | .title // ""' 2>/dev/null | head -n 1
+}
+
 # Start one development run for an arc. Prints the run URL (best effort) on success.
+# The arc title is passed only to name the run in the Actions list (role-development.yml, run-name).
 start_development() { # arc number
-  gh workflow run "$DEVELOPMENT_WORKFLOW" -R "$REPO" --ref "$DEFAULT_BRANCH" -f "arc=$1" || return 1
+  gh workflow run "$DEVELOPMENT_WORKFLOW" -R "$REPO" --ref "$DEFAULT_BRANCH" -f "arc=$1" -f "title=$(arc_title "$1")" || return 1
   sleep 5
   gh run list -R "$REPO" --workflow "$DEVELOPMENT_WORKFLOW" --event workflow_dispatch --limit 1 \
     --json url --jq '.[0].url // empty' 2>/dev/null || true
