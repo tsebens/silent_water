@@ -1,0 +1,12 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/rock_mesh.gd" id="1_rock"]
+
+[node name="Rock" type="MeshInstance3D"]
+script = ExtResource("1_rock")
+rock_seed = 37
+level = 2
+radius = 2.0
+lumpiness = 0.3
+squash = 0.6
+swatch = &"floor_cliff_rock"

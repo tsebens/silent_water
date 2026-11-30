@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/rock_medium.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"rock_medium"
+kind = 0
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"sediment_plain", &"hard_ground", &"vent_field"])
+slope_max = 60.0
+depth_min = 0.0
+depth_max = 10000.0
+density = 0.08
+clustering = 0.4
+scale_range = Vector2(0.7, 1.3)
+tilt_max_deg = 12.0
+random_yaw = true
+collides = true
