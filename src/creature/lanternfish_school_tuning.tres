@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SchoolTuning" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/creature/school_tuning.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/creature/lanternfish_swimmer.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+count = 10
+fish_scene = ExtResource("2")
+spawn_volume = Vector3(4.0, 2.0, 4.0)
+repulsion_radius = 0.3
+orientation_radius = 1.2
+attraction_radius = 3.5
+preferred_speed = 0.9
+min_speed = 0.4
+max_speed = 1.4
+stride_length = 0.1
+circle_radius = 8.0
+lap_time = 90.0
+radius_noise_amplitude = 1.5
+height_noise_amplitude = 1.0

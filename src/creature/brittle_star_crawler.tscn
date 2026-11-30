@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/sea_star_crawler.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/brittle_star/brittle_star.tscn" id="2"]
+[ext_resource type="Resource" path="res://src/creature/brittle_star_tuning.tres" id="3"]
+
+[node name="BrittleStarCrawler" type="Node3D"]
+script = ExtResource("1")
+tuning = ExtResource("3")
+
+[node name="BrittleStar" parent="." instance=ExtResource("2")]

@@ -1,0 +1,11 @@
+# Concept brief for the atolla jelly (concept #1256, arc #1523): a static smooth-shaded jelly, no behaviour yet.
+asset: atolla_jelly
+summary: >
+  An atolla jelly with a 15 cm bell, centred on the origin, Y up, front toward +Z. A domed crimson bell on a thicker
+  darker crown band, a blue ring on top, about twenty stiff tapered tentacles and one much longer trailing tentacle.
+concept:
+  images:
+    - {path: assets/models/organics/atolla_jelly/concept/atolla_jelly_concept.png, role: primary, camera: concept_primary, view: three-quarter and side views}
+  compare_on: [silhouette and proportions, crown band and groove, tentacle fringe, the long tentacle]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, bell_diameter_m: 0.15, triangle_budget: 8000}

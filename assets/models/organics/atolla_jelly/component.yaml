@@ -1,0 +1,27 @@
+slug: atolla_jelly
+group: organics
+kind: organic
+summary: 'Atolla jelly, 15 cm across: a crimson domed bell on a thicker darker crown band with a blue ring on top,
+  about twenty stiff tapered tentacles and one much longer trailing tentacle. Smooth-shaded, static, no script.'
+tags:
+- organic
+- jelly
+- atolla
+- jellyfish
+- creature
+- deep sea
+- red
+scene: res://assets/models/organics/atolla_jelly/atolla_jelly.tscn
+footprint_mm:
+- 196
+- 191
+stand_out_mm: 421
+mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+triangles: 4642
+built_by: tools/cadkit/scenes/atolla_jelly.py
+files:
+- atolla_jelly.glb
+- atolla_jelly.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json

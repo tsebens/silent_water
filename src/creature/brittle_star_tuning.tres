@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SeaStarTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/creature/sea_star_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+root_bone = &"root"
+arm_bone_format = "arm%d_%d"
+arm_count = 5
+bones_per_arm = 8
+flex_frequency = 0.12
+lift_deg = PackedFloat32Array(1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5)
+side_deg = PackedFloat32Array(2, 3, 4, 5, 6, 7, 8, 9)
+side_ratio = 0.7
+lag_per_bone = 0.09
+crawl_speed = 0.003
+lead_arm = 0
+step_frequency = 0.12
+lead_lift_deg = PackedFloat32Array(1, 2, 3, 4, 5, 6, 8, 10)
+trail_sweep_deg = 5.0
+trail_lift_deg = 2.0

@@ -19,16 +19,18 @@ var batches: Array[MultiMeshInstance3D] = []
 var spawners: Array[Node3D] = []
 
 
-## The drawable parts of an entry's scene, cached in [param cache] (keyed by the def) so a scene is read once.
-static func parts_of(def: DecorationDef, cache: Dictionary) -> Array[PropMesh]:
-	if cache.has(def):
-		return cache[def]
+## The drawable parts of an entry's [param variant]th scene, cached in [param cache] (keyed by the scene) so a scene is read once.
+static func parts_of(def: DecorationDef, cache: Dictionary, variant: int = 0) -> Array[PropMesh]:
+	var scene: PackedScene = def.scene_at(variant)
+	if scene == null:
+		return [] as Array[PropMesh]
+	if cache.has(scene):
+		return cache[scene]
 	var parts: Array[PropMesh] = []
-	if def.scene != null:
-		var root: Node = def.scene.instantiate()
-		_collect(root, Transform3D.IDENTITY, parts)
-		root.free()
-	cache[def] = parts
+	var root: Node = scene.instantiate()
+	_collect(root, Transform3D.IDENTITY, parts)
+	root.free()
+	cache[scene] = parts
 	return parts
 
 
@@ -58,11 +60,20 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 		if def.kind == DecorationDef.Kind.SPAWNER:
 			_add_spawners(def, list)
 			continue
-		var parts: Array[PropMesh] = parts_of(def, cache)
-		for part: PropMesh in parts:
-			_add_batch(def, part, list)
-		if def.collides:
-			_add_bodies(parts, list)
+		var by_variant: Dictionary = {}
+		for p: Decorator.Placed in list:
+			if not by_variant.has(p.variant):
+				by_variant[p.variant] = [] as Array[Decorator.Placed]
+			(by_variant[p.variant] as Array[Decorator.Placed]).append(p)
+		var variants: Array = by_variant.keys()
+		variants.sort()
+		for v: int in variants:
+			var vlist: Array[Decorator.Placed] = by_variant[v]
+			var parts: Array[PropMesh] = parts_of(def, cache, v)
+			for part: PropMesh in parts:
+				_add_batch(def, part, vlist)
+			if def.collides:
+				_add_bodies(parts, vlist)
 
 
 ## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
