@@ -1,0 +1,11 @@
+# Brief for bullwhip kelp (concept #1228, scene arc #1436). Only the part the review sheets read is kept here.
+asset: bullwhip_kelp
+concept:
+  images:
+    - {path: assets/models/organics/bullwhip_kelp/concept/bullwhip_kelp_concept.png, role: primary, camera: concept_front, view: orthographic front}
+  compare_on:
+    - overall silhouette (one long thin stipe, a round bulb at the top, long strap blades streaming and drooping from it)
+    - small root-like holdfast at the base
+    - colour blocking (olive-brown throughout)
+  ignore:
+    - the second (side) view, exact blade count, lighting, background
