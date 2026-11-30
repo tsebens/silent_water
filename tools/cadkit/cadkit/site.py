@@ -350,9 +350,21 @@ def expand_includes(p: dict, prog_dir: Path) -> dict:
     root = _repo_root(prog_dir)
     p = dict(p)
     els, sps, cbs = list(p.get("elements", [])), list(p.get("service_points", [])), list(p.get("cables", []))
+    seen_inc: set[str] = set()
+    taken = {e["id"] for e in els}
     for inc in incs:
-        sub_p = yaml.safe_load((root / inc["program"]).read_text(encoding="utf-8"))
-        sub_p = expand_includes(sub_p, (root / inc["program"]).parent)
+        if inc["id"] in seen_inc:
+            raise ValueError(f"include {inc['id']}: duplicate include id")
+        seen_inc.add(inc["id"])
+        prog_path = root / inc["program"]
+        if not prog_path.is_file():
+            raise ValueError(f"include {inc['id']}: program {inc['program']} not found")
+        sub_p = yaml.safe_load(prog_path.read_text(encoding="utf-8"))
+        sub_p = expand_includes(sub_p, prog_path.parent)
+        sub_ids = {e["id"] for e in sub_p.get("elements", [])}
+        for sid in inc.get("skip", []):
+            if sid not in sub_ids:
+                raise ValueError(f"include {inc['id']}: skip id {sid!r} is not an element of {inc['program']}")
         pre, (ox, oz), oy = f"{inc['id']}_", inc.get("at", [0, 0]), float(inc.get("y", 0.0))
         yaw, skip = int(inc.get("yaw", 0)) % 360, set(inc.get("skip", []))
         if yaw % 90:
@@ -362,6 +374,9 @@ def expand_includes(p: dict, prog_dir: Path) -> dict:
         for e in sub_p.get("elements", []):
             if e["id"] in skip:
                 continue
+            if pre + e["id"] in taken:
+                raise ValueError(f"include {inc['id']}: element id {pre + e['id']!r} collides with an existing element")
+            taken.add(pre + e["id"])
             e = dict(e, id=pre + e["id"], base_y=float(e.get("base_y", 0.0)) + oy)
             if "box" in e:
                 x0, x1, z0, z1 = e["box"]
