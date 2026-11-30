@@ -46,6 +46,7 @@ static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2)
 			if p.z >= chance:
 				continue
 			result.append(_make(out.height, def, seed_value, key, p, y))
+	result.append_array(VentPlacer.place(out, registry, rect))
 	return result
 
 
