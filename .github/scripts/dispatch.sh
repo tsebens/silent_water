@@ -14,7 +14,7 @@
 #      that run re-run once; already retried (or no run to retry), the PR gets a comment and `needs-human`
 #   3. claim: drop a stray `ready` from arcs already claimed/in-review; while in-flight arcs < WORKER_CAP, claim the `ready` arc of highest effective Priority (oldest first among equals) whose
 #      Touches: do not overlap an in-flight arc, and start a development run
-#      Priority (board field, read only) orders claims: own/concept/milestone, lifted through blockers
+#      Priority (board field, read only) orders claims: highest set value of own/concept/milestone (Standard if none), lifted through blockers
 #   3b. close approved concepts whose arcs are all closed (backstop for the review agent)
 #   3c. close milestones (`M<n> · …`) whose sub-issues are all closed, once the last one has been closed for
 #      MILESTONE_QUIET_HOURS (a milestone still receiving arcs is not closed between two of them)
@@ -470,8 +470,9 @@ close_finished_milestones() { # same arguments as closable_milestones
 # ---------------------------------------------------------------------------
 # Priority (board field "Priority", id 446599904 on project #1). READ ONLY: the dispatcher never writes it.
 # Tristan sets it. It only reorders claims; it never makes a blocked arc ready.
-# Effective priority of an arc = highest of its own, its `Concept:` issue's and its parent milestone's value (unset
-# counts as Standard), then lifted by any open arc it blocks, directly or through a chain of blockers.
+# Effective priority of an arc = highest of the values actually SET on it, its `Concept:` issue and its parent
+# milestone (unset values do not take part; if none is set it is Standard). Why: a Low on a concept or milestone must
+# reach arcs that plan review creates unset. Then lifted by any open arc it blocks, directly or through a chain of blockers.
 # ---------------------------------------------------------------------------
 
 PRIORITY_NAMES=("Low" "Standard" "Important" "Critical")   # index = rank
@@ -501,17 +502,18 @@ compute_priorities() {
   local n c m r nums changed a b best
   nums=$(echo "$ARCS" | jq -r '.[].number')
   for n in $nums; do
-    r=$(priority_rank "$(board_priority_of "$n")"); PRIO_RANK[$n]=$r
-    if [ -n "$(board_priority_of "$n")" ]; then PRIO_SRC[$n]="own"; else PRIO_SRC[$n]="default"; fi
+    PRIO_RANK[$n]=$DEFAULT_PRIORITY_RANK; PRIO_SRC[$n]="default"
+    local have=0
+    if [ -n "$(board_priority_of "$n")" ]; then PRIO_RANK[$n]=$(priority_rank "$(board_priority_of "$n")"); PRIO_SRC[$n]="own"; have=1; fi
     c=$(concept_of_body "$(arc_body "$n")")
-    if [ -n "$c" ]; then
+    if [ -n "$c" ] && [ -n "$(board_priority_of "$c")" ]; then
       r=$(priority_rank "$(board_priority_of "$c")")
-      if [ "$r" -gt "${PRIO_RANK[$n]}" ] && [ -n "$(board_priority_of "$c")" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="concept #$c"; fi
+      if [ "$have" = 0 ] || [ "$r" -gt "${PRIO_RANK[$n]}" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="concept #$c"; have=1; fi
     fi
     m=$(parent_of "$n")
-    if [ -n "$m" ]; then
+    if [ -n "$m" ] && [ -n "$(board_priority_of "$m")" ]; then
       r=$(priority_rank "$(board_priority_of "$m")")
-      if [ "$r" -gt "${PRIO_RANK[$n]}" ] && [ -n "$(board_priority_of "$m")" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="milestone #$m"; fi
+      if [ "$have" = 0 ] || [ "$r" -gt "${PRIO_RANK[$n]}" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="milestone #$m"; have=1; fi
     fi
     blk[$n]=$(blockers_of "$n" | tr '\n' ' ')
   done

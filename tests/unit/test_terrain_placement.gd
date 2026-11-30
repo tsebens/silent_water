@@ -216,6 +216,8 @@ func test_viable_fraction_matches_the_prototype() -> void:
 	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
 	_stat_rules = TerrainRules.new()
 	_stat_rules.gate.min_station_share = 0.4
+	# The prototype has no shallow banks; compare like with like. (Banks cost viable seeds, see #1658.)
+	_stat_rules.landform.bank_count = Vector2i(0, 0)
 	_stat_out.resize(30)
 	var t0: int = Time.get_ticks_msec()
 	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)

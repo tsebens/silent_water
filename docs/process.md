@@ -114,6 +114,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
 | `cadkit` | cadkit tests (the tree-sync test runs `cadkit verify`'s check once); gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
+| `interior-textures` | `tools/interior_textures` tests |
 | `rockgen` | `tools/rockgen` tests |
 | `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests |
 | `shard-coverage` | `PARTS=import,coverage`: the shard lists cover every test file exactly once, for shard counts 1 to 6 |
@@ -190,7 +191,7 @@ Every workflow fires on a label being **added**; a label already present fires n
 
 The board's **Priority** field (id 446599904 on project #1: Critical > Important > Standard > Low) orders claims. The dispatcher only reads it, never writes it; only Tristan, or an interactive session on his say-so, sets it. It reorders the queue and nothing else: the worker cap, overlap check, `needs-human` handling and blocker checks are unchanged, and a blocked arc never becomes ready because of its Priority.
 
-- **Effective priority** of an arc is the highest of its own Priority, its `Concept:` issue's Priority and its parent milestone's Priority. **Unset counts as Standard.** A lower value on an arc than on its concept therefore has no effect: the highest wins.
+- **Effective priority** of an arc is the highest of the values actually set on the arc, its `Concept:` issue and its parent milestone. Unset values do not take part; if none of the three is set, the arc is Standard (source `default`). A lower value on an arc than on its concept therefore has no effect: the highest set value wins. Why: a Low on a concept or milestone must reach arcs that plan review creates unset.
 - **Lifted through blockers.** An open arc that blocks a higher-priority arc, directly or through a chain of `Blocked by:` lines and native dependencies, takes that priority, so the work that unblocks urgent work is claimed first.
 - **Waits on a non-arc.** When a chain above Standard waits on an open issue that is not an arc, the run logs `#n (Critical) waits on non-arc #m`, once per run.
 - **Ties** fall back to age, oldest first.

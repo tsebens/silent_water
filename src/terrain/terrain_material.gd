@@ -22,6 +22,11 @@ const DEFAULT_DETAIL_FADE_M: float = 25.0
 ## Repeat (m) of the second, larger macro noise, and how strongly it varies the brightness.
 const DEFAULT_MACRO_LARGE_M: float = 400.0
 const DEFAULT_MACRO_STRENGTH: float = 0.3
+## Stochastic tiling of the detail and normal textures (#1701): on by default, the variant span of the macro noise, and
+## how much of a full turn the variants rotate.
+const DEFAULT_STOCHASTIC_TILING: bool = true
+const DEFAULT_TILING_VARIANTS: float = 8.0
+const DEFAULT_TILING_ROTATION: float = 1.0
 
 ## Multiplies the whole floor; white is neutral.
 @export var biome_tint: Color = Color.WHITE:
@@ -42,6 +47,11 @@ const DEFAULT_MACRO_STRENGTH: float = 0.3
 	set(v):
 		detail_distance_m = v
 		set_shader_parameter(&"detail_distance_m", v)
+## Stochastic tiling on: each texture read blends two hashed offsets and rotations. Off is a plain read.
+@export var stochastic_tiling: bool = DEFAULT_STOCHASTIC_TILING:
+	set(v):
+		stochastic_tiling = v
+		set_shader_parameter(&"stochastic_tiling", v)
 
 
 func _init() -> void:
@@ -68,6 +78,7 @@ func apply() -> void:
 	set_shader_parameter(&"roughness", roughness)
 	set_shader_parameter(&"steep_threshold", steep_threshold)
 	set_shader_parameter(&"detail_distance_m", detail_distance_m)
+	set_shader_parameter(&"stochastic_tiling", stochastic_tiling)
 
 
 ## The material a [TerrainSite] puts on its tiles.

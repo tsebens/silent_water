@@ -34,6 +34,9 @@ enum Kind { ABIOTIC_PROP, BIOTIC_PROP, SPAWNER }
 @export var tilt_max_deg: float = 0.0
 @export var random_yaw: bool = true
 @export var collides: bool = false
+## Metres from the focus (the sub) within which a tile gets this entry. 0 keeps the site's decoration radius; a larger value
+## draws big things (a rock the size of the sub) out toward the fog while small entries stay near.
+@export var draw_radius: float = 0.0
 ## Props: how far the instance sinks into the ground along its up axis, metres at scale 1 (grows with the instance's scale).
 @export var burial_depth: float = 0.0
 ## Props: true stands the instance on the surface normal (then tilts it); false keeps it upright on world up.
@@ -58,6 +61,11 @@ func scene_at(i: int) -> PackedScene:
 func scale_for(u: float) -> float:
 	var t: float = u if scale_power <= 0.0 else pow(u, scale_power)
 	return lerpf(scale_range.x, scale_range.y, t)
+
+
+## The distance within which the entry is drawn, given the site's default [param site_radius].
+func radius_or(site_radius: float) -> float:
+	return draw_radius if draw_radius > 0.0 else site_radius
 
 
 func is_biotic() -> bool:

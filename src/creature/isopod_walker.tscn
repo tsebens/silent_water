@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/crab_walker.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/giant_isopod/giant_isopod.tscn" id="2"]
+[ext_resource type="Resource" path="res://src/creature/isopod_tuning.tres" id="3"]
+
+[node name="IsopodWalker" type="Node3D"]
+script = ExtResource("1")
+tuning = ExtResource("3")
+
+[node name="GiantIsopod" parent="." instance=ExtResource("2")]

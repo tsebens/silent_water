@@ -12,7 +12,7 @@ extends RefCounted
 ## One landform that was pressed into the field, kept for the later stages (feature fields, placement, logs).
 class Form:
 	extends RefCounted
-	## &"scarp", &"seamount", &"chasm", &"tributary" or &"pit".
+	## &"scarp", &"seamount", &"bank", &"chasm", &"tributary" or &"pit".
 	var kind: StringName = &""
 	## One point (centre) or the polyline, world x, z.
 	var pts: PackedVector2Array = PackedVector2Array()
@@ -28,6 +28,8 @@ class Result:
 	var forms: Array[Form] = []
 	## Flat depth bands (deep, shallow) derived from the station list.
 	var bands: Array[Vector2] = []
+	## 1 where a bank was raised: the shallow clamp is skipped there.
+	var bank_mask: PackedByteArray = PackedByteArray()
 	var log: PackedStringArray = PackedStringArray()
 	var elapsed_ms: int = 0
 
@@ -149,13 +151,28 @@ static func build(preset: MapPreset, rules: TerrainRules, stations: StationList,
 		res.forms.append(_form(&"pit", PackedVector2Array([c]), radius, depth))
 
 	marks.append("pits %d" % (Time.get_ticks_msec() - t0))
+	# Shallow banks, from their own stream so a count of 0 leaves everything else bit-identical.
+	var mask: PackedByteArray = PackedByteArray()
+	mask.resize(nx * nz)
+	var brng: RandomNumberGenerator = RandomNumberGenerator.new()
+	brng.seed = seed_value * 7919 + 4243
+	var n_bank: int = brng.randi_range(lr.bank_count.x, lr.bank_count.y) if lr.bank_count.y > 0 else 0
+	for i: int in range(n_bank):
+		var radius: float = brng.randf_range(lr.bank_radius_m.x, lr.bank_radius_m.y)
+		var c: Vector2 = _pick_start(brng, preset, lr.edge_margin_m + radius * 1.3)
+		var top_depth: float = brng.randf_range(lr.bank_top_depth_m.x, lr.bank_top_depth_m.y)
+		_bank(h, mask, preset, lr, c, radius, -top_depth, seed_value + 700 + i)
+		res.forms.append(_form(&"bank", PackedVector2Array([c]), radius, top_depth))
+	res.bank_mask = mask
+	marks.append("banks %d" % (Time.get_ticks_msec() - t0))
 	# Keep inside the promised range: soft clamp.
 	var lo: float = INF
 	var hi: float = -INF
 	var kb: float = lr.clamp_blend_m
 	for idx: int in range(h.size()):
 		var v: float = _smax(h[idx], preset.depth_deep, kb)
-		v = _smin(v, preset.depth_shallow, kb)
+		if mask[idx] == 0:
+			v = _smin(v, preset.depth_shallow, kb)
 		h[idx] = v
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
@@ -668,3 +685,53 @@ static func _seamount(h: PackedFloat32Array, preset: MapPreset, lr: LandformRule
 				shape -= 0.12 * (1.0 - _smoothstep(0.0, 0.18, r))
 			deltas[jj * win.size.x + ii] = height * shape
 	_press_up(h, preset.nx(), preset.nz(), win, deltas, 10.0)
+
+
+## A flat-topped bank: an elongated plateau on warped, noisy edges, a steep flank and a soft knee into the
+## slope. The top sits [param top_y] (negative, metres) and is pressed up from the existing terrain; cells it
+## raises are marked in [param mask] so the shallow clamp leaves them alone.
+static func _bank(h: PackedFloat32Array, mask: PackedByteArray, preset: MapPreset, lr: LandformRules, c: Vector2,
+		radius: float, top_y: float, seed_value: int) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var a: float = rng.randf_range(0.0, PI)
+	var stretch: float = rng.randf_range(1.0, 1.5)
+	var win: Rect2i = _window(preset, c, c, radius * stretch * 1.5)
+	var warp: Warp = Warp.new(seed_value + 1, 400.0, 0.2 * radius)
+	var edge_noise: TerrainNoise = _fbm(seed_value + 5, 180.0, 3)
+	var nx: int = preset.nx()
+	var deltas: PackedFloat32Array = PackedFloat32Array()
+	deltas.resize(win.size.x * win.size.y)
+	var hw: float = preset.width_m / 2.0
+	var hl: float = preset.length_m / 2.0
+	var w: float = lr.bank_edge_frac
+	for jj: int in range(win.size.y):
+		var z: float = -hl + (win.position.y + jj) * preset.cell_m
+		for ii: int in range(win.size.x):
+			var x: float = -hw + (win.position.x + ii) * preset.cell_m
+			var q: Vector2 = warp.at(x, z)
+			var dx: float = q.x - c.x
+			var dz: float = q.y - c.y
+			var ex: float = dx * cos(a) + dz * sin(a)
+			var ez: float = -dx * sin(a) + dz * cos(a)
+			var r: float = sqrt((ex / (radius * stretch)) * (ex / (radius * stretch)) + (ez / radius) * (ez / radius))
+			r += edge_noise.fbm(q.x, q.y) * lr.bank_edge_noise
+			if r >= 1.0:
+				continue
+			# 1 on the plateau, falling through the flank; the knee rounds the foot of the flank.
+			var s: float = clampf((r - (1.0 - w)) / w, 0.0, 1.0)
+			var steep: float = 1.0 - s
+			var soft: float = 1.0 - _smoothstep(0.0, 1.0, s)
+			var profile: float = lerpf(steep, soft, lr.bank_knee * s)
+			var idx: int = (win.position.y + jj) * nx + win.position.x + ii
+			var d: float = maxf(top_y + lr.bank_blend_m / 4.0 - h[idx], 0.0) * profile
+			if d > 0.0:
+				deltas[jj * win.size.x + ii] = d
+				mask[idx] = 1
+	# Press up as _press_up does, but without its uniform k/4 lift: untouched ground must stay as it was.
+	for jj: int in range(win.size.y):
+		for ii: int in range(win.size.x):
+			var d: float = deltas[jj * win.size.x + ii]
+			if d > 0.0:
+				var idx: int = (win.position.y + jj) * nx + win.position.x + ii
+				h[idx] = _smax(h[idx], h[idx] + d, lr.bank_blend_m) - lr.bank_blend_m / 4.0

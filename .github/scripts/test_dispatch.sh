@@ -555,9 +555,29 @@ grep -q 'claiming #2 (Critical, own)' "$CALLS.log"; check "priority: claim log l
 PROJECT_ITEMS=$(pitems 1:Standard 2:Standard)
 check "priority: equal priorities fall back to age, oldest first" "1 " "$(claims)"
 PROJECT_ITEMS=$(pitems 2:Low)
-check "priority: unset counts as Standard (outranks Low)" "1 " "$(claims)"
+check "priority: unset arc (all unset) counts as Standard and outranks a Low arc" "1 " "$(claims)"
 PROJECT_ITEMS=$(pitems 1:Low)
-check "priority: unset counts as Standard (older Low loses to newer unset)" "2 " "$(claims)"
+check "priority: all-unset newer arc outranks an older Low arc" "2 " "$(claims)"
+grep -q 'claiming #2 (Standard, default)' "$CALLS.log"; check "priority: default named only when nothing is set" 0 $?
+
+# Table: arc 2 / its concept #50 / its milestone #60 -> effective priority and source in the claim log (CAP=2 claims
+# both arcs; arc 1 is all unset).
+tbl() { # name arc concept milestone expected
+  ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nConcept: #50\nBlocked by: none')")
+  PARENT[2]=60; local it=""
+  [ "$2" != - ] && it="$it 2:$2"; [ "$3" != - ] && it="$it 50:$3"; [ "$4" != - ] && it="$it 60:$4"
+  PROJECT_ITEMS=$(pitems $it 99:Standard)
+  CAP=2; claims >/dev/null; CAP=1
+  check "priority table: $1" "$5" "$(grep -o 'claiming #2 ([^)]*)' "$CALLS.log")"
+  PARENT[2]=""
+}
+tbl "unset/Low/unset -> Low from concept" - Low - "claiming #2 (Low, from concept #50)"
+tbl "unset/unset/Low -> Low from milestone" - - Low "claiming #2 (Low, from milestone #60)"
+tbl "unset/Low/Important -> Important from milestone" - Low Important "claiming #2 (Important, from milestone #60)"
+tbl "Critical/Low/unset -> Critical own" Critical Low - "claiming #2 (Critical, own)"
+tbl "Low/unset/unset -> Low own" Low - - "claiming #2 (Low, own)"
+tbl "all unset -> Standard default" - - - "claiming #2 (Standard, default)"
+
 
 ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nConcept: #50\nBlocked by: none')")
 PROJECT_ITEMS=$(pitems 50:Important)

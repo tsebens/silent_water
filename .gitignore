@@ -18,6 +18,7 @@ __pycache__/
 # cadkit: its environment and caches
 /tools/cadkit/.venv/
 /tools/rockgen/.venv/
+/tools/interior_textures/.venv/
 
 # Scratch checkouts made by agent sessions
 /.claude/worktrees/
