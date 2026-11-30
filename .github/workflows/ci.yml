@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: .github/scripts/test_dispatch.sh
       - run: .github/scripts/test_ci_verdict.sh
+      - run: .github/scripts/test_ci_recovery.sh
 
   asset-pipeline:
     runs-on: ubuntu-latest
