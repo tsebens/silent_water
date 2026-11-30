@@ -46,3 +46,74 @@ func test_surfaces_named_for_roles() -> void:
 	for role: String in ["creature_shell", "creature_bone"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
+
+
+const LEG_BONES: int = 4
+## The static crab's bounds (m), before the rig: the rest pose must keep them.
+const STATIC_SIZE: Vector3 = Vector3(0.2002, 0.0715, 0.2017)
+
+
+func _skeleton(s: Node3D) -> Skeleton3D:
+	return s.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+func _tip(sk: Skeleton3D, bone: String) -> Vector3:
+	return sk.get_bone_global_pose(sk.find_bone(bone)).origin
+
+
+func test_has_named_bones_and_a_skinned_mesh() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	expect(sk != null, "a Skeleton3D")
+	expect(sk.get_bone_count() == 43, "43 bones: %d" % sk.get_bone_count())
+	expect(sk.find_bone("carapace") >= 0, "bone carapace")
+	for side: String in ["R", "L"]:
+		for k: int in range(4):
+			for i: int in range(LEG_BONES):
+				var b: int = sk.find_bone("leg%s%d_%d" % [side, k, i])
+				expect(b >= 0, "bone leg%s%d_%d" % [side, k, i])
+				var parent: int = sk.find_bone("carapace") if i == 0 else sk.find_bone("leg%s%d_%d" % [side, k, i - 1])
+				expect(sk.get_bone_parent(b) == parent, "leg%s%d_%d parent" % [side, k, i])
+		for n: String in ["claw%s_arm0", "claw%s_arm1", "claw%s_palm", "claw%s_finger", "eye%s"]:
+			expect(sk.find_bone(n % side) >= 0, "bone %s" % (n % side))
+	var skinned: int = 0
+	for m: MeshInstance3D in _meshes(s):
+		if m.skin != null:
+			skinned += 1
+	expect(skinned >= 1, "a skinned mesh")
+	s.queue_free()
+
+
+func test_rest_bounds_match_the_static_model() -> void:
+	var s: Node3D = _make()
+	var m: MeshInstance3D = _meshes(s)[0]
+	var b: AABB = (s.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()
+	expect_near(b.size.x, STATIC_SIZE.x, 0.003, "width at rest")
+	expect_near(b.size.y, STATIC_SIZE.y, 0.003, "height at rest")
+	expect_near(b.size.z, STATIC_SIZE.z, 0.003, "depth at rest")
+	s.queue_free()
+
+
+func test_rotating_a_leg_root_moves_its_tip_and_leaves_the_carapace() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	var carapace: Vector3 = _tip(sk, "carapace")
+	var before: Vector3 = _tip(sk, "legR0_3")
+	var other: Vector3 = _tip(sk, "legL0_3")
+	sk.set_bone_pose_rotation(sk.find_bone("legR0_0"), Quaternion(Vector3.FORWARD, deg_to_rad(35.0)))
+	expect((_tip(sk, "legR0_3") - before).length() > 0.02, "the leg's tip moved")
+	expect_near((_tip(sk, "carapace") - carapace).length(), 0.0, 0.0001, "carapace stayed")
+	expect_near((_tip(sk, "legL0_3") - other).length(), 0.0, 0.0001, "the opposite leg stayed")
+	s.queue_free()
+
+
+func test_rotating_the_moving_finger_opens_the_claw() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	var palm: Vector3 = _tip(sk, "clawR_palm")
+	var tip_before: Vector3 = sk.get_bone_global_pose(sk.find_bone("clawR_finger")) * Vector3(0, 0, 0.04)
+	sk.set_bone_pose_rotation(sk.find_bone("clawR_finger"), Quaternion(Vector3.UP, deg_to_rad(35.0)))
+	var tip_after: Vector3 = sk.get_bone_global_pose(sk.find_bone("clawR_finger")) * Vector3(0, 0, 0.04)
+	expect((tip_after - tip_before).length() > 0.01, "the moving finger swung: %f" % (tip_after - tip_before).length())
+	expect_near((_tip(sk, "clawR_palm") - palm).length(), 0.0, 0.0001, "palm stayed")
+	s.queue_free()
