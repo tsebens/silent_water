@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/organics/pillar_coral/pillar_coral.glb" id="1"]
+
+[node name="PillarCoral" type="Node3D"]
+
+[node name="Body" parent="." instance=ExtResource("1")]
