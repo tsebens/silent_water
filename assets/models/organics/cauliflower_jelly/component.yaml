@@ -1,0 +1,25 @@
+slug: cauliflower_jelly
+group: organics
+kind: organic
+summary: 'Cauliflower jelly, 40 cm across the bell: a firm rounded purple-blue bell covered in warty bumps, a thick
+  cluster of frilly brown and orange oral arms and a few trailing filaments. Smooth-shaded, static, no script.'
+tags:
+- organic
+- jelly
+- cauliflower jelly
+- jellyfish
+- creature
+scene: res://assets/models/organics/cauliflower_jelly/cauliflower_jelly.tscn
+footprint_mm:
+- 400.0
+- 400.0
+stand_out_mm: 460.6
+mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+triangles: 7104
+built_by: tools/cadkit/scenes/cauliflower_jelly.py
+files:
+- cauliflower_jelly.glb
+- cauliflower_jelly.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
