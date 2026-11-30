@@ -81,8 +81,8 @@ func _surface_aabb(mesh: Mesh, s: int) -> AABB:
 
 const BODY_BONES: Array[String] = ["body", "mantle_0", "mantle_1"]
 const ARM_BONES: Array[String] = ["arm_0", "arm_1", "arm_2", "arm_3", "arm_4", "arm_5"]
-## The static body's bounds (m) before the rig; the rest pose keeps them.
-const STATIC_BODY_SIZE: Vector3 = Vector3(0.2132, 0.0879, 0.2132)
+## The static body's bounds (m) before the rig; the rest pose keeps them (the arm spots now live in octopus_arm).
+const STATIC_BODY_SIZE: Vector3 = Vector3(0.0868, 0.0879, 0.1033)
 
 
 func _skeleton(root: Node) -> Skeleton3D:
