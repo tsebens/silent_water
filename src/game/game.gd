@@ -16,7 +16,7 @@ const SPAWN_POINTS: Array[Vector3] = [
 
 ## Shallowest and deepest swim band of the apex (world y).
 const APEX_Y_BAND: Vector2 = Vector2(-640.0, -30.0)
-## The terrain seed; every peer must use the same (`--seed <n>` on each).
+## The terrain seed. The host's (`--seed <n>`) is sent to each client on join and replaces the client's own.
 var site_seed: int = DiveTerrain.DEFAULT_SEED
 var site: TerrainSite = null
 
@@ -55,6 +55,25 @@ func _build_site() -> void:
 	apex.territory = AABB(Vector3(b.position.x, APEX_Y_BAND.x, b.position.y), Vector3(b.size.x, APEX_Y_BAND.y - APEX_Y_BAND.x, b.size.y))
 	var seed_pt: Vector3 = site.apex_seed_point()
 	apex.spawn_position = seed_pt + Vector3(0.0, ApexMonster.GROUND_CLEARANCE_M * 2.0, 0.0)
+
+
+## Host to client on join: the host's terrain seed wins over the client's own `--seed`.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_set_site_seed(host_seed: int) -> void:
+	apply_site_seed(host_seed)
+
+
+## Rebuilds the terrain (and what is placed on it) if [param new_seed] differs from the current one.
+func apply_site_seed(new_seed: int) -> void:
+	if new_seed == site_seed:
+		return
+	site_seed = new_seed
+	_build_site()
+	var sub: SubController = get_node("SubController") as SubController
+	sub.model.position = sub.start_position
+	var target: ScanTarget = get_node_or_null("World/ScanTarget") as ScanTarget
+	if target != null:
+		target.place_on_site()
 
 
 func _process(_delta: float) -> void:
@@ -113,6 +132,8 @@ func local_player() -> Player:
 
 
 func _on_peer_joined(peer_id: int) -> void:
+	if multiplayer.is_server() and peer_id != Net.local_id():
+		_rpc_set_site_seed.rpc_id(peer_id, site_seed)
 	if _active and multiplayer.is_server():
 		_spawn_player(peer_id)
 
