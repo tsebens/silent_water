@@ -8,7 +8,7 @@ extends Resource
 @export var detail: Texture2D
 @export var normal: Texture2D
 @export var roughness: Texture2D
-## A mask kept for the pattern arc; the shader does not read it yet.
+## Greyscale mask for a role's `pattern` (texture and product modes): its value blends the swatch toward the pattern swatch.
 @export var mask: Texture2D
 ## Metres per texture repeat.
 @export_range(0.001, 100.0, 0.001, "or_greater") var tiling: float = 1.0

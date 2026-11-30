@@ -86,6 +86,46 @@ static var _variants: Dictionary = {}
 			surface.changed.connect(apply)
 		apply()
 
+## How the pattern's mask is made.
+enum MaskMode { TEXTURE, GRADIENT, PRODUCT }
+
+## A second paint swatch the mask blends [member swatch] toward. Empty: no pattern.
+@export var pattern: StringName = &"":
+	set(v):
+		pattern = v
+		apply()
+## Where the mask comes from: the surface's mask texture, a gradient along a rest-pose axis, or both multiplied.
+## The texture modes need a [member surface] with a mask; without one the pattern is off.
+@export var mask_mode: MaskMode = MaskMode.TEXTURE:
+	set(v):
+		mask_mode = v
+		apply()
+## Slope of the mask around [member pattern_threshold]: low is soft mottling, high is hard spots.
+@export_range(0.0, 20.0) var pattern_contrast: float = 1.0:
+	set(v):
+		pattern_contrast = v
+		apply()
+## Mask value at which the blend is half way.
+@export_range(0.0, 1.0) var pattern_threshold: float = 0.5:
+	set(v):
+		pattern_threshold = v
+		apply()
+## Gradient direction in rest-pose space (countershading: the axis points from belly to back).
+@export var gradient_axis: Vector3 = Vector3.UP:
+	set(v):
+		gradient_axis = v
+		apply()
+## Distance (m) along the axis where the gradient is half way.
+@export var gradient_offset: float = 0.0:
+	set(v):
+		gradient_offset = v
+		apply()
+## Distance (m) over which the gradient fades, either side of the offset.
+@export_range(0.0, 10.0, 0.001, "or_greater") var gradient_softness: float = 0.1:
+	set(v):
+		gradient_softness = v
+		apply()
+
 
 func _init() -> void:
 	var pal: Palette = Palette.main()
@@ -153,6 +193,7 @@ func apply() -> void:
 		set_shader_parameter(&"emission", pal.color(glow))
 	set_shader_parameter(&"emission_energy", emission_energy_multiplier)
 	_apply_surface()
+	_apply_pattern(pal)
 
 
 ## Sets the surface's parameters, or clears them so a role without one has exactly the base parameters.
@@ -171,6 +212,35 @@ func _apply_surface() -> void:
 	set_shader_parameter(&"detail_strength", surface.detail_strength)
 	set_shader_parameter(&"normal_strength", surface.normal_strength)
 	set_shader_parameter(&"roughness_strength", surface.roughness_strength)
+
+
+## True when the pattern has what its mask mode needs.
+func pattern_active() -> bool:
+	if pattern == &"":
+		return false
+	return mask_mode == MaskMode.GRADIENT or (surface != null and surface.mask != null)
+
+
+## Sets the pattern's parameters, or clears them so a role without one has exactly the base parameters.
+func _apply_pattern(pal: Palette) -> void:
+	var names: Array[StringName] = [&"use_pattern", &"pattern_albedo", &"pattern_mode", &"surface_mask",
+		&"pattern_contrast", &"pattern_threshold", &"pattern_axis", &"pattern_offset", &"pattern_softness"]
+	if not pattern_active():
+		for n: StringName in names:
+			set_shader_parameter(n, null)
+		return
+	var c: Color = pal.color(pattern)
+	set_shader_parameter(&"use_pattern", true)
+	set_shader_parameter(&"pattern_albedo", Color(c.r * shade, c.g * shade, c.b * shade, opacity))
+	set_shader_parameter(&"pattern_mode", int(mask_mode))
+	set_shader_parameter(&"surface_mask", surface.mask if surface != null else null)
+	set_shader_parameter(&"pattern_contrast", pattern_contrast)
+	set_shader_parameter(&"pattern_threshold", pattern_threshold)
+	set_shader_parameter(&"pattern_axis", gradient_axis)
+	set_shader_parameter(&"pattern_offset", gradient_offset)
+	set_shader_parameter(&"pattern_softness", gradient_softness)
+	if surface != null:
+		set_shader_parameter(&"surface_tiling", surface.tiling)
 
 
 ## The [RoleMaterial] this one replaced: same swatches and finish, no absorption. What it renders as at depth 0.
