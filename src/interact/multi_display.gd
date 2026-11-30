@@ -72,28 +72,10 @@ func _ready() -> void:
 	PowerSink.bind(self, PowerSystem.Circuit.DISPLAYS, set_powered)
 	if preset != null:
 		apply_preset(preset)
-	viewport = SubViewport.new()
-	viewport.name = "Viewport"
-	viewport.size = Vector2i(resolution, resolution)
-	viewport.transparent_bg = true
-	viewport.disable_3d = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(viewport)
 	canvas = MultiDisplayCanvas.new()
-	canvas.name = "Canvas"
 	canvas.display = self
-	canvas.size = Vector2(resolution, resolution)
-	viewport.add_child(canvas)
-	_quad = QuadMesh.new()
-	_quad.size = Vector2(screen_diameter, screen_diameter)
-	mesh = _quad
-	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_texture = viewport.get_texture()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material_override = mat
+	viewport = DisplayDraw.build_screen(self, canvas, resolution, screen_diameter)
+	_quad = mesh as QuadMesh
 
 
 func _process(_delta: float) -> void:
@@ -127,7 +109,7 @@ func chevrons_lit(v: float) -> int:
 func ring_lit(v: float) -> int:
 	if not ring_enabled:
 		return 0
-	return clampi(roundi(clampf(v, 0.0, 1.0) * ring_segments), 0, ring_segments)
+	return DisplayDraw.ring_lit(v, ring_segments)
 
 
 ## Fraction of the ring lit for [param v].
@@ -187,8 +169,7 @@ class MultiDisplayCanvas:
 		var pal: Palette = Palette.main()
 		var c: Vector2 = size * 0.5
 		var r: float = minf(size.x, size.y) * 0.5 * 0.97
-		draw_circle(c, r, pal.color(display.face_swatch))
-		draw_arc(c, r, 0.0, TAU, 64, pal.color(display.rim_swatch), 3.0, true)
+		DisplayDraw.draw_face(self, c, r, pal.color(display.face_swatch), pal.color(display.rim_swatch))
 		_paint_ring(c, r, pal)
 		_paint_chevrons(c, r, pal)
 		for i: int in range(4):
@@ -205,10 +186,7 @@ class MultiDisplayCanvas:
 		var lit: int = display.ring_lit(display.ring_value)
 		var on: Color = pal.color(display.ring_swatch_for(display.ring_value))
 		var off: Color = pal.color(display.ring_unlit_swatch)
-		var step: float = TAU / float(n)
-		for k: int in range(n):
-			var a0: float = -PI * 0.5 + step * float(k) + step * 0.12
-			draw_arc(c, r * 0.93, a0, a0 + step * 0.76, 6, on if k < lit else off, r * 0.05, true)
+		DisplayDraw.draw_ring(self, c, r * 0.93, r * 0.05, n, Vector2i(0, lit), on, off)
 
 	func _paint_chevrons(c: Vector2, r: float, pal: Palette) -> void:
 		if not display.chevrons_enabled:
@@ -226,9 +204,7 @@ class MultiDisplayCanvas:
 			draw_polyline(PackedVector2Array([tip + Vector2(-w, -up * w), tip, tip + Vector2(w, -up * w)]), col, 3.0, true)
 
 	func _text(pos: Vector2, s: String, px: int, col: Color) -> void:
-		var f: Font = ThemeDB.fallback_font
-		var w: float = f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-		draw_string(f, pos - Vector2(w * 0.5, 0), s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
+		DisplayDraw.draw_text(self, pos, s, px, col)
 
 	## Paint one slot inside the box of half-size [param h] centred at [param at].
 	func _paint_slot(s: MultiDisplaySlot, v: float, at: Vector2, h: float, i: int) -> void:
