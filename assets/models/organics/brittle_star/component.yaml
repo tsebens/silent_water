@@ -1,0 +1,69 @@
+slug: brittle_star
+group: organics
+kind: organic
+summary: 'Brittle star: about 20 cm across, a small flat disc and five long thin snaky arms with fine edge spines,
+  banded grey and tan. Lies on the floor, one arm toward +Z. Rigged: a root bone and an 8-bone chain per arm (arm<i>_<j>).
+  No script.'
+tags:
+- brittle star
+- serpent star
+- organic
+- creature
+- seabed
+- rigged
+scene: res://assets/models/organics/brittle_star/brittle_star.tscn
+footprint_mm:
+- 195
+- 185
+stand_out_mm: 7
+mount: lies on the floor at Y=0, one arm toward +Z
+triangles: 4360
+bones:
+- root
+- arm0_0
+- arm0_1
+- arm0_2
+- arm0_3
+- arm0_4
+- arm0_5
+- arm0_6
+- arm0_7
+- arm1_0
+- arm1_1
+- arm1_2
+- arm1_3
+- arm1_4
+- arm1_5
+- arm1_6
+- arm1_7
+- arm2_0
+- arm2_1
+- arm2_2
+- arm2_3
+- arm2_4
+- arm2_5
+- arm2_6
+- arm2_7
+- arm3_0
+- arm3_1
+- arm3_2
+- arm3_3
+- arm3_4
+- arm3_5
+- arm3_6
+- arm3_7
+- arm4_0
+- arm4_1
+- arm4_2
+- arm4_3
+- arm4_4
+- arm4_5
+- arm4_6
+- arm4_7
+built_by: tools/cadkit/scenes/brittle_star.py
+files:
+- brittle_star.glb
+- brittle_star.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
