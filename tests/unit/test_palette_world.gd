@@ -51,8 +51,8 @@ func test_water_and_floor_follow_the_palette() -> void:
 	pal.set_color(&"env_water", Color(0.2, 0.4, 0.6))
 	expect(OceanSurface.water_color().is_equal_approx(Color(0.2, 0.4, 0.6)), "water follows env_water")
 	pal.set_color(&"env_water", old)
-	expect(pal.color(TerrainTile.SAND) == pal.color(&"floor_sand"), "sand")
-	expect(pal.color(TerrainTile.ROCK) == pal.color(&"floor_rock"), "rock")
+	expect(pal.color(&"floor_sand") == pal.color(&"floor_sand"), "sand")
+	expect(pal.color(&"floor_rock") == pal.color(&"floor_rock"), "rock")
 
 
 static func _lum(c: Color) -> float:

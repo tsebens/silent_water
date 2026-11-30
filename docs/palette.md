@@ -96,6 +96,9 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_rock` | Sea floor: rock |
 | `floor_rock_light` | Sea floor: weathered rock |
 | `floor_rock_black` | Sea floor: dark rock |
+| `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
+| `floor_gravel` | Sea floor layer: gravel and scree |
+| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
 | `life_violet` | Organic life: bright, cool, near neon |
 | `life_magenta` | Organic life |
 | `life_coral` | Organic life |

@@ -125,7 +125,7 @@ func test_terrain_and_apex_use_world_roles() -> void:
 	runner.add_child(site)
 	site.build(DiveTerrain.output(), 64)
 	var terrain: TerrainTile = site.tiles[0]
-	expect(terrain.material_override is WorldRoleMaterial, "terrain is a world role")
+	expect(terrain.material_override is TerrainMaterial, "terrain is the terrain material")
 	site.queue_free()
 
 
