@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="ViewTargets" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/view_targets.gd" id="1_set"]
+[ext_resource type="Script" path="res://src/terrain/decoration/view_target.gd" id="2_t"]
+
+[sub_resource type="Resource" id="T0"]
+script = ExtResource("2_t")
+label = "coral cover"
+band = &"sunlit"
+biome = &"reef"
+entries = Array[StringName]([&"brain_coral", &"staghorn_coral", &"table_coral", &"pillar_coral"])
+min_count = 15
+max_count = -1
+
+[sub_resource type="Resource" id="T1"]
+script = ExtResource("2_t")
+label = "fish groups"
+band = &"sunlit"
+biome = &"reef"
+metric = 1
+entries = Array[StringName]([&"herring_school", &"clownfish", &"blue_tang", &"angelfish"])
+min_count = 3
+max_count = 5
+
+[sub_resource type="Resource" id="T2"]
+script = ExtResource("2_t")
+label = "turtle or shark"
+band = &"sunlit"
+biome = &"reef"
+metric = 1
+entries = Array[StringName]([&"sea_turtle", &"shark"])
+min_count = 0
+max_count = 1
+
+[sub_resource type="Resource" id="T3"]
+script = ExtResource("2_t")
+label = "fan and sponge cover"
+band = &"twilight"
+entries = Array[StringName]([&"sea_fan", &"whip_coral", &"barrel_sponge", &"vase_sponge", &"feather_star"])
+min_count = 10
+max_count = -1
+
+[sub_resource type="Resource" id="T4"]
+script = ExtResource("2_t")
+label = "fish groups"
+band = &"twilight"
+metric = 1
+entries = Array[StringName]([&"herring_school", &"angelfish", &"blue_tang"])
+min_count = 2
+max_count = 4
+
+[sub_resource type="Resource" id="T5"]
+script = ExtResource("2_t")
+label = "sponge and sea pen field"
+band = &"dim"
+entries = Array[StringName]([&"glass_sponge", &"sea_pen", &"barrel_sponge", &"vase_sponge", &"sea_fan", &"whip_coral"])
+min_count = 10
+max_count = -1
+
+[sub_resource type="Resource" id="T6"]
+script = ExtResource("2_t")
+label = "passing school"
+band = &"dim"
+metric = 1
+entries = Array[StringName]([&"lanternfish", &"squid"])
+min_count = 0
+max_count = 2
+
+[sub_resource type="Resource" id="T7"]
+script = ExtResource("2_t")
+label = "sponge and sea pen field"
+band = &"dark"
+entries = Array[StringName]([&"glass_sponge", &"sea_pen", &"feather_star"])
+min_count = 10
+max_count = -1
+
+[sub_resource type="Resource" id="T8"]
+script = ExtResource("2_t")
+label = "brittle stars and cucumbers"
+band = &"dark"
+entries = Array[StringName]([&"brittle_star", &"sea_cucumber"])
+min_count = 5
+max_count = -1
+
+[sub_resource type="Resource" id="T9"]
+script = ExtResource("2_t")
+label = "lanternfish school"
+band = &"dark"
+metric = 1
+entries = Array[StringName]([&"lanternfish"])
+min_count = 1
+max_count = 3
+
+[resource]
+script = ExtResource("1_set")
+view_distance_m = 100.0
+targets = Array[ExtResource("2_t")]([SubResource("T0"), SubResource("T1"), SubResource("T2"), SubResource("T3"), SubResource("T4"), SubResource("T5"), SubResource("T6"), SubResource("T7"), SubResource("T8"), SubResource("T9")])

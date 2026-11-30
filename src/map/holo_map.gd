@@ -325,6 +325,9 @@ func _sync_network() -> void:
 	var rec: NetworkRecord = net.network_record() if net != null else null
 	if rec != _network_layer.record():
 		_network_layer.build(rec, _content)
+	var pic: NetworkPicture = get_tree().get_first_node_in_group(NetworkPicture.GROUP) as NetworkPicture
+	if pic != null and net != null:
+		_network_layer.bind_overlay(pic, net)
 	_network_layer.update_positions(to_display)
 	_sync_contacts()
 

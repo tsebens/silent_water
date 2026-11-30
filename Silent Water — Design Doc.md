@@ -380,7 +380,7 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 
 - **Wide sites, deep range.** Each dive is a generated site about 1.7 x 2.75 km (the golden ratio) spanning a preset depth range, currently ground from 60 m to 650 m down, apart from one to three **shallow banks** whose flat tops lie between 5 m and 50 m below the surface. The map is wider than it is deep in plan, and deep in range: the vertical spaces are **chasms, pits and terraces**, with shelves, plains, seamounts and channels between them.
 - **The start is over the shallowest ground,** so the seabed appears soon after the descent begins and dives start fast. The start is always outside the apex's territory.
-- **The apex keeps to a territory of deep ground.** Its territory is seeded in the deepest ground and grows upward until it covers a set share of the map. Past its edge the apex loses interest quickly, a behavioural edge rather than a wall, so the crew chooses when to enter the threat. Most stations lie inside the territory.
+- **The apex keeps to a territory of deep ground.** Its territory is seeded in the deepest ground and is one body of deep water, flooded upward through a minimum passage width (no gully narrower than that counts) until its pool holds a set share of the map's water volume. A map whose pool falls short of the minimum volume share fails the late gate. Past its edge the apex loses interest quickly, a behavioural edge rather than a wall, so the crew chooses when to enter the threat. Most stations lie inside the territory.
 - Deeper ground brings more pressure, breakdowns, danger and reward. The deeper the crew works, the longer and riskier the climb back out.
 - Stations sit on levelled pads at depths that suit them, spread across the site, with no outlier.
 - Descent and ascent are played, never cutscenes. Open water exposes the sub; walls and the bottom give cover. The ascent is where desperate escapes happen.
@@ -638,7 +638,7 @@ Crisp, clean rendering that reads easily: neither low-poly nor high realism, con
 
 Terrain is one stage of the **dive map constructor** (#981), which coordinates composition, terrain, placement, decoration and site instantiation from one dive seed split into a sub-seed per stage. The terrain stages are the concept #980.
 
-- **Station-list interface.** The terrain takes a station list Resource and a seed. Each entry is type-agnostic: id, depth band, footprint radius, maximum pad relief and optional feature attractors (a named feature with a hard distance limit and/or a soft weight). The terrain never knows what a station is. It returns the height, sediment and rock grids, feature fields, start point, apex territory and each station's placement and pad level. A placeholder list stands in until composition exists.
+- **Station-list interface.** The terrain takes a station list Resource and a seed. Each entry is type-agnostic: id, depth band, footprint radius, maximum pad relief and optional feature attractors (a named feature with a hard distance limit and/or a soft weight). The terrain never knows what a station is. It returns the height, sediment and rock grids, feature fields, start point, apex territory (one body of deep water flooded with a minimum passage width, sized as a share of the map's water volume and gated on a minimum of that share) and each station's placement and pad level. A placeholder list stands in until composition exists.
 - **Stages at load:** macro landforms, an early gate, macro erosion, feature fields, start and territory, placement, a late gate and the network layout (below). A failed gate means the next terrain seed; the retry policy belongs to the constructor.
 - **Layout stage: the network** (`NetworkStage`, `src/terrain/network/`; #1057). After the late gate, from the placed sites, the macro (10 m) heights, the chasm and cliff fields and its own sub-seed (derived from the terrain seed, so tuning it never disturbs terrain or placement). Three steps, each a static, deterministic class:
   1. **Topology** (`JunctionLayout`): every placed site joins one field junction (two lines out to sites, one up to its trunk junction); field junctions are gathered into trunk junctions (four or more lines each where there are fields enough); the trunks hang off one hub near the map centre (4 to 8 heavy lines); one or two trunk junctions nearest the edge send a line off the map to an external power source. Junctions are sites in their own right: each is placed near what it serves on ground within its footprint and relief limits (the three junction layouts), and if none is clean the least-bad cell is used, so connection is never refused.
@@ -674,6 +674,17 @@ Decided in #874 and #881 (concept #875). The water column is divided into bands 
 | 4 | 200 to 250 m | Absolutely black. |
 
 The zone count and height are what play will tune; the light profile is stated against zones, so it follows.
+
+**Revision (#1722, #1731): depth bands for life and missions.** The 50 m zones above stay as the description of the light curve, but for life and later missions they are replaced by four bands that widen with depth. Each boundary is about 3.3 times the previous one (30, 100, 330), rounded, and the last band is capped at the deepest ground:
+
+| Band | Depth |
+| --- | --- |
+| Sunlit | 0 to 30 m |
+| Twilight | 30 to 100 m |
+| Dim | 100 to 300 m |
+| Dark | 300 m to the floor (about 500 m) |
+
+One `DepthBands` Resource (`assets/biota/depth_bands.tres`, `src/terrain/decoration/depth_bands.gd`) holds the names and boundaries; the deepest ground is read from the terrain, never a literal. **Lighting stays in metres:** `WaterLight` and its light curve are unchanged by the bands.
 
 - **The sun is constant.** Its energy and colour never change with the sub's depth. Darkness comes from absorption.
 - **Absorption is per channel** (`WaterLight`, mirrored by `water_light.gdshaderinc`): red is gone within zone 0, green fades through zones 1 and 2, blue lingers into zone 3 and is cut to exactly zero at 200 m (`LIGHT_GONE_DEPTH_M`).
