@@ -57,6 +57,79 @@
   "light": "red"
  },
  {
+  "name": "speed_idle",
+  "pos": [
+   -0.402,
+   1.019,
+   -0.214
+  ],
+  "look_at": [
+   -0.718,
+   0.73,
+   -0.353
+  ],
+  "fov": 35.0,
+  "values": {
+   "speed": 0.0,
+   "engine_output": 0.0
+  }
+ },
+ {
+  "name": "speed_half",
+  "pos": [
+   -0.402,
+   1.019,
+   -0.214
+  ],
+  "look_at": [
+   -0.718,
+   0.73,
+   -0.353
+  ],
+  "fov": 35.0,
+  "values": {
+   "speed": 1.5,
+   "engine_output": 0.5
+  }
+ },
+ {
+  "name": "speed_full",
+  "pos": [
+   -0.402,
+   1.019,
+   -0.214
+  ],
+  "look_at": [
+   -0.718,
+   0.73,
+   -0.353
+  ],
+  "fov": 35.0,
+  "values": {
+   "speed": 3.0,
+   "engine_output": 1.0
+  }
+ },
+ {
+  "name": "speed_full_red",
+  "pos": [
+   -0.402,
+   1.019,
+   -0.214
+  ],
+  "look_at": [
+   -0.718,
+   0.73,
+   -0.353
+  ],
+  "fov": 35.0,
+  "light": "red",
+  "values": {
+   "speed": 3.0,
+   "engine_output": 1.0
+  }
+ },
+ {
   "name": "profile_right",
   "pos": [
    4.0,

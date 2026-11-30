@@ -1,0 +1,11 @@
+# Concept brief for the sea turtle (concept #1236, arc #1466): a static smooth-shaded green sea turtle, no behaviour yet.
+asset: sea_turtle
+summary: >
+  A green sea turtle about 1 m long, centred on the origin, Y up, front toward +Z. Oval domed olive-brown shell with
+  scutes, pale underside, long paddle front flippers, shorter rear flippers and a blunt head.
+concept:
+  images:
+    - {path: assets/models/organics/sea_turtle/concept/sea_turtle_concept.png, role: primary, camera: concept_primary, view: three-quarter and side, front to the left}
+  compare_on: [silhouette and proportions, shell dome and scutes, flipper shape, olive-brown shell over pale underside]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 1.0, triangle_budget: 8000}

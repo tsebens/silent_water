@@ -1,0 +1,24 @@
+slug: moray_eel
+group: organics
+kind: organic
+summary: 'Smooth-shaded moray eel, about 1.2 m long: long thick green-brown mottled body with a gentle S, a ribbon
+  fin along the back and round the tail, a blunt head with an open toothed mouth. Static, no script.'
+tags:
+- moray eel
+- moray
+- eel
+- fish
+- creature
+- organic
+- reef
+scene: res://assets/models/organics/moray_eel/moray_eel.tscn
+footprint_mm:
+- 1200.0
+- 200.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 5540
+built_by: tools/cadkit/scenes/moray_eel.py
+files:
+- component.yaml
+- moray_eel.glb
+- moray_eel.tscn

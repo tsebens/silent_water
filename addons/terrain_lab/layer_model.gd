@@ -18,11 +18,16 @@ const LANDFORM: StringName = &"landform"
 const BIOME: StringName = &"biome"
 ## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
 const DECORATIONS: StringName = &"decorations"
+## Per-layer terrain weight overlays (mud, sand, gravel, rock, cliff rock), in [TerrainLayerWeights] order.
+const WEIGHT_LAYERS: Array[StringName] = [&"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff"]
+## Palette swatch each weight overlay is drawn in.
+const WEIGHT_SWATCHES: Array[StringName] = [&"floor_silt", &"floor_sand", &"flora_sage", &"floor_rock_light", &"sub_orange"]
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
 const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave",
-		&"chasm", CANDIDATES, CONTOURS, PLACEMENTS, MARKERS, DECORATIONS]
+		&"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS,
+		PLACEMENTS, MARKERS, DECORATIONS]
 ## Layers drawn into the texture (the rest are line geometry).
-const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", CANDIDATES, CONTOURS]
+const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
 
 ## Distance at and beyond which a feature heat map fades to nothing (m).
 const HEAT_RANGE_M: float = 300.0
@@ -123,12 +128,40 @@ func cell_colors(layer: StringName, out: TerrainOutput, candidate_mask: PackedBy
 				for i: int in g.nx:
 					if is_contour_cell(g, i, j, CONTOUR_SPACING_M):
 						cols[g.index(i, j)] = Color(c, 0.8)
+		&"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff":
+			var k: int = WEIGHT_LAYERS.find(layer)
+			var wc: Color = Palette.main().color(WEIGHT_SWATCHES[k])
+			var w: PackedFloat32Array = layer_weights(out)
+			for q: int in mini(n, w.size() / TerrainLayerWeights.COUNT):
+				cols[q] = Color(wc, w[q * TerrainLayerWeights.COUNT + k] * OVERLAY_ALPHA * 1.5)
 		_:
 			var field: TerrainGrid = out.features.get(layer) as TerrainGrid
 			if field != null:
 				for q: int in n:
 					cols[q] = heat_color(field.data[q])
 	return cols
+
+
+## Five layer weights (mud, sand, gravel, rock, cliff rock; sum 1) for every cell, row-major, 5 floats per cell.
+## Derived from slope and sediment depth the way the tile meshes derive them from the generator's fields: rock and
+## cliff by slope, the rest flat sediment (mud where deep, sand where thin; bare rock below [constant ROCK_BELOW_M]).
+static func layer_weights(out: TerrainOutput) -> PackedFloat32Array:
+	var g: TerrainGrid = out.height
+	var w: PackedFloat32Array = PackedFloat32Array()
+	w.resize(g.size() * TerrainLayerWeights.COUNT)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var q: int = g.index(i, j)
+			var slope: float = TerrainLabHoverModel.slope_deg(g, i, j)
+			var rock: float = smoothstep(34.0, 56.0, slope)
+			var sed: float = out.sediment.data[q] if out.sediment != null else 0.0
+			if sed < ROCK_BELOW_M:
+				rock = maxf(rock, 0.6)
+			var cw: PackedFloat32Array = TerrainLayerWeights.from_fields(rock, 0.0, 1.0 - rock,
+					rock * smoothstep(28.0, 45.0, slope), sed)
+			for k: int in TerrainLayerWeights.COUNT:
+				w[q * TerrainLayerWeights.COUNT + k] = cw[k]
+	return w
 
 
 ## Swatch name for the biome in a slot of the biome map.

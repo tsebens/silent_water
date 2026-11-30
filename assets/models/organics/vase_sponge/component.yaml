@@ -1,0 +1,28 @@
+slug: vase_sponge
+group: organics
+kind: organic
+summary: 'Vase sponge: a static, rigid 40 cm cluster of three lavender tapering tubes joined at the base, each flaring
+  to an open hollow rim, with surface ridges and pores, smooth-shaded. Sits on the floor at Y=0, centred on the
+  origin. No script.'
+tags:
+- vase sponge
+- sponge
+- tube
+- organic
+- seabed
+- hard ground
+- rigid
+scene: res://assets/models/organics/vase_sponge/vase_sponge.tscn
+footprint_mm:
+- 283
+- 194
+stand_out_mm: 398
+mount: sits on the floor at Y=0, centred on the origin
+triangles: 6720
+built_by: tools/cadkit/scenes/vase_sponge.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- vase_sponge.glb
+- vase_sponge.tscn

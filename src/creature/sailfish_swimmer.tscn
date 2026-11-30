@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/sailfish_swimmer.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/sailfish/sailfish.tscn" id="2"]
+
+[node name="SailfishSwimmer" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sailfish" parent="." instance=ExtResource("2")]

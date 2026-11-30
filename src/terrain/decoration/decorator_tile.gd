@@ -15,6 +15,8 @@ class PropMesh:
 var body: StaticBody3D = null
 ## Draw batches, one per (entry, mesh).
 var batches: Array[MultiMeshInstance3D] = []
+## Spawner nodes, one per placed spawner entry.
+var spawners: Array[Node3D] = []
 
 
 ## The drawable parts of an entry's scene, cached in [param cache] (keyed by the def) so a scene is read once.
@@ -53,11 +55,28 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 		(by_def[p.def] as Array[Decorator.Placed]).append(p)
 	for def: DecorationDef in by_def:
 		var list: Array[Decorator.Placed] = by_def[def]
+		if def.kind == DecorationDef.Kind.SPAWNER:
+			_add_spawners(def, list)
+			continue
 		var parts: Array[PropMesh] = parts_of(def, cache)
 		for part: PropMesh in parts:
 			_add_batch(def, part, list)
 		if def.collides:
 			_add_bodies(parts, list)
+
+
+## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
+func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
+	var sdef: SpawnerDef = def as SpawnerDef
+	if sdef == null:
+		return
+	for p: Decorator.Placed in list:
+		var sp: Node3D = (def.scene.instantiate() as Node3D) if def.scene != null else SchoolSpawner.new()
+		sp.name = "Spawner_%s_%d" % [def.id, spawners.size()]
+		sp.position = p.transform.origin
+		sp.setup(sdef, PlacementSampler.hash_ints(int(p.transform.origin.x * 100.0), int(p.transform.origin.z * 100.0), String(def.id).hash(), 7))
+		add_child(sp)
+		spawners.append(sp)
 
 
 func _add_batch(def: DecorationDef, part: PropMesh, list: Array[Decorator.Placed]) -> void:
