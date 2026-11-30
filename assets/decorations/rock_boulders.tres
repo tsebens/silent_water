@@ -1,13 +1,23 @@
-[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
 [ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_00.glb" id="2_scene"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_01.glb" id="v1"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_02.glb" id="v2"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_03.glb" id="v3"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_04.glb" id="v4"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_05.glb" id="v5"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_06.glb" id="v6"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_07.glb" id="v7"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_08.glb" id="v8"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/boulders_09.glb" id="v9"]
 
 [resource]
 script = ExtResource("1_def")
 id = &"rock_boulders"
 kind = 0
 scene = ExtResource("2_scene")
+variants = Array[PackedScene]([ExtResource("v1"), ExtResource("v2"), ExtResource("v3"), ExtResource("v4"), ExtResource("v5"), ExtResource("v6"), ExtResource("v7"), ExtResource("v8"), ExtResource("v9")])
 biomes = Array[StringName]([&"hard_ground", &"vent_field"])
 landforms = Array[StringName]([&"footslope", &"slope", &"hollow", &"valley"])
 slope_max = 70.0

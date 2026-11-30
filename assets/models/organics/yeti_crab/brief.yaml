@@ -1,0 +1,12 @@
+# Brief for the yeti crab (concept #1255, scene arc #1517). Only the part the review sheets read is kept here.
+asset: yeti_crab
+concept:
+  images:
+    - {path: assets/models/organics/yeti_crab/concept/yeti_crab_concept.png, role: primary, camera: concept_primary, view: three-quarter front and side}
+  compare_on:
+    - overall silhouette (smooth white eyeless carapace, curled abdomen with tail fan, two long bristled arms ending in claws)
+    - three slim walking legs a side
+    - dense pale bristles on the arms
+  ignore:
+    - outlines, lighting, background
+functions: []
