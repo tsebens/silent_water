@@ -1,23 +1,68 @@
 slug: tube_worms
 group: organics
 kind: organic
-summary: 'Tube worms: a static, rigid 1.2 m cluster of tall white banded tubes of different heights, each topped
-  with a bright red feathery plume, smooth-shaded. Base on Y=0, centred on X/Z, front toward +Z. No script.'
+summary: 'Tube worms: a rigged 1.2 m cluster of tall white banded tubes of different heights, each topped with a
+  bright red feathery plume, smooth-shaded. A root bone and a 3-bone chain per tube (plume on the tip bone). Base
+  on Y=0, centred on X/Z, front toward +Z. No script.'
 tags:
 - tube worms
 - tubeworm
 - vent
 - organic
 - seabed
-- rigid
+- rigged
 - cold seep
 scene: res://assets/models/organics/tube_worms/tube_worms.tscn
 footprint_mm:
 - 1014
 - 937
 stand_out_mm: 1241
-mount: sits on the floor at Y=0, centred on X/Z
+mount: sits on the floor at Y=0, centred on X/Z; rigged, no behaviour
 triangles: 7700
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s1_0
+- s1_1
+- s1_2
+- s2_0
+- s2_1
+- s2_2
+- s3_0
+- s3_1
+- s3_2
+- s4_0
+- s4_1
+- s4_2
+- s5_0
+- s5_1
+- s5_2
+- s6_0
+- s6_1
+- s6_2
+- s7_0
+- s7_1
+- s7_2
+- s8_0
+- s8_1
+- s8_2
+- s9_0
+- s9_1
+- s9_2
+- s10_0
+- s10_1
+- s10_2
+- s11_0
+- s11_1
+- s11_2
+- s12_0
+- s12_1
+- s12_2
+- s13_0
+- s13_1
+- s13_2
 built_by: tools/cadkit/scenes/tube_worms.py
 files:
 - component.yaml
