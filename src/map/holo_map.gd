@@ -76,6 +76,8 @@ const OUTLINE_SEGMENTS: int = 48
 @export var panel_alpha: float = 0.12
 ## Scale of markers (display metres).
 @export var marker_size: float = 0.03
+## Draw the seabed network (traces, junction cubes, site glyphs) on the relief; see [NetworkBaseLayer].
+@export var show_network: bool = true
 ## Draw the fading sonar-mark blobs ([member MapModel.marks]).
 @export var show_marks: bool = false
 ## Blob radius for sonar marks (display metres).
@@ -90,6 +92,7 @@ var _content: Node3D
 var _markers: Node3D
 var _pins_root: Node3D
 var _marks_root: Node3D
+var _network_layer: NetworkBaseLayer
 var _materials: Array[ShaderMaterial] = []
 var _terrain_built: bool = false
 var _sub_arrow: MeshInstance3D
@@ -125,6 +128,11 @@ func _ready() -> void:
 	_markers.add_child(_marks_root)
 	if relief:
 		_build_base()
+	if show_network:
+		_network_layer = NetworkBaseLayer.new()
+		_network_layer.name = "NetworkBaseLayer"
+		_network_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
+		add_child(_network_layer)
 	if back_panel:
 		_build_back_panel()
 	_sub_arrow = _marker(_arrow_mesh(), readout_color().lightened(0.5), 0.5)
@@ -273,8 +281,25 @@ func _process(_delta: float) -> void:
 		_content.transform = Transform3D(b.scaled(Vector3(s, vs, s)), Vector3(0, -relief_floor_y * vs, 0) - (b * flat) * s)
 	else:
 		_content.transform = Transform3D(b.scaled(Vector3.ONE * s), Vector3(0, height * 0.5, 0) - (b * center) * s)
+	_sync_network()
 	_update_clip()
 	_update_markers(sub_pos)
+
+
+## The network layer, or null when [member show_network] is off.
+func network_layer() -> NetworkBaseLayer:
+	return _network_layer
+
+
+## Builds the layer from the dive's network record (rebuilt when a new seed replaces it) and positions it.
+func _sync_network() -> void:
+	if _network_layer == null:
+		return
+	var net: NetworkSystem = get_tree().get_first_node_in_group(NetworkSystem.GROUP) as NetworkSystem
+	var rec: NetworkRecord = net.network_record() if net != null else null
+	if rec != _network_layer.record():
+		_network_layer.build(rec, _content)
+	_network_layer.update_positions(to_display)
 
 
 func _update_markers(sub_pos: Vector3) -> void:
