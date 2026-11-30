@@ -1,0 +1,26 @@
+slug: brain_coral
+group: organics
+kind: organic
+summary: 'Brain coral: a static, rigid 60 cm dome about 25 cm tall, ochre, covered in smooth-shaded maze-like ridges
+  and grooves. Sits on the floor at Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- brain coral
+- coral
+- reef
+- organic
+- seabed
+- rigid
+scene: res://assets/models/organics/brain_coral/brain_coral.tscn
+footprint_mm:
+- 600
+- 597
+stand_out_mm: 248
+mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 7776
+built_by: tools/cadkit/scenes/brain_coral.py
+files:
+- brain_coral.glb
+- brain_coral.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
