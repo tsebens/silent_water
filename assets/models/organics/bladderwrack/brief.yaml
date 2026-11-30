@@ -1,0 +1,12 @@
+# Brief for bladderwrack (concept #1229, scene arc #1443). Only the part the review sheets read is kept here.
+asset: bladderwrack
+concept:
+  images:
+    - {path: assets/models/organics/bladderwrack/concept/bladderwrack_concept.png, role: primary, camera: concept_front, view: orthographic front}
+  compare_on:
+    - overall silhouette (a fan of broad flat fronds that fork once or twice, rising from a short stipe)
+    - round paired air bladders along the midribs
+    - small lumpy holdfast at the base
+    - colour blocking (olive green-brown throughout)
+  ignore:
+    - the second (side) view, exact frond count, lighting, background
