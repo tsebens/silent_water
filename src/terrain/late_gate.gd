@@ -5,6 +5,7 @@ extends RefCounted
 ## - they spread over the map with no outlier (see [TerrainPlacement.arrangement]);
 ## - every hard attractor limit holds;
 ## - at least [member GateRules.min_station_share] of the stations lie inside the apex territory;
+## - the territory's pool holds at least [member GateRules.min_territory_volume_frac] of the map's water;
 ## - the start point lies outside it.
 ## It reports; the retry policy (the next terrain seed) belongs to the constructor (#981).
 
@@ -19,6 +20,10 @@ class Verdict:
 	var min_pair: float = INF
 	var max_nearest: float = 0.0
 	var start_inside: bool = false
+	## The territory pool's share of the map's water volume and its share of the map's area, and the flood level (world y).
+	var volume_share: float = 0.0
+	var area_share: float = 0.0
+	var flood_level: float = 0.0
 	var log: PackedStringArray = PackedStringArray()
 
 
@@ -66,6 +71,13 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 	if v.share < gr.min_station_share - 1.0e-9:
 		v.reasons.append("territory holds %d of %d stations (%.0f%%), needs %.0f%%"
 				% [v.inside_count, n, 100.0 * v.share, 100.0 * gr.min_station_share])
+	v.volume_share = territory.volume_share
+	v.area_share = territory.area_share
+	v.flood_level = territory.level
+	if not territory.territory.is_empty() and territory.water_volume > 0.0 \
+			and v.volume_share < gr.min_territory_volume_frac - 1.0e-9:
+		v.reasons.append("territory pool holds %.1f%% of the map's water, needs %.1f%%"
+				% [100.0 * v.volume_share, 100.0 * gr.min_territory_volume_frac])
 	if not territory.territory.is_empty():
 		v.start_inside = territory.contains(height, territory.start.x, territory.start.y)
 		if v.start_inside:
@@ -75,6 +87,7 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 
 static func _finish(v: Verdict, n: int) -> Verdict:
 	v.ok = v.reasons.is_empty()
-	v.log.append("late gate: %s, %d of %d stations inside the territory" % ["pass" if v.ok else "FAIL", v.inside_count, n])
+	v.log.append("late gate: %s, %d of %d stations inside the territory (pool %.1f%% of the water, %.1f%% of the area, flood level %.0f m)"
+			% ["pass" if v.ok else "FAIL", v.inside_count, n, 100.0 * v.volume_share, 100.0 * v.area_share, v.flood_level])
 	v.log.append_array(v.reasons)
 	return v
