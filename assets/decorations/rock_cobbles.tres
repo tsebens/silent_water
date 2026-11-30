@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/decorations/rocks/cobbles_00.glb" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"rock_cobbles"
+kind = 0
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"sediment_plain", &"hard_ground"])
+landforms = Array[StringName]([])
+slope_max = 45.0
+density = 0.5
+clustering = 0.5
+scale_range = Vector2(0.7, 1.4)
+tilt_max_deg = 15.0
+random_yaw = true
+collides = false
+burial_depth = 0.05
+align_to_normal = true
