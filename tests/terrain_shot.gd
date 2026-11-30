@@ -4,10 +4,18 @@ extends Node
 ## runs this for cameras named `terrain_<kind>`). No game, no networking; it quits on its own.
 ##   godot --path . res://tests/terrain_shot.tscn -- terrain_<kind> [--before <shader.gdshader>] [--out <png>] [--size WxH] [--frames <n>]
 ## Kinds: mud (a mud flat), sediment (a sand plain with gravel), hard (rock and gravel), cliff (a cliff face close up under the
-## headlights), reef (rock and sand in sunlight at reef depth). `--before` draws the patch with another shader source (the
+## headlights), reef (rock and sand in sunlight at reef depth), vent (one active vent with its plume in zone 4), ventfield
+## (a cluster of vents there) and ventlib (the whole vent library in daylight). `--before` draws the patch with another shader source (the
 ## material's parameters are the same), for before/after sheets.
 
 const KINDS: PackedStringArray = ["mud", "sediment", "hard", "cliff", "reef"]
+## The vent kinds (#1305): their sheets live with the vents, under assets/decorations/vents/review/.
+const VENT_KINDS: PackedStringArray = ["vent", "ventfield", "ventlib"]
+## The vent scenes the vent kinds stand on the patch (#1305): one tall active chimney, a cluster, the whole library.
+const VENT_DIR: String = "res://assets/decorations/vents/"
+const VENT_ONE: String = "vent_active_05"
+const LIBRARY_COLUMNS: int = 5
+const LIBRARY_SPACING_M: float = 14.0
 const SIZE_M: float = 160.0
 const STEP_M: float = 1.0
 const DEFAULT_FRAMES: int = 6
@@ -18,6 +26,11 @@ const SETUP: Dictionary = {
 	"hard": {"depth": 25.0, "sun": true, "pos": Vector3(0, 2.0, 6), "look": Vector3(0, -0.6, -8)},
 	"cliff": {"depth": 80.0, "sun": false, "pos": Vector3(-5.0, 2.5, 0), "look": Vector3(3.0, 3.0, 0)},
 	"reef": {"depth": 12.0, "sun": true, "pos": Vector3(0, 2.4, 8), "look": Vector3(0, 0.0, -12)},
+	# Vents sit in zone 4 (150 to 200 m), lit by the sub's headlights only, on a mud flat.
+	"vent": {"depth": 170.0, "sun": false, "ground": "mud", "pos": Vector3(0, 3.0, 16), "look": Vector3(0, 6.0, 0)},
+	"ventfield": {"depth": 170.0, "sun": false, "ground": "mud", "pos": Vector3(0, 4.0, 34), "look": Vector3(0, 4.0, -8)},
+	# The shape library with its material, lit by a sun-like key and fill so every shape reads (not the in-game light).
+	"ventlib": {"depth": 4.0, "sun": true, "ground": "mud", "pos": Vector3(0, 16.0, 44), "look": Vector3(0, 3.0, -4)},
 }
 
 var _noise: FastNoiseLite = FastNoiseLite.new()
@@ -50,7 +63,7 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					errors.append("unknown option %s" % a)
 		elif a.begins_with("terrain_"):
 			var kind: String = a.trim_prefix("terrain_")
-			if KINDS.has(kind):
+			if KINDS.has(kind) or VENT_KINDS.has(kind):
 				out["kind"] = kind
 			else:
 				errors.append("unknown terrain kind '%s' (%s)" % [kind, ", ".join(KINDS)])
@@ -133,6 +146,32 @@ func build_mesh(kind: String) -> ArrayMesh:
 	return m
 
 
+## Stands the kind's vent scenes on the patch.
+func _place_vents(kind: String) -> void:
+	var names: Array[String] = []
+	var spots: Array[Vector3] = []
+	match kind:
+		"vent":
+			names.append(VENT_ONE)
+			spots.append(Vector3.ZERO)
+		"ventfield":
+			for spec: Array in [["vent_active_05", -11.0, -4.0], ["vent_active_02", 0.0, -14.0], ["vent_active_07", 12.0, -2.0], ["vent_active_00", 5.0, 6.0], ["vent_dead_03", -6.0, 8.0], ["vent_dead_01", 18.0, 10.0], ["vent_mound_02", -18.0, 4.0], ["vent_mound_04", 8.0, -26.0], ["vent_dead_05", -14.0, -20.0]]:
+				names.append(spec[0] as String)
+				spots.append(Vector3(float(spec[1]), 0.0, float(spec[2])))
+		_:
+			var files: PackedStringArray = DirAccess.get_files_at(VENT_DIR)
+			var i: int = 0
+			for f: String in files:
+				if f.ends_with(".tscn"):
+					names.append(f.get_basename())
+					spots.append(Vector3((i % LIBRARY_COLUMNS - (LIBRARY_COLUMNS - 1) * 0.5) * LIBRARY_SPACING_M, 0.0, (i / LIBRARY_COLUMNS) * -LIBRARY_SPACING_M * 0.7))
+					i += 1
+	for i: int in range(names.size()):
+		var node: Node3D = (load(VENT_DIR + names[i] + ".tscn") as PackedScene).instantiate() as Node3D
+		add_child(node)
+		node.position = spots[i]
+
+
 func _ready() -> void:
 	var cfg: Dictionary = parse_args(OS.get_cmdline_user_args())
 	var errors: Array[String] = cfg["errors"]
@@ -166,19 +205,20 @@ func _run(cfg: Dictionary) -> void:
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	var ground: String = String(setup.get("ground", kind))
 	var mat: TerrainMaterial = TerrainMaterial.make()
 	if String(cfg["before"]) != "":
 		var sh: Shader = Shader.new()
 		sh.code = FileAccess.get_file_as_string(String(cfg["before"]))
 		mat.shader = sh
 	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = build_mesh(kind)
+	mi.mesh = build_mesh(ground)
 	mi.material_override = mat
 	add_child(mi)
 	var pos: Vector3 = setup["pos"]
 	var look: Vector3 = setup["look"]
-	if kind == "cliff":
-		pos.y += 0.0
+	if kind.begins_with("vent"):
+		_place_vents(kind)
 	var cam: Camera3D = Camera3D.new()
 	cam.fov = 70.0
 	cam.near = 0.05
