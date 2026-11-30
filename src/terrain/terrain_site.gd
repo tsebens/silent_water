@@ -20,6 +20,8 @@ extends Node3D
 @export var collision_range: float = 150.0
 @export var tile_cells: int = 64
 @export_range(0.0, 1.0) var roughness: float = 0.95
+## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165). 0 turns it off.
+@export var decoration_radius: float = 100.0
 
 ## Every tile of the detail layout has been filled in (see [method begin_detail]).
 signal detail_complete
@@ -39,6 +41,13 @@ var _preset: MapPreset = null
 var _detail_done: bool = false
 var _map_mesh: ArrayMesh = null
 var _macro_rock: PackedFloat32Array = PackedFloat32Array()
+## Entries to place; loaded from the default folder on first use unless set before then.
+var decoration_registry: DecorationRegistry = null
+## TerrainTile -> DecoratorTile for the decorated tiles.
+var _decorated: Dictionary = {}
+## TerrainTile -> {task: int, result: Array} for tiles being placed on the worker pool.
+var _pending: Dictionary = {}
+var _prop_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -141,6 +150,7 @@ func _check_done() -> void:
 
 
 func clear() -> void:
+	_clear_decoration()
 	if _scheduler != null:
 		_scheduler.drain()
 		_scheduler = null
@@ -168,6 +178,82 @@ func update_focus(view_pos: Vector3, focus_points: Array[Vector3]) -> void:
 			t.enable_collision()
 		else:
 			t.disable_collision()
+	if not focus_points.is_empty():
+		_update_decoration(focus_points[0])
+
+
+## Apply the decoration tiles the worker pool has finished. Returns how many were applied.
+func poll_decoration() -> int:
+	var applied: int = 0
+	for t: TerrainTile in _pending.keys():
+		var job: Dictionary = _pending[t]
+		if WorkerThreadPool.is_task_completed(job.task):
+			_finish_decoration(t)
+			applied += 1
+	return applied
+
+
+## Block until every queued decoration tile is applied (tests).
+func finish_decoration() -> void:
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t)
+
+
+func decorated_tile_count() -> int:
+	return _decorated.size()
+
+
+## The [DecoratorTile] of a terrain tile, or null if it is not decorated.
+func decoration_of(t: TerrainTile) -> DecoratorTile:
+	return _decorated.get(t) as DecoratorTile
+
+
+func _update_decoration(focus: Vector3) -> void:
+	if output == null or decoration_radius <= 0.0:
+		return
+	if decoration_registry == null:
+		decoration_registry = DecorationRegistry.load_dir()
+	for t: TerrainTile in tiles:
+		var near: bool = t.distance_to(focus.x, focus.z) <= decoration_radius
+		if near and not _decorated.has(t) and not _pending.has(t):
+			var result: Array = []
+			_pending[t] = {"task": WorkerThreadPool.add_task(_place_job.bind(t.rect, result), false, "terrain decoration"), "result": result}
+		elif not near:
+			if _pending.has(t):
+				_finish_decoration(t, false)
+			if _decorated.has(t):
+				(_decorated[t] as DecoratorTile).free()
+				_decorated.erase(t)
+	poll_decoration()
+
+
+func _place_job(rect: Rect2, result: Array) -> void:
+	result.assign(Decorator.place(output, decoration_registry, rect))
+
+
+func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
+	var job: Dictionary = _pending[t]
+	WorkerThreadPool.wait_for_task_completion(job.task)
+	_pending.erase(t)
+	if not apply or not is_instance_valid(t):
+		return
+	var placed: Array[Decorator.Placed] = []
+	placed.assign(job.result)
+	for p: Decorator.Placed in placed:
+		p.transform.origin.y = height_at(p.transform.origin.x, p.transform.origin.z)
+	var d: DecoratorTile = DecoratorTile.new()
+	d.name = "Decor_%s" % t.name
+	d.build(placed, _prop_cache)
+	add_child(d)
+	_decorated[t] = d
+
+
+func _clear_decoration() -> void:
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t, false)
+	for t: TerrainTile in _decorated:
+		(_decorated[t] as DecoratorTile).free()
+	_decorated.clear()
 
 
 func visible_tile_count() -> int:
