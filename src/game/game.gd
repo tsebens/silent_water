@@ -74,7 +74,11 @@ func _build_network(out: TerrainOutput) -> void:
 		net.attach_site(site_id, out.network.site_junctions[site_id] as int)
 	var net_site: NetworkSite = get_node_or_null("World/NetworkSite") as NetworkSite
 	if net_site != null and site != null:
-		net_site.build(out.network, site, net)
+		var trunk: LockoutTrunk = null
+		var found: Array[Node] = find_children("*", "LockoutTrunk", true, false)
+		if not found.is_empty():
+			trunk = found[0] as LockoutTrunk
+		net_site.build(out.network, site, net, trunk)
 
 
 ## Host to client on join: the host's terrain seed wins over the client's own `--seed`.

@@ -11,7 +11,7 @@ Each run is a fresh job with no memory of earlier runs, so the PR thread is the 
 
 - Branch `arc/<n>-<slug>` off `dev`, never `main`. Never force-push.
 - Follow `CLAUDE.md`. Content goes in Resources, not code. Keep the diff inside the arc's scope and `Touches:`; discovered work becomes a new issue per the README.
-- Every behaviour you change has a unit test under `tests/unit/` (`test_<system>.gd`, extending `TestCase`). `tools/check.sh` must pass before you push anything meant for review. A test you cannot make pass is a scope problem to report, never one to disable or weaken.
+- Every behaviour you change has a unit test under `tests/unit/` (`test_<system>.gd`, extending `TestCase`). The check described under Build step 4 must pass before you push anything meant for review. A test you cannot make pass is a scope problem to report, never one to disable or weaken.
 - Commit in small, titled commits with `Refs #<n>`.
 - You never touch `rework:N` (the review counter), `approved`, `ci-green` or `needs-human`, except to apply `needs-human` when escalating.
 
@@ -26,6 +26,7 @@ An arc that creates or changes a generated scene (its `Touches:` names `assets/m
 - **No control scripts.** If the scene needs behaviour that `cadkit catalogue` does not list, that is a blocker that was missed: escalate. The one allowance is a missed leaf `element`, as the spec describes.
 - **Render and look:** `cadkit sheet <slug>`, then open the PNGs it wrote under the scene's `review/` folder. Fix what is plainly wrong. Commit the sheets together with what Godot wrote on import (each GLB's completed `.import`, each new script's `.uid`), and embed the sheets in the PR body by commit permalink. There is no look gate (decision #1391): the PR goes up with its sheets, and if the look differs from the concept art or from what the arc was before, the PR body says how. Tristan reviews assets after merge and files follow-ups.
 - **In rework mode,** a review finding about the look is fixed in the build script (a parameter, usually), then `cadkit build`, the tests and `cadkit sheet` again, so the committed sheets show the fix.
+- Asset arcs keep `cadkit build` and `cadkit verify` as they are; only the Godot test runs are narrowed to the focused check, in build step 4 and again when integrating `dev` (step 6).
 - A behaviour arc for the asset process is ordinary code work, except that it also adds the new script to `tools/cadkit/catalogue/existing.yaml` so the library scan finds it.
 
 ## World arcs
@@ -59,11 +60,11 @@ Stop conditions, against the issue's **current** state: comment why and end if t
 1. **Claim.** The dispatcher normally swaps `ready` for `claimed` before starting you. If the arc still carries `ready` (a manual start), do it yourself: `gh issue edit <n> --remove-label ready --add-label claimed`.
 2. **Plan.** Comment on the arc with a short plan: files you will change or add, tests you will add, anything in the acceptance list you believe cannot be met as written.
 3. **Branch.** `git fetch origin dev && git checkout -b arc/<n>-<slug> origin/dev`.
-4. **Implement**, then **test** until `tools/check.sh` passes completely.
+4. **Implement**, then **test** with the focused check until it passes: `ONLY=test_a.gd,test_b.gd PARTS=import,unit tools/check.sh`. `ONLY` names exact files in `tests/unit/` (a missing name fails the run). Choose generously: every test file the arc added or edited, the `test_<system>.gd` of each system it changed, and any test that loads a scene or resource it changed. When unsure whether a test is related, include it, but do not let the list grow back into the full suite. CI runs the full suite on every PR and is the gate; a missed test costs one CI round. The exception: if the arc changed networking, the test runner or `tools/check.sh` itself, run the full `tools/check.sh` (no `ONLY`).
 5. **Document.** Update `docs/*.md` and the design doc where the arc changes documented behaviour or settles a listed open question.
-6. **Integrate.** `git fetch origin dev && git merge origin/dev`; resolve conflicts; run `tools/check.sh` again.
+6. **Integrate.** `git fetch origin dev && git merge origin/dev`; resolve conflicts; run the focused check again with the import (`PARTS=import,unit`, same `ONLY`), so a parse error anywhere still fails locally. Run the full `tools/check.sh` only in the exceptional case of step 4.
 7. **Push** the branch.
-8. **PR** into `dev`, titled with the arc title. Body: what changed, how it was verified (paste the `tools/check.sh` summary lines), the acceptance checklist with each item ticked or explained, and `Closes #<n>`.
+8. **PR** into `dev`, titled with the arc title. Body: what changed, how it was verified (the focused file list, the `ONLY=` value, and its summary lines, plus a line saying the full suite was left to CI unless you ran it), the acceptance checklist with each item ticked or explained, and `Closes #<n>`.
 9. **Handoff.** Comment on the PR under `## Handoff`, for the rework run that may follow: the decisions you made and why, anything you tried that did not work, which acceptance items were hard and how you verified them, and what you would look at first if CI or review comes back red. Two to six short paragraphs.
 10. **Labels.** `gh issue edit <n> --remove-label claimed --add-label in-review`.
 
@@ -90,7 +91,7 @@ Cap: three `## CI failed` comments in a row with no `## Review` between them mea
 
 1. Address **every** numbered item of the latest `## Review: changes requested`, or the cause of the CI failure. If asked to integrate `dev`, `git merge origin/dev` and resolve conflicts.
 2. If a requested change is wrong (it contradicts the design doc or the arc's acceptance criteria), do not argue in the thread: make the changes you do agree with and state the disagreement once, with the reason, in your reply. The reviewer decides. If the same point was already disputed once, escalate instead.
-3. Run `tools/check.sh` until it passes.
+3. For a CI failure, first run the failing tests by name (from the job log) with `ONLY=... PARTS=import,unit tools/check.sh`, then the focused check for the files the rework touched, as in build step 4, until it passes. Run the full `tools/check.sh` only if the rework changed networking, the test runner or `check.sh`.
 4. Commit with `Refs #<n>`.
 5. `gh pr edit <pr> --remove-label changes-requested`. **Before** the push: if CI goes red on the new head while the label is still on the PR, CI's re-add would be a no-op and no rework run would start.
 6. Push the head branch.
