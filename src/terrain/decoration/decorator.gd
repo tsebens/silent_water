@@ -12,6 +12,8 @@ class Placed:
 	var def: DecorationDef = null
 	## Position and orientation (up along the surface normal, tilted and yawed) with the scale in the basis.
 	var transform: Transform3D = Transform3D.IDENTITY
+	## Index into [method DecorationDef.scene_at]; picked from the placement hash.
+	var variant: int = 0
 
 
 ## Everything to place inside [param rect] (world x, z; half-open).
@@ -68,6 +70,9 @@ static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key:
 	var sc: float = lerpf(def.scale_range.x, def.scale_range.y, PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
 	var placed: Placed = Placed.new()
 	placed.def = def
+	var n: int = def.scene_count()
+	if n > 1:
+		placed.variant = mini(int(PlacementSampler.unit(seed_value, key, qx + 2, qz) * n), n - 1)
 	var origin: Vector3 = Vector3(p.x, y, p.y) - basis.y * (def.burial_depth * sc)
 	placed.transform = Transform3D(basis.scaled(Vector3.ONE * sc), origin)
 	return placed
