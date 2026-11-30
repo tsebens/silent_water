@@ -199,7 +199,7 @@ func apply() -> void:
 ## Sets the surface's parameters, or clears them so a role without one has exactly the base parameters.
 func _apply_surface() -> void:
 	var names: Array[StringName] = [&"use_surface", &"surface_detail", &"surface_normal", &"surface_roughness",
-		&"surface_tiling", &"detail_strength", &"normal_strength", &"roughness_strength"]
+		&"surface_tiling", &"detail_strength", &"normal_strength", &"roughness_strength", &"surface_axis"]
 	if surface == null:
 		for n: StringName in names:
 			set_shader_parameter(n, null)
@@ -212,6 +212,10 @@ func _apply_surface() -> void:
 	set_shader_parameter(&"detail_strength", surface.detail_strength)
 	set_shader_parameter(&"normal_strength", surface.normal_strength)
 	set_shader_parameter(&"roughness_strength", surface.roughness_strength)
+	if surface.orientation == RoleSurface.Direction.NONE:
+		set_shader_parameter(&"surface_axis", null)
+	else:
+		set_shader_parameter(&"surface_axis", surface.orientation_axis())
 
 
 ## True when the pattern has what its mask mode needs.
