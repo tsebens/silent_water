@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SeaweedSwayTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/creature/seaweed_sway_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+stipe_count = 18
+bones_per_stipe = 3
+sway_frequency = 0.25
+sway_deg = PackedFloat32Array(2.0, 6.0, 12.0)
+bone_lag = 0.12
+period_spread = 0.2
+stipe_phase_step = 1.3
+lean_deg = PackedFloat32Array(3.0, 8.0, 14.0)
+flutter_deg = PackedFloat32Array(0.0, 1.0, 3.0)
