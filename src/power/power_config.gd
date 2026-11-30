@@ -4,27 +4,27 @@ extends Resource
 ## Rates are battery charge (0-1) per minute unless noted; times are seconds.
 
 ## Draw of each circuit while powered and idle (charge per minute). All six
-## together hold the sub for about 30 minutes (1/30 = 0.0333).
-@export var cabin_lights_draw: float = 0.008
-@export var ext_lights_draw: float = 0.004
-@export var fans_draw: float = 0.010
-@export var displays_draw: float = 0.004
-@export var sonar_draw: float = 0.004
-@export var helm_draw: float = 0.003333
+## together hold the sub for about 60 minutes (1/60 = 0.0167).
+@export var cabin_lights_draw: float = 0.004
+@export var ext_lights_draw: float = 0.002
+@export var fans_draw: float = 0.005
+@export var displays_draw: float = 0.002
+@export var sonar_draw: float = 0.002
+@export var helm_draw: float = 0.0016665
 ## Extra draw at full demand (charge per minute).
-@export var thruster_full_draw: float = 0.03
-@export var bilge_pump_draw: float = 0.02
+@export var thruster_full_draw: float = 0.015
+@export var bilge_pump_draw: float = 0.01
 ## Motor draw at power 1.0 (charge per minute). With the 40% cap and the idle
-## loads above, full throttle on the battery empties it in about 8 minutes.
-@export var motor_full_draw: float = 0.2292
+## loads above, full throttle on the battery empties it in about 16 minutes.
+@export var motor_full_draw: float = 0.1146
 
 ## Motor power fraction available on the battery alone.
 @export_range(0.0, 1.0) var motor_cap_battery: float = 0.4
 ## Motor power is output ^ this (thrust ∝ output, speed ∝ √thrust).
 @export var motor_exponent: float = 1.5
 
-## Charge per minute while the generator runs (about 4 minutes empty to full).
-@export var generator_charge_rate: float = 0.28
+## Charge per minute while the generator runs (about 8 minutes empty to full).
+@export var generator_charge_rate: float = 0.14
 @export var generator_start_delay: float = 4.0
 ## Constant generator noise, linear intensity (about 85 dB).
 @export var generator_noise: float = 0.03

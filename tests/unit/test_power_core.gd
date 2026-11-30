@@ -26,28 +26,45 @@ func _minutes_to_empty(p: PowerSystem, limit_min: float) -> float:
 	return t / 60.0
 
 
-func test_hold_drain_about_30_minutes() -> void:
+func test_hold_drain_about_60_minutes() -> void:
 	var p: PowerSystem = _make()
-	expect_near(_minutes_to_empty(p, 60.0), 30.0, 2.0, "holding with lights and fans")
+	expect_near(_minutes_to_empty(p, 120.0), 60.0, 4.0, "holding with lights and fans")
 	p.free()
 
 
-func test_full_throttle_drain_about_8_minutes() -> void:
+func test_full_throttle_drain_about_16_minutes() -> void:
 	var p: PowerSystem = _make()
 	p.set_engine_output(1.0)
-	expect_near(_minutes_to_empty(p, 60.0), 8.0, 0.8, "full throttle on battery")
+	expect_near(_minutes_to_empty(p, 60.0), 16.0, 1.6, "full throttle on battery")
 	p.free()
 
 
-func test_generator_charges_in_about_4_minutes() -> void:
+func test_generator_charges_in_about_8_minutes() -> void:
 	var p: PowerSystem = _make()
 	p.charge = 0.01
 	p.start_generator()
 	var t: float = 0.0
-	while p.charge < 1.0 and t < 900.0:
+	while p.charge < 1.0 and t < 1800.0:
 		p.step(1.0)
 		t += 1.0
-	expect_near(t / 60.0, 4.0, 0.6, "empty to full")
+	expect_near(t / 60.0, 8.0, 1.2, "empty to full")
+	p.free()
+
+
+func test_motor_draw_is_half_old_rate_and_throttle_only() -> void:
+	var p: PowerSystem = _make()
+	p.set_engine_output(0.5)
+	p.step(0.1)
+	var base: float = p.config.motor_full_draw
+	expect_near(base, 0.1146, 0.0001, "motor full draw halved")
+	var d1: float = p.draw_per_minute()
+	# Same throttle at two different speeds: draw must not change.
+	p.step(0.1)
+	var d2: float = p.draw_per_minute()
+	expect_near(d1, d2, 0.00001, "draw independent of speed")
+	var idle: float = 0.004 + 0.002 + 0.005 + 0.002 + 0.002 + 0.0016665
+	expect_near(d1 - idle, base * p.motor_power(), 0.0005, "motor draw = full draw * power(throttle)")
+	expect_near(p.config.motor_cap_battery, 0.4, 0.0001, "cap unchanged")
 	p.free()
 
 
