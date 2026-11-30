@@ -16,7 +16,7 @@ var body: StaticBody3D = null
 ## Draw batches, one per (entry, mesh).
 var batches: Array[MultiMeshInstance3D] = []
 ## Spawner nodes, one per placed spawner entry.
-var spawners: Array[SchoolSpawner] = []
+var spawners: Array[Node3D] = []
 
 
 ## The drawable parts of an entry's scene, cached in [param cache] (keyed by the def) so a scene is read once.
@@ -65,13 +65,13 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 			_add_bodies(parts, list)
 
 
-## Spawner entries place a node each, not drawn props. Each owns its creatures and is freed with this tile.
+## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
 func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
 	var sdef: SpawnerDef = def as SpawnerDef
 	if sdef == null:
 		return
 	for p: Decorator.Placed in list:
-		var sp: SchoolSpawner = SchoolSpawner.new()
+		var sp: Node3D = (def.scene.instantiate() as Node3D) if def.scene != null else SchoolSpawner.new()
 		sp.name = "Spawner_%s_%d" % [def.id, spawners.size()]
 		sp.position = p.transform.origin
 		sp.setup(sdef, PlacementSampler.hash_ints(int(p.transform.origin.x * 100.0), int(p.transform.origin.z * 100.0), String(def.id).hash(), 7))
