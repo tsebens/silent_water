@@ -79,3 +79,16 @@ func test_new_fields_default_to_old_behaviour() -> void:
 	var d: DecorationDef = DecorationDef.new()
 	expect_eq(d.burial_depth, 0.0)
 	expect(d.align_to_normal)
+
+
+func test_every_rock_class_lists_ten_variants() -> void:
+	for id: StringName in [&"rock_gravel", &"rock_gravel_mud", &"rock_cobbles", &"rock_boulders", &"rock_outcrops"]:
+		var d: DecorationDef = _def(id)
+		expect_eq(d.scene_count(), 10, "%s draws from ten scenes" % id)
+		var seen: Dictionary = {}
+		for i: int in range(d.scene_count()):
+			var s: PackedScene = d.scene_at(i)
+			expect(s != null, "%s variant %d loads" % [id, i])
+			if s != null:
+				seen[s.resource_path] = true
+		expect_eq(seen.size(), 10, "%s variants are distinct" % id)

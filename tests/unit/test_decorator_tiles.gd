@@ -123,3 +123,30 @@ func test_decoration_off_with_zero_radius() -> void:
 	_focus_at(s, c.x, c.y)
 	expect_eq(s.decorated_tile_count(), 0)
 	s.free()
+
+
+func test_variants_batch_per_scene_and_are_deterministic() -> void:
+	var def: DecorationDef = _def(&"rock", true)
+	def.variants = [_scene(), _scene()]
+	def.density = 3.0
+	var reg: DecorationRegistry = DecorationRegistry.new()
+	reg._defs = [def]
+	var out: TerrainOutput = _output()
+	var rect: Rect2 = Rect2(Vector2(-100.0, -100.0), Vector2(200.0, 200.0))
+	var a: Array[Decorator.Placed] = Decorator.place(out, reg, rect)
+	var b: Array[Decorator.Placed] = Decorator.place(out, reg, rect)
+	expect(a.size() > 10, "enough placed")
+	var seen: Dictionary = {}
+	for i: int in range(a.size()):
+		expect_eq(a[i].variant, b[i].variant, "same pick on repeat")
+		expect(a[i].variant >= 0 and a[i].variant < 3, "pick in range")
+		seen[a[i].variant] = true
+	expect_eq(seen.size(), 3, "all three scenes get picked")
+	var tile: DecoratorTile = DecoratorTile.new()
+	tile.build(a, {})
+	expect_eq(tile.batches.size(), 3, "one batch per variant")
+	var total: int = 0
+	for mm: MultiMeshInstance3D in tile.batches:
+		total += mm.multimesh.instance_count
+	expect_eq(total, a.size())
+	tile.free()
