@@ -3,13 +3,13 @@ group: organics
 kind: organic
 summary: 'Giant kelp, 14 m tall by default (variants 8 m and 20 m): a root-like holdfast on the floor, 7 straight
   rope-like olive stipes, wrinkled golden-brown blades on small bladders along them and a drooping canopy at the
-  top. Static, smooth-shaded; no script.'
+  top. Rigged: a root bone and a 5-bone chain per stipe. Smooth-shaded; no script.'
 tags:
 - organic
 - kelp
 - giant_kelp
 - flora
-- static
+- rigged
 - stipes
 - canopy
 scene: res://assets/models/organics/giant_kelp/giant_kelp.tscn
@@ -21,8 +21,45 @@ footprint_mm:
 - 7641.2
 - 6398.2
 stand_out_mm: 13998.7
-mount: holdfast on Y=0, centred on X/Z at the origin; stands straight up; variants by height
+mount: holdfast on Y=0, centred on X/Z at the origin; stands straight up; variants by height; rigged, no behaviour
 triangles: 6712
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s0_4
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s1_4
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s2_4
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s3_4
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+- s4_4
+- s5_0
+- s5_1
+- s5_2
+- s5_3
+- s5_4
+- s6_0
+- s6_1
+- s6_2
+- s6_3
+- s6_4
 built_by: tools/cadkit/scenes/giant_kelp.py
 files:
 - component.yaml
