@@ -31,6 +31,7 @@ uniform float surface_tiling = 1.0; // metres per repeat
 uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_strength : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 surface_axis = vec3(0.0); // rest-pose axis the maps' +V follows; zero = unrotated
 
 // Optional pattern (WorldRoleMaterial.pattern): a mask blends the albedo toward a second swatch. Mode 0 = mask texture,
 // 1 = gradient along a rest-pose axis, 2 = both multiplied. Off, none of it runs.
@@ -52,6 +53,18 @@ varying vec3 rest_n;
 // A tangent-space normal sample, its slope scaled by `strength`.
 vec3 unpack_normal(vec4 tex, float strength) {
 	return (tex.xyz * 2.0 - 1.0) * vec3(strength, strength, 1.0);
+}
+
+// Rotates a projection plane's coordinates so the texture's +V follows `axis` (already reduced to the plane).
+// Returns the rotated coordinates; `rot` receives the plane-to-texture basis (columns: texture U, V in plane space).
+vec2 orient_uv(vec2 p, vec2 axis, out mat2 rot) {
+	rot = mat2(1.0);
+	float l = length(axis);
+	if (l > 1e-3) {
+		vec2 v = axis / l;
+		rot = mat2(vec2(v.y, -v.x), v);
+	}
+	return p * rot;
 }
 
 void vertex() {
@@ -79,9 +92,10 @@ void fragment() {
 		pw /= (pw.x + pw.y + pw.z + 1e-5);
 		float m = 1.0;
 		if (pattern_mode != 1) {
-			vec2 mx = rest_pos.zy / surface_tiling;
-			vec2 my = rest_pos.xz / surface_tiling;
-			vec2 mz = rest_pos.xy / surface_tiling;
+			mat2 mr;
+			vec2 mx = orient_uv(rest_pos.zy, surface_axis.zy, mr) / surface_tiling;
+			vec2 my = orient_uv(rest_pos.xz, surface_axis.xz, mr) / surface_tiling;
+			vec2 mz = orient_uv(rest_pos.xy, surface_axis.xy, mr) / surface_tiling;
 			m = texture(surface_mask, mx).r * pw.x + texture(surface_mask, my).r * pw.y + texture(surface_mask, mz).r * pw.z;
 		}
 		if (pattern_mode != 0) {
@@ -94,9 +108,12 @@ void fragment() {
 	if (use_surface) {
 		vec3 w = pow(abs(rest_n), vec3(4.0));
 		w /= (w.x + w.y + w.z + 1e-5);
-		vec2 uvx = rest_pos.zy / surface_tiling;
-		vec2 uvy = rest_pos.xz / surface_tiling;
-		vec2 uvz = rest_pos.xy / surface_tiling;
+		mat2 rx;
+		mat2 ry;
+		mat2 rz;
+		vec2 uvx = orient_uv(rest_pos.zy, surface_axis.zy, rx) / surface_tiling;
+		vec2 uvy = orient_uv(rest_pos.xz, surface_axis.xz, ry) / surface_tiling;
+		vec2 uvz = orient_uv(rest_pos.xy, surface_axis.xy, rz) / surface_tiling;
 		float d = texture(surface_detail, uvx).r * w.x + texture(surface_detail, uvy).r * w.y + texture(surface_detail, uvz).r * w.z;
 		base.rgb *= mix(1.0, d, detail_strength);
 		float r = texture(surface_roughness, uvx).r * w.x + texture(surface_roughness, uvy).r * w.y + texture(surface_roughness, uvz).r * w.z;
@@ -105,6 +122,10 @@ void fragment() {
 		vec3 tx = unpack_normal(texture(surface_normal, uvx), normal_strength);
 		vec3 ty = unpack_normal(texture(surface_normal, uvy), normal_strength);
 		vec3 tz = unpack_normal(texture(surface_normal, uvz), normal_strength);
+		// Tangent-space slopes turn back with the projection.
+		tx.xy = rx * tx.xy;
+		ty.xy = ry * ty.xy;
+		tz.xy = rz * tz.xy;
 		tx = vec3(tx.xy + rest_n.zy, abs(tx.z) * rest_n.x);
 		ty = vec3(ty.xy + rest_n.xz, abs(ty.z) * rest_n.y);
 		tz = vec3(tz.xy + rest_n.xy, abs(tz.z) * rest_n.z);

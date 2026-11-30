@@ -202,3 +202,12 @@ static func step(state: State, tuning: SchoolTuning, dt: float) -> void:
 	state.velocities = new_vel
 	for i: int in range(n):
 		state.positions[i] += new_vel[i] * dt
+		if tuning.limit_y:
+			var p: Vector3 = state.positions[i]
+			var cy: float = clampf(p.y, tuning.limit_min_y, tuning.limit_max_y)
+			if cy != p.y:
+				p.y = cy
+				state.positions[i] = p
+				var v: Vector3 = state.velocities[i]
+				v.y = 0.0
+				state.velocities[i] = v

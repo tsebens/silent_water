@@ -35,14 +35,17 @@ MAX_BIND_MM = 130.0
 SECTIONS = [(125.0, 2.0, 2.0), (120.0, 12.0, 5.0), (108.0, 27.0, 9.0), (90.0, 40.0, 12.0), (60.0, 47.0, 13.5),
             (25.0, 48.0, 13.5), (-10.0, 43.0, 12.0), (-40.0, 30.0, 9.0), (-60.0, 15.0, 6.0), (-75.0, 8.0, 4.0)]
 RING = 20
-MARK_PTS = 9                                      # points across the marking's arc
+MARK_PTS = 12                                     # points across the marking's arc
 MARK_PUSH = 0.7
+MARK_MAX_SPAN = 180.0                             # degrees the marking's widest arc spans (at the tail root)
 FIN_T = 1.4
 TAIL_PTS = [(6, -70), (14, -88), (28, -108), (40, -125), (27, -121), (14, -116), (0, -113),
             (-14, -116), (-27, -121), (-40, -125), (-28, -108), (-14, -88), (-6, -70)]       # (y, z)
 PECT_PTS = [(-2, 62), (-5, 50), (-16, 42), (-24, 46), (-18, 56), (-10, 62)]
 DORSAL_ROOT = (45.0, 48.0)       # (y, z) of the dorsal fin's root inside the body (pre-centring)
 ANAL_ROOT = (-45.0, 20.0)
+PECT_BIAS = 24.0     # degrees the pectorals rest swung out from the flank; the swim's stroke (blue_tang_swim_tuning.tres) is ±2° at cruise and at most about ±7°
+PECT_REST_TOL_MM = 8.5   # how far a pectoral's tip may rest from where the earlier build had it (3.4% of the length)
 PECT_EDGE_PTS = [(-14, 42.5), (-24, 46), (-21, 50), (-15, 46)]
 
 
@@ -59,22 +62,47 @@ def _ring(z: float, hh: float, hw: float) -> bd.Wire:
     return bd.Wire.make_polygon(pts, close=True)
 
 
+def _on_ring(z: float, deg: float, push: float) -> bd.Vector:
+    """The point at `deg` (the ring's own parameter) on the body's ring polygon at z, `push` mm out along its edge's normal.
+    Offset from the polygon the body is built from, not from the ellipse, so a marking point clears the body by `push`
+    wherever it falls between two ring vertices."""
+    hh, hw = _lerp_section(z)
+    step = 360.0 / RING
+    k = min(int(deg // step), RING - 1)
+    f = (deg - k * step) / step
+
+    def v(i: int) -> tuple[float, float]:
+        a = 2 * math.pi * (i % RING) / RING
+        return hw * math.cos(a), hh * math.sin(a)
+
+    (x0, y0), (x1, y1) = v(k), v(k + 1)
+    ex, ey = x1 - x0, y1 - y0
+    n = math.hypot(ex, ey)
+    return bd.Vector(x0 + ex * f + push * ey / n, y0 + ey * f - push * ex / n, z)
+
+
 def _mark_arc(z: float) -> tuple[float, float]:
     """Degrees (from +X, upward) the marking spans at z: the back forward, widening to the whole peduncle at the tail."""
     t = min(1.0, max(0.0, (35.0 - z) / 105.0))
     return 22.0 - 22.0 * t * t, 135.0 + 45.0 * t * t
 
 
+MARK_ZS = sorted({z for z in [74.0 - 4.0 * i for i in range(38)] + [-75.0]}, reverse=True)   # the marking's rings
+# The body is lofted through its own sections and also through every ring of the marking, so the two share their z
+# stations: skinned by position along the spine, a marking vertex then gets exactly the weights of the body vertex it
+# sits over, and the marking follows the flank through a bend instead of cutting across its chords.
+BODY_ZS = sorted({s[0] for s in SECTIONS} | set(MARK_ZS), reverse=True)
+
+
 def _marking() -> bd.Shape:
-    zs = sorted({z for z in [74.0 - 4.0 * i for i in range(38)] + [-75.0]}, reverse=True)
+    zs = MARK_ZS
     wires = []
     for z in zs:
         hh, hw = _lerp_section(z)
         a0, a1 = _mark_arc(z)
         pts = []
         for i in range(MARK_PTS):
-            a = math.radians(a0 + (a1 - a0) * i / (MARK_PTS - 1))
-            pts.append(bd.Vector((hw + MARK_PUSH) * math.cos(a), (hh + MARK_PUSH) * math.sin(a), z))
+            pts.append(_on_ring(z, a0 + (a1 - a0) * i / (MARK_PTS - 1), MARK_PUSH))
         wires.append(bd.Wire.make_polygon(pts, close=True))
     return bd.Solid.make_loft(wires, ruled=True)
 
@@ -98,8 +126,12 @@ def _median_fin(z0: float, z1: float, rise: float, sign: int) -> bd.Shape:
 
 
 def _paired(pts: list[tuple[float, float]], root_x: float, lean: float, thick: float) -> list[bd.Shape]:
+    """A fin on each side, leaning `lean` degrees out at the tip and swung `PECT_BIAS` degrees away from the flank about
+    the root (a vertical axis), so the flap, which is symmetric about the bone's rest, mostly goes outward."""
     y0 = pts[0][0]
-    return [at(at(at(_plate(pts, thick), y=-y0), rz=s * lean), x=s * root_x, y=y0) for s in (1, -1)]
+    z0 = PECT_PTS[0][1]      # the blue fin's root, for both plates, so the yellow edge turns with it
+    return [at(at(at(at(_plate(pts, thick), y=-y0), rz=s * lean), z=-z0).moved(bd.Location((0, 0, 0), (0, -s * PECT_BIAS, 0))),
+               x=s * root_x, y=y0, z=z0) for s in (1, -1)]
 
 
 def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
@@ -125,7 +157,7 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
-    parts: list = [(bd.Solid.make_loft([_ring(*s) for s in SECTIONS], ruled=True), "fish_blue", along),
+    parts: list = [(bd.Solid.make_loft([_ring(z, *_lerp_section(z)) for z in BODY_ZS], ruled=True), "fish_blue", along),
                    (_marking(), "trim_black", along)]
     # the blue oval inside the marking, standing a hair proud of it on each flank
     hh, hw = _lerp_section(36.0)
@@ -162,6 +194,13 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(sum(1 for _, r, _ in parts if r == "fish_yellow") >= 3, "a yellow tail and yellow pectoral edges")
     expect(hi[1] - lo[1] > 0.35 * length, "a deep body: the flat oval is at least a third as tall as it is long")
     skel = _skeleton(*d)
+    # the rest look: a fin's tip, 20 mm from its root, moves by 20 mm * sin(bias) from the earlier build
+    tip_move = 20.0 * math.sin(math.radians(PECT_BIAS))
+    expect(tip_move <= PECT_REST_TOL_MM, f"the pectorals rest swung out {PECT_BIAS} degrees: tips {tip_move:.1f} mm from the earlier rest, "
+                                         f"more than the {PECT_REST_TOL_MM} mm allowed")
+    expect(MARK_MAX_SPAN / (MARK_PTS - 1) <= 360.0 / RING,
+           "the marking is sampled at least as densely as the body's rings, so it follows the flank through a bend")
+    expect(set(MARK_ZS) <= set(BODY_ZS), "the body has a ring at every ring of the marking, so they share skin weights")
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail fin's end")
     expect(skel.bone("dorsal").parent not in ("spine0", "tail"), "the dorsal fin roots on the mid-body spine")

@@ -16,7 +16,7 @@ extends Resource
 ## The highest ground (world y, m).
 @export var depth_shallow: float = -60.0
 ## The lowest ground (world y, m).
-@export var depth_deep: float = -650.0
+@export var depth_deep: float = -520.0
 
 
 ## Macro cells along x.

@@ -6,7 +6,9 @@ extends Node
 ## Kinds: mud (a mud flat), sediment (a sand plain with gravel), hard (rock and gravel), cliff (a cliff face close up under the
 ## headlights), reef (rock and sand in sunlight at reef depth), vent (one active vent with its plume in zone 4), ventfield
 ## (a cluster of vents there) and ventlib (the whole vent library in daylight). `--before` draws the patch with another shader source (the
-## material's parameters are the same), for before/after sheets.
+## material's parameters are the same), for before/after sheets. `--height <m>` looks out from that many metres above the floor
+## (5, 20 and 50 for the tiling sheets), `--tiling on|off` switches stochastic tiling, and `--bench <n>` prints the mean frame
+## time over n frames after the shot (meaningful on a GPU only; software Vulkan timings say nothing).
 
 const KINDS: PackedStringArray = ["mud", "sediment", "hard", "cliff", "reef"]
 ## The vent kinds (#1305): their sheets live with the vents, under assets/decorations/vents/review/.
@@ -38,7 +40,7 @@ var _noise: FastNoiseLite = FastNoiseLite.new()
 
 ## Parsed command line; `errors` is empty when usable.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var out: Dictionary = {"kind": "", "before": "", "out": "", "size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "errors": [] as Array[String]}
+	var out: Dictionary = {"kind": "", "before": "", "out": "", "size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "height": 0.0, "tiling": true, "bench": 0, "errors": [] as Array[String]}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
 	while i < args.size():
@@ -59,6 +61,18 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 						out["size"] = Vector2i(int(p[0]), int(p[1]))
 				"--frames":
 					out["frames"] = maxi(int(val), 1)
+				"--height":
+					if not val.is_valid_float() or float(val) <= 0.0:
+						errors.append("--height must be a positive number of metres, got '%s'" % val)
+					else:
+						out["height"] = float(val)
+				"--tiling":
+					if val != "on" and val != "off":
+						errors.append("--tiling must be on or off, got '%s'" % val)
+					else:
+						out["tiling"] = val == "on"
+				"--bench":
+					out["bench"] = maxi(int(val), 0)
 				_:
 					errors.append("unknown option %s" % a)
 		elif a.begins_with("terrain_"):
@@ -217,6 +231,12 @@ func _run(cfg: Dictionary) -> void:
 	add_child(mi)
 	var pos: Vector3 = setup["pos"]
 	var look: Vector3 = setup["look"]
+	var height_m: float = float(cfg["height"])
+	if height_m > 0.0:
+		# Out over the patch from `height_m` above the floor, looking forward and down as far as the standard shot does.
+		pos = Vector3(0, height_m, 6)
+		look = Vector3(0, 0, -8 - height_m * 0.5)
+	mat.stochastic_tiling = bool(cfg["tiling"])
 	if kind.begins_with("vent"):
 		_place_vents(kind)
 	var cam: Camera3D = Camera3D.new()
@@ -242,6 +262,12 @@ func _run(cfg: Dictionary) -> void:
 	for i: int in range(int(cfg["frames"])):
 		await RenderingServer.frame_post_draw
 	var img: Image = get_viewport().get_texture().get_image()
+	var bench: int = int(cfg["bench"])
+	if bench > 0:
+		var t0: int = Time.get_ticks_usec()
+		for i: int in range(bench):
+			await RenderingServer.frame_post_draw
+		print("[shot] frame time: %.2f ms mean over %d frames (tiling %s)" % [float(Time.get_ticks_usec() - t0) / 1000.0 / bench, bench, "on" if bool(cfg["tiling"]) else "off"])
 	var out_path: String = String(cfg["out"])
 	if out_path == "":
 		out_path = "res://terrain_shot.png"
