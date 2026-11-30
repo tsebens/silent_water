@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="BiomeDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/biome_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mud_flat"
+display_name = "Mud flat"
+depth_min = 100.0
+depth_max = 10000.0
+landforms = Array[StringName]([&"flat", &"hollow", &"footslope", &"valley", &"pit"])
+slope_min = 0.0
+slope_max = 12.0
+sediment_min = 2.0
+sediment_max = 10000.0
+vent_distance_max = 1000000000.0
+priority = 2

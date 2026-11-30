@@ -1,6 +1,6 @@
 class_name TerrainGenerator
 extends RefCounted
-## The terrain stages in order, behind one call: landforms, early gate, macro erosion, feature fields, landform classes, start and
+## The terrain stages in order, behind one call: landforms, early gate, macro erosion, feature fields, landform classes, biomes, start and
 ## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
 ## try the next seed is the constructor's policy (#981).
@@ -40,6 +40,12 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	t = _mark(out, &"landform_classes", t)
 	out.landform_classes = classes.classes
 	out.log.append_array(classes.log)
+
+	var biomes: BiomeMap.Result = BiomeMap.run(eroded.height, eroded.sediment, feat.fields[&"vent"], classes.classes,
+			BiomeMap.load_defs(), seed_value)
+	t = _mark(out, &"biomes", t)
+	out.biome_map = biomes
+	out.log.append_array(biomes.log)
 
 	var terr: TerrainTerritory.Result = TerrainTerritory.run(eroded.height, rules, seed_value)
 	t = _mark(out, &"territory", t)
