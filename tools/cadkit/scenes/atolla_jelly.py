@@ -2,7 +2,9 @@
 top, about twenty stiff tapered tentacles and one much longer trailing tentacle. Deep crimson.
 
 Concept #1256: assets/models/organics/atolla_jelly/concept/. Centred on the origin (the whole animal's bounding box),
-Y up, front toward +Z (round, so the front is a convention). Static: no rig, behaviour or script.
+Y up, front toward +Z (round, so the front is a convention). Rigged (cadkit skeleton, no script or behaviour): `root`
+(the crown); `rim_0`..`rim_5` (bell sectors, rim and band); `tent0_0`..`tent3_2` (a chain per quarter of the twenty
+short tentacles); `long_0`..`long_5` (a chain down the long trailing tentacle). All hang from `root`.
 
 Built like the black sea nettle: hand-made triangle shells (surfaces of revolution and swept tubes), smooth-shaded
 where organic; the groove where the dome meets the crown band is a real crease, kept crisp by the crease angle.
@@ -15,9 +17,11 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "atolla_jelly", "organics"
 USES: list[str] = []
@@ -31,6 +35,8 @@ TENTACLES, TENT_LEN, TENT_R0, TENT_R1 = 20, 100.0, 4.6, 1.3
 TENT_RADIUS, TENT_SPLAY = 62.0, 0.3                    # where they leave the band (mm), outward travel as a fraction of length
 LONG_LEN, LONG_R0, LONG_R1 = 330.0, 5.0, 1.6
 SEED = 5
+RIM_BONES, TENT_GROUPS, TENT_BONES, LONG_BONES = 6, 4, 3, 6   # bell sectors; tentacle groups and bones per group chain; long-tentacle chain
+MAX_BIND = 150.0     # far-binding limit (mm): a short tentacle skins to its quarter's chain, up to ~90 mm off it
 BELL, BAND, RING = "squid_fin", "creature_shell", "fish_blue"
 SMOOTH_TOL, SMOOTH_ANG = 1.0, 0.5
 
@@ -125,10 +131,10 @@ def tube(pts: list[np.ndarray], radii: list[float], sides: int) -> list[tuple]:
     return tris
 
 
-def tentacles() -> list[tuple]:
-    """About twenty stiff, evenly spaced tapered tentacles, splayed outward and a little down."""
+def tentacles() -> list[tuple[float, list[tuple]]]:
+    """About twenty stiff, evenly spaced tapered tentacles, splayed outward and a little down: (angle, triangles) each."""
     rng = np.random.default_rng(SEED)
-    tris: list[tuple] = []
+    out: list[tuple[float, list[tuple]]] = []
     steps = 6
     for i in range(TENTACLES):
         a = 2 * math.pi * (i + rng.uniform(-0.15, 0.15)) / TENTACLES
@@ -140,19 +146,19 @@ def tentacles() -> list[tuple]:
             r = TENT_RADIUS + TENT_SPLAY * length * f ** 1.4
             pts.append(d * r + np.array([0.0, 0.0, BAND_Z0 + 3.0 - length * f * (1.0 - 0.3 * f)]))
             rad.append(TENT_R0 + (TENT_R1 - TENT_R0) * f)
-        tris += tube(pts, rad, 5)
-    return tris
+        out.append((a, tube(pts, rad, 5)))
+    return out
 
 
-def long_tentacle() -> list[tuple]:
-    """The one much longer tentacle: from under the centre, a slow S down and a little to the back."""
+def long_tentacle() -> tuple[list[np.ndarray], list[tuple]]:
+    """The one much longer tentacle: from under the centre, a slow S down and a little to the back. (centreline, triangles)"""
     steps = 22
     pts, rad = [], []
     for s_ in range(steps + 1):
         f = s_ / steps
         pts.append(np.array([22.0 * math.sin(f * 2.6) * f, 18.0 * f * f, BAND_Z0 + 4.0 - LONG_LEN * f]))
         rad.append(LONG_R0 + (LONG_R1 - LONG_R0) * f)
-    return tube(pts, rad, 6)
+    return pts, tube(pts, rad, 6)
 
 
 def faces(tris: list[tuple]) -> list[bd.Face]:
@@ -164,20 +170,70 @@ def up(shape: bd.Shape) -> bd.Shape:
     return shape.rotate(axis=bd.Axis.X, angle=-90)
 
 
-def solids() -> tuple[list[Solid], bd.Shape]:
-    """The parts, centred on the origin and Y up, and the bell (dome and band) alone."""
-    groups = [(BELL, revolve(dome_profile())), (BAND, revolve(band_profile())), (RING, ring()),
-              (BAND, tentacles() + long_tentacle())]
-    lo, hi = bbox_mm(up(bd.Compound(faces([t for _, g in groups for t in g]))))
+def _sector(angle_rad: float, n: int) -> int:
+    """Which of n equal sectors, centred on angles 2*pi*i/n, an angle in the XY plane (Z-up frame) falls in."""
+    return int(((math.degrees(angle_rad) + 180.0 / n + 360.0) % 360.0) // (360.0 / n))
+
+
+def _tri_sector(t: tuple, n: int) -> int:
+    c = (t[0] + t[1] + t[2]) / 3.0
+    return _sector(math.atan2(c[1], c[0]), n)
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton, bd.Shape]:
+    """The jelly bound to its skeleton, the same parts unbound, the skeleton, and the bell (dome and band) alone."""
+    dome_t, band_t, ring_t = revolve(dome_profile()), revolve(band_profile()), ring()
+    tent_l = tentacles()
+    long_pts, long_t = long_tentacle()
+    allt = dome_t + band_t + ring_t + [t for _, r in tent_l for t in r] + long_t
+    lo, hi = bbox_mm(up(bd.Compound(faces(allt))))
     shift = bd.Location((-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -(lo[2] + hi[2]) / 2))
-    parts = [Solid(up(bd.Compound(faces(g))).moved(shift), role, shading="smooth") for role, g in groups]
-    bell = up(bd.Compound(faces(groups[0][1] + groups[1][1]))).moved(shift)
-    return parts, bell
+    sx, sy, sz = shift.position.X, shift.position.Y, shift.position.Z
+
+    def fr(p) -> tuple[float, float, float]:
+        """A point in the Z-up modelling frame, in the final centred Y-up frame."""
+        return (float(p[0]) + sx, float(p[2]) + sy, float(-p[1]) + sz)
+
+    bones = [Bone("root", fr((0.0, 0.0, BELL_Z0 + BELL_H)), fr((0.0, 0.0, BELL_Z0 + BELL_H * 0.4)))]
+    for k in range(RIM_BONES):
+        a = 2 * math.pi * k / RIM_BONES
+        bones.append(Bone(f"rim_{k}", fr((0.5 * BELL_R * math.cos(a), 0.5 * BELL_R * math.sin(a), BELL_Z0 + BELL_H * 0.5)),
+                          fr((BAND_R1 * math.cos(a), BAND_R1 * math.sin(a), BELL_Z0)), "root"))
+    groups: list[list[list[tuple]]] = [[] for _ in range(TENT_GROUPS)]
+    for a, t in tent_l:
+        groups[_sector(a, TENT_GROUPS)].append(t)
+    for g in range(TENT_GROUPS):
+        ga = 2 * math.pi * g / TENT_GROUPS
+        top = np.array([TENT_RADIUS * math.cos(ga), TENT_RADIUS * math.sin(ga), BAND_Z0 + 3.0])
+        tip = np.array([(TENT_RADIUS + TENT_SPLAY * TENT_LEN) * math.cos(ga), (TENT_RADIUS + TENT_SPLAY * TENT_LEN) * math.sin(ga),
+                        BAND_Z0 + 3.0 - 0.72 * TENT_LEN])
+        bones += lay_chain(f"tent{g}_", [fr(top), fr(tip)], TENT_BONES, "root")
+    bones += lay_chain("long_", [fr(p) for p in long_pts], LONG_BONES, "root")
+    skel = Skeleton(bones)
+
+    def parts(bound: bool) -> list[Solid]:
+        def mk(tris, role, binding):
+            return Solid(up(bd.Compound(faces(tris))).moved(shift), role, binding if bound else None, shading="smooth")
+
+        out = []
+        for k in range(RIM_BONES):
+            for role, tr in ((BELL, dome_t), (BAND, band_t)):
+                out.append(mk([t for t in tr if _tri_sector(t, RIM_BONES) == k], role, Chain(["root", f"rim_{k}"])))
+        out.append(mk(ring_t, RING, Chain(["root"])))
+        for g in range(TENT_GROUPS):
+            out.append(mk([t for r in groups[g] for t in r], BAND, Chain([f"tent{g}_{i}" for i in range(TENT_BONES)])))
+        out.append(mk(long_t, BAND, Chain([f"long_{i}" for i in range(LONG_BONES)])))
+        return out
+    bell_shape = up(bd.Compound(faces(dome_t + band_t))).moved(shift)
+    return parts(True), parts(False), skel, bell_shape
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts, bell = solids()
+    parts, static, skel, bell = solids()
+    expect_bone_count(skel, SLUG)
+    want = 1 + RIM_BONES + TENT_GROUPS * TENT_BONES + LONG_BONES
+    expect(len(skel.bones) == want, f"{len(skel.bones)} bones is not the {want} planned")
     blo, bhi = bbox_mm(bell)
     across_x, across_z = bhi[0] - blo[0], bhi[2] - blo[2]
     expect(140.0 <= across_x <= 165.0 and 140.0 <= across_z <= 165.0,
@@ -189,9 +245,11 @@ def build() -> dict:
     expect(300.0 <= tall <= 450.0, f"{tall:.0f} mm tall; the long tentacle trails well below the bell")
     expect(bhi[1] > hi[1] - 70.0 and bhi[1] > lo[1] + 280.0, "the bell is at the top; the long tentacle hangs below")
     expect(abs(hi[1] + lo[1]) < 1.0 and abs(hi[0] + lo[0]) < 1.0 and abs(hi[2] + lo[2]) < 1.0, "centred on the origin")
-    ring_hi = bbox_mm(next(s.shape for s in parts if s.role == RING))[1]
+    ring_hi = bbox_mm(next(p.shape for p in parts if p.role == RING))[1]
     expect(ring_hi[1] <= bhi[1] + 0.5 and ring_hi[1] > bhi[1] - 25.0, "the blue ring sits in the crown, not above it")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "AtollaJelly", smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "AtollaJelly", skeleton=skel, smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static, smooth_tol_mm=SMOOTH_TOL, smooth_ang=SMOOTH_ANG)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("AtollaJelly")
@@ -201,14 +259,14 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "organic",
         "summary": "Atolla jelly, 15 cm across: a crimson domed bell on a thicker darker crown band with a blue ring on top, "
-                   "about twenty stiff tapered tentacles and one much longer trailing tentacle. Smooth-shaded, static, no script.",
+                   "about twenty stiff tapered tentacles and one much longer trailing tentacle. Smooth-shaded, rigged (root, rim bones, tentacle chains, a long-tentacle chain), no script.",
         "tags": ["organic", "jelly", "atolla", "jellyfish", "creature", "deep sea", "red"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0]), round(hi[2] - lo[2])],
         "stand_out_mm": round(tall),
-        "mount": "centred on the origin, Y up, front toward +Z; static, no behaviour",
+        "mount": "centred on the origin, Y up, front toward +Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 

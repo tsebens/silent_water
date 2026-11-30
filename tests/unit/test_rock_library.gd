@@ -1,10 +1,10 @@
 extends TestCase
 ## The generated rock library (tools/rockgen): every GLB imports, sits in its class's size range and triangle budget,
-## carries a convex collision shape for boulders and outcrops only, and keeps Godot's automatic mesh LODs on.
+## carries a convex collision shape for boulders, outcrops and monoliths only, and keeps Godot's automatic mesh LODs on.
 
 const DIR: String = "res://assets/decorations/rocks/"
 const MANIFEST: String = "res://tools/rockgen/manifest.json"
-const CONVEX_CLASSES: Array[String] = ["boulders", "outcrops"]
+const CONVEX_CLASSES: Array[String] = ["boulders", "outcrops", "monoliths"]
 
 
 func _entries() -> Array:
@@ -25,7 +25,7 @@ func test_manifest_has_8_to_12_variants_per_class() -> void:
 	var counts: Dictionary = {}
 	for e: Dictionary in _entries():
 		counts[e["class"]] = int(counts.get(e["class"], 0)) + 1
-	expect_eq(counts.size(), 4, "four classes")
+	expect_eq(counts.size(), 5, "five classes")
 	for cls: String in counts:
 		expect(int(counts[cls]) >= 8 and int(counts[cls]) <= 12, "%s has 8 to 12 variants" % cls)
 
@@ -54,7 +54,7 @@ func test_every_glb_imports_within_size_and_budget() -> void:
 		expect(size >= float(p["size_min"]) - 0.001 and size <= float(p["size_max"]) + 0.001, "%s size %.2f in range" % [file, size])
 		expect(tris > 0 and tris <= int(p["budget"]), "%s has %d triangles within budget" % [file, tris])
 		var wants_col: bool = CONVEX_CLASSES.has(e["class"])
-		expect_eq(shapes.size() > 0, wants_col, "%s collision shape only for boulders and outcrops" % file)
+		expect_eq(shapes.size() > 0, wants_col, "%s collision shape only for boulders, outcrops and monoliths" % file)
 		for s: CollisionShape3D in shapes:
 			expect(s.shape is ConvexPolygonShape3D, "%s collision is convex" % file)
 		root.free()

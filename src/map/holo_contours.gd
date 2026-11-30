@@ -12,6 +12,12 @@ const MAJOR_WIDTH_FRAC: float = 0.08
 const MINOR_WEIGHT: float = 0.5
 ## Minor lines closer than this many pixels apart fade out; below half of it they are gone.
 const FADE_PIXELS: float = 2.0
+## Stipple point radius, as a fraction of the point spacing.
+const STIPPLE_RADIUS_FRAC: float = 0.1
+## A stipple point is never drawn smaller than this many pixels in radius.
+const STIPPLE_MIN_RADIUS_PX: float = 0.6
+## Stipple points closer than this many pixels apart fade out; below half of it they are gone.
+const STIPPLE_FADE_PIXELS: float = 6.0
 
 
 ## Coverage (0..1) of a line of half-width `width` at `dist` from its centre.
@@ -50,3 +56,16 @@ static func minor_coverage(h: float, major: float, minor: float, px_spacing: flo
 ## Added alpha of both gauges at `h`; `strength` is the major lines'.
 static func contour(h: float, major: float, minor: float, strength: float, px_spacing: float) -> float:
 	return major_coverage(h, major) * strength + minor_coverage(h, major, minor, px_spacing) * strength * MINOR_WEIGHT
+
+
+## Stipple point coverage at world position `pos` (x, z metres): points sit on an even grid of `spacing` metres,
+## at cell centres. `px_world` is world metres per screen pixel. Zero when `on` is false, `spacing` or `strength` is
+## not positive, or the points would be closer than STIPPLE_FADE_PIXELS / 2 pixels. Returns the added alpha.
+static func stipple_coverage(pos: Vector2, on: bool, spacing: float, strength: float, px_world: float) -> float:
+	if not on or spacing <= 0.0 or strength <= 0.0:
+		return 0.0
+	var w: float = maxf(px_world, 1e-7)
+	var fade: float = clampf((spacing / w - STIPPLE_FADE_PIXELS * 0.5) / (STIPPLE_FADE_PIXELS * 0.5), 0.0, 1.0)
+	var c: Vector2 = Vector2(pos.x / spacing - floorf(pos.x / spacing), pos.y / spacing - floorf(pos.y / spacing)) - Vector2(0.5, 0.5)
+	var r: float = maxf(STIPPLE_RADIUS_FRAC * spacing, STIPPLE_MIN_RADIUS_PX * w)
+	return (1.0 - smoothstep(0.5 * r, r, c.length() * spacing)) * fade * strength

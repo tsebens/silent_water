@@ -128,3 +128,22 @@ func test_contours_are_two_gauges_in_world_metres() -> void:
 			expect_near(float(mat.get_shader_parameter(&"contour_offset")), h.relief_floor_y * vs, 0.00001, "datum at world 0")
 			break
 		expect(found, "terrain carries the two-gauge contour material")
+
+
+func test_stipple_is_on_for_the_table_terrain_material() -> void:
+	await _frames(3)
+	var mats: Array[ShaderMaterial] = []
+	for h: HoloMap in [table_holo, pilot_holo]:
+		var found: ShaderMaterial = null
+		for mi: Node in h.find_children("*", "MeshInstance3D", true, false):
+			var m: ShaderMaterial = (mi as MeshInstance3D).material_override as ShaderMaterial
+			if m != null and float(m.get_shader_parameter(&"contour_major")) > 0.0:
+				found = m
+				break
+		expect(found != null, "%s has a terrain material" % h.name)
+		mats.append(found)
+	if mats[0] != null:
+		expect(bool(mats[0].get_shader_parameter(&"stipple_on")), "table stipple on")
+		expect(float(mats[0].get_shader_parameter(&"stipple_spacing")) > 0.0, "table stipple spacing set")
+	if mats[1] != null:
+		expect(not bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple stays off")

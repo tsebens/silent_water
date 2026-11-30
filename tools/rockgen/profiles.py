@@ -21,6 +21,7 @@ GRAVEL_BUDGET = 1600
 COBBLE_BUDGET = 1500
 BOULDER_BUDGET = 6000
 OUTCROP_BUDGET = 6000
+MONOLITH_BUDGET = 6000
 
 
 @dataclass(frozen=True)
@@ -58,4 +59,7 @@ PROFILES: dict[str, Profile] = {
                         (2, 4), (0.6, 0.85), 0.12, True),
     "outcrops": Profile("outcrops", 4, 5.0, 15.0, OUTCROP_BUDGET, 4, 1.2, (1.0, 0.45, 0.7), 0.3, 0.25, 3.0, 0.8,
                         (3, 6), (0.55, 0.8), 0.20, True),
+    # 6 to 12 m rocks made at that scale: flatter and broader than outcrops, buried deeper so only the top shows.
+    "monoliths": Profile("monoliths", 5, 6.0, 12.0, MONOLITH_BUDGET, 4, 2.0, (1.0, 0.38, 0.8), 0.3, 0.22, 2.5, 0.6,
+                         (3, 5), (0.6, 0.85), 0.18, True),
 }
