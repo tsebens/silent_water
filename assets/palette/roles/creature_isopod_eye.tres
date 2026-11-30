@@ -3,7 +3,7 @@
 [ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_isoey"]
 
 [resource]
-resource_name = "isopod_eye"
+resource_name = "creature_isopod_eye"
 script = ExtResource("1_isoey")
 roughness = 0.6
 swatch = &"info_black"

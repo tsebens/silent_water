@@ -44,6 +44,6 @@ func test_surfaces_named_for_roles() -> void:
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
 	expect_eq(mesh.get_surface_count(), 2)
-	for role: String in ["isopod_shell", "isopod_eye"]:
+	for role: String in ["creature_isopod_shell", "creature_isopod_eye"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
