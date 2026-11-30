@@ -1,0 +1,11 @@
+# Brief for the seagrass patch (concept #1230, scene arc #1446). Only the part the review sheets read is kept here.
+asset: seagrass
+concept:
+  images:
+    - {path: assets/models/organics/seagrass/concept/seagrass_concept.png, role: primary, camera: concept_front, view: front, left drawing}
+  compare_on:
+    - overall silhouette (dense tuft of long thin ribbon blades, inner upright, outer arcing outward)
+    - proportions (about 40 cm tall in a 60 cm patch)
+    - colour blocking (olive greens on a thin sand pad)
+  ignore:
+    - the second drawing, exact blade count, lighting, background
