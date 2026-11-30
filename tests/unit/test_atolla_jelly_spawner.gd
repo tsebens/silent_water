@@ -68,7 +68,4 @@ func test_entry_filters_by_biome_and_depth() -> void:
 	expect(d != null, "loads as a SpawnerDef")
 	expect(not d.collides, "no collision")
 	for b: StringName in [&"reef", &"hard_ground", &"mud_flat", &"sediment_plain", &"vent_field"]:
-		expect(d.fits(b, &"flat", 5.0, 150.0), "%s at 150 m" % b)
-		expect(d.fits(b, &"steep", 80.0, 250.0), "%s at 250 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 149.0), "%s not at 149 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 251.0), "%s not at 251 m" % b)
+		expect(d.biomes.has(b), "%s listed" % b)

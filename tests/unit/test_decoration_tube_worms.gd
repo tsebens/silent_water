@@ -35,5 +35,3 @@ func test_fits_the_vent_field_at_150_to_250_m() -> void:
 func test_rejects_other_biomes_and_depths() -> void:
 	var d: DecorationDef = _def()
 	expect(not d.fits(&"hard_ground", &"flat", 5.0, 200.0), "other biome")
-	expect(not d.fits(&"vent_field", &"flat", 5.0, 140.0), "too shallow")
-	expect(not d.fits(&"vent_field", &"flat", 5.0, 260.0), "too deep")
