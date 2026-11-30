@@ -45,6 +45,11 @@ var state: State = State.DRY_OPEN
 var progress: float = 0.0
 ## Who is inside (a player id), or [constant NO_OCCUPANT].
 var occupant: int = NO_OCCUPANT
+## True while the sub is mated to an access cube's saddle (set by [JunctionDock], on the host). Mated, the lower
+## hatch opens dry onto the cube with no flooding cycle.
+var mated: bool = false
+## True while the lower hatch is open onto a cube (opened dry), so closing it returns to [code]DRY_SEALED[/code].
+var _opened_dry: bool = false
 
 ## Allowed transitions: state -> action -> next state.
 const _TABLE: Dictionary = {
@@ -89,6 +94,8 @@ func close_bottom() -> bool:
 
 
 func can(action: Action) -> bool:
+	if action == Action.OPEN_BOTTOM and state == State.DRY_SEALED:
+		return mated
 	return _TABLE.get(state, {}).has(action)
 
 
@@ -115,7 +122,13 @@ func request(action: Action) -> bool:
 		return false
 	if not can(action):
 		return false
-	var next: State = _TABLE[state][action]
+	var next: State = State.BOTTOM_OPEN if (action == Action.OPEN_BOTTOM and state == State.DRY_SEALED) \
+			else _TABLE[state][action]
+	if action == Action.OPEN_BOTTOM:
+		_opened_dry = state == State.DRY_SEALED
+	elif action == Action.CLOSE_BOTTOM and _opened_dry:
+		next = State.DRY_SEALED
+		_opened_dry = false
 	_enter(next)
 	if action == Action.SEAL_TOP or action == Action.OPEN_TOP:
 		hatch_moved.emit(&"top", action == Action.OPEN_TOP)
@@ -127,6 +140,20 @@ func request(action: Action) -> bool:
 		hatch_moved.emit(&"bottom", false)
 		if occupant != NO_OCCUPANT:
 			diver_entered.emit(occupant)
+	_changed()
+	return true
+
+
+## Host: the dock mates (true) or unmates (false) the trunk. Unmating with the lower hatch open is refused.
+## Returns true if the trunk is in the requested state afterwards.
+func set_mated(value: bool) -> bool:
+	if not _is_host():
+		return false
+	if mated == value:
+		return true
+	if not value and state == State.BOTTOM_OPEN:
+		return false
+	mated = value
 	_changed()
 	return true
 
@@ -183,7 +210,7 @@ func _changed() -> void:
 
 func snapshot() -> Dictionary:
 	return {"state": state as int, "progress": progress, "occupant": occupant,
-		"flood": flood_time, "drain": drain_time}
+		"flood": flood_time, "drain": drain_time, "mated": mated}
 
 
 func apply_snapshot(snap: Dictionary) -> void:
@@ -194,6 +221,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 	drain_time = float(snap["drain"])
 	progress = float(snap["progress"])
 	occupant = int(snap["occupant"])
+	mated = bool(snap.get("mated", false))
 	if s != state:
 		state = s as State
 		state_changed.emit(state)
