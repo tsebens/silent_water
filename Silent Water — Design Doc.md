@@ -675,6 +675,17 @@ Decided in #874 and #881 (concept #875). The water column is divided into bands 
 
 The zone count and height are what play will tune; the light profile is stated against zones, so it follows.
 
+**Revision (#1722, #1731): depth bands for life and missions.** The 50 m zones above stay as the description of the light curve, but for life and later missions they are replaced by four bands that widen with depth. Each boundary is about 3.3 times the previous one (30, 100, 330), rounded, and the last band is capped at the deepest ground:
+
+| Band | Depth |
+| --- | --- |
+| Sunlit | 0 to 30 m |
+| Twilight | 30 to 100 m |
+| Dim | 100 to 300 m |
+| Dark | 300 m to the floor (about 500 m) |
+
+One `DepthBands` Resource (`assets/biota/depth_bands.tres`, `src/terrain/decoration/depth_bands.gd`) holds the names and boundaries; the deepest ground is read from the terrain, never a literal. **Lighting stays in metres:** `WaterLight` and its light curve are unchanged by the bands.
+
 - **The sun is constant.** Its energy and colour never change with the sub's depth. Darkness comes from absorption.
 - **Absorption is per channel** (`WaterLight`, mirrored by `water_light.gdshaderinc`): red is gone within zone 0, green fades through zones 1 and 2, blue lingers into zone 3 and is cut to exactly zero at 200 m (`LIGHT_GONE_DEPTH_M`).
 - **Two terms, built in different places** (#881). The sun path, by the depth of the lit surface, is applied in the world materials (`WorldRoleMaterial`, directional light only; spot and omni lights, which are the crew's own, are untouched). The view path, the water between the eye and the surface, is a post pass (`water_path.gdshader`): per-channel Beer-Lambert attenuation over the length of water on the line of sight, clipped at the drawn waterline and at the hull, plus the water's own scattered colour. It replaces the environment's distance fog under water, and above the drawn waterline the medium is air.
