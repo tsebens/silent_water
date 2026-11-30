@@ -1,0 +1,11 @@
+# Concept brief for the stingray (concept #1232, arc #1455): a static smooth-shaded stingray, no behaviour yet.
+asset: stingray
+summary: >
+  A stingray about 80 cm across the wings, centred on the origin, Y up, front toward +Z. Flat diamond body with broad
+  wing fins, two eyes on top, a long thin whip tail with a barb, sandy brown on top and pale underneath.
+concept:
+  images:
+    - {path: assets/models/organics/stingray/concept/stingray_concept.png, role: primary, camera: concept_primary, view: top three-quarter and side, front to the left}
+  compare_on: [silhouette and proportions, wing shape, whip tail, brown top over pale underside]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, wingspan_m: 0.8, triangle_budget: 8000}
