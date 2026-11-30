@@ -102,3 +102,20 @@ func _files(path: String) -> Array[String]:
 		if f.ends_with(".gd") or f.ends_with(".tscn") or f.ends_with(".tres"):
 			out.append("%s/%s" % [path, f])
 	return out
+
+
+func test_decorations_toggle_adds_and_frees_the_decorated_tile() -> void:
+	var c: TerrainConfiguration = _config(7)
+	c.decorations = true
+	TerrainLabPreviewLauncher.write_handoff(c, TMP)
+	var back: TerrainConfiguration = TerrainLabPreviewLauncher.read_handoff(TMP)
+	expect(back.decorations, "the toggle survives the handoff")
+	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
+	scene.handoff_path = TMP
+	runner.add_child(scene)
+	expect(scene.decor_tile != null, "decorated tile is added when the handoff asks for it")
+	scene.set_decorations(false)
+	expect(scene.decor_tile == null, "toggling off frees it")
+	scene.set_decorations(true)
+	expect(scene.decor_tile != null, "toggling on adds it again")
+	scene.free()

@@ -24,6 +24,7 @@ var _out: TerrainOutput = null
 var _overlay: MeshInstance3D
 var _overlay_mat: StandardMaterial3D
 var _lines: MeshInstance3D
+var _legend: VBoxContainer
 
 
 func _init() -> void:
@@ -78,6 +79,10 @@ func _init() -> void:
 	_stale_label.visible = false
 	_stale_label.position = Vector2(8, 8)
 	add_child(_stale_label)
+	_legend = VBoxContainer.new()
+	_legend.position = Vector2(8, 32)
+	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_legend)
 	_apply_camera()
 
 
@@ -103,6 +108,27 @@ func refresh_layers() -> void:
 	if _overlay.visible:
 		_overlay_mat.albedo_texture = ImageTexture.create_from_image(layers.compose(_out, candidate_mask))
 	_lines.mesh = _line_mesh()
+	_refresh_legend()
+
+
+## One swatch and name per class or biome of each legend layer that is on.
+func _refresh_legend() -> void:
+	for c: Node in _legend.get_children():
+		_legend.remove_child(c)
+		c.queue_free()
+	for l: StringName in [TerrainLabLayerModel.LANDFORM, TerrainLabLayerModel.BIOME]:
+		if not layers.is_on(l):
+			continue
+		for row: Dictionary in layers.legend(l, _out):
+			var h: HBoxContainer = HBoxContainer.new()
+			var sw: ColorRect = ColorRect.new()
+			sw.custom_minimum_size = Vector2(14, 14)
+			sw.color = row["color"] as Color
+			h.add_child(sw)
+			var lab: Label = Label.new()
+			lab.text = row["label"] as String
+			h.add_child(lab)
+			_legend.add_child(h)
 
 
 func _line_mesh() -> ArrayMesh:
