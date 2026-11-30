@@ -32,3 +32,6 @@ extends Resource
 @export var trail_deg: float = 14.0
 ## Phase lag per bone along a trailing chain, as a fraction of a cycle.
 @export var trail_lag: float = 0.12
+## Outward tilt (degrees) added to every trailing bone's swing, about the same axis, so the innermost point of the swing
+## stops short of the centre line. 0 leaves the swing as `trail_angle()` gives it.
+@export var trail_splay_deg: float = 0.0
