@@ -2,19 +2,32 @@ slug: blue_tang
 group: organics
 kind: organic
 summary: 'Smooth-shaded blue tang, about 25 cm: flat oval blue body, black back marking around a blue oval, bright
-  yellow lunate tail, small pectoral, dorsal and anal fins, small mouth. No script, no rig.'
+  yellow lunate tail, small pectoral, dorsal and anal fins, small mouth. Skinned to a 5-bone spine, tail and fin
+  bones. No script.'
 tags:
 - blue tang
 - fish
 - creature
 - organic
 - reef
+- rigged
 scene: res://assets/models/organics/blue_tang/blue_tang.tscn
 footprint_mm:
 - 60
 - 250.0
 mount: centred on the origin, Y up, nose toward +Z
 triangles: 3042
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- tail
+- dorsal
+- anal
+- pectoral_l
+- pectoral_r
 built_by: tools/cadkit/scenes/blue_tang.py
 files:
 - blue_tang.glb

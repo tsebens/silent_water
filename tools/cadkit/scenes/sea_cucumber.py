@@ -1,6 +1,6 @@
 """Sea cucumber (organics): a soft sausage-shaped body about 30 cm long, blunt warts in rows along the back and a ring of short tentacles at the front.
 
-Concept #1248: assets/models/organics/sea_cucumber/concept/. Static, no skeleton, script or behaviour. Frame (organics,
+Concept #1248: assets/models/organics/sea_cucumber/concept/. Rigged: a spine of six bones (spine0 at the tail to spine5 at the head); the mouth and tentacles ride the head bone. Frame (organics,
 asset_process.md section 1): Y up, underside on Y=0, centred on X/Z, the tentacle end toward +Z.
 
 The body is a lofted ring surface along Z: a flattened-bottom superellipse section whose size follows a rounded profile,
@@ -15,13 +15,17 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "sea_cucumber", "organics"
 USES: list[str] = []
 MAX_TRIANGLES = 8000
+SPINE_BONES = 6
+MAX_BIND_MM = 200.0
 LENGTH_MM = 300.0
 BODY, TENT, MOUTH = "creature_shell", "organic_ochre", "organic_cavity"
 SIDES, RINGS = 28, 30
@@ -183,16 +187,30 @@ def tube(pts: list[np.ndarray], r0: float) -> list[bd.Face]:
     return out
 
 
-def solids() -> list[Solid]:
+def spine_names() -> list[str]:
+    return [f"spine{i}" for i in range(SPINE_BONES)]
+
+
+def skeleton() -> Skeleton:
+    """SPINE_BONES bones of equal length along the body axis from the tail to the head (the mouth)."""
+    ts = [0.012, T_FRONT]
+    line = [[0.0, HEIGHT * profile(0.5) * 0.3, Z0 + (Z1 - Z0) * t] for t in ts]
+    return Skeleton(lay_chain("spine", line, SPINE_BONES))
+
+
+def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     body, mouth, _ = body_faces()
-    return [Solid(bd.Compound(body + warts()), BODY, shading="smooth"),
-            Solid(bd.Compound(mouth), MOUTH, shading="smooth"),
-            Solid(bd.Compound(tentacles()), TENT, shading="smooth")]
+    tent = tentacles()
+    chain = Chain(spine_names())
+    head = Rigid(spine_names()[-1])
+    parts = [(body + warts(), BODY, chain), (mouth, MOUTH, head), (tent, TENT, head)]
+    return ([Solid(bd.Compound(f), r, b, shading="smooth") for f, r, b in parts], skeleton(),
+            [Solid(bd.Compound(f), r, shading="smooth") for f, r, _ in parts])
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, skel, static = solids()
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 0.5, f"underside on Y=0, lowest point {lo[1]:.2f} mm")
     expect(abs((hi[2] - lo[2]) - LENGTH_MM) < 25.0, f"about 30 cm long: {hi[2] - lo[2]:.0f} mm")
@@ -201,8 +219,15 @@ def build() -> dict:
     mlo, mhi = bbox_mm(parts[1].shape)
     expect(mlo[2] > 0.0 and abs(hi[2] - lo[2] - LENGTH_MM) < 25.0, f"the mouth is toward +Z, at {mlo[2]:.0f}..{mhi[2]:.0f} mm")
     expect(hi[1] < 0.35 * (hi[2] - lo[2]), f"low and long: {hi[1]:.0f} mm tall against {hi[2] - lo[2]:.0f} mm")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaCucumber")
+    expect_bone_count(skel, SLUG)
+    expect(skel.names() == spine_names(), f"bones: {skel.names()}")
+    expect(all(skel.bone(n).parent == (None if i == 0 else f"spine{i - 1}") for i, n in enumerate(skel.names())), "one chain, tail to head")
+    expect(skel.bone("spine0").head[2] < skel.bone("spine5").tail[2], "the spine runs tail to head, toward +Z")
+    expect(all(b.head[1] > 0.0 for b in skel.bones), "the spine lies inside the body above the floor")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaCucumber", skeleton=skel)
     tris = rep["triangles"]
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("SeaCucumber")
     s.node("Body", instance=rep["glb"])
@@ -210,16 +235,16 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Sea cucumber: a static 30 cm soft rust-brown sausage-shaped body, smooth-shaded, with rows of blunt warts "
+        "summary": "Sea cucumber: a 30 cm soft rust-brown sausage-shaped body, smooth-shaded, with rows of blunt warts "
                    "along the back and flanks and a ring of short ochre tentacles round a dark mouth at the +Z end. Lies on the "
-                   "floor at Y=0, centred on X/Z. No script.",
-        "tags": ["sea cucumber", "holothurian", "organic", "creature", "seabed", "rigid"],
+                   "floor at Y=0, centred on X/Z. Rigged: a six-bone spine, tail to head. No script.",
+        "tags": ["sea cucumber", "holothurian", "organic", "creature", "seabed", "rigged"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0]), round(hi[2] - lo[2])],
         "stand_out_mm": round(hi[1]),
         "mount": "lies on the floor at Y=0, centred on X/Z, tentacles toward +Z",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 

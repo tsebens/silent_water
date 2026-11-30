@@ -478,8 +478,10 @@ The game's tests need only Godot: the GLBs are committed.
 ## 9. Known limits of the alpha
 
 - None of this has run on a GitHub runner yet: the cadkit environment, rendering under Xvfb, and the CI sync check.
-- `cadkit verify` accepts a GLB that differs in bytes but not in triangles per role and bounds, because
-  byte-identical tessellation across machines is unproven.
+- `cadkit verify` accepts a GLB that differs in bytes but has the same surfaces and bounds, with each surface's
+  triangle count within a small grace (0.5 %, at least two triangles), and a `component.yaml` that differs only by a
+  `triangles` count within the same grace. The tessellator is not identical across CPUs: giant_kelp and hermit_crab
+  come out two triangles different from one machine to the next (`TRIANGLE_GRACE` in `tools/cadkit/cadkit/build.py`).
 - Renders show a blank chart screen (it draws only in a running game) and no figure for scale.
 - The review agent judges the look from committed sheets; it does not re-render.
 - One station has been built with the process, by hand in one session. The first pipeline-built station is the test.
