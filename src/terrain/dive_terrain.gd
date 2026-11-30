@@ -25,6 +25,14 @@ static func preset() -> MapPreset:
 	return MapPreset.new()
 
 
+## The rules the dive map is built with: the defaults, without shallow banks. The dive's routes and objectives are
+## tuned to ground no higher than 60 m below the surface; banks rise to 5 m and would block them.
+static func dive_rules() -> TerrainRules:
+	var rules: TerrainRules = TerrainRules.new()
+	rules.landform.bank_count = Vector2i(0, 0)
+	return rules
+
+
 static func stations() -> StationList:
 	return load(STATIONS_PATH) as StationList
 
@@ -34,7 +42,7 @@ static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 	var key: int = seed_value * 2 + (1 if with_network else 0)
 	if _cache.has(key):
 		return _cache[key] as TerrainOutput
-	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), TerrainRules.new(), seed_value, null, with_network)
+	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), dive_rules(), seed_value, null, with_network)
 	if not out.ok:
 		push_warning("terrain seed %d rejected at the %s: %s" % [seed_value, out.stopped_at, "; ".join(out.reasons)])
 	if out.height == null or out.territory.is_empty():
