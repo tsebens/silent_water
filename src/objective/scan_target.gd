@@ -15,15 +15,19 @@ const SITE_SCENE: String = "res://assets/models/facilities/sensor_array/sensor_a
 
 
 func _ready() -> void:
-	# The array stands on the pad the terrain placed for its station.
+	place_on_site()
+	add_to_group(&"scan_target")
+	add_to_group(&"outside_sources")
+	_build()
+
+
+## The array stands on the pad the terrain placed for its station.
+func place_on_site() -> void:
 	var site: TerrainSite = get_node_or_null("../Site") as TerrainSite
 	if site != null and site.output != null:
 		var placed: TerrainPlacement.Placed = site.placement(station_id)
 		if placed != null:
 			position = Vector3(placed.x, placed.y, placed.z)
-	add_to_group(&"scan_target")
-	add_to_group(&"outside_sources")
-	_build()
 
 
 func outside_db() -> float:
