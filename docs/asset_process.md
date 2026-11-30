@@ -400,7 +400,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit catalogue [words] [--json]` | The library, read fresh |
 | `cadkit check` | Build everything in staging; write nothing; non-zero if a check fails |
 | `cadkit build` | The same, then write the result if every scene passed |
-| `cadkit verify` | The same, then report generated files that are stale or hand-edited (CI runs this) |
+| `cadkit verify` | The same, then report generated files that are stale or hand-edited (CI runs it through `tests/test_tree.py`) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
