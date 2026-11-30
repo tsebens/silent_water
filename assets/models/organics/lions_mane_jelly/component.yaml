@@ -2,7 +2,8 @@ slug: lions_mane_jelly
 group: organics
 kind: organic
 summary: 'Lion''s mane jelly, 1 m across the bell and about 5 m long: a red-orange eight-lobed scalloped bell, a
-  ruffled amber frill of oral arms and a trailing mass of fine tentacles. Static, centred on the origin, no script.'
+  ruffled amber frill of oral arms and a trailing mass of fine tentacles. Rigged (root, a rim bone per lobe, frill
+  and tentacle chains), centred on the origin, no script.'
 tags:
 - organic
 - jelly
@@ -14,8 +15,70 @@ footprint_mm:
 - 1014
 - 1014
 stand_out_mm: 5010
-mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
 triangles: 7928
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- rim_6
+- rim_7
+- frill0_0
+- frill0_1
+- frill0_2
+- frill1_0
+- frill1_1
+- frill1_2
+- frill2_0
+- frill2_1
+- frill2_2
+- frill3_0
+- frill3_1
+- frill3_2
+- tent0_0
+- tent0_1
+- tent0_2
+- tent0_3
+- tent0_4
+- tent1_0
+- tent1_1
+- tent1_2
+- tent1_3
+- tent1_4
+- tent2_0
+- tent2_1
+- tent2_2
+- tent2_3
+- tent2_4
+- tent3_0
+- tent3_1
+- tent3_2
+- tent3_3
+- tent3_4
+- tent4_0
+- tent4_1
+- tent4_2
+- tent4_3
+- tent4_4
+- tent5_0
+- tent5_1
+- tent5_2
+- tent5_3
+- tent5_4
+- tent6_0
+- tent6_1
+- tent6_2
+- tent6_3
+- tent6_4
+- tent7_0
+- tent7_1
+- tent7_2
+- tent7_3
+- tent7_4
 built_by: tools/cadkit/scenes/lions_mane_jelly.py
 files:
 - component.yaml
