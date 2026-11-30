@@ -12,7 +12,7 @@ func test_map_preset_defaults() -> void:
 	expect_near(p.cell_m, 10.0)
 	expect_near(p.detail_cell_m, 2.0)
 	expect_near(p.depth_shallow, -60.0)
-	expect_near(p.depth_deep, -650.0)
+	expect_near(p.depth_deep, -520.0)
 	expect_eq(p.nx(), 171)
 	expect_eq(p.nz(), 276)
 	expect_eq(p.detail_factor(), 5)
@@ -56,7 +56,7 @@ func test_placeholder_list_loads_and_is_valid() -> void:
 	expect_eq(list.problems().size(), 0, str(list.problems()))
 	for s: StationEntry in list.stations:
 		expect(s.depth_band.x <= s.depth_band.y, "%s band ordered" % s.id)
-		expect(s.depth_band.x >= -650.0 and s.depth_band.y <= -60.0, "%s band inside the preset range" % s.id)
+		expect(s.depth_band.x >= -520.0 and s.depth_band.y <= -60.0, "%s band inside the preset range" % s.id)
 	expect_eq(list.stations[0].id, &"station_a")
 	expect_eq(list.stations[0].attractors[0].feature, &"chasm")
 	expect_near(list.stations[0].attractors[0].max_m, 200.0)
