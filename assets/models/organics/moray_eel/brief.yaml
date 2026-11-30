@@ -1,0 +1,11 @@
+# Concept brief for the moray eel (concept #1237, arc #1474): a static smooth-shaded moray eel, no behaviour yet.
+asset: moray_eel
+summary: >
+  A moray eel about 1.2 m long, centred on the origin, Y up, nose toward +Z. Long thick snake-like body, a continuous
+  ribbon fin along the back and round the tail, a blunt head with an open mouth and small teeth, mottled green-brown.
+concept:
+  images:
+    - {path: assets/models/organics/moray_eel/concept/moray_eel_concept.png, role: primary, camera: concept_primary, view: coiled three-quarter and side, nose to the left}
+  compare_on: [silhouette and proportions, ribbon fin, open toothed mouth, mottled green-brown colour blocking]
+  ignore: [lighting mood, background, the coil]
+constraints: {kind: organic, length_m: 1.2, triangle_budget: 8000}
