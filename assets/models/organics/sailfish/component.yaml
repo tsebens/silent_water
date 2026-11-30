@@ -2,7 +2,8 @@ slug: sailfish
 group: organics
 kind: organic
 summary: 'Smooth-shaded sailfish, about 2.5 m bill to tail: long streamlined body, long sharp bill, huge sail-like
-  dorsal fin along the back, deeply forked crescent tail, dark blue back and silver belly. Static, no script.'
+  dorsal fin along the back, deeply forked crescent tail, dark blue back and silver belly. Skinned to a 6-bone spine,
+  a tail bone, a sail bone and a bone per pectoral and pelvic fin. No script.'
 tags:
 - sailfish
 - fish
@@ -10,12 +11,26 @@ tags:
 - organic
 - open-water
 - predator
+- rigged
 scene: res://assets/models/organics/sailfish/sailfish.tscn
 footprint_mm:
 - 900
 - 2500.0
 mount: centred on the origin, Y up, nose toward +Z
 triangles: 2626
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- spine5
+- tail
+- dorsal
+- pectoral_l
+- pectoral_r
+- pelvic_l
+- pelvic_r
 built_by: tools/cadkit/scenes/sailfish.py
 files:
 - component.yaml
