@@ -2,7 +2,7 @@ class_name CrabModifier
 extends SkeletonModifier3D
 ## Drives the crab's bones each frame, no physics: a sideways walk on eight legs in two alternating groups of
 ## four, with two-bone IK so stance feet stay on Y=0; carapace bob and idle shifts; slow, out-of-step claw
-## fingers; a `raise()` threat pose; twitching eye stalks. Add as a child of the Skeleton3D, or call
+## fingers; a `raise()` threat pose; twitching eye stalks (none when `tuning.eye_sides` is empty). Add as a child of the Skeleton3D, or call
 ## `CrabModifier.attach(crab_root, tuning)`. Bones are found by the names `tuning` builds, never by index, and a
 ## missing one is an error. The asset's bones all have an identity rest basis, so skeleton space and every
 ## bone's rest frame agree; the maths below relies on that and `setup()` checks it.
@@ -80,7 +80,8 @@ func setup(skel: Skeleton3D) -> bool:
 			bones.append(_find("claw%s_%s" % [tuning.sides[si], p], missing))
 		var finger: int = _find("claw%s_%s" % [tuning.sides[si], tuning.finger_part], missing)
 		_claws.append({"bones": bones, "finger": finger, "axes": [] as Array[Vector3]})
-		_eyes.append(_find("eye%s" % tuning.sides[si], missing))
+	for e: String in tuning.eye_sides:
+		_eyes.append(_find("eye%s" % e, missing))
 	if not missing.is_empty():
 		push_error("CrabModifier: skeleton has no bone named %s" % ", ".join(missing))
 		return false
@@ -101,6 +102,7 @@ func setup(skel: Skeleton3D) -> bool:
 	_twitch_dir.clear()
 	for si: int in tuning.sides.size():
 		_finger.append(randf() * TAU)
+	for ei: int in _eyes.size():
 		_twitch_in.append(randf_range(tuning.twitch_gap_min, tuning.twitch_gap_max))
 		_twitch_t.append(-1.0)
 		_twitch_dir.append(Vector2.RIGHT)
@@ -203,15 +205,16 @@ func advance(delta: float) -> void:
 	for si: int in _finger.size():
 		var hz: float = tuning.finger_frequency[mini(si, tuning.finger_frequency.size() - 1)]
 		_finger[si] = fmod(_finger[si] + TAU * hz * delta, TAU)
-		if _twitch_t[si] >= 0.0:
-			_twitch_t[si] += delta
-			if _twitch_t[si] >= tuning.twitch_time:
-				_twitch_t[si] = -1.0
-				_twitch_in[si] = randf_range(tuning.twitch_gap_min, tuning.twitch_gap_max)
+	for ei: int in _twitch_t.size():
+		if _twitch_t[ei] >= 0.0:
+			_twitch_t[ei] += delta
+			if _twitch_t[ei] >= tuning.twitch_time:
+				_twitch_t[ei] = -1.0
+				_twitch_in[ei] = randf_range(tuning.twitch_gap_min, tuning.twitch_gap_max)
 		else:
-			_twitch_in[si] -= delta
-			if _twitch_in[si] <= 0.0:
-				twitch_eye(si)
+			_twitch_in[ei] -= delta
+			if _twitch_in[ei] <= 0.0:
+				twitch_eye(ei)
 	if _raise_t >= 0.0:
 		_raise_t += delta
 		if _raise_t >= tuning.raise_rise_time + tuning.raise_hold_time + tuning.raise_fall_time:
@@ -239,9 +242,10 @@ func pose() -> void:
 			_skel.set_bone_pose_rotation(bones[k], Quaternion(axes[k], deg_to_rad(deg) * env))
 		var open_sign: float = tuning.finger_open_sign * (1.0 if si == 0 else -1.0)
 		_skel.set_bone_pose_rotation(c["finger"] as int, Quaternion(Vector3.UP, open_sign * finger_angle(tuning, _finger[si], env)))
-		var tw: float = eye_twitch(tuning, _twitch_t[si])
-		var d: Vector2 = _twitch_dir[si]
-		_skel.set_bone_pose_rotation(_eyes[si], Quaternion(Vector3.RIGHT, d.x * tw) * Quaternion(Vector3.BACK, d.y * tw))
+	for ei: int in _eyes.size():
+		var tw: float = eye_twitch(tuning, _twitch_t[ei])
+		var d: Vector2 = _twitch_dir[ei]
+		_skel.set_bone_pose_rotation(_eyes[ei], Quaternion(Vector3.RIGHT, d.x * tw) * Quaternion(Vector3.BACK, d.y * tw))
 
 
 ## Solve one leg. Skeleton space throughout. The knee takes `knee_share` of the foot's move; two-bone IK then runs
