@@ -180,15 +180,14 @@ def extent(parts) -> tuple[float, float]:
 
 
 def solids(name: str) -> list[Solid]:
-    """The plant at its height. The stipe length is fitted (two passes) so the highest point lands on the stated height."""
+    """The plant at its height. The stipe length is fitted (three passes) so the highest point lands on the stated height."""
     H = HEIGHTS[name]
     vs = 1.0
-    for _ in range(3):
-        parts = plant(H, vs)
-        lo, top = extent(parts)
-        if abs(top - lo - H) <= 0.002 * H:
-            break
-        vs *= 1.0 + (H - (top - lo)) / (0.9 * H)
+    for _ in range(3):  # a fixed number of passes: an early exit could flip on platform float noise and change the mesh
+        lo, top = extent(plant(H, vs))
+        vs = round(vs * (1.0 + (H - (top - lo)) / (0.9 * H)), 4)
+    parts = plant(H, vs)
+    lo, _top = extent(parts)
     return [Solid(up(s).moved(bd.Location((0, -lo, 0))), role, shading="smooth", crease_deg=CREASE) for s, role in parts]
 
 

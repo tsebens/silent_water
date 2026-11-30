@@ -18,11 +18,11 @@ variants:
   default: res://assets/models/organics/giant_kelp/giant_kelp.tscn
   h20: res://assets/models/organics/giant_kelp/giant_kelp_h20.tscn
 footprint_mm:
-- 7640.7
-- 6398.5
-stand_out_mm: 13990.1
+- 7641.2
+- 6398.2
+stand_out_mm: 13998.7
 mount: holdfast on Y=0, centred on X/Z at the origin; stands straight up; variants by height
-triangles: 6714
+triangles: 6712
 built_by: tools/cadkit/scenes/giant_kelp.py
 files:
 - component.yaml
