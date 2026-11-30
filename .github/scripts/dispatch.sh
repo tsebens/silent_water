@@ -684,6 +684,19 @@ start_development() { # arc number
     --json url --jq '.[0].url // empty' 2>/dev/null || true
 }
 
+# In-flight arcs that are parked on a person: `needs-human` on the arc, or on its open arc PR ($2: JSON array of
+# {arc, labels}). A parked arc waits on Tristan, not on a worker, so it holds no worker slot. It still holds its
+# `Touches:`: its branch is unmerged work on that slice of dev.
+parked_arcs() { # "in-flight numbers" prs-json -> parked numbers
+  local n
+  for n in $1; do
+    if arc_has "$n" needs-human || \
+       jq -e --argjson n "$n" 'any(.[]; .arc == $n and (.labels | index("needs-human")))' >/dev/null 2>&1 <<<"${2:-[]}"; then
+      echo "$n"
+    fi
+  done
+}
+
 # Claims ready arcs in priority order (then oldest first). Uses and updates in_flight_count and in_flight_touches.
 # Priority only reorders: cap, blockers, overlap and needs-human are checked exactly as before.
 claim_ready_arcs() {
@@ -752,7 +765,8 @@ recover_stalled_reviews "$STALL_PRS" "$(date -u +%s)"
 
 log "3. Claim"
 in_flight=$( { arcs_with claimed; arcs_with in-review; } | sort -un)
-in_flight_count=$(echo "$in_flight" | grep -c . || true)
+parked=$(parked_arcs "$in_flight" "$STALL_PRS")
+in_flight_count=$(( $(echo "$in_flight" | grep -c . || true) - $(echo "$parked" | grep -c . || true) ))
 in_flight_touches=""
 for n in $in_flight; do
   t=$(touches_of "$n")
@@ -760,6 +774,7 @@ for n in $in_flight; do
   in_flight_touches="$in_flight_touches"$'\n'"$t"
 done
 log "  in flight: $in_flight_count/$WORKER_CAP ($(echo "$in_flight" | tr '\n' ' '))"
+[ -z "$parked" ] || log "  parked on needs-human, holding no slot (Touches still held): $(echo "$parked" | tr '\n' ' ')"
 
 DEFAULT_BRANCH=$(gh api "repos/$REPO" --jq .default_branch 2>/dev/null || echo dev)
 
