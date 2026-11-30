@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_jbell"]
+
+[resource]
+resource_name = "organic_jelly_bell"
+script = ExtResource("1_jbell")
+roughness = 0.7
+swatch = &"life_violet"
