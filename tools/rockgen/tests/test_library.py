@@ -94,3 +94,9 @@ def test_one_sheet_per_class_is_committed_and_reproducible(tmp_path):
         committed = library.DEFAULT_OUT / "review" / f"{cls}_sheet.png"
         assert committed.is_file()
         assert sheet.class_sheet(cls, tmp_path).is_file()
+
+
+def test_monolith_variants_are_listed_with_a_hull():
+    items = [e for e in MANIFEST["entries"] if e["class"] == "monoliths"]
+    assert 8 <= len(items) <= 12
+    assert all(e["parameters"]["convcol"] and e["triangles"] <= e["parameters"]["budget"] for e in items)

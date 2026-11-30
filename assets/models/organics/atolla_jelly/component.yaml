@@ -2,7 +2,8 @@ slug: atolla_jelly
 group: organics
 kind: organic
 summary: 'Atolla jelly, 15 cm across: a crimson domed bell on a thicker darker crown band with a blue ring on top,
-  about twenty stiff tapered tentacles and one much longer trailing tentacle. Smooth-shaded, static, no script.'
+  about twenty stiff tapered tentacles and one much longer trailing tentacle. Smooth-shaded, rigged (root, rim bones,
+  tentacle chains, a long-tentacle chain), no script.'
 tags:
 - organic
 - jelly
@@ -16,8 +17,34 @@ footprint_mm:
 - 196
 - 191
 stand_out_mm: 421
-mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
 triangles: 4642
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- tent0_0
+- tent0_1
+- tent0_2
+- tent1_0
+- tent1_1
+- tent1_2
+- tent2_0
+- tent2_1
+- tent2_2
+- tent3_0
+- tent3_1
+- tent3_2
+- long_0
+- long_1
+- long_2
+- long_3
+- long_4
+- long_5
 built_by: tools/cadkit/scenes/atolla_jelly.py
 files:
 - atolla_jelly.glb

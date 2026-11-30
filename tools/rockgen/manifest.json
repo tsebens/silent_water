@@ -1600,6 +1600,406 @@
     "stone_level": 1
    },
    "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 0,
+   "seed": 0,
+   "file": "monoliths_00.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 1,
+   "seed": 0,
+   "file": "monoliths_01.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 2,
+   "seed": 0,
+   "file": "monoliths_02.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 3,
+   "seed": 0,
+   "file": "monoliths_03.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 4,
+   "seed": 0,
+   "file": "monoliths_04.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 5,
+   "seed": 0,
+   "file": "monoliths_05.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 6,
+   "seed": 0,
+   "file": "monoliths_06.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 7,
+   "seed": 0,
+   "file": "monoliths_07.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 8,
+   "seed": 0,
+   "file": "monoliths_08.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
+  },
+  {
+   "class": "monoliths",
+   "variant": 9,
+   "seed": 0,
+   "file": "monoliths_09.glb",
+   "parameters": {
+    "name": "monoliths",
+    "class_id": 5,
+    "size_min": 6.0,
+    "size_max": 12.0,
+    "budget": 6000,
+    "level": 4,
+    "burial": 2.0,
+    "axes": [
+     1.0,
+     0.38,
+     0.8
+    ],
+    "axis_jitter": 0.3,
+    "noise_amp": 0.22,
+    "noise_freq": 2.5,
+    "ridged_prob": 0.6,
+    "cuts": [
+     3,
+     5
+    ],
+    "cut_depth": [
+     0.6,
+     0.85
+    ],
+    "base_flat": 0.18,
+    "convcol": true,
+    "stones": [
+     0,
+     0
+    ],
+    "stone_level": 1
+   },
+   "triangles": 5120
   }
  ]
 }

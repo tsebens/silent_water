@@ -107,10 +107,27 @@ def test_glb_is_smooth_and_uncoloured(cls, tmp_path):
 
 
 @pytest.mark.parametrize("cls", CLASSES)
-def test_convcol_node_only_for_boulders_and_outcrops(cls, tmp_path):
+def test_convcol_node_only_for_boulders_outcrops_and_monoliths(cls, tmp_path):
     path = tmp_path / "r.glb"
     rockgen.write_glb(rockgen.make_rock(cls, 0, 1), path)
     doc, _ = parse_glb(path)
     names = [n["name"] for n in doc["nodes"]]
     has = any(n.endswith("-convcol") for n in names)
-    assert has == (cls in ("boulders", "outcrops"))
+    assert has == (cls in ("boulders", "outcrops", "monoliths"))
+
+
+def test_monoliths_sit_in_range_and_budget_for_every_library_variant():
+    p = PROFILES["monoliths"]
+    assert (p.size_min, p.size_max) == (6.0, 12.0)
+    for v in range(10):
+        r = rockgen.make_rock("monoliths", v, 0)
+        assert p.size_min - 1e-6 <= bound_size("monoliths", r.visual) <= p.size_max + 1e-6
+        assert len(r.visual.tris) <= p.budget
+        assert r.convcol is not None and len(r.convcol.tris) <= CONVCOL_BUDGET
+        assert r.burial > PROFILES["outcrops"].burial
+
+
+def test_monoliths_are_deterministic_per_seed():
+    a, b = rockgen.make_rock("monoliths", 2, 5), rockgen.make_rock("monoliths", 2, 5)
+    assert np.array_equal(a.visual.verts, b.visual.verts)
+    assert not np.array_equal(a.visual.verts, rockgen.make_rock("monoliths", 2, 6).visual.verts)
