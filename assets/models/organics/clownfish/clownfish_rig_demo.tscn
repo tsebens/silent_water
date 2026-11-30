@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/models/organics/clownfish/clownfish_rig_demo.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_stage.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_camera.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://src/creature/clownfish_swimmer.tscn" id="4"]
+
+[node name="ClownfishRigDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DemoStage" parent="." instance=ExtResource("2")]
+
+[node name="DemoCamera" parent="." instance=ExtResource("3")]
+framing_size = 0.3
+focus_point = Vector3(0, 0.1, 0)
+
+[node name="ClownfishSwimmer" parent="." instance=ExtResource("4")]
