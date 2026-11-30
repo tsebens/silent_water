@@ -6,6 +6,8 @@ extends Resource
 @export var lines: Array[NetworkLine] = []
 @export var sources: Array[NetworkSource] = []
 @export var bindings: Array[NetworkBinding] = []
+## Site id (StringName) to the id of the field junction serving it. Not in the digest: it follows from the layout.
+@export var site_junctions: Dictionary = {}
 
 
 ## The junction with this id, or null.
