@@ -1,7 +1,10 @@
 """Whip coral (organics): about eight thin unbranched stalks of different heights, most coiled into a loose spiral at
 the tip, covered in tiny polyps, on a small base pad.
 
-Concept #1246: assets/models/organics/whip_coral/concept/. Rigid: no skeleton, script or behaviour. Frame (organics,
+Concept #1246: assets/models/organics/whip_coral/concept/. Rig (arc #1496): a `root` bone in the pad and a chain of
+STALK_BONES bones `s<k>_0`.. up each stalk k (one stalk per chain, polyps skinned with their own stalk), 41 bones;
+the pad follows `root`. The mesh at rest is the static coral's. No script or behaviour here; the shared SeaweedSway
+drives the bones by name. Frame (organics,
 asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z.
 
 Each stalk is a six-sided tube along a centreline: a wavy rise leaning outward, then (for the coiled ones) a planar
@@ -14,9 +17,11 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "whip_coral", "organics"
 USES: list[str] = []
@@ -39,6 +44,8 @@ STALKS = [
 ]
 STRAIGHT_RINGS = 26
 COIL_RINGS = 30
+STALK_BONES = 5                # bones in each stalk's chain
+MAX_BIND = 0.5                 # far-binding limit, fraction of HEIGHT_MM (the coils loop back past their own stalk)
 
 
 def centreline(s: tuple) -> np.ndarray:
@@ -147,26 +154,41 @@ def faces(tris: list[tuple]) -> list[bd.Face]:
     return [bd.Face(bd.Wire.make_polygon([bd.Vector(*map(float, p)) for p in t], close=True)) for t in tris]
 
 
-def solids() -> list[Solid]:
-    body = []
+def bone_names(k: int) -> list[str]:
+    return [f"s{k}_{i}" for i in range(STALK_BONES)]
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The coral bound to its skeleton, and the same parts unbound."""
+    bones = [Bone("root", (0.0, 4.0, 0.0), (0.0, 40.0, 0.0))]
+    bound, static = [], []
     for k, s in enumerate(STALKS):
         pts = centreline(s)
+        bones += lay_chain(f"s{k}_", pts, STALK_BONES, "root")
         t = tube(pts, s[6], s[6] * 0.5, 40 + k)
         # outward from the nearest centreline point
-        body += orient(t, lambda c, p=pts: p[int(np.argmin(np.linalg.norm(p - c, axis=1)))])
+        tris = orient(t, lambda c, p=pts: p[int(np.argmin(np.linalg.norm(p - c, axis=1)))])
+        bound.append(Solid(bd.Compound(faces(tris)), BODY, Chain(bone_names(k)), shading="smooth"))
+        static.append(Solid(bd.Compound(faces(tris)), BODY, shading="smooth"))
     padt = orient(pad(), lambda c: np.array([0.0, -300.0, 0.0]))
-    return [Solid(bd.Compound(faces(body)), BODY, shading="smooth"),
-            Solid(bd.Compound(faces(padt)), BASE, shading="smooth")]
+    bound.append(Solid(bd.Compound(faces(padt)), BASE, Rigid("root"), shading="smooth"))
+    static.append(Solid(bd.Compound(faces(padt)), BASE, shading="smooth"))
+    return bound, static, Skeleton(bones)
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, static, skel = solids()
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 0.5, f"base on Y=0, lowest point {lo[1]:.2f} mm")
     expect(hi[1] <= HEIGHT_MM + 1.0 and hi[1] > 0.9 * HEIGHT_MM, f"about 1.5 m tall, at most: {hi[1]:.0f} mm")
     expect(abs((hi[0] + lo[0]) / 2) < 120.0 and abs((hi[2] + lo[2]) / 2) < 120.0, "centred on X/Z")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "WhipCoral")
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + STALK_BONES * len(STALKS), f"{len(skel.bones)} bones is not a root plus a chain per stalk")
+    expect(all(skel.bone(f"s{k}_0").parent == "root" for k in range(len(STALKS))), "every stalk chain hangs from the root")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "WhipCoral", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND * HEIGHT_MM, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("WhipCoral")
@@ -175,17 +197,17 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Whip coral: a static, rigid clump of eight thin unbranched pale-orange stalks of different "
+        "summary": "Whip coral: a rigged clump of eight thin unbranched pale-orange stalks of different "
                    "heights, most coiled into a loose spiral at the tip, covered in tiny polyps, on a small pad. "
                    "Up to 1.5 m tall, smooth-shaded. Sits on the floor at Y=0, centred on X/Z, front toward +Z. "
-                   "No script.",
-        "tags": ["whip coral", "coral", "reef", "organic", "seabed", "rigid", "spiral"],
+                   "Rigged: a root bone and a 5-bone chain per stalk (s<k>_0..s<k>_4). No script.",
+        "tags": ["whip coral", "coral", "reef", "organic", "seabed", "rigged", "spiral"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0]), round(hi[2] - lo[2])],
         "stand_out_mm": round(hi[1]),
         "mount": "sits on the floor at Y=0, centred on X/Z, front toward +Z",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
