@@ -1,0 +1,11 @@
+# Concept brief for the grey reef shark (concept #1217, arc #1272): a static smooth-shaded shark, no behaviour yet.
+asset: shark
+summary: >
+  A grey reef shark about 1.8 m nose to tail, centred on the origin, Y up, nose toward +Z. Torpedo body with a grey back
+  and pale belly, tall swept first dorsal fin, long pectorals, crescent tail with a longer upper lobe and a dark edge.
+concept:
+  images:
+    - {path: assets/models/organics/shark/concept/shark_concept.png, role: primary, camera: concept_primary, view: left side, nose to the left}
+  compare_on: [silhouette and proportions, fin shapes, grey back over pale belly, dark tail edge]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 1.8, triangle_budget: 8000}
