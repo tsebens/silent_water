@@ -43,38 +43,39 @@ def _wrap_glb(slug: str, glb: str) -> str:
     return f"res://build/wrap/{slug}.tscn"
 
 
-def parse_pose(items: list[str]) -> dict[str, tuple[float, float, float]]:
-    """`bone=rx,ry,rz` (degrees about X, then Y, then Z) for each item."""
+def parse_pose(items: list[str]) -> dict[str, tuple[float, ...]]:
+    """`bone=rx,ry,rz` (degrees about X, then Y, then Z) for each item, or `bone=rx,ry,rz,s` to scale the bone by s as well."""
     pose = {}
     for it in items:
         name, _, vals = it.partition("=")
         parts = [float(x) for x in vals.split(",")] if vals else []
-        if not name or len(parts) != 3:
-            raise ValueError(f"pose {it!r}: expected bone=rx,ry,rz")
-        pose[name] = (parts[0], parts[1], parts[2])
+        if not name or len(parts) not in (3, 4):
+            raise ValueError(f"pose {it!r}: expected bone=rx,ry,rz or bone=rx,ry,rz,scale")
+        pose[name] = tuple(parts)
     return pose
 
 
-def rotation_matrix(rx: float, ry: float, rz: float) -> np.ndarray:
-    """3x3 rotation for degrees about X, then Y, then Z (the order of `solids.at`)."""
+def rotation_matrix(rx: float, ry: float, rz: float, scale: float = 1.0) -> np.ndarray:
+    """3x3 rotation for degrees about X, then Y, then Z (the order of `solids.at`), times a uniform scale."""
     a, b, c = np.radians([rx, ry, rz])
     mx = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
     my = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
     mz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]])
-    return mz @ my @ mx
+    return scale * (mz @ my @ mx)
 
 
-def posed_surfaces(glb: Path, pose: dict[str, tuple[float, float, float]]) -> list[tuple]:
-    """A skinned GLB's surfaces (role, positions, normals) with the named bones rotated, by linear blend skinning."""
+def posed_surfaces(glb: Path, pose: dict[str, tuple[float, ...]], ignore_unknown: bool = False) -> list[tuple]:
+    """A skinned GLB's surfaces (role, positions, normals) with the named bones rotated, by linear blend skinning.
+    `ignore_unknown` skips pose entries that name no bone of this file (a pose shared by several skinned files)."""
     from cadkit.skeleton import skin_positions
     from cadkit.skin_checks import skeleton_of
     from cadkit.solids import read_skinned
     data = read_skinned(glb)
     skel = skeleton_of(data["bones"])
-    unknown = sorted(set(pose) - set(skel.names()))
+    unknown = [] if ignore_unknown else sorted(set(pose) - set(skel.names()))
     if unknown:
         raise ValueError(f"no bone {unknown[0]!r}: {skel.names()}")
-    rots = {k: rotation_matrix(*v) for k, v in pose.items()}
+    rots = {k: rotation_matrix(*v) for k, v in pose.items() if k in skel.names()}
     out = []
     for sf in data["surfaces"]:
         pos_mm = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float), sf["pos"] * 1000.0, rots)
@@ -97,6 +98,24 @@ def posed_surfaces(glb: Path, pose: dict[str, tuple[float, float, float]]) -> li
     return out
 
 
+def skeleton_names(glb: Path) -> list[str]:
+    from cadkit.solids import read_skinned
+    return [b["name"] for b in read_skinned(glb)["bones"]]
+
+
+def _pose_instances(slug: str) -> list[tuple[str, float, tuple[float, float, float]]]:
+    """The scene's `POSE_INSTANCES` (slug, degrees about Y, offset in mm): skinned scenes it instances, which the posed
+    review view draws too, taking the same pose entries by bone name. Read from its build script, if it has one."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "scenes" / f"{slug}.py"
+    if not path.is_file():
+        return []
+    spec = importlib.util.spec_from_file_location(f"cadkit_pose_{slug}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return list(getattr(mod, "POSE_INSTANCES", []))
+
+
 def skinned_glb(slug: str) -> Path:
     """The scene's skinned GLB: its entry's `glb`, else the one skinned GLB among its files."""
     from cadkit.solids import read_glb
@@ -114,7 +133,19 @@ def posed_scene(slug: str, pose: dict[str, tuple[float, float, float]]) -> str:
     from cadkit.solids import write_glb
     d = library.REPO / "build" / "wrap"
     d.mkdir(parents=True, exist_ok=True)
-    write_glb(d / f"{slug}_posed.glb", f"{slug}_posed", posed_surfaces(skinned_glb(slug), pose))
+    surfs = posed_surfaces(skinned_glb(slug), pose, ignore_unknown=True)
+    names = set(skeleton_names(skinned_glb(slug)))
+    for inst_slug, ry, offset_mm in _pose_instances(slug):       # skinned scenes the scene instances, posed alike
+        inst = posed_surfaces(skinned_glb(inst_slug), pose, ignore_unknown=True)
+        names |= set(skeleton_names(skinned_glb(inst_slug)))
+        c, sn = np.cos(np.radians(ry)), np.sin(np.radians(ry))
+        rot = np.array([[c, 0, sn], [0, 1, 0], [-sn, 0, c]])      # about +Y, as the scene's instance transform
+        off = np.array(offset_mm) / 1000.0
+        surfs += [(role, (pos @ rot.T + off).astype(np.float32), (nrm @ rot.T).astype(np.float32)) for role, pos, nrm in inst]
+    unknown = sorted(set(pose) - names)
+    if unknown:
+        raise ValueError(f"no bone {unknown[0]!r}: {sorted(names)}")
+    write_glb(d / f"{slug}_posed.glb", f"{slug}_posed", surfs)
     return _wrap_glb(f"{slug}_posed", f"res://build/wrap/{slug}_posed.glb")
 
 
