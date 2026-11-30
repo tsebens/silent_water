@@ -76,6 +76,15 @@ static var _variants: Dictionary = {}
 	set(v):
 		double_sided = v
 		apply()
+## Optional detail, normal and roughness textures, shared between roles. None: the role renders as a flat colour.
+@export var surface: RoleSurface = null:
+	set(v):
+		if surface != null and surface.changed.is_connected(apply):
+			surface.changed.disconnect(apply)
+		surface = v
+		if surface != null:
+			surface.changed.connect(apply)
+		apply()
 
 
 func _init() -> void:
@@ -143,6 +152,25 @@ func apply() -> void:
 	if glow != &"":
 		set_shader_parameter(&"emission", pal.color(glow))
 	set_shader_parameter(&"emission_energy", emission_energy_multiplier)
+	_apply_surface()
+
+
+## Sets the surface's parameters, or clears them so a role without one has exactly the base parameters.
+func _apply_surface() -> void:
+	var names: Array[StringName] = [&"use_surface", &"surface_detail", &"surface_normal", &"surface_roughness",
+		&"surface_tiling", &"detail_strength", &"normal_strength", &"roughness_strength"]
+	if surface == null:
+		for n: StringName in names:
+			set_shader_parameter(n, null)
+		return
+	set_shader_parameter(&"use_surface", true)
+	set_shader_parameter(&"surface_detail", surface.detail)
+	set_shader_parameter(&"surface_normal", surface.normal)
+	set_shader_parameter(&"surface_roughness", surface.roughness)
+	set_shader_parameter(&"surface_tiling", surface.tiling)
+	set_shader_parameter(&"detail_strength", surface.detail_strength)
+	set_shader_parameter(&"normal_strength", surface.normal_strength)
+	set_shader_parameter(&"roughness_strength", surface.roughness_strength)
 
 
 ## The [RoleMaterial] this one replaced: same swatches and finish, no absorption. What it renders as at depth 0.
