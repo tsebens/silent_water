@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/crab_walker.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/hermit_crab/hermit_crab.tscn" id="2"]
+[ext_resource type="Resource" path="res://src/creature/hermit_crab_tuning.tres" id="3"]
+
+[node name="HermitCrabWalker" type="Node3D"]
+script = ExtResource("1")
+tuning = ExtResource("3")
+
+[node name="HermitCrab" parent="." instance=ExtResource("2")]
