@@ -5,7 +5,6 @@ on:
     branches: [dev, main]
   pull_request:
 
-jobs:
 # Layout (docs/process.md, "CI"): independent jobs run in parallel, and one final `verdict` job is the only place that
 # decides pass or fail and applies labels. Only `clear-green` and `verdict` hold the PAT, and neither runs PR code:
 # `clear-green` has no checkout, `verdict` checks out the BASE commit (the trusted copy of ci_verdict.sh).
