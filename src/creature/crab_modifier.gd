@@ -75,6 +75,8 @@ func setup(skel: Skeleton3D) -> bool:
 			for j: int in tuning.leg_segments:
 				names.append(_find("leg%s%d_%d" % [tuning.sides[si], k, j], missing))
 			legs_names.append([names, si, k])
+		if tuning.claw_parts.is_empty():
+			continue
 		var bones: Array[int] = []
 		for p: String in tuning.claw_parts:
 			bones.append(_find("claw%s_%s" % [tuning.sides[si], p], missing))
@@ -85,8 +87,8 @@ func setup(skel: Skeleton3D) -> bool:
 	if not missing.is_empty():
 		push_error("CrabModifier: skeleton has no bone named %s" % ", ".join(missing))
 		return false
-	if tuning.leg_segments < 4:
-		push_error("CrabModifier: a leg needs at least 4 bones for two-bone IK on its last two segments")
+	if tuning.leg_segments != 3 and tuning.leg_segments != 4:
+		push_error("CrabModifier: a leg needs 3 or 4 bones (two-bone IK on its last two)")
 		return false
 	_c0 = skel.get_bone_global_rest(_carapace).origin
 	for e: Array in legs_names:
@@ -122,19 +124,26 @@ func _find(bone_name: String, missing: PackedStringArray) -> int:
 ## lengths, and the knee-bend poles of the two IK stages. Slots 0 and 3 of the right side and 1 and 2 of the left walk
 ## together (left 1 and 3 with right 2 and 4, counting from 1): group 0 and group 1 are half a cycle apart.
 func _build_leg(bones: Array[int], side: int, slot: int) -> Dictionary:
+	var n: int = bones.size()
 	var pts: Array[Vector3] = []
-	for b: int in bones.slice(0, 4):
+	for b: int in bones:
 		pts.append(_skel.get_bone_global_rest(b).origin)
 		if absf(_skel.get_bone_rest(b).basis.get_rotation_quaternion().angle_to(Quaternion.IDENTITY)) > 1e-4:
 			push_warning("CrabModifier: bone %s has a rotated rest basis; the walk assumes none" % _skel.get_bone_name(b))
-	var shin: Vector3 = pts[3] - pts[2]
-	pts.append(Vector3(pts[3].x + shin.x * tuning.tip_follow.x, 0.0, pts[3].z + shin.z * tuning.tip_follow.y))
+	if n == 3:
+		var out: float = signf(pts[0].x) if absf(pts[0].x) > 1e-6 else 1.0
+		pts.append(Vector3(pts[2].x + out * tuning.foot_reach.x, 0.0, pts[2].z + tuning.foot_reach.z))
+	else:
+		var shin: Vector3 = pts[3] - pts[2]
+		pts.append(Vector3(pts[3].x + shin.x * tuning.tip_follow.x, 0.0, pts[3].z + shin.z * tuning.tip_follow.y))
 	var lens: Array[float] = []
-	for i: int in 4:
+	for i: int in n:
 		lens.append(pts[i].distance_to(pts[i + 1]))
 	var group: int = (slot + side) % 2
-	return {"bones": bones.slice(0, 4), "pts": pts, "lens": lens, "group": group, "side": side,
-		"pole0": bend_pole(pts[0], pts[1], pts[2]), "pole1": bend_pole(pts[2], pts[3], pts[4])}
+	# The IK pair is the last two bones: hip.. for 4 bones the pair starts at joint 2, for 3 bones at joint 1.
+	var k: int = n - 2
+	return {"bones": bones, "pts": pts, "lens": lens, "group": group, "side": side,
+		"pole0": bend_pole(pts[0], pts[1], pts[2]), "pole1": bend_pole(pts[k], pts[k + 1], pts[k + 2])}
 
 
 func _claw_axes(c: Dictionary) -> void:
@@ -256,18 +265,31 @@ func _pose_leg(leg: Dictionary, off: Vector3, qc: Quaternion, gain: float) -> vo
 	var bones: Array[int] = leg["bones"] as Array[int]
 	var u: float = leg_cycle(_phase, leg["group"] as int)
 	var foot: Vector2 = foot_offset(tuning, u, direction, gain, speed)
-	var tip: Vector3 = pts[4] + Vector3(foot.x, foot.y, 0.0)
+	var n: int = bones.size()
+	var axis: Vector3 = Vector3.BACK if tuning.travel_forward else Vector3.RIGHT
+	var tip: Vector3 = pts[n] + axis * foot.x + Vector3(0.0, foot.y, 0.0)
 	var hip: Vector3 = _carry(pts[0], off, qc)
-	var knee_goal: Vector3 = _carry(pts[2], off, qc) + (tip - _carry(pts[4], off, qc)) * tuning.knee_share
-	var j: Array[Vector3] = [hip, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	knee_goal = hip + (knee_goal - hip).limit_length(lens[0] + lens[1] - 1e-5)
-	j[1] = two_bone(hip, knee_goal, lens[0], lens[1], qc * (leg["pole0"] as Vector3))
-	j[2] = knee_goal
-	var reach: Vector3 = j[2] + (tip - j[2]).limit_length(lens[2] + lens[3] - 1e-5)
-	j[3] = two_bone(j[2], reach, lens[2], lens[3], qc * (leg["pole1"] as Vector3))
-	j[4] = reach
+	var j: Array[Vector3] = []
+	j.resize(n + 1)
+	j[0] = hip
+	var reach: Vector3
+	if n == 4:
+		var knee_goal: Vector3 = _carry(pts[2], off, qc) + (tip - _carry(pts[4], off, qc)) * tuning.knee_share
+		knee_goal = hip + (knee_goal - hip).limit_length(lens[0] + lens[1] - 1e-5)
+		j[1] = two_bone(hip, knee_goal, lens[0], lens[1], qc * (leg["pole0"] as Vector3))
+		j[2] = knee_goal
+		reach = j[2] + (tip - j[2]).limit_length(lens[2] + lens[3] - 1e-5)
+		j[3] = two_bone(j[2], reach, lens[2], lens[3], qc * (leg["pole1"] as Vector3))
+		j[4] = reach
+	else:
+		# The first bone swings toward the knee goal at its own length; the last two reach the foot by IK.
+		var knee_goal: Vector3 = _carry(pts[1], off, qc) + (tip - _carry(pts[3], off, qc)) * tuning.knee_share
+		j[1] = hip + (knee_goal - hip).normalized() * lens[0]
+		reach = j[1] + (tip - j[1]).limit_length(lens[1] + lens[2] - 1e-5)
+		j[2] = two_bone(j[1], reach, lens[1], lens[2], qc * (leg["pole1"] as Vector3))
+		j[3] = reach
 	var parent_q: Quaternion = qc
-	for i: int in 4:
+	for i: int in n:
 		var rest_dir: Vector3 = (pts[i + 1] - pts[i]).normalized()
 		var new_dir: Vector3 = (j[i + 1] - j[i]).normalized()
 		var q: Quaternion = Quaternion(qc * rest_dir, new_dir) * qc
