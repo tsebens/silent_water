@@ -68,3 +68,38 @@ func test_the_shader_carries_the_same_constants() -> void:
 	for c: Array in [["MAJOR_WIDTH_FRAC", HoloContours.MAJOR_WIDTH_FRAC], ["MINOR_WEIGHT", HoloContours.MINOR_WEIGHT], ["FADE_PIXELS", HoloContours.FADE_PIXELS]]:
 		var line: String = "const float %s = %s;" % [c[0], str(c[1])]
 		expect(src.contains(line), "shader has %s" % line)
+
+
+func test_stipple_points_sit_on_an_even_world_grid() -> void:
+	var sp: float = 20.0
+	var px: float = 1.0  # 20 px between points
+	for cell: Vector2 in [Vector2(0, 0), Vector2(3, -2), Vector2(-7, 5)]:
+		var centre: Vector2 = (cell + Vector2(0.5, 0.5)) * sp
+		expect_near(HoloContours.stipple_coverage(centre, true, sp, 1.0, px), 1.0, 0.001, "point at %s" % cell)
+		expect_near(HoloContours.stipple_coverage(centre + Vector2(sp * 0.5, 0.0), true, sp, 1.0, px), 0.0, 0.001, "gap between points at %s" % cell)
+	# Spacing: the next point along x is exactly one spacing away.
+	expect_near(HoloContours.stipple_coverage(Vector2(0.5 * sp + sp, 0.5 * sp), true, sp, 1.0, px), 1.0, 0.001, "one spacing along x")
+	expect_near(HoloContours.stipple_coverage(Vector2(0.5 * sp, 0.5 * sp + sp), true, sp, 1.0, px), 1.0, 0.001, "one spacing along z")
+
+
+func test_stipple_is_zero_when_off_or_without_strength() -> void:
+	var centre: Vector2 = Vector2(10.0, 10.0)
+	expect_near(HoloContours.stipple_coverage(centre, false, 20.0, 1.0, 1.0), 0.0, 0.0001, "off")
+	expect_near(HoloContours.stipple_coverage(centre, true, 20.0, 0.0, 1.0), 0.0, 0.0001, "zero strength")
+	expect_near(HoloContours.stipple_coverage(centre, true, 0.0, 1.0, 1.0), 0.0, 0.0001, "zero spacing")
+	expect_near(HoloContours.stipple_coverage(centre, true, 20.0, 0.5, 1.0), 0.5, 0.001, "strength scales it")
+
+
+func test_stipple_thins_when_points_crowd_on_screen() -> void:
+	var centre: Vector2 = Vector2(10.0, 10.0)  # a point centre for spacing 20
+	expect_near(HoloContours.stipple_coverage(centre, true, 20.0, 1.0, 20.0 / HoloContours.STIPPLE_FADE_PIXELS), 1.0, 0.001, "at the threshold")
+	var mid: float = HoloContours.stipple_coverage(centre, true, 20.0, 1.0, 20.0 / 4.5)
+	expect(mid > 0.0 and mid < 1.0, "fading between (%s)" % mid)
+	expect_near(HoloContours.stipple_coverage(centre, true, 20.0, 1.0, 20.0 / 2.0), 0.0, 0.0001, "2 px apart is gone")
+
+
+func test_the_shader_carries_the_stipple_constants() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/map/holo.gdshader")
+	for c: Array in [["STIPPLE_RADIUS_FRAC", HoloContours.STIPPLE_RADIUS_FRAC], ["STIPPLE_MIN_RADIUS_PX", HoloContours.STIPPLE_MIN_RADIUS_PX], ["STIPPLE_FADE_PIXELS", HoloContours.STIPPLE_FADE_PIXELS]]:
+		var line: String = "const float %s = %s;" % [c[0], str(c[1])]
+		expect(src.contains(line), "shader has %s" % line)
