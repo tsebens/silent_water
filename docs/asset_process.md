@@ -584,10 +584,26 @@ issues.
 5. **Movement behaviour:** procedural, driven by a tuning Resource, **reusing a shared behaviour where one fits** (the
    fish swim `SwimModifier`, and the shared pulse and sway behaviours once they exist) before writing a new one.
 6. **Demo scene** beside the asset (`<slug>_rig_demo.tscn`), on the shared demo camera and stage.
-7. **Decoration entry:** a `DecorationDef` Resource under `assets/decorations/` with the biomes and depth range the
-   concept gives (a prop, or a spawner for mobile creatures), so the terrain decorator picks it up.
+7. **Decoration entry:** as section 12 requires (a prop entry, or a spawner for mobile creatures).
 8. **Pull request**, reviewed and merged as usual. The review agent checks the asset rules and that nothing is plainly
    broken; it does not hold the look to the concept art.
 
 **For the organizer and plan review:** prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
 decoration entry may share arcs where they fit one job.
+
+## 12. Decorative assets
+
+Any asset meant to appear in the world as decoration has, among its arcs, a **`DecorationDef`** Resource under
+`assets/decorations/` (`src/terrain/decoration/decoration_def.gd`), so the terrain decorator places it. This holds on
+every route (cadkit, organic, image-to-3D or otherwise generated) and for every kind of world dressing: wreckage,
+debris, barrels, rocks, vents, facility clutter, plants and corals. The entry sets the biomes, the landforms and slope
+limits, the depth range (for biota), density, clustering, scale range, tilt and collision.
+
+- **Mobile creatures** get a spawner entry instead of a prop `DecorationDef`.
+- **Concepts** for world-dressing assets must give the biomes and the depth range. The organization agent carries them
+  into the entry, and plan review rejects a breakdown without one.
+- **Non-decorative assets** (station parts, sub controls, facility modules) say so in the concept, or are plainly not
+  world dressing, and get no entry.
+- The entry may share an arc with the asset's model, rig or demo where they fit one job.
+
+Origin: Tristan, 2026-11-30, because assets were merged without anything placing them in the world.
