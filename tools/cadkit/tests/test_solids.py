@@ -68,3 +68,85 @@ def test_expect_and_expect_in_front():
     expect_in_front([Solid(box(10, 10, 10), "trim_black")], "part")
     with pytest.raises(GeometryError, match="behind the mount face"):
         expect_in_front([Solid(at(box(10, 10, 10), z=-3), "trim_black")], "part")
+
+
+# --- smooth shading ---------------------------------------------------------------------------------------------
+
+def _smooth(shape, role="trim_black", **kw):
+    from cadkit.solids import surfaces
+    (_, pos, nrm), = surfaces([Solid(shape, role, shading="smooth", **kw)])
+    return pos, nrm
+
+
+def test_a_smooth_sphere_has_radial_normals():
+    import build123d as bd
+    from cadkit.solids import surfaces
+    (_, pos, nrm), = surfaces([Solid(bd.Solid.make_sphere(20.0), "trim_black", shading="smooth")],
+                              smooth_tol_mm=0.05, smooth_ang=0.3)
+    radial = pos / np.linalg.norm(pos, axis=1, keepdims=True)
+    assert (nrm * radial).sum(axis=1).min() > 0.99          # within 8 degrees of radial at every corner
+    assert np.abs(np.linalg.norm(nrm, axis=1) - 1).max() < 1e-4
+
+
+def test_a_cube_with_a_40_degree_crease_keeps_hard_edges():
+    from cadkit.solids import surfaces
+    solid = Solid(box(10, 10, 10), "trim_black", shading="smooth", crease_deg=40.0)
+    (_, pos, nrm), = surfaces([solid])
+    (_, _, flat), = surfaces([Solid(box(10, 10, 10), "trim_black")])
+    assert np.allclose(nrm, flat, atol=1e-5)
+
+
+def test_a_coarse_cylinder_is_smooth_on_the_flanks_and_hard_on_the_rims():
+    shape = prism(16, 10, 30)                                # 22.5 degrees between flank faces: inside the crease
+    pos, nrm = _smooth(shape)
+    flank = np.abs(nrm[:, 2]) < 1e-3
+    rim = np.abs(nrm[:, 2]) > 0.999
+    assert flank.any() and rim.any() and (flank | rim).all()   # no corner leans between rim and flank
+    assert np.allclose(np.abs(nrm[rim][:, 2]), 1.0, atol=1e-4)
+    side = pos[flank]
+    radial = side[:, :2] / np.linalg.norm(side[:, :2], axis=1, keepdims=True)
+    assert (nrm[flank][:, :2] * radial).sum(axis=1).min() > 0.98   # the flank normals follow the radius
+    assert len({tuple(n.round(3)) for n in nrm[flank]}) > 16       # a normal per corner, not per face
+
+
+def test_a_chamfered_box_blends_the_chamfer_only_within_the_crease():
+    from cadkit.solids import surfaces
+    shape = box(20, 20, 20, chamfer_mm=1.0)                  # chamfer faces are 45 degrees from their neighbours
+    (_, _, flat), = surfaces([Solid(shape, "trim_black")])
+    _, hard = _smooth(shape, crease_deg=30.0)                # sharper than the crease: every corner keeps its face
+    _, soft = _smooth(shape, crease_deg=50.0)                # within the crease: the corners blend
+    assert np.allclose(hard, flat, atol=1e-5)
+    assert np.abs(soft - flat).max() > 0.1
+
+
+def test_smooth_tolerance_applies_only_to_smooth_solids():
+    from cadkit.solids import surfaces
+    cyl = prism(24, 10, 30)
+    flat = surfaces([Solid(cyl, "trim_black")], smooth_tol_mm=5.0, smooth_ang=1.5)
+    smooth = surfaces([Solid(cyl, "trim_black", shading="smooth")], smooth_tol_mm=5.0, smooth_ang=1.5)
+    base = surfaces([Solid(cyl, "trim_black")])
+    assert np.array_equal(flat[0][1], base[0][1]) and np.array_equal(flat[0][2], base[0][2])
+    assert len(smooth[0][1]) <= len(base[0][1])
+
+
+def test_a_scene_with_no_smooth_solid_writes_the_same_bytes(staging):
+    from cadkit.solids import surfaces, write_glb
+    solids = [Solid(box(100, 50, 20), "control_interface"), Solid(at(prism(12, 5, 8), x=80), "trim_black")]
+    a, b = staging / "a.glb", staging / "b.glb"
+    write_glb(a, "T", surfaces(solids))
+    export_solids_glb(solids, b, "T", smooth_tol_mm=3.0, smooth_ang=1.0)
+    assert a.read_bytes() == b.read_bytes()
+
+
+def test_a_mixed_scene_keeps_flat_solids_flat(staging):
+    from cadkit.solids import surfaces
+    (_, _, mixed), = surfaces([Solid(box(10, 10, 10), "trim_black"),
+                               Solid(at(prism(16, 5, 8), x=50), "trim_black", shading="smooth")])
+    (_, _, flat), = surfaces([Solid(box(10, 10, 10), "trim_black")])
+    assert np.array_equal(mixed[:len(flat)], flat)
+
+
+def test_an_unknown_shading_is_refused():
+    from cadkit.solids import surfaces
+    with pytest.raises(ValueError):
+        surfaces([Solid(box(10, 10, 10), "trim_black", shading="gouraud")])

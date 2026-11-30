@@ -77,12 +77,23 @@ def posed_surfaces(glb: Path, pose: dict[str, tuple[float, float, float]]) -> li
     rots = {k: rotation_matrix(*v) for k, v in pose.items()}
     out = []
     for sf in data["surfaces"]:
-        pos = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float), sf["pos"] * 1000.0, rots) / 1000.0
-        pos = pos.astype(np.float32)
+        pos_mm = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float), sf["pos"] * 1000.0, rots)
+        pos = (pos_mm / 1000.0).astype(np.float32)
         tri = pos.reshape(-1, 3, 3)
         n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        out.append((sf["role"], pos, np.repeat(n, 3, axis=0).astype(np.float32)))
+        flat = np.repeat(n, 3, axis=0).astype(np.float32)
+        rest = sf["normals"]
+        if rest is not None:
+            rest_tri = rest.reshape(-1, 3, 3)
+            if np.abs(rest_tri - rest_tri[:, :1]).max(initial=0.0) > 1e-4:   # a smooth surface: skin its normals too
+                # skinning is linear, so (skin(p + n) - skin(p)) is the weight-blended rotation applied to n
+                tip = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float),
+                                     sf["pos"] * 1000.0 + rest, rots)
+                blended = tip - pos_mm
+                blended /= np.maximum(np.linalg.norm(blended, axis=1, keepdims=True), 1e-12)
+                flat = blended.astype(np.float32)
+        out.append((sf["role"], pos, flat))
     return out
 
 
