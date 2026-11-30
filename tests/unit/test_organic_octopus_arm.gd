@@ -35,3 +35,47 @@ func test_fits_the_brief() -> void:
 	expect(b.end.y < 0.06, "lies along the seabed: %f" % b.end.y)
 	expect(b.size.z < 0.12, "curl stays near the arm: %f" % b.size.z)
 	root.free()
+
+
+const BONES: Array[String] = ["arm_0", "arm_1", "arm_2", "arm_3", "arm_4", "arm_5"]
+## The static arm's bounds (m), before the rig: the rest pose must keep them.
+const STATIC_SIZE: Vector3 = Vector3(0.1826, 0.0395, 0.0637)
+
+
+func _skeleton(root: Node) -> Skeleton3D:
+	return root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+func test_has_named_bones_and_a_skinned_mesh() -> void:
+	var root: Node = (load(GLB) as PackedScene).instantiate()
+	var sk: Skeleton3D = _skeleton(root)
+	expect(sk != null, "a Skeleton3D")
+	expect(sk.get_bone_count() == BONES.size(), "six bones: %d" % sk.get_bone_count())
+	for i: int in range(BONES.size()):
+		var b: int = sk.find_bone(BONES[i])
+		expect(b >= 0, "bone %s" % BONES[i])
+		expect(sk.get_bone_parent(b) == (-1 if i == 0 else sk.find_bone(BONES[i - 1])), "%s parent" % BONES[i])
+	expect(_meshes(root)[0].skin != null, "a skinned mesh")
+	root.free()
+
+
+func test_rest_bounds_match_the_static_model() -> void:
+	var root: Node = (load(GLB) as PackedScene).instantiate()
+	var b: AABB = _meshes(root)[0].get_aabb()
+	expect_near(b.size.x, STATIC_SIZE.x, 0.003, "length at rest")
+	expect_near(b.size.y, STATIC_SIZE.y, 0.003, "height at rest")
+	expect_near(b.size.z, STATIC_SIZE.z, 0.003, "depth at rest")
+	root.free()
+
+
+func test_bending_the_root_moves_the_tip() -> void:
+	var root: Node = (load(GLB) as PackedScene).instantiate()
+	runner.add_child(root)
+	var sk: Skeleton3D = _skeleton(root)
+	var tip: int = sk.find_bone("arm_5")
+	var before: Vector3 = sk.get_bone_global_pose(tip).origin
+	var mid: Vector3 = sk.get_bone_global_pose(sk.find_bone("arm_0")).origin
+	sk.set_bone_pose_rotation(sk.find_bone("arm_0"), Quaternion(Vector3.UP, deg_to_rad(40.0)))
+	expect((sk.get_bone_global_pose(tip).origin - before).length() > 0.03, "the tip moved")
+	expect_near((sk.get_bone_global_pose(sk.find_bone("arm_0")).origin - mid).length(), 0.0, 0.0001, "the root stayed")
+	root.queue_free()

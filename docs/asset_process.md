@@ -457,6 +457,16 @@ For a control, add `s.set(".", noise_profile=quiet_noise(s), pivot=NodePath("Piv
 (`s.node("Base", instance=base_glb(1, 2))`) and `grab_box(s, ".", size_m, centre_m)`. Shapes are build123d objects:
 combine with `+` and `-`, move with `at(shape, x, y, z, rx, ry, rz)`.
 
+**Shading.** A solid is flat-shaded by default (a normal per face). `Solid(shape, role, shading="smooth")` smooths it:
+triangle corners at the same position (welded after tessellation, per solid, never across solids) get the
+area-weighted average normal of the incident faces within `crease_deg` of the corner's own face (default 40, set per
+solid: `Solid(..., shading="smooth", crease_deg=55.0)`); faces meeting at a sharper angle keep hard normals there, so a
+coarse cylinder has smooth flanks and hard rims. A smooth solid may use a coarser tessellation than the rest:
+`export_solids_glb(..., smooth_tol_mm=0.5, smooth_ang=0.8)` applies only to smooth solids. Skin joints and weights stay
+per vertex, and the posed render turns smooth normals with the bones. A scene with no smooth solid writes the same
+bytes as before. At the default tessellation, a few corners of a curved smooth solid may lean off where the mesh has
+T-junctions; a finer `smooth_tol_mm` fixes them.
+
 Rendering uses Godot (`$GODOT`, else `godot`) with the Vulkan renderer, under `xvfb-run` when there is no display.
 The game's tests need only Godot: the GLBs are committed.
 
@@ -564,8 +574,9 @@ issues.
 1. **Concept art** is committed with the concept (simple, one or two views). It is **guidance for the build, not a
    contract**: get reasonably close.
 2. **Static model.** The build script makes the mesh, to life-accurate size, with a modest triangle count (the group
-   budget is a performance limit, not a style). The art style is not low-poly: organic surfaces are smooth-shaded where
-   cadkit supports it.
+   budget is a performance limit, not a style). The art style is not low-poly: organic surfaces are smooth-shaded
+   with `Solid(..., shading="smooth")` (crease angle 40 degrees by default; see "Anatomy of a build script"), keeping
+   hard edges where the surface folds sharper than that.
 3. **Self-review.** The development agent renders the sheets, compares them with the concept art itself, and fixes what
    is plainly off: silhouette, proportions, colour blocking, parts missing or floating. It stops when it is reasonably
    close, at most three rounds, and says in the pull request what still differs. It does **not** post a look review or

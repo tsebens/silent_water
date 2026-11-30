@@ -3,7 +3,7 @@ name = "rockgen"
 version = "0.1.0"
 description = "Seeded rock generator for terrain dressing (gravel, cobbles, boulders, outcrops) writing GLBs. Run with uv."
 requires-python = ">=3.11"
-dependencies = ["numpy>=2.0"]
+dependencies = ["numpy>=2.0", "pillow>=10.0"]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
