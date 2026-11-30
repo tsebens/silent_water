@@ -13,6 +13,8 @@ extends Resource
 ## Claw chain, root to hand: `claw<side>_<part>`; the moving finger is separate.
 @export var claw_parts: PackedStringArray = PackedStringArray(["arm0", "arm1", "palm"])
 @export var finger_part: StringName = &"finger"
+## Sides that have an eye bone `eye<side>`. Empty for a crab with no eyes: no eye bone is looked for or driven.
+@export var eye_sides: PackedStringArray = PackedStringArray(["R", "L"])
 
 @export_group("Gait")
 ## Cycle rate (Hz) at the lowest and highest walking speed. One cycle is two steps of each leg group.
