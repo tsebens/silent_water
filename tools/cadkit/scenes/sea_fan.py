@@ -1,6 +1,6 @@
 """Sea fan (organics): an 80 cm flat lacy fan of fine branching mesh on a short stem.
 
-Concept #1241: assets/models/organics/sea_fan/concept/. Rigid: no skeleton, script or behaviour. Frame (organics,
+Concept #1241: assets/models/organics/sea_fan/concept/. Rigged (rig arc #1483): no script or behaviour. Frame (organics,
 asset_process.md section 1): Y up, base on Y=0, centred on X, the fan in the XY plane facing +Z.
 
 A seeded recursion grows branches in the plane from the top of a short stout stem: each forks into two (now and then
@@ -8,6 +8,10 @@ three), the children splaying a little and being pulled back toward the radial d
 outline. Neighbouring twigs of the same generation are then joined by short cross-links, which gives the lace. Every
 branch is a thin four-sided tube (wide in the plane, shallow in Z) tapering to a point at the leaves. The fan is
 fish_orange, the stem creature_shell. Smooth-shaded open shells of triangles.
+
+Rig: a `root` bone up the stem and, per primary branch k (five), a chain `s<k>_0`..`s<k>_3` laid up its main line (at each fork
+the child with the most descendants) and hung from the root: 21 bones. The stem follows `root`; every twig and cross-link of
+primary k is skinned along k's chain, so the fine lace shares the chains. The mesh at rest is the static fan's.
 """
 import json
 import math
@@ -15,7 +19,9 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -28,6 +34,9 @@ STEM_MM = 110.0                 # the bare stem below the lace
 SEED = 3
 MAX_GEN = 6
 FAN, STEM = "fish_orange", "creature_shell"
+PRIMARIES = 5
+CHAIN_BONES = 4
+MAX_BIND = 0.9                  # far-binding limit, fraction of the height: side twigs hang off the main line of a wide fan
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -149,21 +158,59 @@ def faces(tris: list[tuple]) -> list[bd.Face]:
     return [bd.Face(bd.Wire.make_polygon([bd.Vector(*p) for p in t], close=True)) for t in tris]
 
 
-def solids() -> list[Solid]:
+def primary_of(nodes: list[dict], i: int) -> int:
+    """Index (0..4) of the primary branch node `i` belongs to, by order of the primaries' first nodes."""
+    while nodes[i]["parent"] > 0:
+        i = nodes[i]["parent"]
+    return [j for j, n in enumerate(nodes) if n["parent"] == 0 and j > 0].index(i)
+
+
+def main_line(nodes: list[dict], k: int) -> list[tuple[float, float, float]]:
+    """The stem top, then the nodes of primary k's main line (at each fork the child with most descendants)."""
+    kids: dict[int, list[int]] = {}
+    for i, n in enumerate(nodes):
+        kids.setdefault(n["parent"], []).append(i)
+
+    def size(i: int) -> int:
+        return 1 + sum(size(c) for c in kids.get(i, []))
+
+    line = [0, [j for j, n in enumerate(nodes) if n["parent"] == 0 and j > 0][k]]
+    while kids.get(line[-1]):
+        line.append(max(kids[line[-1]], key=size))
+    return [(float(nodes[i]["p"][0]), float(nodes[i]["p"][1]), 0.0) for i in line]
+
+
+def bone_names(k: int) -> list[str]:
+    return [f"s{k}_{i}" for i in range(CHAIN_BONES)]
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The fan bound to its skeleton, and the same parts unbound."""
     nodes, segs = grow()
     cross_links(nodes, segs)
-    s = scale_to_height(nodes, segs)
-    fan: list[tuple] = []
+    scale_to_height(nodes, segs)
+    assert sum(1 for n in nodes[1:] if n["parent"] == 0) == PRIMARIES
+    ox, oy = float(nodes[0]["p"][0]), float(nodes[0]["p"][1])
+    bones = [Bone("root", (ox, 6.0, 0.0), (ox, oy, 0.0))]
+    for k in range(PRIMARIES):
+        bones += lay_chain(f"s{k}_", main_line(nodes, k), CHAIN_BONES, "root")
+    skel = Skeleton(bones)
+    fan: list[list[tuple]] = [[] for _ in range(PRIMARIES)]
     for sg in segs:
-        fan += tube(nodes[sg["a"]]["p"], nodes[sg["b"]]["p"], max(sg["r0"], 2.2), max(sg["r1"], 2.2), 0.8, True,
-                    sg["leaf"])
-    return [Solid(bd.Compound(faces(fan)), FAN, shading="smooth"),
-            Solid(bd.Compound(faces(stem_tris())), STEM, shading="smooth")]
+        fan[primary_of(nodes, sg["b"])] += tube(nodes[sg["a"]]["p"], nodes[sg["b"]]["p"], max(sg["r0"], 2.2),
+                                                max(sg["r1"], 2.2), 0.8, True, sg["leaf"])
+    bound = [Solid(bd.Compound(faces(t)), FAN, Chain(bone_names(k)), shading="smooth") for k, t in enumerate(fan)]
+    static = [Solid(bd.Compound(faces(t)), FAN, shading="smooth") for t in fan]
+    bound.append(Solid(bd.Compound(faces(stem_tris())), STEM, Rigid("root"), shading="smooth"))
+    static.append(Solid(bd.Compound(faces(stem_tris())), STEM, shading="smooth"))
+    return bound, static, skel
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, static, skel = solids()
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + PRIMARIES * CHAIN_BONES, f"{len(skel.bones)} bones is not a root plus {CHAIN_BONES} per primary")
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 0.5, f"base on Y=0, lowest point {lo[1]:.2f} mm")
     expect(abs(hi[1] - HEIGHT_MM) < 60.0, f"about 80 cm tall: {hi[1]:.0f} mm")
@@ -171,7 +218,9 @@ def build() -> dict:
     expect(abs((hi[2] + lo[2]) / 2) < 15.0, "centred on Z")
     expect(hi[2] - lo[2] < 90.0, f"flat, standing in one plane: {hi[2] - lo[2]:.0f} mm deep")
     expect(500.0 < hi[0] - lo[0] < 1000.0, f"a fan 0.5 to 1 m wide: {hi[0] - lo[0]:.0f} mm")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaFan")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaFan", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND * HEIGHT_MM, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("SeaFan")
@@ -180,15 +229,16 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Sea fan: a static, rigid 80 cm flat lacy fan of fine branching red-orange mesh in the XY plane "
-                   "(facing +Z) on a short stem, smooth-shaded. Sits on the floor at Y=0, centred on X. No script.",
-        "tags": ["sea fan", "gorgonian", "coral", "reef", "organic", "seabed", "rigid", "branching"],
+        "summary": "Sea fan: a rigged 80 cm flat lacy fan of fine branching red-orange mesh in the XY plane "
+                   "(facing +Z) on a short stem, smooth-shaded: a root bone and a 4-bone chain per primary branch. "
+                   "Sits on the floor at Y=0, centred on X. No script.",
+        "tags": ["sea fan", "gorgonian", "coral", "reef", "organic", "seabed", "rigged", "branching"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0]), round(hi[2] - lo[2])],
         "stand_out_mm": round(hi[1]),
         "mount": "sits on the floor at Y=0, centred on X, fan facing +Z",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 

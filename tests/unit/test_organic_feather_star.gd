@@ -1,5 +1,5 @@
 extends TestCase
-## The generated feather star: one static GLB, no script, a 25 cm crinoid, base on Y=0.
+## The generated feather star: one rigged GLB, no script, a 25 cm crinoid, base on Y=0.
 
 const SCENE: String = "res://assets/models/organics/feather_star/feather_star.tscn"
 
@@ -57,4 +57,69 @@ func test_triangle_count_in_budget() -> void:
 		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
 		tris += (idx.size() if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	expect(tris > 0 and tris <= 8000, "triangles within budget: %d" % tris)
+	a.queue_free()
+
+
+func _skel(root: Node3D) -> Skeleton3D:
+	var found: Array[Node] = root.find_children("*", "Skeleton3D", true, false)
+	expect_eq(found.size(), 1)
+	return found[0] as Skeleton3D
+
+
+func test_skeleton_has_the_named_bones() -> void:
+	var a: Node3D = _make()
+	var sk: Skeleton3D = _skel(a)
+	expect_eq(sk.get_bone_count(), 31)
+	expect(sk.find_bone("root") >= 0, "root bone")
+	for k: int in 10:
+		for i: int in 3:
+			var b: int = sk.find_bone("a%d_%d" % [k, i])
+			expect(b >= 0, "bone a%d_%d" % [k, i])
+			expect_eq(sk.get_bone_name(sk.get_bone_parent(b)), "root" if i == 0 else "a%d_%d" % [k, i - 1])
+	a.queue_free()
+
+
+## Skinned position of every vertex whose nearest arm bone is in arm `k` (by rest position): the mean over those.
+func _skinned_mean(mi: MeshInstance3D, sk: Skeleton3D, bone_prefix: String) -> Vector3:
+	var skin: Skin = mi.skin
+	var sum: Vector3 = Vector3.ZERO
+	var n: int = 0
+	for s: int in mi.mesh.get_surface_count():
+		var arrays: Array = mi.mesh.surface_get_arrays(s)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		for i: int in verts.size():
+			var best: int = 0
+			for j: int in 4:
+				if weights[i * 4 + j] > weights[i * 4 + best]:
+					best = j
+			var bi: int = skin.get_bind_bone(bones[i * 4 + best])
+			if bi < 0:
+				bi = sk.find_bone(skin.get_bind_name(bones[i * 4 + best]))
+			if not sk.get_bone_name(bi).begins_with(bone_prefix):
+				continue
+			var p: Vector3 = Vector3.ZERO
+			for j: int in 4:
+				var w: float = weights[i * 4 + j]
+				if w > 0.0:
+					var b: int = skin.get_bind_bone(bones[i * 4 + j])
+					if b < 0:
+						b = sk.find_bone(skin.get_bind_name(bones[i * 4 + j]))
+					p += w * (sk.get_bone_global_pose(b) * skin.get_bind_pose(bones[i * 4 + j]) * verts[i])
+			sum += p
+			n += 1
+	return sum / float(maxi(n, 1))
+
+
+func test_moving_a_bone_moves_its_arm_only() -> void:
+	var a: Node3D = _make()
+	var sk: Skeleton3D = _skel(a)
+	var mi: MeshInstance3D = _meshes(a)[0]
+	var arm3_before: Vector3 = _skinned_mean(mi, sk, "a3_")
+	var arm7_before: Vector3 = _skinned_mean(mi, sk, "a7_")
+	sk.set_bone_pose_rotation(sk.find_bone("a3_1"), Quaternion(Vector3(0.0, 0.0, 1.0), -0.6))
+	var arm3_after: Vector3 = _skinned_mean(mi, sk, "a3_")
+	expect((arm3_after - arm3_before).length() > 0.003, "bending a3_1 moves arm 3: %s -> %s" % [arm3_before, arm3_after])
+	expect((_skinned_mean(mi, sk, "a7_") - arm7_before).length() < 1e-5, "arm 7 stays put")
 	a.queue_free()
