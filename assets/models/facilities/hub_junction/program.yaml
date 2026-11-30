@@ -26,8 +26,8 @@ include:
 elements:
   - {id: vault, role: node, box: [-5, 5, -3, 3], base_y: -1.2, height: 3.2,
      notes: Half-sunk in the seabed; 2.0 m stands proud. The breaker bay is behind the front hatch.}
-  - {id: marker_mast, role: mast, cylinder: {at: [4.4, 2.4], radius: 0.18}, base_y: 2, height: 6}
-  - {id: strobe, role: light, cylinder: {at: [4.4, 2.4], radius: 0.3}, base_y: 8, height: 0.4}
+  - {id: marker_mast, role: mast, cylinder: {at: [4.4, 2.4], radius: 0.18}, base_y: 2, height: 5.6}
+  - {id: strobe, role: light, cylinder: {at: [4.4, 2.4], radius: 0.3}, base_y: 7.6, height: 0.4}
   - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-2.5, 3], radius: 1.43}, height: 1}
   - {id: gland_trunk_1, role: cable_bay, cylinder: {at: [-5, 0.78], radius: 1.43}, height: 1}
   - {id: gland_trunk_2, role: cable_bay, cylinder: {at: [-3.54, 3], radius: 1.43}, height: 1}
