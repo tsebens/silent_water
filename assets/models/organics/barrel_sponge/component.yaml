@@ -1,0 +1,29 @@
+slug: barrel_sponge
+group: organics
+kind: organic
+summary: 'Barrel sponge: a static, rigid 1 m reddish-brown barrel with a thick lumpy wall, a deep open central cavity
+  and a wide wandering rim, rough ridges, darker base, smooth-shaded. Sits on the floor at Y=0, centred on the origin.
+  No script.'
+tags:
+- barrel sponge
+- sponge
+- barrel
+- organic
+- seabed
+- reef
+- hard ground
+- rigid
+scene: res://assets/models/organics/barrel_sponge/barrel_sponge.tscn
+footprint_mm:
+- 930
+- 964
+stand_out_mm: 1022
+mount: sits on the floor at Y=0, centred on the origin
+triangles: 4800
+built_by: tools/cadkit/scenes/barrel_sponge.py
+files:
+- barrel_sponge.glb
+- barrel_sponge.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
