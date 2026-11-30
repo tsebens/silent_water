@@ -97,3 +97,64 @@ func test_deterministic() -> void:
 	var a: PackedVector3Array = _router(h).route(Vector2(-150.0, -90.0), Vector2(140.0, 100.0))
 	var b: PackedVector3Array = _router(h).route(Vector2(-150.0, -90.0), Vector2(140.0, 100.0))
 	expect(var_to_str(a) == var_to_str(b), "routes differ")
+
+
+func _climb_total(pl: PackedVector3Array) -> float:
+	var t: float = 0.0
+	for k: int in range(1, pl.size()):
+		t += absf(pl[k].y - pl[k - 1].y)
+	return t
+
+
+func test_goes_round_hill() -> void:
+	var h: TerrainGrid = _flat()
+	var peak: float = 60.0
+	for j: int in range(N):
+		for i: int in range(N):
+			var d2: float = pow(h.x_of(i), 2.0) + pow(h.z_of(j), 2.0)
+			h.set_cell(i, j, -100.0 + peak * exp(-d2 / 3200.0))
+	var a: Vector2 = Vector2(-150.0, 0.0)
+	var b: Vector2 = Vector2(150.0, 0.0)
+	var pl: PackedVector3Array = _router(h).route(a, b)
+	var top: float = -INF
+	for p: Vector3 in pl:
+		top = maxf(top, p.y)
+	expect(top < -100.0 + peak * 0.25, "route climbs to %f of a %f hill" % [top + 100.0, peak])
+	expect(RouteSmoothing.length(pl) < a.distance_to(b) * 1.5, "detour %f for %f straight" % [RouteSmoothing.length(pl), a.distance_to(b)])
+
+
+func test_uniform_slope_stays_level() -> void:
+	var h: TerrainGrid = _flat()
+	for j: int in range(N):
+		for i: int in range(N):
+			h.set_cell(i, j, -100.0 + 0.2 * (h.x_of(i) - h.z_of(j)))
+	var pl: PackedVector3Array = _router(h).route(Vector2(-100.0, -100.0), Vector2(100.0, 100.0))
+	for p: Vector3 in pl:
+		expect(absf(p.y + 100.0) < 6.0, "left the depth band: %f" % (p.y + 100.0))
+
+
+func test_different_depths_climb_is_monotonic() -> void:
+	var h: TerrainGrid = _flat()
+	for j: int in range(N):
+		for i: int in range(N):
+			h.set_cell(i, j, -100.0 + 0.2 * h.x_of(i))
+	var pl: PackedVector3Array = _router(h).route(Vector2(-150.0, 0.0), Vector2(150.0, 0.0))
+	for k: int in range(1, pl.size()):
+		expect(pl[k].y >= pl[k - 1].y - 0.5, "descends at point %d: %f to %f" % [k, pl[k - 1].y, pl[k].y])
+
+
+func test_segment_cost_counts_narrow_rise() -> void:
+	var h: TerrainGrid = _flat()
+	for j: int in range(12, 29):
+		h.set_cell(20, j, -70.0)
+	var r: LineRouter = _router(h)
+	var t: NetworkTuning = NetworkTuning.new()
+	var a: Vector2 = Vector2(-100.0, 0.0)
+	var b: Vector2 = Vector2(100.0, 0.0)
+	var over: float = r._segment_cost(a, b)
+	expect(over >= 200.0 + (t.slope_cost + t.height_change_cost) * 60.0 * 0.99, "rise missing from cost: %f" % over)
+	var via: Vector2 = Vector2(0.0, -120.0)
+	var pts: PackedVector2Array = PackedVector2Array([a, via, b])
+	var cum: PackedFloat64Array = PackedFloat64Array([0.0, r._segment_cost(a, via), r._segment_cost(a, via) + r._segment_cost(via, b)])
+	var kept: PackedVector2Array = RouteSmoothing.shortcut(pts, cum, r._segment_cost, LineRouter.SHORTCUT_SLACK)
+	expect_eq(kept.size(), 3)

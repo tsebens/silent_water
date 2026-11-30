@@ -95,3 +95,23 @@ func test_full_pipeline_several_seeds() -> void:
 		for l: NetworkLine in o.network.lines:
 			expect(l.polyline.size() >= 2, "seed %d line %d unrouted" % [sd, l.id])
 		expect_eq(o.network.digest(), _rerun(sd).network.digest(), "seed %d digest differs" % sd)
+
+
+func _climb_per_km(o: TerrainOutput) -> float:
+	var climb: float = 0.0
+	var len: float = 0.0
+	for l: NetworkLine in o.network.lines:
+		len += RouteSmoothing.length(l.polyline)
+		for k: int in range(1, l.polyline.size()):
+			climb += absf(l.polyline[k].y - l.polyline[k - 1].y)
+	return climb / maxf(len / 1000.0, 0.001)
+
+
+func test_height_change_cost_lowers_climb() -> void:
+	var sd: int = _viable(1)[0]
+	var old: NetworkTuning = NetworkTuning.new()
+	old.height_change_cost = 0.0
+	var before: float = _climb_per_km(_gen(sd, old))
+	var after: float = _climb_per_km(_gen(sd))
+	print("climb+descent per km, seed %d: before %.1f m, after %.1f m" % [sd, before, after])
+	expect(after < before, "climb per km %f not below %f" % [after, before])
