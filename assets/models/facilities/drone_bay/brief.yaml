@@ -1,0 +1,29 @@
+# Review brief for the drone bay site (concept #1052, build #1148). The program is authoritative; the images are compared on compare_on only.
+summary: Ribbed concrete drone hangar on a plinth, open at the front under a deep roof slab, three cradles on a charging spine, mast, pinger, work lights, the shared dry cube behind, a lost drone on the seabed.
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/drone_bay/concept/drone_bay_primary.png
+      role: primary
+      view: into the bay, one drone racked in the west cradle, two empty
+      camera: into_bay
+    - path: assets/models/concepts/infrastructure/drone_bay/concept/drone_bay_approach.png
+      role: context
+      view: the approach from the front
+      camera: approach
+    - path: assets/models/concepts/infrastructure/drone_bay/concept/drone_bay_three_quarter.png
+      role: context
+      view: three-quarter from the front
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/drone_bay/concept/drone_bay_lost_drone.png
+      role: context
+      view: beside a lost drone on the seabed, the bay far off
+      camera: lost_drone
+  compare_on:
+    - overall massing: the hangar's walls, external ribs and roof slab over the open front, the plinth
+    - the three cradles on the floor, the charging spine along the back wall
+    - the beacon mast, homing pinger and work lights
+  ignore:
+    - lighting mood, fog, sea life
+    - the drones' detail (the drone is a separate asset)
+    - the second lost drone in the three-quarter image (it is not in the program)
+    - drone_bay_dry_chamber.png (an older, larger block; the program's cube is authoritative)
