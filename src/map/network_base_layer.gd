@@ -38,6 +38,9 @@ var _graph: NetworkGraph = null
 var _overlay_active: bool = false
 var _markers: Node3D = null
 var _record: NetworkRecord = null
+## Packets and flashes on the connected subnetwork, and the multimesh that draws the packets.
+var packets: NetworkPackets = null
+var _packet_draw: MultiMeshInstance3D = null
 
 
 ## Glyph id for a site id: the site type it starts with (the pylon types share one glyph).
@@ -103,6 +106,11 @@ func build(rec: NetworkRecord, content: Node3D = null) -> void:
 
 
 func clear() -> void:
+	if _packet_draw != null:
+		_packet_draw.queue_free()
+		_packet_draw = null
+	if packets != null:
+		packets.clear()
 	for t: MeshInstance3D in [_traces, _traces_on, _traces_off]:
 		if t != null:
 			t.queue_free()
@@ -221,6 +229,14 @@ func refresh_overlay() -> void:
 		var lc: Color = tuning.base_color(tuning.line_swatch)
 		_traces_on = _line_mesh(_record, members, true, tuning.connected_color(lc), "TracesConnected")
 		_traces_off = _line_mesh(_record, members, false, tuning.not_connected_color(lc), "TracesNotConnected")
+	if packets == null:
+		packets = NetworkPackets.new(tuning, 7)
+	packets.tuning = tuning
+	if _overlay_active:
+		packets.retarget(_record, _graph, _net.connection.junction_id, members)
+	else:
+		packets.clear()
+	_draw_packets()
 	if _markers == null:
 		return
 	for n: Node in _markers.get_children():
@@ -238,6 +254,56 @@ func refresh_overlay() -> void:
 			c = tuning.connected_color(base) if on else tuning.not_connected_color(base)
 		mi.material_override = _material(c)
 		mi.set_meta(&"connected", on)
+		mi.set_meta(&"flashing", false)
+
+
+func _process(delta: float) -> void:
+	step(delta)
+
+
+## Advances the packets and flashes by [param dt] seconds and redraws them.
+func step(dt: float) -> void:
+	if packets == null or not _overlay_active:
+		return
+	if _trace_parent != null and _trace_parent.scale.x > 0.0001:
+		packets.world_per_display = 1.0 / _trace_parent.scale.x
+	packets.step(dt)
+	_draw_packets()
+	for mi: MeshInstance3D in junction_markers():
+		if not bool(mi.get_meta(&"connected")):
+			continue
+		var id: int = int(mi.get_meta(&"junction_id"))
+		var f: bool = packets.flash_left(id) > 0.0
+		if f == bool(mi.get_meta(&"flashing")):
+			continue
+		var c: Color = tuning.connected_color(tuning.base_color(tuning.junction_swatch))
+		mi.material_override = _material(tuning.flash_color(c) if f else c)
+		mi.set_meta(&"flashing", f)
+
+
+func _draw_packets() -> void:
+	if packets == null or not _overlay_active or _trace_parent == null:
+		if _packet_draw != null:
+			_packet_draw.visible = false
+		return
+	var pos: Array[Dictionary] = packets.positions()
+	if _packet_draw == null:
+		_packet_draw = MultiMeshInstance3D.new()
+		_packet_draw.name = "Packets"
+		var mm: MultiMesh = MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = BoxMesh.new()
+		_packet_draw.multimesh = mm
+		_packet_draw.material_override = _material(tuning.packet_color())
+		_packet_draw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_trace_parent.add_child(_packet_draw)
+	_packet_draw.visible = true
+	var edge: float = tuning.packet_size * packets.world_per_display
+	var m: MultiMesh = _packet_draw.multimesh
+	(m.mesh as BoxMesh).size = Vector3.ONE * edge
+	m.instance_count = pos.size()
+	for i: int in range(pos.size()):
+		m.set_instance_transform(i, Transform3D(Basis(), pos[i].position as Vector3))
 
 
 ## Colour a marker currently shows.
