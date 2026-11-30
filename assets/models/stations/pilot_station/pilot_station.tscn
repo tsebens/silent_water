@@ -3,13 +3,29 @@
 [ext_resource type="PackedScene" path="res://assets/models/furniture/pilot_seat/pilot_seat.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/pilot_station/pilot_station_strip.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/kit/depth_finder/depth_finder.tscn" id="3"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/gauge/gauge.tscn" id="4"]
-[ext_resource type="PackedScene" path="res://src/noise/noise_gauge.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/navball/navball.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/multidisplay/multidisplay.tscn" id="7"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/indicator_lamp/indicator_lamp.tscn" id="8"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/lit_toggle/lit_toggle.tscn" id="9"]
-[ext_resource type="Script" path="res://src/interact/threshold_lamp.gd" id="10"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/digital_gauge/digital_gauge.tscn" id="4"]
+[ext_resource type="Script" path="res://src/interact/digital_gauge_value.gd" id="5"]
+[ext_resource type="PackedScene" path="res://src/noise/noise_gauge.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/navball/navball.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/multidisplay/multidisplay.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/indicator_lamp/indicator_lamp.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/lit_toggle/lit_toggle.tscn" id="10"]
+[ext_resource type="Script" path="res://src/interact/threshold_lamp.gd" id="11"]
+
+[sub_resource type="Resource" id="SpeedGauge_speed"]
+script = ExtResource("5")
+readout = &"speed"
+scale_readout = &"top_speed"
+sweep_deg = 240
+sweep_center_deg = 0
+
+[sub_resource type="Resource" id="SpeedGauge_throttle"]
+script = ExtResource("5")
+readout = &"engine_output"
+min_value = -1
+max_value = 1
+sweep_deg = 240
+sweep_center_deg = 0
 
 [node name="PilotStation" type="Node3D"]
 
@@ -25,54 +41,53 @@
 transform = Transform3D(0.658135, -0.483955, 0.576755, 0, 0.766044, 0.642788, -0.7529, -0.423041, 0.504161, -0.526542, 0.653603, -0.53557)
 
 [node name="SpeedGauge" parent="Anchors" instance=ExtResource("4")]
-transform = Transform3D(0.401203, -0.588786, 0.701688, 0, 0.766044, 0.642788, -0.915989, -0.257889, 0.30734, -0.717796, 0.729961, -0.352625)
-title = "SPEED m/s"
-readout = &"speed"
-readout_b = &"engine_output"
-scale_readout = &"top_speed"
-min_value = -3
-max_value = 3
-sweep_deg = 240
-major_divisions = 6
-radius = 0.055
+transform = Transform3D(0.220662, -0.323833, 0.701688, 0, 0.421324, 0.642788, -0.503794, -0.141839, 0.30734, -0.717796, 0.729961, -0.352625)
 
-[node name="NoiseRepeater" parent="Anchors" instance=ExtResource("5")]
+[node name="Screen" parent="Anchors/SpeedGauge"]
+version = 3
+value = SubResource("SpeedGauge_speed")
+value2 = SubResource("SpeedGauge_throttle")
+title = "SPEED m/s"
+label = "SPEED"
+label2 = "THROTTLE"
+
+[node name="NoiseRepeater" parent="Anchors" instance=ExtResource("6")]
 transform = Transform3D(0.401203, -0.588786, 0.701688, 0, 0.766044, 0.642788, -0.915989, -0.257889, 0.30734, -0.624768, 0.608926, -0.311878)
 radius = 0.055
 
-[node name="Navball" parent="Anchors" instance=ExtResource("6")]
+[node name="Navball" parent="Anchors" instance=ExtResource("7")]
 transform = Transform3D(0.670764, 0.476737, -0.568153, 0, 0.766044, 0.642788, 0.741671, -0.431159, 0.513835, 0.519182, 0.653603, -0.54742)
 
-[node name="Multidisplay" parent="Anchors" instance=ExtResource("7")]
+[node name="Multidisplay" parent="Anchors" instance=ExtResource("8")]
 transform = Transform3D(0.416625, 0.584344, -0.696394, 0, 0.766044, 0.642788, 0.909078, -0.267801, 0.319153, 0.653745, 0.653603, -0.339562)
 
-[node name="BilgeLamp" parent="Anchors" instance=ExtResource("8")]
+[node name="BilgeLamp" parent="Anchors" instance=ExtResource("9")]
 transform = Transform3D(0.416625, 0.909078, 0, 0, 0, 1, 0.909078, -0.416625, 0, 0.775012, 0.788, -0.456739)
 
-[node name="Co2Lamp" parent="Anchors" instance=ExtResource("8")]
+[node name="Co2Lamp" parent="Anchors" instance=ExtResource("9")]
 transform = Transform3D(0.416625, 0.909078, 0, 0, 0, 1, 0.909078, -0.416625, 0, 0.798343, 0.788, -0.40583)
 
-[node name="LowO2Lamp" parent="Anchors" instance=ExtResource("8")]
+[node name="LowO2Lamp" parent="Anchors" instance=ExtResource("9")]
 transform = Transform3D(0.416625, 0.909078, 0, 0, 0, 1, 0.909078, -0.416625, 0, 0.821674, 0.788, -0.354922)
 
-[node name="ExternalLightSwitch" parent="Anchors" instance=ExtResource("9")]
+[node name="ExternalLightSwitch" parent="Anchors" instance=ExtResource("10")]
 transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, 0.367, 0.662, 0.04)
 label = "external light"
 
-[node name="ExternalColourSwitch" parent="Anchors" instance=ExtResource("9")]
+[node name="ExternalColourSwitch" parent="Anchors" instance=ExtResource("10")]
 transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, 0.435, 0.662, 0.04)
 label = "external light colour"
 
-[node name="CabinLightSwitch" parent="Anchors" instance=ExtResource("9")]
+[node name="CabinLightSwitch" parent="Anchors" instance=ExtResource("10")]
 transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, -0.367, 0.662, 0.04)
 label = "cabin light"
 
-[node name="CabinColourSwitch" parent="Anchors" instance=ExtResource("9")]
+[node name="CabinColourSwitch" parent="Anchors" instance=ExtResource("10")]
 transform = Transform3D(-1, 0, 0, 0, 0, 1, 0, 1, 0, -0.435, 0.662, 0.04)
 label = "cabin light colour"
 
 [node name="BilgeLampDriver" type="Node" parent="Drivers" node_paths=PackedStringArray("lamp")]
-script = ExtResource("10")
+script = ExtResource("11")
 lamp = NodePath("../../Anchors/BilgeLamp")
 above = true
 readout = &"bilge_water_t"
@@ -80,12 +95,12 @@ threshold = 0.25
 threshold_of = &"bilge_limit"
 
 [node name="Co2LampDriver" type="Node" parent="Drivers" node_paths=PackedStringArray("lamp")]
-script = ExtResource("10")
+script = ExtResource("11")
 lamp = NodePath("../../Anchors/Co2Lamp")
 above = true
 
 [node name="LowO2LampDriver" type="Node" parent="Drivers" node_paths=PackedStringArray("lamp")]
-script = ExtResource("10")
+script = ExtResource("11")
 lamp = NodePath("../../Anchors/LowO2Lamp")
 above = false
 

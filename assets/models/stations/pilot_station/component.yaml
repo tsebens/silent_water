@@ -2,7 +2,7 @@ slug: pilot_station
 group: stations
 mounts:
 - anchor: Anchors/SpeedGauge
-  scene: gauge
+  scene: digital_gauge
   offset_mm: 2.0
   host_face: left wing facet 2
 - anchor: Anchors/NoiseRepeater
@@ -59,14 +59,16 @@ uses:
 - navball
 - depth_finder
 - gauge
+- digital_gauge
+- digital_gauge
 - lit_toggle
 - indicator_lamp
-triangles: 13620
+triangles: 13868
 triangle_budget: 15000
 triangles_by_part:
   strip: 428
   pilot_seat: 1288
-  instruments: 11904
+  instruments: 12152
 checks:
   strip_top_mm: 780
   hologram_top_mm: 1002
@@ -110,3 +112,4 @@ files:
 - pilot_station_strip.glb
 - review/.gdignore
 - review/cameras.json
+- review/samples.json
