@@ -14,6 +14,7 @@ const ANCHORS: Dictionary = {
 	&"chamber": Vector3(0.0, 2.0, 14.6),
 	&"diver_lock": Vector3(3.5, 1.7, 14.6),
 	&"sub_hover": Vector3(0.0, 3.85, 14.6),
+	&"sub_dock": Vector3(0.0, 3.85, 14.6),
 	&"beacon": Vector3(7.5, 9.9, 7.0),
 }
 ## The program's pad (x -16.3..16.3, z -10.3..22) plus the offpad lost drone out to (-36.4, -47).
@@ -85,4 +86,14 @@ func test_no_node_has_a_script() -> void:
 		var n: Node = stack.pop_back()
 		expect(n.get_script() == null, "%s has no script" % n.name)
 		stack.append_array(n.get_children())
+	bay.queue_free()
+
+
+func test_sub_dock_is_the_cube_saddle_top() -> void:
+	var bay: Node3D = _load()
+	var cube: Node3D = bay.get_node("DryCube") as Node3D
+	var dock: Marker3D = bay.get_node("sub_dock") as Marker3D
+	var saddle: Marker3D = cube.get_node("dock_saddle") as Marker3D
+	expect(dock.position.distance_to(cube.position + saddle.position) <= TOL, "sub_dock is the cube's saddle top (%s vs %s)" % [dock.position, cube.position + saddle.position])
+	expect(absf(dock.position.x) <= TOL and absf(dock.position.z - 14.6) <= TOL, "the cube stands at (0, 14.6) behind the hangar (%s)" % dock.position)
 	bay.queue_free()
