@@ -215,3 +215,34 @@ func test_decoration_toggle_round_trips() -> void:
 	expect(b.is_on(TerrainLabLayerModel.DECORATIONS))
 	expect(b.is_on(TerrainLabLayerModel.BIOME))
 	expect(not b.is_on(TerrainLabLayerModel.LANDFORM))
+
+
+func test_weight_overlays_exist_per_layer_and_follow_slope_and_sediment() -> void:
+	expect_eq(TerrainLabLayerModel.WEIGHT_LAYERS.size(), TerrainLayerWeights.COUNT)
+	expect_eq(TerrainLabLayerModel.WEIGHT_SWATCHES.size(), TerrainLayerWeights.COUNT)
+	for l: StringName in TerrainLabLayerModel.WEIGHT_LAYERS:
+		expect(TerrainLabLayerModel.ORDER.has(l), "%s in ORDER" % l)
+		expect(TerrainLabLayerModel.TEXTURED.has(l), "%s textured" % l)
+	var o: TerrainOutput = TerrainOutput.new()
+	o.height = TerrainGrid.create(5, 5, 10.0, -50.0)
+	o.sediment = TerrainGrid.create(5, 5, 10.0, 5.0)
+	var m: TerrainLabLayerModel = TerrainLabLayerModel.new()
+	var centre: int = o.height.index(2, 2)
+	var mud: PackedColorArray = m.cell_colors(&"weight_mud", o)
+	var rock: PackedColorArray = m.cell_colors(&"weight_rock", o)
+	expect(mud[centre].a > 0.0, "deep flat sediment is mud")
+	expect_eq(rock[centre].a, 0.0)
+	# Bare, steep ground: rock and cliff rock take over from mud.
+	for j: int in 5:
+		for i: int in 5:
+			o.height.set_cell(i, j, 40.0 * i)
+			o.sediment.set_cell(i, j, 0.0)
+	var steep_mud: PackedColorArray = m.cell_colors(&"weight_mud", o)
+	var cliff: PackedColorArray = m.cell_colors(&"weight_cliff", o)
+	expect(steep_mud[centre].a < mud[centre].a, "mud gives way")
+	expect(cliff[centre].a > 0.0, "cliff rock shows on a steep face")
+	var w: PackedFloat32Array = TerrainLabLayerModel.layer_weights(o)
+	var sum: float = 0.0
+	for k: int in TerrainLayerWeights.COUNT:
+		sum += w[centre * TerrainLayerWeights.COUNT + k]
+	expect_near(sum, 1.0, 0.001)
