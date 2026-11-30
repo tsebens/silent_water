@@ -1,10 +1,14 @@
 slug: dry_cube
 group: facilities
 kind: facility
-summary: 'Dry maintenance cube: ribbed concrete, 4 x 3 x 3 m, with a diver''s lock (1.5 x 2 x 2.5 m) on +X; interior
-  has a console, breaker panel, data coil reader and spares locker. Static; anchors only.'
+summary: 'Access cube: ribbed concrete, 4 x 3 x 3 m, with a diver''s lock (1.5 x 2 x 2.5 m) on +X and a docking
+  saddle (3.2 x 2.4 x 0.35 m) on the roof with a connector ring and round roof hatch over a ladder; interior has
+  a console, breaker panel, data coil reader and spares locker. Static; anchors only.'
 tags:
 - facility
+- access cube
+- dock saddle
+- roof hatch
 - dry cube
 - chamber
 - diver lock
@@ -17,15 +21,18 @@ behaviour:
 anchors:
 - breakers
 - chamber
+- connector
 - console
 - data_coil
 - diver_lock
+- dock_saddle
 - locker
+- roof_hatch
 footprint_mm:
 - 5500.0
 - 3000.0
 mount: floor at Y=0, cube centred on X and Z, lock and its outer door toward +X
-triangles: 488
+triangles: 940
 built_by: tools/cadkit/scenes/dry_cube.py
 files:
 - component.yaml

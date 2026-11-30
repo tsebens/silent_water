@@ -1,4 +1,9 @@
-"""dry_cube: the shared dry maintenance cube (concept #1052, draft #1007; built to the drone bay's `chamber` and `lock`).
+"""dry_cube: the shared access cube (concept #1052, draft #1007; built to the drone bay's `chamber` and `lock`).
+
+The scene keeps the name `dry_cube` so the sites that instance it do not churn. On its roof is the docking saddle of
+`access_cube/program.yaml` (3.2 x 2.4 x 0.35 m) with a connector ring and a round roof hatch at its centre, opening
+into the cube; a ladder runs from the hatch down to the floor deck. The program's heights include its 0.5 m plinth,
+which the sites add, so the saddle's top is 3.35 m above this scene's floor (3.85 m in the program).
 
 A ribbed concrete cube about 4 x 3 x 3 m for one or two crew, with a diver's lock 1.5 x 2 x 2.5 m on its +X side
 (flood, enter, drain). Exterior and interior are separate GLBs. The interior holds a console, a breaker panel, a data
@@ -31,6 +36,14 @@ LOCK_OUTER_T, FRAME_T = 150.0, 50.0          # the outer door's wall, and the fr
 # openings (a suited diver is 1.0 m wide, 2.0 m high; cut with margin for the probe)
 DOOR_W, DOOR_H = 1100.0, 2060.0
 FRAME_W = 150.0
+
+# docking saddle on the roof (program `dock_saddle`: 3.2 x 2.4 x 0.35 m, centred on the cube) and its round roof hatch
+SADDLE_X, SADDLE_Z, SADDLE_H = 3200.0, 2400.0, 350.0
+SADDLE_TOP = CUBE_H + SADDLE_H               # 3350 here; the program's 3850 includes the 500 mm plinth
+RING_H = 50.0                                # the connector ring stands this far above the saddle slab
+RING_R_IN, RING_R_OUT = 500.0, 640.0
+HATCH_R = 500.0                              # clear opening 1.0 m across: a suited diver is 0.9 m
+SUB_X, SUB_Z = 10000.0, 3800.0               # the sub's footprint on the saddle
 
 HX, HZ = CUBE_X / 2, CUBE_Z / 2
 
@@ -73,8 +86,22 @@ def lock_shell() -> tuple[bd.Shape, bd.Shape, bd.Shape]:
     return body - cavity - door, frame, cavity
 
 
+def cyl(r: float, y0: float, y1: float) -> bd.Shape:
+    c = bd.Cylinder(r, y1 - y0, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)).rotate(bd.Axis.X, -90)
+    return c.moved(bd.Location((0, y0, 0)))
+
+
+def saddle() -> bd.Shape:
+    """The docking saddle: a slab on the roof ribs, a connector ring round the hatch, the hatch cut through."""
+    slab = bx(-SADDLE_X / 2, SADDLE_X / 2, CUBE_H - 10, SADDLE_TOP - RING_H, -SADDLE_Z / 2, SADDLE_Z / 2)
+    ring = cyl(RING_R_OUT, SADDLE_TOP - RING_H - 1, SADDLE_TOP) - cyl(RING_R_IN, SADDLE_TOP - RING_H - 2, SADDLE_TOP + 1)
+    return (slab + ring) - cyl(HATCH_R, CUBE_H - 20, SADDLE_TOP + 1)
+
+
 def exterior() -> tuple[list[Solid], bd.Shape, bd.Shape]:
     cube, cube_cavity = cube_shell()
+    cube = cube - cyl(HATCH_R, CUBE_H - RIB_T - ROOF_T - 10, CUBE_H + 10)       # the roof hatch, through ribs and roof
+    dock = saddle()
     lock, frame, lock_cavity = lock_shell()
     walls = cube + lock
     # the cube: 4 x 3 x 3 m
@@ -98,8 +125,20 @@ def exterior() -> tuple[list[Solid], bd.Shape, bd.Shape]:
     headroom = chi_cav[1] - (DECK_Y + DECK_T)
     expect(headroom >= 2400, f"headroom {headroom:.0f} mm; a crew room needs 2400")
     expect(bbox_mm(lock_cavity)[1][1] - LOCK_FLOOR_T >= 2000, "lock cavity is at least 2.0 m high")
-    solids = [Solid(walls, "concrete"), Solid(frame, "infra_metal")]
-    return solids, cube, walls + frame
+    # the saddle: top at the program's height, resting on the roof, with a hatch a suited diver fits
+    slo, shi = bbox_mm(dock)
+    expect(abs(shi[1] - SADDLE_TOP) <= 50, f"saddle top is {shi[1]:.0f} mm; the program's is {SADDLE_TOP:.0f} (3850 on its plinth)")
+    expect(abs((shi[0] - slo[0]) - SADDLE_X) <= 50 and abs((shi[2] - slo[2]) - SADDLE_Z) <= 50, "saddle is 3.2 x 2.4 m")
+    expect(slo[1] <= CUBE_H and (dock & cube).volume > 0, "the saddle is not supported by the roof")
+    for along in ("x", "z"):
+        expect_opening(dock + cube, f"roof hatch ({along})", (0, CUBE_H + 150, 0), along, 900.0, 0.0, sill_y=CUBE_H)
+        expect_opening(cube, f"roof hatch through the roof ({along})", (0, CUBE_H - RIB_T - ROOF_T + 50, 0), along, 900.0, 0.0, sill_y=CUBE_H - RIB_T - ROOF_T)
+    # nothing but the saddle rises above the roof inside the sub's 10 x 3.8 m footprint centred on the hatch
+    _, whi = bbox_mm(walls + frame)
+    expect(whi[1] <= CUBE_H + 1, f"the cube or lock rises to {whi[1]:.0f} mm, above the roof line {CUBE_H:.0f}, under the sub's footprint")
+    expect(slo[0] >= -SUB_X / 2 and shi[0] <= SUB_X / 2 and slo[2] >= -SUB_Z / 2 and shi[2] <= SUB_Z / 2, "saddle lies inside the sub's footprint")
+    solids = [Solid(walls, "concrete"), Solid(frame, "infra_metal"), Solid(dock, "infra_metal")]
+    return solids, cube, walls + frame + dock
 
 
 def interior() -> list[Solid]:
@@ -120,6 +159,13 @@ def interior() -> list[Solid]:
     # spares locker on the +Z wall
     locker = bx(-1300, -300, top, top + 1900, hi_z - 450, hi_z)
     door_line = bx(-1300, -300, top + 100, top + 1800, hi_z - 470, hi_z - 450)
+    # a ladder from the roof hatch to the floor deck: two rails and rungs, under the hatch
+    rail_top = 2650.0                                              # the exterior's min wall below the roof ribs
+    rails = [bx(x - 25, x + 25, top, rail_top, 300, 350) for x in (-250.0, 250.0)]
+    rungs = [bx(-250, 250, y - 15, y + 15, 310, 340) for y in range(int(top) + 300, int(rail_top), 300)]
+    ladder = rails + rungs
+    clear = (DECK_Y + DECK_T)
+    expect(CUBE_H - RIB_T - ROOF_T - clear >= 2400, "headroom under the roof hatch is at least 2.4 m")
     parts = {"console": [desk, screens, keys], "breakers": [breakers, modules], "coil": [pedestal, head], "locker": [locker, door_line]}
     for name, shapes in parts.items():
         for s in shapes:
@@ -128,7 +174,7 @@ def interior() -> list[Solid]:
             expect(not (hi[0] > 1000 and lo[2] < 700 and hi[2] > -700), f"{name} blocks the way in from the lock")
     return [Solid(deck, "interior_dark"), Solid(desk, "control_grey"), Solid(screens, "screen_off"), Solid(keys, "control_interface"),
             Solid(breakers, "control_grey"), Solid(modules, "indicator_ok"), Solid(pedestal, "control_grey"),
-            Solid(head, "indicator_warn"), Solid(locker, "interior_panel"), Solid(door_line, "trim_black")]
+            Solid(head, "indicator_warn"), Solid(locker, "interior_panel"), Solid(door_line, "trim_black")] + [Solid(r, "infra_metal") for r in ladder]
 
 
 def anchors_m() -> dict[str, tuple[float, float, float]]:
@@ -140,12 +186,17 @@ def anchors_m() -> dict[str, tuple[float, float, float]]:
         "breakers": (-1.5, top + 1.0, 0.0),
         "data_coil": (0.5, top + 1.0, 1.0),
         "locker": (-0.8, top + 1.0, 1.1),
+        "dock_saddle": (0.0, SADDLE_TOP / 1000, 0.0),            # its top centre, where the sub's keel rests
+        "roof_hatch": (0.0, (SADDLE_TOP - RING_H) / 1000, 0.0),  # the hatch, at the saddle slab's top
+        "connector": (0.0, SADDLE_TOP / 1000, 0.0),             # the connector ring
     }
 
 
 def cameras() -> list[dict]:
     return [
         {"name": "outside_three_quarter", "pos": [-8.0, 4.5, -9.0], "look_at": [1.0, 1.3, 0.0], "fov": 40.0, "light": "sea", "reach": 40},
+        {"name": "outside_roof", "pos": [-5.0, 6.0, -5.5], "look_at": [0.0, 3.2, 0.0], "fov": 40.0, "light": "sea", "reach": 40},
+        {"name": "inside_ladder", "pos": [-0.5, 1.6, -0.9], "look_at": [0.0, 2.2, 0.3], "fov": 80.0, "light": "white"},
         {"name": "outside_lock", "pos": [9.0, 1.8, -3.5], "look_at": [3.0, 1.3, 0.0], "fov": 45.0, "light": "sea", "reach": 40},
         {"name": "outside_back", "pos": [-5.0, 3.0, 8.0], "look_at": [0.0, 1.3, 0.0], "fov": 45.0, "light": "sea", "reach": 40},
         {"name": "inside_from_door", "pos": [1.6, 1.8, 0.0], "look_at": [-1.0, 1.1, 0.0], "fov": 80.0, "light": "white"},
@@ -180,9 +231,10 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Dry maintenance cube: ribbed concrete, 4 x 3 x 3 m, with a diver's lock (1.5 x 2 x 2.5 m) on +X; "
+        "summary": "Access cube: ribbed concrete, 4 x 3 x 3 m, with a diver's lock (1.5 x 2 x 2.5 m) on +X and a docking saddle "
+                   "(3.2 x 2.4 x 0.35 m) on the roof with a connector ring and round roof hatch over a ladder; "
                    "interior has a console, breaker panel, data coil reader and spares locker. Static; anchors only.",
-        "tags": ["facility", "dry cube", "chamber", "diver lock", "maintenance", "drone bay", "automated lab"],
+        "tags": ["facility", "access cube", "dock saddle", "roof hatch", "dry cube", "chamber", "diver lock", "maintenance", "drone bay", "automated lab"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
         "anchors": sorted(anchors_m()),
