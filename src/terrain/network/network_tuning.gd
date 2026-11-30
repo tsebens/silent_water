@@ -6,8 +6,8 @@ extends Resource
 @export var trunk_junction_count: Vector2i = Vector2i(3, 5)
 @export var hub_count: int = 1
 @export var external_trunk_count: Vector2i = Vector2i(1, 2)
-## Hub line count range (heavy gauge).
-@export var hub_line_count: Vector2i = Vector2i(4, 8)
+## Hub line count range (heavy gauge); the maximum is the hub scene's glands (see [GlandTable]).
+@export var hub_line_count: Vector2i = Vector2i(4, 7)
 ## Lines out of a field junction (to sites) and of a trunk junction (at least).
 @export var field_line_count: int = 2
 @export var trunk_min_lines: int = 4

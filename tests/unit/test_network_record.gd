@@ -13,6 +13,7 @@ func _record() -> NetworkRecord:
 	j.facing = 1.5
 	j.line_ids = PackedInt32Array([7])
 	j.breaker_states = PackedInt32Array([NetworkJunction.BreakerState.CLOSED])
+	j.gland_ids = PackedInt32Array([2])
 	r.junctions.append(j)
 	var l: NetworkLine = NetworkLine.new()
 	l.id = 7
@@ -52,6 +53,7 @@ func test_digest_changes_with_every_field() -> void:
 		func(r: NetworkRecord) -> void: r.junctions[0].facing = 1.6,
 		func(r: NetworkRecord) -> void: r.junctions[0].line_ids[0] = 8,
 		func(r: NetworkRecord) -> void: r.junctions[0].breaker_states[0] = NetworkJunction.BreakerState.BLOWN,
+		func(r: NetworkRecord) -> void: r.junctions[0].gland_ids[0] = 3,
 		func(r: NetworkRecord) -> void: r.lines[0].id = 8,
 		func(r: NetworkRecord) -> void: r.lines[0].from_junction = 2,
 		func(r: NetworkRecord) -> void: r.lines[0].to_junction = 2,
@@ -91,6 +93,6 @@ func test_default_preset_loads_and_is_valid() -> void:
 	expect(t != null, "preset loads as NetworkTuning")
 	expect(t.is_valid())
 	expect_near(t.marker_spacing_m, 25.0)
-	expect_eq(t.hub_line_count, Vector2i(4, 8))
+	expect_eq(t.hub_line_count, Vector2i(4, 7))
 	expect_eq(t.strength_range(&"reactor"), Vector2(250.0, 400.0))
 	expect_eq(t.strength_range(&"unknown"), Vector2(400.0, 600.0))
