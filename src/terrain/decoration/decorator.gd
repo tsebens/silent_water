@@ -67,7 +67,7 @@ static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key:
 	var basis: Basis = Basis(Quaternion(Vector3.UP, normal))
 	if def.random_yaw:
 		basis = basis * Basis(Vector3.UP, PlacementSampler.unit(seed_value, key, qx + 1, qz) * TAU)
-	var sc: float = lerpf(def.scale_range.x, def.scale_range.y, PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
+	var sc: float = def.scale_for(PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
 	var placed: Placed = Placed.new()
 	placed.def = def
 	var n: int = def.scene_count()

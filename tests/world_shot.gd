@@ -120,7 +120,7 @@ static func camera_names() -> PackedStringArray:
 	for c: Dictionary in _layout_cameras():
 		out.append(String(c["id"]))
 	out.append("pilot_eye")
-	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom"]:
+	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom", "up"]:
 		out.append("outside_" + d)
 	return out
 
@@ -130,9 +130,13 @@ static func _outside_spec(dir: String) -> Dictionary:
 		"bow": Vector3(0, 0.15, -1), "forward": Vector3(0, 0.15, -1), "stern": Vector3(0, 0.15, 1), "aft": Vector3(0, 0.15, 1),
 		"port": Vector3(-1, 0.15, 0), "starboard": Vector3(1, 0.15, 0), "top": Vector3(0, 1, 0.01), "bottom": Vector3(0, -1, 0.01),
 	}
-	if not dirs.has(dir):
+	if not dirs.has(dir) and dir != "up":
 		return {}
 	var centre: Vector3 = Vector3(0, SubLayout.hull_centre_y(), 0)
+	if dir == "up":
+		# Clear water beside the hull at its centre height, looking straight up at the surface and sky.
+		var side: Vector3 = centre + Vector3(30.0, 0.0, 0.0)
+		return {"pos": side, "look": side + Vector3.UP, "fov": 60.0}
 	var pos: Vector3 = centre + (dirs[dir] as Vector3).normalized() * OUTSIDE_DISTANCE_M
 	return {"pos": pos, "look": centre, "fov": 60.0}
 

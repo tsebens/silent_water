@@ -33,7 +33,7 @@ const OUTLINE_SEGMENTS: int = 48
 ## World metres per display metre (zoom). Bigger shows more.
 @export var meters_per_unit: float = 240.0
 @export var min_meters_per_unit: float = 80.0
-@export var max_meters_per_unit: float = 1000.0
+@export var max_meters_per_unit: float = 2000.0
 @export var clip_rx: float = 0.48
 @export var clip_rz: float = 0.48
 ## Height of the display: the relief's full height, or the volume's.
@@ -48,6 +48,11 @@ const OUTLINE_SEGMENTS: int = 48
 @export var contour_major_m: float = 25.0
 ## World metres between minor contour lines (half weight, fade when crowded).
 @export var contour_minor_m: float = 5.0
+## Draw a uniform field of points on the relief, so flat ground reads as a surface.
+@export var stipple: bool = false
+## Distance between stipple points in world metres (thinned where they would crowd on screen).
+@export var stipple_spacing_m: float = 20.0
+@export_range(0.0, 1.0) var stipple_strength: float = 0.8
 ## Outline is a D (flat edge at the back, -Z) rather than a full disc/ellipse.
 @export var d_shaped: bool = false
 ## Normalised Z (of [member clip_rz]) of the D's flat edge.
@@ -455,6 +460,9 @@ func _terrain_material() -> ShaderMaterial:
 	# Lines fall on round world heights, not on multiples of the floor-relative height.
 	m.set_shader_parameter(&"contour_offset", relief_floor_y * vs)
 	m.set_shader_parameter(&"contour_strength", 0.9)
+	m.set_shader_parameter(&"stipple_on", stipple)
+	m.set_shader_parameter(&"stipple_spacing", stipple_spacing_m)
+	m.set_shader_parameter(&"stipple_strength", stipple_strength)
 	m.set_shader_parameter(&"edge_boost", 0.0)
 	return m
 
