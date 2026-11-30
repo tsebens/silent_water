@@ -64,11 +64,13 @@ func _show_menu() -> void:
 
 
 func _start_game() -> void:
+	StartupTimings.mark("main_to_net_session_up")
 	if _menu != null:
 		_menu.queue_free()
 		_menu = null
 	print("[net] session up as %s (peer %d)" % ["host" if Net.is_host() else "client", Net.local_id()])
 	Acoustics.reset()
+	StartupTimings.mark("main_start_game_pre")
 	_game.start_session()
 	if _mic == null:
 		_mic = MicMeter.new()
