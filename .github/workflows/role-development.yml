@@ -1,5 +1,15 @@
 name: "Role: development"
 
+# The run's title in the Actions list names the arc it works on: the build's arc number and, when
+# the dispatcher passes it, the arc title; a rework's PR; a look run's label and arc. Runs whose
+# job is skipped (any other label event) keep the plain issue or PR title.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && inputs.title != '' && format('Build #{0} · {1}', inputs.arc, inputs.title)
+  || github.event_name == 'workflow_dispatch' && format('Build #{0}', inputs.arc)
+  || github.event_name == 'pull_request_target' && github.event.label.name == 'changes-requested' && format('Rework #{0} · {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || github.event_name == 'issues' && startsWith(github.event.label.name, 'look-') && format('{0} #{1} · {2}', github.event.label.name, github.event.issue.number, github.event.issue.title)
+  || github.event.pull_request.title || github.event.issue.title }}
+
 # Builds one arc on an arc/<n>-<slug> branch and opens a PR into dev (build mode), or fixes an
 # arc PR that was sent back by review or CI (rework mode). A `look-gate` arc stops for Tristan
 # before its PR; his answer starts look-approved (open the PR) or look-changes (look rework).
@@ -21,6 +31,11 @@ on:
       arc:
         description: Arc issue number to build
         required: true
+        type: string
+      title:
+        description: Arc title, shown in the run's name (optional)
+        required: false
+        default: ''
         type: string
 
 concurrency:
