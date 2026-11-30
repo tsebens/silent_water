@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/whip_coral/whip_coral.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"whip_coral"
+kind = 1
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"hard_ground"])
+slope_max = 25.0
+depth_min = 100.0
+depth_max = 250.0
+density = 0.05
+clustering = 0.55
+scale_range = Vector2(0.6, 1.3)
+tilt_max_deg = 6.0
+random_yaw = true
+collides = false

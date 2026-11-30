@@ -1,0 +1,5 @@
+# Brief for the brittle star (concept #1249).
+asset: brittle_star
+concept:
+  images:
+    - {path: assets/models/organics/brittle_star/concept/brittle_star_concept.png, role: primary, camera: concept_primary}
