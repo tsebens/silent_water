@@ -18,9 +18,19 @@ uniform float clip_height = 0.6;
 uniform float clip_flat_z = -1.0;
 // 1 fades the top of the volume; 0 for a thin relief.
 uniform float top_fade = 1.0;
-// Contour lines every this many display metres (0 = none).
-uniform float contour_spacing = 0.02;
+// Contour lines in two gauges, intervals in display metres (0 = none). Major
+// lines are full strength; minor lines are half as wide and half as strong,
+// not drawn on a major line, and fade out when closer than ~2 px on screen.
+// The maths mirrors src/map/holo_contours.gd (same constants); change both.
+uniform float contour_major = 0.02;
+uniform float contour_minor = 0.0;
+// Display height of the contour datum: contours are measured from h + this.
+uniform float contour_offset = 0.0;
 uniform float contour_strength = 0.35;
+
+const float MAJOR_WIDTH_FRAC = 0.08;
+const float MINOR_WEIGHT = 0.5;
+const float FADE_PIXELS = 2.0;
 
 varying vec3 world_pos;
 
@@ -40,9 +50,21 @@ void fragment() {
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
 	float edge = pow(1.0 - facing, 2.0) * edge_boost;
 	float contour = 0.0;
-	if (contour_spacing > 0.0) {
-		float f = fract(h / contour_spacing);
-		contour = (1.0 - smoothstep(0.0, 0.08, min(f, 1.0 - f))) * contour_strength;
+	float ch = h + contour_offset;
+	float major_cov = 0.0;
+	if (contour_major > 0.0) {
+		float f = fract(ch / contour_major);
+		float dist = min(f, 1.0 - f) * contour_major;
+		major_cov = 1.0 - smoothstep(0.0, MAJOR_WIDTH_FRAC * contour_major, dist);
+		contour = major_cov * contour_strength;
+	}
+	if (contour_minor > 0.0) {
+		float f = fract(ch / contour_minor);
+		float dist = min(f, 1.0 - f) * contour_minor;
+		float cov = 1.0 - smoothstep(0.0, MINOR_WEIGHT * MAJOR_WIDTH_FRAC * contour_major, dist);
+		float px = contour_minor / max(fwidth(ch), 1e-7);
+		float pfade = clamp((px - FADE_PIXELS * 0.5) / (FADE_PIXELS * 0.5), 0.0, 1.0);
+		contour += cov * (1.0 - major_cov) * pfade * contour_strength * MINOR_WEIGHT;
 	}
 	// Fade toward the top of the volume so the hologram reads as projected.
 	float fade = 1.0 - top_fade * smoothstep(0.75, 1.0, h / clip_height);
