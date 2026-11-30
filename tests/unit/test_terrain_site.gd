@@ -105,3 +105,29 @@ func test_queries() -> void:
 	expect(s.placement(&"alpha") != null)
 	expect(s.placement(&"nope") == null)
 	s.free()
+
+
+func test_surface_at_macro_then_finished_tile() -> void:
+	var out: TerrainOutput = _output(50, 70)
+	out.sediment = TerrainGrid.create(50, 70, CELL, 2.5)
+	var s: TerrainSite = _site(out)
+	var m: Vector2 = s.surface_at(out.height.x_of(10) + 3.0, out.height.z_of(12) + 4.0)
+	expect(m.x >= 0.0 and m.x <= 1.0, "rock weight is 0..1")
+	expect_near(m.y, 2.5, 0.0001)
+	# A finished tile answers from its own samples, bilinear between vertices.
+	var t: TerrainTile = s.tiles[0]
+	var det: TerrainDetailTile.Tile = TerrainDetailTile.Tile.new()
+	det.n = 3
+	det.cell_m = 2.0
+	det.origin = Vector2(0.0, 0.0)
+	det.height.resize(9)
+	det.rock = PackedFloat32Array([0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0])
+	det.sediment = PackedFloat32Array([4.0, 0.0, 4.0, 4.0, 0.0, 4.0, 4.0, 0.0, 4.0])
+	t.set_detail(det)
+	var v: Vector2 = t.sampled_surface(1.0, 1.0)
+	expect_near(v.x, 0.5, 0.0001)
+	expect_near(v.y, 2.0, 0.0001)
+	var e: Vector2 = t.sampled_surface(2.0, 3.0)
+	expect_near(e.x, 1.0, 0.0001)
+	expect_near(e.y, 0.0, 0.0001)
+	s.free()
