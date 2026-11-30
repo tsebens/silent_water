@@ -55,6 +55,8 @@ static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key:
 	var e: float = height.cell_m * 0.5
 	var normal: Vector3 = Vector3(height.sample(p.x - e, p.y) - height.sample(p.x + e, p.y), 2.0 * e,
 			height.sample(p.x, p.y - e) - height.sample(p.x, p.y + e)).normalized()
+	if not def.align_to_normal:
+		normal = Vector3.UP
 	if def.tilt_max_deg > 0.0:
 		var axis: Vector3 = normal.cross(Vector3.RIGHT if absf(normal.x) < 0.9 else Vector3.FORWARD).normalized()
 		axis = axis.rotated(normal, PlacementSampler.unit(seed_value, key, qx, qz) * TAU)
@@ -65,5 +67,6 @@ static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key:
 	var sc: float = lerpf(def.scale_range.x, def.scale_range.y, PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
 	var placed: Placed = Placed.new()
 	placed.def = def
-	placed.transform = Transform3D(basis.scaled(Vector3.ONE * sc), Vector3(p.x, y, p.y))
+	var origin: Vector3 = Vector3(p.x, y, p.y) - basis.y * (def.burial_depth * sc)
+	placed.transform = Transform3D(basis.scaled(Vector3.ONE * sc), origin)
 	return placed

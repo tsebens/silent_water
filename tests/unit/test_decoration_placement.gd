@@ -138,3 +138,31 @@ func test_tile_within_budget() -> void:
 	var ms: float = (Time.get_ticks_usec() - t0) / 1000.0
 	expect(n > 100)
 	expect(ms < 15.0, "tile took %.1f ms" % ms)
+
+
+func test_burial_sinks_along_up() -> void:
+	var plain: DecorationDef = _def(&"a", 2.0)
+	var buried: DecorationDef = _def(&"a", 2.0)
+	buried.burial_depth = 0.5
+	buried.scale_range = Vector2(2.0, 2.0)
+	var p: Array[Decorator.Placed] = Decorator.place(_output(), _registry([plain]), Rect2(-50, -50, 50, 50))
+	var b: Array[Decorator.Placed] = Decorator.place(_output(), _registry([buried]), Rect2(-50, -50, 50, 50))
+	expect(b.size() > 0)
+	for q: Decorator.Placed in b:
+		# Flat floor at -50 m; scale 2 and depth 0.5 sink it 1 m.
+		expect_near(q.transform.origin.y, -51.0, 0.001)
+	expect(p.size() > 0)
+	expect_near(p[0].transform.origin.y, -50.0, 0.001)
+
+
+func test_align_to_normal_off_keeps_upright() -> void:
+	var slope: float = tan(deg_to_rad(30.0))
+	var aligned: DecorationDef = _def(&"a", 2.0)
+	var upright: DecorationDef = _def(&"a", 2.0)
+	upright.align_to_normal = false
+	var a: Array[Decorator.Placed] = Decorator.place(_output(slope), _registry([aligned]), Rect2(-50, -50, 50, 50))
+	var u: Array[Decorator.Placed] = Decorator.place(_output(slope), _registry([upright]), Rect2(-50, -50, 50, 50))
+	expect(a.size() > 0 and u.size() > 0)
+	expect(a[0].transform.basis.y.normalized().dot(Vector3.UP) < 0.9, "aligned leans with the slope")
+	for q: Decorator.Placed in u:
+		expect_near(q.transform.basis.y.normalized().dot(Vector3.UP), 1.0, 0.0001)
