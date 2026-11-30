@@ -2,7 +2,7 @@
 # Render a review shot of the game: one camera, one depth (or a sheet of depths), single player, no networking.
 # Usage: tools/shot.sh <camera> [--depth <m>] [--light day|night] [--out <png>] [--size WxH] [--sheet <d1,d2,..>]
 #                      [--frames <n>] [--renderer forward_plus|mobile|gl_compatibility] [--timeout <s>]
-#          terrain_<mud|sediment|hard|cliff|reef> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
+#          terrain_<mud|sediment|hard|cliff|reef|vent|ventfield|ventlib> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
 #          it takes --before <shader.gdshader> to draw with an older shader, and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>.
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.

@@ -60,12 +60,15 @@ def test_smooth_normals_and_outward_winding(kind, variant):
     assert all(len(p.tris) <= chimney.CONVCOL_PIECE_BUDGET for p in vent.pieces)
 
 
+# Look-gate sheets drawn in the game by Godot (#1305), not by chimney_sheet.py, so the manifest does not list them.
+LOOK_SHEETS = {"library_lit.png", "vent_plume.png", "vent_field.png"}
+
 
 def test_manifest_matches_kinds_and_lists_every_file():
     got = [{k: v for k, v in e.items() if k not in ("triangles", "collision_pieces")} for e in MANIFEST["entries"]]
     assert got == json.loads(json.dumps(chimney.entries())), "kinds changed: rebuild with `uv run chimney.py --library`"
     on_disk = {p.relative_to(chimney.DEFAULT_OUT).as_posix() for p in chimney.DEFAULT_OUT.rglob("*")
-               if p.suffix in (".glb", ".png")}
+               if p.suffix in (".glb", ".png") and p.name not in LOOK_SHEETS}
     assert on_disk == set(MANIFEST["files"])
 
 
