@@ -1,0 +1,25 @@
+slug: lions_mane_jelly
+group: organics
+kind: organic
+summary: 'Lion''s mane jelly, 1 m across the bell and about 5 m long: a red-orange eight-lobed scalloped bell, a
+  ruffled amber frill of oral arms and a trailing mass of fine tentacles. Static, centred on the origin, no script.'
+tags:
+- organic
+- jelly
+- lion's mane
+- jellyfish
+- creature
+scene: res://assets/models/organics/lions_mane_jelly/lions_mane_jelly.tscn
+footprint_mm:
+- 1014
+- 1014
+stand_out_mm: 5010
+mount: centred on the origin, Y up, front toward +Z; static, no behaviour
+triangles: 7928
+built_by: tools/cadkit/scenes/lions_mane_jelly.py
+files:
+- component.yaml
+- lions_mane_jelly.glb
+- lions_mane_jelly.tscn
+- review/.gdignore
+- review/cameras.json
