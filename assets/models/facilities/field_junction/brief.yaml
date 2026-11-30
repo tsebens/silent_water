@@ -1,0 +1,35 @@
+# Facility brief for the field junction (concept #1263). The program is authoritative for layout.
+facility: field_junction
+class: unmanned
+
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_field.png
+      role: primary
+      view: three-quarter of a field junction
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_field_socket.png
+      role: context
+      view: a field junction, readout and breaker hatch on the front, the lead socket on the side
+      camera: diver_socket
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_breaker_hatch.png
+      role: context
+      view: a diver at the breaker hatch (painted over the trunk junction's diver_hatch)
+      camera: diver_hatch
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_primary.png
+      role: context
+      view: low along a dead line, red markers past the break, the vault and amber markers beyond
+      camera: along_line
+  doc: assets/models/concepts/infrastructure/junction/concept/README.md
+  compare_on:
+    - overall massing: a low half-sunk vault, the glands and armoured cables, the marker mast and strobe
+    - the breaker hatch and the readout beside it, at a diver's working height
+    - route markers along each line, amber on live lines and dim red on the dead one past its break
+    - the lead socket on the vault's side
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
+    - in junction_primary.png, the trunk junction's access cube
+
+program: assets/models/facilities/field_junction/program.yaml
