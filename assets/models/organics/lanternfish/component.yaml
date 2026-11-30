@@ -2,7 +2,8 @@ slug: lanternfish
 group: organics
 kind: organic
 summary: 'Smooth-shaded lanternfish, about 8 cm: slender dark silver-black body, blunt head with very large eyes,
-  rows of small pale blue light spots along belly and flanks, forked tail, small fins. No script, no rig.'
+  rows of small pale blue light spots along belly and flanks, forked tail, small fins. Skinned to a 5-bone spine,
+  tail and fin bones. No script.'
 tags:
 - lanternfish
 - fish
@@ -16,6 +17,16 @@ footprint_mm:
 - 80.0
 mount: centred on the origin, Y up, nose toward +Z
 triangles: 3748
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- tail
+- dorsal
+- pectoral_l
+- pectoral_r
 built_by: tools/cadkit/scenes/lanternfish.py
 files:
 - component.yaml
