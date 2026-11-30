@@ -159,7 +159,7 @@ func pose() -> void:
 	for i: int in _rim:
 		_swing(skel, i, rim_angle(tuning, _phase, intensity))
 	for k: int in _trail.size():
-		_swing(skel, _trail[k], trail_angle(tuning, _trail_depth[k], _phase, intensity))
+		_swing(skel, _trail[k], trail_angle(tuning, _trail_depth[k], _phase, intensity) - deg_to_rad(tuning.trail_splay_deg))
 
 
 func _swing(skel: Skeleton3D, bone: int, angle: float) -> void:
