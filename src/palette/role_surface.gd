@@ -15,3 +15,22 @@ extends Resource
 @export_range(0.0, 1.0) var detail_strength: float = 1.0
 @export_range(0.0, 2.0) var normal_strength: float = 1.0
 @export_range(0.0, 1.0) var roughness_strength: float = 1.0
+
+## Rest-pose axis a directional pattern runs along (scales point tailward, fibres run along a frond). NONE projects the
+## maps unrotated.
+enum Direction { NONE, POS_X, NEG_X, POS_Y, NEG_Y, POS_Z, NEG_Z }
+
+## The texture's +V follows this axis on each projection plane.
+@export var orientation: Direction = Direction.NONE
+
+
+## The rest-pose axis for [member orientation], or the zero vector for NONE.
+func orientation_axis() -> Vector3:
+	match orientation:
+		Direction.POS_X: return Vector3.RIGHT
+		Direction.NEG_X: return Vector3.LEFT
+		Direction.POS_Y: return Vector3.UP
+		Direction.NEG_Y: return Vector3.DOWN
+		Direction.POS_Z: return Vector3.BACK
+		Direction.NEG_Z: return Vector3.FORWARD
+	return Vector3.ZERO
