@@ -12,9 +12,18 @@ shader_type spatial;
 // World light is as world_role.gdshader: directional light is absorbed by the depth of the fragment (water_light.gdshaderinc),
 // as is the preset's ambient; spot and omni lights are not.
 //
-// Per-pixel cost: flat ground within the detail distance, 13 texture fetches (5 detail, up to 5 normal for the layers that
-// have weight, 3 macro variation); triplanar only on steep fragments, where each detail and normal fetch becomes 3 (top plus
-// the two side planes), so at worst 33. Beyond the detail distance: 3 fetches. No dependent reads, one normalize and
+// Stochastic tiling (#1701): the 4 m detail and normal textures would repeat in visible rows on large flats. Each fetch is
+// instead the blend of two samples, each with its own hashed offset and rotation (Quilez's texture-repetition blend, with
+// Heitz-Neyret contrast restoration so the blend does not grey out). Which two variants a fragment uses is a pure function
+// of its position: the macro noise at that spot times tiling_variants picks a variant index, and its fraction says how far
+// to the next (hash of the index gives offset and rotation). No time or random input, so it is deterministic. Normals are
+// decoded, rotated back with their texture, and blended as vectors. Triplanar side planes get the same treatment. A uniform
+// (stochastic_tiling) turns it off for a plain texture read.
+//
+// Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
+// for the layers that have weight, each 2 samples, plus 3 macro variation); triplanar only on steep fragments, where each
+// detail and normal fetch becomes 3 samples (top plus the two side planes) of 2, so at worst 63. With tiling off: 13 flat
+// and 33 steep. Beyond the detail distance: 3 fetches. No dependent reads, one normalize and
 // about 70 ALU ops for the blend; the light() function is the same as world_role's. Vertex cost: two varyings.
 render_mode ambient_light_disabled, specular_schlick_ggx;
 
@@ -58,6 +67,11 @@ uniform float detail_fade_m = 25.0;
 uniform float boundary_noise = 0.35;
 uniform float height_blend = 0.45;
 uniform float normal_strength = 1.0;
+// Stochastic tiling of the detail and normal textures (#1701). Off is a plain texture read.
+uniform bool stochastic_tiling = true;
+// Variant indices the macro noise spans (more means finer patches), and how much of a full turn the variants rotate.
+uniform float tiling_variants : hint_range(1.0, 32.0) = 8.0;
+uniform float tiling_rotation : hint_range(0.0, 1.0) = 1.0;
 uniform float roughness : hint_range(0.0, 1.0) = 0.95;
 
 varying vec4 w_mrsg;
@@ -73,30 +87,92 @@ void vertex() {
 	local_normal = NORMAL;
 }
 
+// One of the two variants a fragment blends: a UV transform (rotation and offset) hashed from the variant index.
+struct Variant {
+	mat2 rot;
+	vec2 off;
+};
+
+struct Tiling {
+	Variant a;
+	Variant b;
+	float w;
+	bool on;
+};
+
+Variant make_variant(float index) {
+	vec2 h = fract(sin(vec2(127.1, 311.7) * index + vec2(index * 74.7, 269.5)) * 43758.5453);
+	float ang = h.x * 6.2831853 * tiling_rotation;
+	float c = cos(ang);
+	float sn = sin(ang);
+	return Variant(mat2(vec2(c, sn), vec2(-sn, c)), h.y * vec2(1.0, 0.71) * 13.0);
+}
+
+// n is a macro-noise value in 0..1 at the fragment's position.
+Tiling make_tiling(float n) {
+	float l = n * tiling_variants;
+	float f = fract(l);
+	f = min(f, 1.0 - f) * 2.0;
+	Tiling t;
+	t.a = make_variant(floor(l + 0.5));
+	t.b = make_variant(floor(l));
+	t.w = smoothstep(0.2, 0.8, f);
+	t.on = stochastic_tiling;
+	return t;
+}
+
+// Heitz-Neyret: a blend of two samples loses contrast around the mean; scale it back.
+float restore(float w) {
+	return 1.0 / sqrt(w * w + (1.0 - w) * (1.0 - w));
+}
+
+// A greyscale texel at uv with gradients, tiled stochastically when on.
+float fetch_grey(sampler2D tex, vec2 uv, vec2 gx, vec2 gy, Tiling t) {
+	if (!t.on) {
+		return textureGrad(tex, uv, gx, gy).r;
+	}
+	float ca = textureGrad(tex, t.a.rot * uv + t.a.off, t.a.rot * gx, t.a.rot * gy).r;
+	float cb = textureGrad(tex, t.b.rot * uv + t.b.off, t.b.rot * gx, t.b.rot * gy).r;
+	return 0.5 + (mix(ca, cb, t.w) - 0.5) * restore(t.w);
+}
+
+// A tangent-space normal's xy (-1..1) at uv, rotated back with the texture and tiled stochastically when on.
+vec2 fetch_normal(sampler2D tex, vec2 uv, vec2 gx, vec2 gy, Tiling t) {
+	if (!t.on) {
+		return textureGrad(tex, uv, gx, gy).xy * 2.0 - 1.0;
+	}
+	vec2 na = textureGrad(tex, t.a.rot * uv + t.a.off, t.a.rot * gx, t.a.rot * gy).xy * 2.0 - 1.0;
+	vec2 nb = textureGrad(tex, t.b.rot * uv + t.b.off, t.b.rot * gx, t.b.rot * gy).xy * 2.0 - 1.0;
+	// A rotation matrix's inverse is its transpose: v * m is transpose(m) * v.
+	na = na * t.a.rot;
+	nb = nb * t.b.rot;
+	return mix(na, nb, t.w) * restore(t.w);
+}
+
 // A layer's greyscale detail at p (metres). Flat ground: one top-down fetch. Steep: the top fetch mixed with the x- and
 // z-facing side planes (sw is their weights, summing to 1). Gradients come from the caller so the fetches may sit in branches.
-float detail(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw) {
+float detail(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw, Tiling t) {
 	vec2 s = vec2(inv_m);
-	float top = textureGrad(tex, p.xz * s, dpx.xz * s, dpy.xz * s).r;
+	float top = fetch_grey(tex, p.xz * s, dpx.xz * s, dpy.xz * s, t);
 	if (steep <= 0.0) {
 		return top;
 	}
-	float side = textureGrad(tex, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x
-		+ textureGrad(tex, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y;
+	float side = fetch_grey(tex, p.zy * s, dpx.zy * s, dpy.zy * s, t) * sw.x
+		+ fetch_grey(tex, p.xy * s, dpx.xy * s, dpy.xy * s, t) * sw.y;
 	return mix(top, side, steep);
 }
 
 // A layer's normal-map offset of the surface normal, in world axes.
-vec3 tilt(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw) {
+vec3 tilt(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw, Tiling t) {
 	vec2 s = vec2(inv_m);
-	vec2 t = textureGrad(tex, p.xz * s, dpx.xz * s, dpy.xz * s).xy * 2.0 - 1.0;
-	vec3 top = vec3(t.x, 0.0, t.y);
+	vec2 tt = fetch_normal(tex, p.xz * s, dpx.xz * s, dpy.xz * s, t);
+	vec3 top = vec3(tt.x, 0.0, tt.y);
 	if (steep <= 0.0) {
 		return top;
 	}
 	// x-facing wall: map x runs along z, y along up. z-facing wall: map x along x, y along up.
-	vec2 tx = textureGrad(tex, p.zy * s, dpx.zy * s, dpy.zy * s).xy * 2.0 - 1.0;
-	vec2 tz = textureGrad(tex, p.xy * s, dpx.xy * s, dpy.xy * s).xy * 2.0 - 1.0;
+	vec2 tx = fetch_normal(tex, p.zy * s, dpx.zy * s, dpy.zy * s, t);
+	vec2 tz = fetch_normal(tex, p.xy * s, dpx.xy * s, dpy.xy * s, t);
 	vec3 side = vec3(0.0, tx.y, tx.x) * sw.x + vec3(tz.x, tz.y, 0.0) * sw.y;
 	return mix(top, side, steep);
 }
@@ -117,16 +193,17 @@ void fragment() {
 	float cliff = max(1.0 - wv.x - wv.y - wv.z - wv.w, 0.0);
 	float w[5] = float[5](wv.x, wv.y, wv.z, wv.w, cliff);
 
-	float d[5] = float[5](0.5, 0.5, 0.5, 0.5, 0.5);
-	if (far < 1.0) {
-		d[0] = mix(detail(detail_mud, local_pos, dpx, dpy, inv_m, steep, sw), 0.5, far);
-		d[1] = mix(detail(detail_sand, local_pos, dpx, dpy, inv_m, steep, sw), 0.5, far);
-		d[2] = mix(detail(detail_gravel, local_pos, dpx, dpy, inv_m, steep, sw), 0.5, far);
-		d[3] = mix(detail(detail_rock, local_pos, dpx, dpy, inv_m, steep, sw), 0.5, far);
-		d[4] = mix(detail(detail_cliff, local_pos, dpx, dpy, inv_m, steep, sw), 0.5, far);
-	}
 	vec3 noise = texture(macro_variation, local_pos.xz / macro_scale_m).rgb;
 	vec2 noise2 = texture(macro_variation, local_pos.zx / (macro_scale_m * 0.37) + 0.5).rg;
+	Tiling tiling = make_tiling(noise2.g);
+	float d[5] = float[5](0.5, 0.5, 0.5, 0.5, 0.5);
+	if (far < 1.0) {
+		d[0] = mix(detail(detail_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		d[1] = mix(detail(detail_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		d[2] = mix(detail(detail_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		d[3] = mix(detail(detail_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		d[4] = mix(detail(detail_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+	}
 	float jitter[5] = float[5](noise.r, noise.g, noise.b, noise2.r, noise2.g);
 	// The large noise, on the plane that faces the surface: slow light and dark patches across the floor and cliffs.
 	float big_top = texture(macro_variation, local_pos.xz / macro_large_m).b;
@@ -162,11 +239,11 @@ void fragment() {
 	vec3 n_world = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	if (far < 1.0) {
 		vec3 t = vec3(0.0);
-				if (b[0] > 0.0) { t += tilt(normal_mud, local_pos, dpx, dpy, inv_m, steep, sw) * b[0]; }
-		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw) * b[1]; }
-		if (b[2] > 0.0) { t += tilt(normal_gravel, local_pos, dpx, dpy, inv_m, steep, sw) * b[2]; }
-		if (b[3] > 0.0) { t += tilt(normal_rock, local_pos, dpx, dpy, inv_m, steep, sw) * b[3]; }
-		if (b[4] > 0.0) { t += tilt(normal_cliff, local_pos, dpx, dpy, inv_m, steep, sw) * b[4]; }
+		if (b[0] > 0.0) { t += tilt(normal_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[0]; }
+		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[1]; }
+		if (b[2] > 0.0) { t += tilt(normal_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[2]; }
+		if (b[3] > 0.0) { t += tilt(normal_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[3]; }
+		if (b[4] > 0.0) { t += tilt(normal_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[4]; }
 		t = t / total * normal_strength * (1.0 - far);
 		n_world = normalize(n_world - t);
 	}
