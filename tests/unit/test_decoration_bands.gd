@@ -43,7 +43,7 @@ const TABLE: Dictionary = {
 ## Exact narrowing the table gives inside a band: id -> deepest metres.
 const NARROW: Dictionary = {&"giant_kelp": 40.0, &"brain_coral": 50.0}
 ## In the table but with no entry file yet (their arcs add them); the test checks them once they exist.
-const NOT_YET: Array[StringName] = [&"anglerfish", &"octopus"]
+const NOT_YET: Array[StringName] = []
 
 
 func _entries() -> Dictionary:
