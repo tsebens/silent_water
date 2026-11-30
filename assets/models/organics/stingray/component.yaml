@@ -2,7 +2,8 @@ slug: stingray
 group: organics
 kind: organic
 summary: 'Smooth-shaded stingray, about 80 cm across the wings: flat diamond body with broad wing fins, two eyes
-  on top, a long thin whip tail with a barb, sandy brown above and pale below. Static, no script.'
+  on top, a long thin whip tail with a barb, sandy brown above and pale below. Skinned to a 6-bone spine, a 5-bone
+  tail and a 4-bone chain across each wing. No script.'
 tags:
 - stingray
 - ray
@@ -11,12 +12,33 @@ tags:
 - organic
 - reef
 - sand
+- rigged
 scene: res://assets/models/organics/stingray/stingray.tscn
 footprint_mm:
 - 800.0
 - 1250.0
 mount: centred on the origin, Y up, front toward +Z
 triangles: 2722
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- spine5
+- tail0
+- tail1
+- tail2
+- tail3
+- tail4
+- wing_l0
+- wing_l1
+- wing_l2
+- wing_l3
+- wing_r0
+- wing_r1
+- wing_r2
+- wing_r3
 built_by: tools/cadkit/scenes/stingray.py
 files:
 - component.yaml
