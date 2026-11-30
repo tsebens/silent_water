@@ -1,0 +1,86 @@
+class_name JellySpawner
+extends Node3D
+## A spawner that owns a few moon jellies, each pulsing at its own random phase and drifting slowly inside the roam
+## radius. Freed with its parent tile, which frees the jellies. Unreplicated: every peer builds the same jellies from
+## the same seed, and drift positions are a pure function of elapsed time.
+
+const JELLY: PackedScene = preload("res://assets/models/organics/moon_jelly/moon_jelly.tscn")
+const TUNING: PulseTuning = preload("res://src/creature/moon_jelly_pulse_tuning.tres")
+## Drift amplitude range as fractions of the roam radius (per axis; the vertical one is further scaled down).
+const MIN_DRIFT_FRACTION: float = 0.3
+const MAX_DRIFT_FRACTION: float = 0.55
+const VERTICAL_SCALE: float = 0.4
+## Drift angular speed range, rad/s.
+const MIN_ANGULAR: float = 0.03
+const MAX_ANGULAR: float = 0.09
+const PULSE_INTENSITY: float = 0.4
+
+var jellies: Array[Node3D] = []
+var pulses: Array[PulseModifier] = []
+var roam_radius: float = 20.0
+var _amp: PackedFloat32Array = PackedFloat32Array()
+var _omega: PackedFloat32Array = PackedFloat32Array()
+var _phase: PackedFloat32Array = PackedFloat32Array()
+var _pulse_phase: PackedFloat32Array = PackedFloat32Array()
+var _time: float = 0.0
+
+
+## Builds the jellies for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
+func setup(def: SpawnerDef, seed_value: int) -> void:
+	for j: Node3D in jellies:
+		j.free()
+	jellies.clear()
+	pulses.clear()
+	_amp.clear()
+	_omega.clear()
+	_phase.clear()
+	_pulse_phase.clear()
+	roam_radius = maxf(def.roam_radius, 1.0)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = seed_value
+	for i: int in range(maxi(def.creature_count, 0)):
+		_amp.append(roam_radius * rng.randf_range(MIN_DRIFT_FRACTION, MAX_DRIFT_FRACTION))
+		_omega.append(rng.randf_range(MIN_ANGULAR, MAX_ANGULAR))
+		_phase.append(rng.randf_range(0.0, TAU))
+		var pulse_phase: float = rng.randf_range(0.0, TAU)
+		var j: Node3D = JELLY.instantiate() as Node3D
+		j.name = "MoonJelly_%d" % i
+		jellies.append(j)
+		add_child(j)
+		j.position = position_at(i, 0.0)
+		_pulse_phase.append(pulse_phase)
+
+
+func _ready() -> void:
+	# The pulse modifier needs the skeleton in the tree, so it is attached here, not in setup().
+	if not pulses.is_empty():
+		return
+	for i: int in range(jellies.size()):
+		var pm: PulseModifier = PulseModifier.attach(jellies[i], TUNING)
+		if pm != null:
+			pm.set_intensity(PULSE_INTENSITY)
+			pm.set_phase(_pulse_phase[i])
+			pulses.append(pm)
+
+
+## How many creatures this spawner owns.
+func creature_count() -> int:
+	return jellies.size()
+
+
+## Position of jelly [param i] (in this node's space) at [param t] seconds. Never farther than the roam radius.
+func position_at(i: int, t: float) -> Vector3:
+	var a: float = _phase[i] + _omega[i] * t
+	var b: float = _phase[i] * 1.7 + _omega[i] * 0.7 * t
+	return Vector3(cos(a) * _amp[i], sin(b) * _amp[i] * VERTICAL_SCALE, sin(a) * _amp[i])
+
+
+## Advances every jelly's drift by [param delta] seconds. The pulse animates itself.
+func step(delta: float) -> void:
+	_time += delta
+	for i: int in range(jellies.size()):
+		jellies[i].position = position_at(i, _time)
+
+
+func _process(delta: float) -> void:
+	step(delta)
