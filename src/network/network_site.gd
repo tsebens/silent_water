@@ -21,6 +21,8 @@ var terrain: TerrainSite = null
 var record: NetworkRecord = null
 var _lines: Dictionary = {}  # line id -> Line
 var _views: Dictionary = {}  # line id -> RouteMarkerView
+var _vaults: Dictionary = {}  # junction id -> JunctionVault
+var _splices: Dictionary = {}  # line id -> BreakSpark
 var _material: Material = null
 
 
@@ -43,9 +45,10 @@ class Line:
 	var pieces: Array[Piece] = []
 
 
-## Build the cables and marker views for [param rec] on [param ground]. [param system] is the [NetworkSystem] the
-## markers follow; null in a bare scene (markers stay at their dead colour).
-func build(rec: NetworkRecord, ground: TerrainSite, system: Node = null) -> void:
+## Build the cables, marker views, junction vaults and splice points for [param rec] on [param ground].
+## [param system] is the [NetworkSystem] they follow; null in a bare scene (markers stay at their dead colour).
+## [param trunk] is the sub's lock-out trunk, wired to each hard dock.
+func build(rec: NetworkRecord, ground: TerrainSite, system: Node = null, trunk: LockoutTrunk = null) -> void:
 	clear()
 	record = rec
 	terrain = ground
@@ -58,6 +61,22 @@ func build(rec: NetworkRecord, ground: TerrainSite, system: Node = null) -> void
 		ground.detail_tile_applied.connect(_on_tile)
 	for l: NetworkLine in rec.lines:
 		_build_line(l, system)
+	for j: NetworkJunction in rec.junctions:
+		var v: JunctionVault = JunctionVault.new()
+		v.position = Vector3(j.position.x, 0.0, j.position.z)
+		v.build(j, system, trunk, _material)
+		add_child(v)
+		v.seat(ground)
+		_vaults[j.id] = v
+	for l: NetworkLine in rec.lines:
+		var sp: BreakSpark = BreakSpark.at_break(l)
+		if sp == null:
+			continue
+		sp.system = system
+		sp.name = "Splice_%d" % l.id
+		add_child(sp)
+		_splices[l.id] = sp
+		sp.position.y = ground.height_at(sp.position.x, sp.position.z) + tuning.marker_lift_m
 	WorldRoleMaterial.mark_world(self)
 
 
@@ -69,6 +88,8 @@ func clear() -> void:
 		c.free()
 	_lines.clear()
 	_views.clear()
+	_vaults.clear()
+	_splices.clear()
 	record = null
 
 
@@ -99,6 +120,19 @@ func cable_pieces(line_id: int) -> Array[MeshInstance3D]:
 
 func marker_view(line_id: int) -> RouteMarkerView:
 	return _views.get(line_id) as RouteMarkerView
+
+
+func vault(junction_id: int) -> JunctionVault:
+	return _vaults.get(junction_id) as JunctionVault
+
+
+func vault_count() -> int:
+	return _vaults.size()
+
+
+## The splice point at a line's break, or null when the line has none.
+func splice_point(line_id: int) -> BreakSpark:
+	return _splices.get(line_id) as BreakSpark
 
 
 func _build_line(src: NetworkLine, system: Node) -> void:
@@ -184,6 +218,14 @@ func reseat(area: Rect2) -> void:
 		_seat_cable(_lines[id] as Line, area, true)
 	for id: Variant in _views:
 		_seat_markers(_views[id] as RouteMarkerView, area, true)
+	for id: Variant in _vaults:
+		var v: JunctionVault = _vaults[id] as JunctionVault
+		if area.has_point(Vector2(v.position.x, v.position.z)):
+			v.seat(terrain)
+	for id: Variant in _splices:
+		var sp: BreakSpark = _splices[id] as BreakSpark
+		if area.has_point(Vector2(sp.position.x, sp.position.z)):
+			sp.position.y = terrain.height_at(sp.position.x, sp.position.z) + tuning.marker_lift_m
 	reseated.emit(area)
 
 

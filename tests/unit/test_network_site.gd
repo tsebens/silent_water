@@ -169,3 +169,129 @@ func test_pieces_past_fog_distance_are_hidden() -> void:
 	ns.update_focus(Vector3(100.0, -190.0, SOFT_Z))
 	expect(not pieces[0].visible and pieces[pieces.size() - 1].visible, "culling follows the viewer")
 	_free(a)
+
+
+# -- Junction vaults and breaks ------------------------------------------------------
+
+const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
+
+
+func _junction(id: int, size: int, pos: Vector3, facing: float, lines: Array) -> NetworkJunction:
+	var j: NetworkJunction = NetworkJunction.new()
+	j.id = id
+	j.size = size as NetworkJunction.Size
+	j.position = pos
+	j.facing = facing
+	for l: int in lines:
+		j.line_ids.append(l)
+		j.breaker_states.append(NetworkJunction.BreakerState.CLOSED)
+	return j
+
+
+func _vault_record() -> NetworkRecord:
+	var r: NetworkRecord = NetworkRecord.new()
+	r.junctions.append(_junction(1, NetworkJunction.Size.HUB, Vector3(-100.0, -200.0, SOFT_Z), 0.5, [1, 3]))
+	r.junctions.append(_junction(2, NetworkJunction.Size.TRUNK, Vector3(100.0, -200.0, SOFT_Z), 1.0, [2]))
+	r.junctions.append(_junction(3, NetworkJunction.Size.FIELD, Vector3(0.0, -200.0, ROCK_Z), -0.7, []))
+	var a: NetworkLine = _line(1, 2, SOFT_Z, false)
+	a.from_junction = 1
+	a.to_junction = 2
+	a.break_at_m = 37.0
+	var b: NetworkLine = _line(2, 1, SOFT_Z + 20.0, false)
+	b.from_junction = 2
+	b.to_junction = 3
+	var c: NetworkLine = _line(3, 1, SOFT_Z + 40.0, false)
+	c.from_junction = 1
+	c.to_junction = 3
+	r.lines.append_array([a, b, c])
+	return r
+
+
+func _vault_site() -> Array:
+	var ts: TerrainSite = TerrainSite.new()
+	ts.build(_output())
+	var ns: NetworkSite = NetworkSite.new()
+	ns.build(_vault_record(), ts)
+	return [ns, ts]
+
+
+func test_one_vault_per_junction_at_record_position_and_facing() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	var ts: TerrainSite = a[1]
+	var rec: NetworkRecord = _vault_record()
+	expect_eq(ns.vault_count(), 3)
+	for j: NetworkJunction in rec.junctions:
+		var v: JunctionVault = ns.vault(j.id)
+		expect(v != null, "vault %d" % j.id)
+		expect_near(v.position.x, j.position.x, 0.0001)
+		expect_near(v.position.z, j.position.z, 0.0001)
+		expect_near(v.position.y, ts.height_at(j.position.x, j.position.z), 0.0001)
+		expect_near(v.rotation.y, j.facing, 0.0001)
+		expect_eq(v.bay_count(), j.line_ids.size(), "bay count of %d" % j.id)
+		for lid: int in j.line_ids:
+			expect(v.bay(lid) != null and v.bay(lid).line_id == lid, "bay for line %d" % lid)
+	_free(a)
+
+
+func test_hub_and_trunk_have_docks_and_field_has_a_socket() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	for id: int in [1, 2]:
+		var v: JunctionVault = ns.vault(id)
+		expect(v.dock != null and v.dock.can_dock(), "dock on %d" % id)
+		expect(v.socket == null, "no socket on %d" % id)
+	var f: JunctionVault = ns.vault(3)
+	expect(f.socket != null and f.socket.accepts_lead(), "socket on field")
+	expect(f.dock == null, "no dock on field")
+	_free(a)
+
+
+func test_splice_point_at_each_break_only() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	var ts: TerrainSite = a[1]
+	var sp: BreakSpark = ns.splice_point(1)
+	expect(sp != null, "splice point on the broken line")
+	var want: Vector3 = BreakSpark.position_along(_vault_record().line(1).polyline, 37.0)
+	expect_near(sp.position.x, want.x, 0.0001)
+	expect_near(sp.position.z, want.z, 0.0001)
+	expect_near(sp.position.y, ts.height_at(want.x, want.z) + ns.tuning.marker_lift_m, 0.0001)
+	expect_eq(sp.line_id, 1)
+	expect(ns.splice_point(2) == null and ns.splice_point(3) == null, "none on whole lines")
+	_free(a)
+
+
+func test_game_bay_resets_breaker_and_splice_point_splices() -> void:
+	var saved: bool = DiveTerrain.with_network
+	DiveTerrain.with_network = true
+	var game: Game = GAME_SCENE.instantiate() as Game
+	runner.add_child(game)
+	var net: NetworkSystem = game.get_tree().get_first_node_in_group(NetworkSystem.GROUP) as NetworkSystem
+	var ns: NetworkSite = game.get_node_or_null("World/NetworkSite") as NetworkSite
+	expect(net != null and ns != null, "network and site built")
+	if net != null and ns != null:
+		var rec: NetworkRecord = DiveTerrain.output(game.site_seed).network
+		expect_eq(ns.vault_count(), rec.junctions.size(), "a vault per junction")
+		var bay: BreakerBay = null
+		for j: NetworkJunction in rec.junctions:
+			if not j.line_ids.is_empty():
+				bay = ns.vault(j.id).bay(j.line_ids[0])
+				break
+		expect(bay != null, "a bay exists")
+		if bay != null:
+			net.call(&"_apply", bay.line_id, NetworkSystem.BreakerState.TRIPPED)
+			expect_eq(net.breaker_state(bay.line_id), NetworkSystem.BreakerState.TRIPPED)
+			bay.begin_interaction()
+			expect_eq(net.breaker_state(bay.line_id), NetworkSystem.BreakerState.ON, "reset through the bay")
+		for l: NetworkLine in rec.lines:
+			if l.has_break():
+				var sp: BreakSpark = ns.splice_point(l.id)
+				expect(sp != null, "splice point for line %d" % l.id)
+				sp.refresh()
+				expect(sp.is_broken, "broken before")
+				sp.complete_splice()
+				expect(not net.splice_is_broken(l.id), "line whole after splicing")
+				break
+	game.free()
+	DiveTerrain.with_network = saved
