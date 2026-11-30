@@ -10,13 +10,16 @@ extends Resource
 @export var leg_slots: int = 4
 @export var leg_segments: int = 4
 @export var carapace_bone: StringName = &"carapace"
-## Claw chain, root to hand: `claw<side>_<part>`; the moving finger is separate.
+## Claw chain, root to hand: `claw<side>_<part>`; the moving finger is separate. Empty for a walker with no claws: no claw
+## bone is looked for or driven.
 @export var claw_parts: PackedStringArray = PackedStringArray(["arm0", "arm1", "palm"])
 @export var finger_part: StringName = &"finger"
 ## Sides that have an eye bone `eye<side>`. Empty for a crab with no eyes: no eye bone is looked for or driven.
 @export var eye_sides: PackedStringArray = PackedStringArray(["R", "L"])
 
 @export_group("Gait")
+## Walk forward along +Z (and back along -Z) instead of sideways along X.
+@export var travel_forward: bool = false
 ## Cycle rate (Hz) at the lowest and highest walking speed. One cycle is two steps of each leg group.
 @export var walk_frequency_min: float = 0.8
 @export var walk_frequency_max: float = 2.2
@@ -31,6 +34,9 @@ extends Resource
 @export_range(0.0, 1.0) var knee_share: float = 0.6
 ## The tip lies past the last joint along the shin by these shares (X, Z) and on the floor in Y.
 @export var tip_follow: Vector2 = Vector2(0.4, 0.8)
+## For a 3-bone leg (`leg_segments` = 3) the tip is this far (m) from the last bone's head: X is outward (mirrored for the
+## -X side), Z along the body; Y is the floor. Unused by 4-bone legs.
+@export var foot_reach: Vector3 = Vector3(0.009, 0.0, -0.01)
 
 @export_group("Body")
 ## Carapace bob (m) with each step, two steps per cycle.
