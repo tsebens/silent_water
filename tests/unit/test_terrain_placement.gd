@@ -231,4 +231,7 @@ func test_viable_fraction_matches_the_prototype() -> void:
 		else:
 			late += 1
 	print("terrain placement: viable %d of 30 at 40%% (early gate %d, late gate %d), %d ms" % [viable, early, late, Time.get_ticks_msec() - t0])
-	expect(absf(viable / 30.0 - 19.0 / 30.0) <= 0.15 + 1.0e-9, "viable %d of 30, prototype 19 of 30" % viable)
+	# #1676: the territory is a share of the map's water volume (default 0.19, the volume share of the old 35% area
+	# territories) with a 60 m minimum passage. The area-flood baseline on this setup was 15 of 30; the bar is 10
+	# points under it.
+	expect(viable / 30.0 >= 15.0 / 30.0 - 0.10 - 1.0e-9, "viable %d of 30, area-flood baseline 15 of 30" % viable)
