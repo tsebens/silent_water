@@ -20,7 +20,7 @@ extends Node3D
 @export var collision_range: float = 150.0
 @export var tile_cells: int = 64
 @export_range(0.0, 1.0) var roughness: float = 0.95
-## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165). 0 turns it off.
+## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
 
 ## Every tile of the detail layout has been filled in (see [method begin_detail]).
@@ -48,6 +48,8 @@ var _decorated: Dictionary = {}
 ## TerrainTile -> {task: int, result: Array} for tiles being placed on the worker pool.
 var _pending: Dictionary = {}
 var _prop_cache: Dictionary = {}
+## TerrainTile -> how many registry entries its decoration was placed with.
+var _decorated_count: Dictionary = {}
 
 
 func _ready() -> void:
@@ -210,27 +212,61 @@ func decoration_of(t: TerrainTile) -> DecoratorTile:
 	return _decorated.get(t) as DecoratorTile
 
 
+## The registry entries whose draw radius reaches a tile [param dist] metres from the focus.
+func _entries_within(dist: float) -> Array[DecorationDef]:
+	var list: Array[DecorationDef] = []
+	for d: DecorationDef in decoration_registry.entries():
+		if dist <= d.radius_or(decoration_radius):
+			list.append(d)
+	return list
+
+
+## The farthest any entry is drawn: the site radius or the largest per-entry draw radius.
+func _max_decoration_radius() -> float:
+	var r: float = decoration_radius
+	for d: DecorationDef in decoration_registry.entries():
+		r = maxf(r, d.draw_radius)
+	return r
+
+
 func _update_decoration(focus: Vector3) -> void:
 	if output == null or decoration_radius <= 0.0:
 		return
 	if decoration_registry == null:
 		decoration_registry = DecorationRegistry.load_dir()
+	var max_r: float = _max_decoration_radius()
 	for t: TerrainTile in tiles:
-		var near: bool = t.distance_to(focus.x, focus.z) <= decoration_radius
-		if near and not _decorated.has(t) and not _pending.has(t):
-			var result: Array = []
-			_pending[t] = {"task": WorkerThreadPool.add_task(_place_job.bind(t.rect, result), false, "terrain decoration"), "result": result}
-		elif not near:
+		var dist: float = t.distance_to(focus.x, focus.z)
+		if dist > max_r:
 			if _pending.has(t):
 				_finish_decoration(t, false)
 			if _decorated.has(t):
 				(_decorated[t] as DecoratorTile).free()
 				_decorated.erase(t)
+				_decorated_count.erase(t)
+			continue
+		var defs: Array[DecorationDef] = _entries_within(dist)
+		# Entries are added as the radius grows, so the count names the set.
+		var n: int = defs.size()
+		if _pending.has(t):
+			if _pending[t].count == n:
+				continue
+			_finish_decoration(t, false)
+		if _decorated.has(t):
+			if _decorated_count[t] == n:
+				continue
+			(_decorated[t] as DecoratorTile).free()
+			_decorated.erase(t)
+			_decorated_count.erase(t)
+		var result: Array = []
+		_pending[t] = {"task": WorkerThreadPool.add_task(_place_job.bind(t.rect, result, defs), false, "terrain decoration"), "result": result, "count": n}
 	poll_decoration()
 
 
-func _place_job(rect: Rect2, result: Array) -> void:
-	result.assign(Decorator.place(output, decoration_registry, rect))
+func _place_job(rect: Rect2, result: Array, defs: Array[DecorationDef]) -> void:
+	if defs.is_empty():
+		return
+	result.assign(Decorator.place(output, decoration_registry, rect, defs))
 
 
 func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
@@ -248,6 +284,7 @@ func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
 	d.build(placed, _prop_cache)
 	add_child(d)
 	_decorated[t] = d
+	_decorated_count[t] = job.count
 
 
 func _clear_decoration() -> void:
@@ -256,6 +293,7 @@ func _clear_decoration() -> void:
 	for t: TerrainTile in _decorated:
 		(_decorated[t] as DecoratorTile).free()
 	_decorated.clear()
+	_decorated_count.clear()
 
 
 func visible_tile_count() -> int:
