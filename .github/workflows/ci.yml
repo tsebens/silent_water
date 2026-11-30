@@ -104,6 +104,7 @@ jobs:
         shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - uses: ./.github/actions/setup-godot
       - name: Import and unit-test shard ${{ matrix.shard }} of 4
         env:
@@ -126,6 +127,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - uses: ./.github/actions/setup-godot
       - name: Shard coverage
         env:
@@ -146,6 +148,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - uses: ./.github/actions/setup-godot
       - name: Net smoke, autotest, style bible, asset sizes, export presets
         env:
