@@ -1,0 +1,51 @@
+slug: sea_fan
+group: organics
+kind: organic
+summary: 'Sea fan: a rigged 80 cm flat lacy fan of fine branching red-orange mesh in the XY plane (facing +Z) on
+  a short stem, smooth-shaded: a root bone and a 4-bone chain per primary branch. Sits on the floor at Y=0, centred
+  on X. No script.'
+tags:
+- sea fan
+- gorgonian
+- coral
+- reef
+- organic
+- seabed
+- rigged
+- branching
+scene: res://assets/models/organics/sea_fan/sea_fan.tscn
+footprint_mm:
+- 768
+- 83
+stand_out_mm: 804
+mount: sits on the floor at Y=0, centred on X, fan facing +Z
+triangles: 7456
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+built_by: tools/cadkit/scenes/sea_fan.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sea_fan.glb
+- sea_fan.tscn

@@ -1,0 +1,5 @@
+# Brief for the sea cucumber (concept #1248).
+asset: sea_cucumber
+concept:
+  images:
+    - {path: assets/models/organics/sea_cucumber/concept/sea_cucumber_concept.png, role: primary, camera: concept_primary}

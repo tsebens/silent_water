@@ -1,0 +1,26 @@
+slug: black_sea_nettle
+group: organics
+kind: organic
+summary: 'Black sea nettle, 80 cm across: a near-black maroon domed bell with a scalloped rim, four long thick frilly
+  oral arms spiralling to about 3 m and long thin trailing tentacles. Smooth-shaded, static, no script.'
+tags:
+- organic
+- jelly
+- black sea nettle
+- jellyfish
+- creature
+- dark
+scene: res://assets/models/organics/black_sea_nettle/black_sea_nettle.tscn
+footprint_mm:
+- 797
+- 797
+stand_out_mm: 3117
+mount: centred on the origin, Y up, front toward +Z; static, no script
+triangles: 5088
+built_by: tools/cadkit/scenes/black_sea_nettle.py
+files:
+- black_sea_nettle.glb
+- black_sea_nettle.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
