@@ -99,6 +99,9 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
 | `floor_gravel` | Sea floor layer: gravel and scree |
 | `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
+| `vent_rust` | Hydrothermal vents: rust staining on chimneys, the lowest band (#1305) |
+| `vent_ochre` | Hydrothermal vents: ochre staining, the middle band |
+| `vent_sulphide` | Hydrothermal vents: pale yellow sulphide at the very top of a chimney. Vents are drawn by `VentMaterial` with `floor_rock_black` and `floor_rock` for the rock itself |
 | `life_violet` | Organic life: bright, cool, near neon |
 | `life_magenta` | Organic life |
 | `life_coral` | Organic life |

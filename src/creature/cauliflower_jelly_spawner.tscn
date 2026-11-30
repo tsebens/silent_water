@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://src/creature/jelly_spawner.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/cauliflower_jelly/cauliflower_jelly.tscn" id="2"]
+[ext_resource type="Resource" path="res://src/creature/cauliflower_jelly_pulse_tuning.tres" id="3"]
+
+[node name="CauliflowerJellySpawner" instance=ExtResource("1")]
+jelly_scene = ExtResource("2")
+tuning = ExtResource("3")
+jelly_name = "CauliflowerJelly"
