@@ -1,0 +1,12 @@
+# Brief for the cauliflower jelly (concept #1227, arc #1433). Only the part the review sheets read is kept here.
+asset: cauliflower_jelly
+concept:
+  images:
+    - {path: assets/models/organics/cauliflower_jelly/concept/cauliflower_jelly_concept.png, role: primary, camera: concept_primary, view: three-quarter, slightly above}
+  compare_on:
+    - firm rounded purple-blue bell covered in warty bumps, about 40 cm across
+    - thick cluster of frilly brown and orange oral arms beneath
+    - a few trailing filaments
+  ignore:
+    - lighting, background
+functions: []
