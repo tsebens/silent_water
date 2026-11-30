@@ -89,3 +89,29 @@ func test_the_terrain_shot_arguments() -> void:
 	expect_eq(a["kind"], "cliff")
 	expect(TerrainShot.parse_args(PackedStringArray(["terrain_moon"]))["errors"].size() > 0, "unknown kind")
 	expect(TerrainShot.parse_args(PackedStringArray([]))["errors"].size() > 0, "kind required")
+
+
+func test_stochastic_tiling_is_deterministic_and_on_by_default() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	var code: String = TerrainMaterial.SHADER.code
+	var body: String = code.substr(code.find("render_mode"))
+	for banned: String in ["TIME", "rand(", "random"]:
+		expect(not body.contains(banned), "shader code has no %s" % banned)
+	var uniforms: Dictionary = {}
+	for u: Dictionary in m.shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation"]:
+		expect(uniforms.has(n), "shader has %s" % n)
+	expect(code.contains("uniform bool stochastic_tiling = true;"), "tiling defaults on in the shader")
+	expect(code.contains("tiling_variants : hint_range(1.0, 32.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_VARIANTS), "variants default matches")
+	expect(code.contains("tiling_rotation : hint_range(0.0, 1.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_ROTATION), "rotation default matches")
+	expect_eq(m.stochastic_tiling, TerrainMaterial.DEFAULT_STOCHASTIC_TILING)
+	expect(m.get_shader_parameter(&"stochastic_tiling") == true, "default is on")
+	m.stochastic_tiling = false
+	expect(m.get_shader_parameter(&"stochastic_tiling") == false, "can be switched off")
+
+
+func test_the_header_states_the_tiling_fetch_counts() -> void:
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("23 texture fetches"), "flat count")
+	expect(code.contains("at worst 63"), "worst-case count")
