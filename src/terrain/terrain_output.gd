@@ -19,6 +19,8 @@ var features: Dictionary = {}
 var vents: Array[Vector3] = []
 ## One byte per cell, a [LandformClasses] class id, row-major as the grids. Empty until the stage has run.
 var landform_classes: PackedByteArray = PackedByteArray()
+## Blended biome weights per cell ([BiomeMap]); null until the stage has run.
+var biome_map: BiomeMap.Result = null
 
 ## World (x, z, y) of the start point and the apex seed.
 var start: Vector3 = Vector3.ZERO
