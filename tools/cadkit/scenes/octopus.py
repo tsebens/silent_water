@@ -2,7 +2,7 @@
 
 Rigged (#1204): the body GLB has a `body` root bone and two mantle bones, `mantle_0` (the base, pivoting where the mantle
 meets the hub) and `mantle_1` (its child, the upper mantle). The mantle is skinned along the two; the eyes follow
-`mantle_0`; the hub and the spots on the arms stay on `body`. The arm bone names (`arm_0`..`arm_5`) come from `octopus_arm`.
+`mantle_0`; the hub stays on `body`; the arm spots live in `octopus_arm` and bend with it. The arm bone names (`arm_0`..`arm_5`) come from `octopus_arm`.
 
 Brief: a rounded faceted mantle raised and set back from the arms' root, two eyes on short bulges facing +Z with a
 pupil slit, eight arms at even angles curling at the tips, a few small flat teal spots on the mantle and arms.
@@ -32,9 +32,7 @@ EYE_X, EYE_Y, EYE_Z0, EYE_R, EYE_L = 25.0, 58.0, 12.0, 11.0, 18.0
 IRIS_R, PUPIL_W, PUPIL_H = 7.0, 2.6, 12.0
 HUB_R, HUB_Y0, HUB_Y1 = 30.0, 16.0, 44.0
 SPOT_R, SPOT_T = 4.5, 1.6
-ARM_SPOT_ARMS = (0, 2, 4, 6)
-ARM_SPOT_FRACS = (0.22, 0.45)
-MAX_BIND_MM = 160.0                     # the spots on the arms lie up to 150 mm from the root bone
+MAX_BIND_MM = 70.0
 MANTLE_BONES = ["mantle_0", "mantle_1"]
 # the posed review view: the mantle swelled and tipped back, every arm curled in plan (octopus_arm bones, by name)
 POSE = ["mantle_0=-12,0,0,1.12", "arm_0=0,22,0", "arm_1=0,14,0", "arm_2=0,12,0", "arm_3=0,10,0"]
@@ -49,23 +47,12 @@ def _octagon(y: float, r: float, cz: float) -> bd.Wire:
     return bd.Wire.make_polygon(pts, close=True)
 
 
-def _disc(origin, normal, x_dir, r: float) -> bd.Shape:
-    """A flat hexagonal disc standing SPOT_T out of a surface at `origin` with outward `normal`, sunk 0.6 mm in."""
-    base = bd.Plane(origin=bd.Vector(*(origin[c] - normal[c] * 0.6 for c in range(3))),
-                    x_dir=bd.Vector(*x_dir), z_dir=bd.Vector(*normal))
-    with bd.BuildPart() as b:
-        with bd.BuildSketch(base):
-            bd.RegularPolygon(r, 6)
-        bd.extrude(amount=SPOT_T + 0.6)
-    return b.part
-
-
 def _unit(v):
     n = math.sqrt(sum(c * c for c in v))
     return tuple(c / n for c in v)
 
 
-def _mantle_spots() -> list[bd.Shape]:
+def _mantle_spots(disc) -> list[bd.Shape]:
     """Four spots on the sloping facets between the two upper sections, at the back and sides (clear of the eyes)."""
     (_, _, _), (_, _, _), (y2, r2, c2), (y3, r3, c3), _ = MANTLE
     out = []
@@ -82,7 +69,7 @@ def _mantle_spots() -> list[bd.Shape]:
         n = _unit((t[1] * ab[2] - t[2] * ab[1], t[2] * ab[0] - t[0] * ab[2], t[0] * ab[1] - t[1] * ab[0]))
         if n[0] * d[0] + n[2] * d[2] < 0:
             n = tuple(-c for c in n)
-        out.append(_disc(M, n, t, SPOT_R))
+        out.append(disc(M, n, t, SPOT_R))
     return out
 
 
@@ -91,25 +78,6 @@ def _place(shape: bd.Shape, k: int) -> bd.Shape:
     th = 360.0 * k / ARMS
     c = (ARM_RADIUS * math.cos(math.radians(th)), 0.0, -ARM_RADIUS * math.sin(math.radians(th)))
     return shape.rotate(bd.Axis.Y, th).moved(bd.Location(c))
-
-
-def _arm_spots(arm) -> list[bd.Shape]:
-    spine = arm._spine()
-    out = []
-    for k in ARM_SPOT_ARMS:
-        for f in ARM_SPOT_FRACS:
-            i = f * (arm.SECTIONS - 1)
-            i0 = int(i)
-            fr = i - i0
-            p0, t0 = spine[i0]
-            p1, t1 = spine[i0 + 1]
-            p = tuple(p0[c] + (p1[c] - p0[c]) * fr for c in range(3))
-            tan = tuple(t0[c] + (t1[c] - t0[c]) * fr for c in range(3))
-            w, h = arm._size(f)
-            tt, wd, n = arm._frame(tan)
-            top = tuple(p[c] + n[c] * h / 2 * 0.924 for c in range(3))
-            out.append(_place(_disc(top, n, wd, min(SPOT_R * 0.7, w * 0.14)), k))
-    return out
 
 
 def skeleton() -> Skeleton:
@@ -130,7 +98,7 @@ def rigged() -> tuple[list[Solid], list[Solid], dict]:
     bulges = [at(prism(8, EYE_R, EYE_L), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0) for sx in (-1, 1)]
     irises = [at(prism(8, IRIS_R, 1.2), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0 + EYE_L - 0.3) for sx in (-1, 1)]
     pupils = [at(box(PUPIL_W, PUPIL_H, 1.0), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0 + EYE_L + 0.7) for sx in (-1, 1)]
-    m_spots, a_spots = _mantle_spots(), _arm_spots(arm)
+    m_spots = _mantle_spots(arm.disc)
 
     def build_parts(bind: bool) -> list[Solid]:
         def b(binding):
@@ -139,8 +107,7 @@ def rigged() -> tuple[list[Solid], list[Solid], dict]:
                 + [Solid(x, "octopus_skin", *b(Rigid("mantle_0"))) for x in bulges]
                 + [Solid(x, "octopus_sucker", *b(Rigid("mantle_0"))) for x in irises]
                 + [Solid(x, "octopus_eye", *b(Rigid("mantle_0"))) for x in pupils]
-                + [Solid(x, "octopus_spot", *b(Chain(MANTLE_BONES))) for x in m_spots]
-                + [Solid(x, "octopus_spot", *b(Rigid("body"))) for x in a_spots])
+                + [Solid(x, "octopus_spot", *b(Chain(MANTLE_BONES))) for x in m_spots])
 
     parts = build_parts(False)
     bound = build_parts(True)

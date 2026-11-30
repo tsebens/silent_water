@@ -16,12 +16,13 @@ func test_glb_loads_with_both_roles() -> void:
 	var meshes: Array[MeshInstance3D] = _meshes(root)
 	expect(meshes.size() == 1, "one mesh")
 	var mesh: Mesh = meshes[0].mesh
-	expect(mesh.get_surface_count() == 2, "a surface per role: %d" % mesh.get_surface_count())
+	expect(mesh.get_surface_count() == 3, "a surface per role: %d" % mesh.get_surface_count())
 	var names: Array[String] = []
 	for i: int in mesh.get_surface_count():
 		names.append(mesh.surface_get_material(i).resource_name)
 	expect(names.has("octopus_skin"), "skin role: %s" % str(names))
 	expect(names.has("octopus_sucker"), "sucker role: %s" % str(names))
+	expect(names.has("octopus_spot"), "spot role (bends with the arm): %s" % str(names))
 	root.free()
 
 
