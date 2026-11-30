@@ -43,6 +43,9 @@ static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 	if _cache.has(key):
 		return _cache[key] as TerrainOutput
 	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), dive_rules(), seed_value, null, with_network)
+	StartupTimings.mark("terrain_generate")
+	for stage: Variant in out.timings_ms:
+		StartupTimings.detail("terrain " + str(stage), float(out.timings_ms[stage]))
 	if not out.ok:
 		push_warning("terrain seed %d rejected at the %s: %s" % [seed_value, out.stopped_at, "; ".join(out.reasons)])
 	if out.height == null or out.territory.is_empty():

@@ -3,7 +3,8 @@
 # Usage: tools/shot.sh <camera> [--depth <m>] [--light day|night] [--out <png>] [--size WxH] [--sheet <d1,d2,..>]
 #                      [--frames <n>] [--renderer forward_plus|mobile|gl_compatibility] [--timeout <s>]
 #          terrain_<mud|sediment|hard|cliff|reef|vent|ventfield|ventlib> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
-#          it takes --before <shader.gdshader> to draw with an older shader, and no --depth or --sheet.
+#          it takes --before <shader.gdshader> to draw with an older shader, --height <m> (eye height above the floor),
+#          --tiling on|off (stochastic tiling) and --bench <n> (mean frame time over n frames), and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>.
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.
 # Env:   GODOT  Godot binary (default: godot).  SHOT_TIMEOUT  hard timeout in seconds (default 240, --timeout wins).
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
     --out) out="${2:?--out needs a path}"; shift 2 ;;
     --size) size="${2:?--size needs WxH}"; args+=(--size "$size"); shift 2 ;;
-    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done
