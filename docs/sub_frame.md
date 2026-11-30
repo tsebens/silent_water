@@ -14,7 +14,7 @@
 
 `SubFrame.gravity_in_sub()` returns world gravity expressed in the sub's frame. The deck stays physically flat (the player's `up_direction` is the sub's up), so `Player` treats the tilt itself:
 
-- Below `Player.SLIDE_ANGLE_DEG` (30°), boots grip. A standing player doesn't move, walking uphill is slower and walking downhill is faster.
+- Below `Player.SLIDE_ANGLE_DEG` (30°; the sub itself can now pitch to ±60°), boots grip. A standing player doesn't move, walking uphill is slower and walking downhill is faster.
 - Past 30°, the along-deck part of gravity acts and the crew slides.
 
 ## Collision layers

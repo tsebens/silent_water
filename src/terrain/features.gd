@@ -15,6 +15,9 @@ extends RefCounted
 ## Same seed and inputs give the same fields.
 
 const BIG: float = 1.0e18
+## Squared distance (in cells) of a cell with no source yet, and the side of a block of the pruned update.
+const INF_CELLS: int = 1 << 30
+const BLOCK: int = 8
 
 class Result:
 	extends RefCounted
@@ -91,52 +94,96 @@ static func cliff_rims(height: TerrainGrid, fr: FeatureRules) -> PackedByteArray
 
 ## Banded distance transform: for each height band, the distance to the rims lower than the band's floor; each
 ## cell reads the band of its own height plus the climb limit.
+##
+## The allowed rims only grow from one band to the next, so instead of a full transform per band this keeps one
+## field of squared distances (in cells) and folds each newly allowed rim into it. Folding a rim in skips every
+## block of [constant BLOCK] cells whose largest value is already no more than the nearest the rim can be to the
+## block, which is exact: those cells cannot improve. The result equals the per-band exact transform.
 static func cliff_distance(height: TerrainGrid, rims: PackedByteArray, fr: FeatureRules) -> TerrainGrid:
 	var out: TerrainGrid = TerrainGrid.create(height.nx, height.nz, height.cell_m, INF)
 	var n: int = height.size()
-	var any: bool = false
-	for b: int in rims:
-		if b != 0:
-			any = true
-			break
-	if not any:
-		return out
+	var nx: int = height.nx
+	var nz: int = height.nz
 	var d: PackedFloat32Array = height.data
+	var rim_cells: PackedInt32Array = PackedInt32Array()
+	for q: int in range(n):
+		if rims[q] != 0:
+			rim_cells.append(q)
+	if rim_cells.is_empty():
+		return out
 	var lo: float = INF
 	for v: float in d:
 		lo = minf(lo, v)
 	var band: float = maxf(fr.cliff_band_m, 0.01)
-	var k_cell: PackedInt32Array = PackedInt32Array()
-	k_cell.resize(n)
-	var bands: Dictionary = {}
+	# Cells of each band, and the rims by height, so each band touches only what it needs.
+	var cells_of: Dictionary = {}
 	for q: int in range(n):
 		var k: int = int(floor((d[q] + fr.cliff_climb_m - lo) / band))
-		k_cell[q] = k
-		bands[k] = true
-	var ks: Array = bands.keys()
+		var members: PackedInt32Array = cells_of.get(k, PackedInt32Array())
+		members.append(q)
+		cells_of[k] = members
+	var by_height: Array = []
+	for q: int in rim_cells:
+		by_height.append(q)
+	by_height.sort_custom(func(a: int, b: int) -> bool: return d[a] < d[b] or (d[a] == d[b] and a < b))
+	var ks: Array = cells_of.keys()
 	ks.sort()
-	var last_allowed: int = -1
-	var dist: PackedFloat32Array = PackedFloat32Array()
-	var mask: PackedByteArray = PackedByteArray()
-	mask.resize(n)
+	var field: PackedInt32Array = PackedInt32Array()
+	field.resize(n)
+	field.fill(INF_CELLS)
+	var nbi: int = (nx + BLOCK - 1) / BLOCK
+	var nbj: int = (nz + BLOCK - 1) / BLOCK
+	var block_max: PackedInt32Array = PackedInt32Array()
+	block_max.resize(nbi * nbj)
+	block_max.fill(INF_CELLS)
 	var cell: float = height.cell_m
+	var rounded: PackedFloat32Array = PackedFloat32Array([0.0])
+	var next: int = 0
+	var any: bool = false
 	for k: int in ks:
 		var cutoff: float = lo + k * band
-		var count: int = 0
-		for q: int in range(n):
-			var ok: bool = rims[q] != 0 and d[q] < cutoff
-			mask[q] = 1 if ok else 0
-			count += 1 if ok else 0
-		if count == 0:
+		while next < by_height.size() and d[by_height[next]] < cutoff:
+			_add_source(field, block_max, by_height[next] % nx, by_height[next] / nx, nx, nz, nbi)
+			any = true
+			next += 1
+		if not any:
 			continue
-		# The allowed set only grows with k; an unchanged set has an unchanged transform.
-		if count != last_allowed:
-			dist = distance_cells(mask, height.nx, height.nz)
-			last_allowed = count
-		for q: int in range(n):
-			if k_cell[q] == k:
-				out.data[q] = dist[q] * cell
+		for q: int in cells_of[k]:
+			var sq: int = field[q]
+			if sq < INF_CELLS:
+				rounded[0] = sqrt(float(sq))
+				out.data[q] = rounded[0] * cell
 	return out
+
+
+## Fold one source cell (si, sj) into the squared-distance [param field] (in cells) and the per-block maxima.
+static func _add_source(field: PackedInt32Array, block_max: PackedInt32Array, si: int, sj: int, nx: int, nz: int,
+		nbi: int) -> void:
+	var nbj: int = block_max.size() / nbi
+	for bj: int in range(nbj):
+		var j0: int = bj * BLOCK
+		var j1: int = mini(j0 + BLOCK, nz)
+		var dz: int = maxi(maxi(j0 - sj, sj - (j1 - 1)), 0)
+		for bi: int in range(nbi):
+			var b: int = bj * nbi + bi
+			var i0: int = bi * BLOCK
+			var i1: int = mini(i0 + BLOCK, nx)
+			var dx: int = maxi(maxi(i0 - si, si - (i1 - 1)), 0)
+			if dx * dx + dz * dz >= block_max[b]:
+				continue
+			var m: int = 0
+			for j: int in range(j0, j1):
+				var ddz: int = (j - sj) * (j - sj)
+				var row: int = j * nx
+				for i: int in range(i0, i1):
+					var d2: int = (i - si) * (i - si) + ddz
+					var cur: int = field[row + i]
+					if d2 < cur:
+						field[row + i] = d2
+						cur = d2
+					if cur > m:
+						m = cur
+			block_max[b] = m
 
 
 ## Vents (x, z, y): random cells on deep ground within [member FeatureRules.vent_near_m] of a fault or chasm

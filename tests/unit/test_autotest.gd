@@ -48,6 +48,13 @@ func test_due_once_grace_runs_out_even_if_stale() -> void:
 	expect(Autotest.report_due(AT + GRACE + 5.0, never))
 
 
+func test_report_waits_for_late_joiner_clock() -> void:
+	var fresh: Array[float] = [0.0]
+	expect(not Autotest.report_due(AT + 3.0, fresh, 4.0), "a client that joined at 4 s is only 3 s into its scenario")
+	expect(Autotest.report_due(AT + 4.0, fresh, 4.0))
+	expect(Autotest.report_due(AT + 4.0 + GRACE, [INF], 4.0))
+
+
 func test_acoustics_voice_age() -> void:
 	var me: int = Acoustics.multiplayer.get_unique_id()
 	expect_eq(Acoustics.voice_age(me), INF, "never reported")

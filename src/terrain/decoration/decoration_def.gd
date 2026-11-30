@@ -9,6 +9,9 @@ enum Kind { ABIOTIC_PROP, BIOTIC_PROP, SPAWNER }
 @export var kind: Kind = Kind.ABIOTIC_PROP
 ## The scene drawn (props) or instanced as the spawner (spawners).
 @export var scene: PackedScene = null
+## Further scenes the entry may draw instead of [member scene] (props). Each instance picks one of [member scene] and these
+## from its placement hash, so a class shows several shapes. Empty keeps the single scene.
+@export var variants: Array[PackedScene] = []
 ## Biomes (ids) the entry may appear in. Empty means none.
 @export var biomes: Array[StringName] = []
 ## Landform classes it may sit on. Empty means any.
@@ -28,6 +31,24 @@ enum Kind { ABIOTIC_PROP, BIOTIC_PROP, SPAWNER }
 @export var tilt_max_deg: float = 0.0
 @export var random_yaw: bool = true
 @export var collides: bool = false
+## Props: how far the instance sinks into the ground along its up axis, metres at scale 1 (grows with the instance's scale).
+@export var burial_depth: float = 0.0
+## Props: true stands the instance on the surface normal (then tilts it); false keeps it upright on world up.
+@export var align_to_normal: bool = true
+
+
+## How many scenes an instance can pick from: [member scene] plus [member variants].
+func scene_count() -> int:
+	return (1 if scene != null else 0) + variants.size()
+
+
+## The [param i]th scene of the pick list ([member scene] first, then [member variants]); null if out of range.
+func scene_at(i: int) -> PackedScene:
+	if scene == null:
+		return variants[i] if i >= 0 and i < variants.size() else null
+	if i == 0:
+		return scene
+	return variants[i - 1] if i >= 1 and i <= variants.size() else null
 
 
 func is_biotic() -> bool:

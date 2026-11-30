@@ -1,0 +1,13 @@
+# Review brief for the sea pen (concept #1247). Guidance, not a contract (asset_process.md section 11).
+summary: A 40 cm sea pen, pale orange. A bulb-like stalk base on the floor, one plump upright quill, two rows of fleshy leaf-like branches either side.
+concept:
+  images:
+    - path: assets/models/organics/sea_pen/concept/sea_pen_concept.png
+      role: primary
+      view: front on the left, side on the right
+      camera: concept_primary
+  compare_on:
+    - the bulb base, the single quill, leaves fanning to both sides, shortest at the ends
+    - the pale orange colour with a darker bulb
+  ignore:
+    - the outlines and the flat grey background

@@ -378,7 +378,9 @@ func _shortcut_input(event: InputEvent) -> void:
 
 
 func _on_open_preview() -> void:
-	var err: Error = TerrainLabPreviewLauncher.launch(model.snapshot())
+	var cfg: TerrainConfiguration = model.snapshot()
+	cfg.decorations = map_view.layers.is_on(TerrainLabLayerModel.DECORATIONS)
+	var err: Error = TerrainLabPreviewLauncher.launch(cfg)
 	_say("Preview opened" if err == OK else "Preview failed: %s" % error_string(err))
 
 
@@ -400,6 +402,8 @@ func _load_shortcuts() -> Dictionary:
 
 func _on_layer_toggled(on: bool, layer: StringName) -> void:
 	map_view.layers.set_on(layer, on)
+	if layer == TerrainLabLayerModel.DECORATIONS:
+		_say("Decorations are drawn in the preview scene (they apply on the next launch)")
 	if layer == TerrainLabLayerModel.CANDIDATES:
 		_refresh_candidates()
 	map_view.refresh_layers()

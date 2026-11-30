@@ -43,47 +43,77 @@ def _wrap_glb(slug: str, glb: str) -> str:
     return f"res://build/wrap/{slug}.tscn"
 
 
-def parse_pose(items: list[str]) -> dict[str, tuple[float, float, float]]:
-    """`bone=rx,ry,rz` (degrees about X, then Y, then Z) for each item."""
+def parse_pose(items: list[str]) -> dict[str, tuple[float, ...]]:
+    """`bone=rx,ry,rz` (degrees about X, then Y, then Z) for each item, or `bone=rx,ry,rz,s` to scale the bone by s as well."""
     pose = {}
     for it in items:
         name, _, vals = it.partition("=")
         parts = [float(x) for x in vals.split(",")] if vals else []
-        if not name or len(parts) != 3:
-            raise ValueError(f"pose {it!r}: expected bone=rx,ry,rz")
-        pose[name] = (parts[0], parts[1], parts[2])
+        if not name or len(parts) not in (3, 4):
+            raise ValueError(f"pose {it!r}: expected bone=rx,ry,rz or bone=rx,ry,rz,scale")
+        pose[name] = tuple(parts)
     return pose
 
 
-def rotation_matrix(rx: float, ry: float, rz: float) -> np.ndarray:
-    """3x3 rotation for degrees about X, then Y, then Z (the order of `solids.at`)."""
+def rotation_matrix(rx: float, ry: float, rz: float, scale: float = 1.0) -> np.ndarray:
+    """3x3 rotation for degrees about X, then Y, then Z (the order of `solids.at`), times a uniform scale."""
     a, b, c = np.radians([rx, ry, rz])
     mx = np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
     my = np.array([[np.cos(b), 0, np.sin(b)], [0, 1, 0], [-np.sin(b), 0, np.cos(b)]])
     mz = np.array([[np.cos(c), -np.sin(c), 0], [np.sin(c), np.cos(c), 0], [0, 0, 1]])
-    return mz @ my @ mx
+    return scale * (mz @ my @ mx)
 
 
-def posed_surfaces(glb: Path, pose: dict[str, tuple[float, float, float]]) -> list[tuple]:
-    """A skinned GLB's surfaces (role, positions, normals) with the named bones rotated, by linear blend skinning."""
+def posed_surfaces(glb: Path, pose: dict[str, tuple[float, ...]], ignore_unknown: bool = False) -> list[tuple]:
+    """A skinned GLB's surfaces (role, positions, normals) with the named bones rotated, by linear blend skinning.
+    `ignore_unknown` skips pose entries that name no bone of this file (a pose shared by several skinned files)."""
     from cadkit.skeleton import skin_positions
     from cadkit.skin_checks import skeleton_of
     from cadkit.solids import read_skinned
     data = read_skinned(glb)
     skel = skeleton_of(data["bones"])
-    unknown = sorted(set(pose) - set(skel.names()))
+    unknown = [] if ignore_unknown else sorted(set(pose) - set(skel.names()))
     if unknown:
         raise ValueError(f"no bone {unknown[0]!r}: {skel.names()}")
-    rots = {k: rotation_matrix(*v) for k, v in pose.items()}
+    rots = {k: rotation_matrix(*v) for k, v in pose.items() if k in skel.names()}
     out = []
     for sf in data["surfaces"]:
-        pos = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float), sf["pos"] * 1000.0, rots) / 1000.0
-        pos = pos.astype(np.float32)
+        pos_mm = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float), sf["pos"] * 1000.0, rots)
+        pos = (pos_mm / 1000.0).astype(np.float32)
         tri = pos.reshape(-1, 3, 3)
         n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        out.append((sf["role"], pos, np.repeat(n, 3, axis=0).astype(np.float32)))
+        flat = np.repeat(n, 3, axis=0).astype(np.float32)
+        rest = sf["normals"]
+        if rest is not None:
+            rest_tri = rest.reshape(-1, 3, 3)
+            if np.abs(rest_tri - rest_tri[:, :1]).max(initial=0.0) > 1e-4:   # a smooth surface: skin its normals too
+                # skinning is linear, so (skin(p + n) - skin(p)) is the weight-blended rotation applied to n
+                tip = skin_positions(skel, sf["joints"].astype(int), sf["weights"].astype(float),
+                                     sf["pos"] * 1000.0 + rest, rots)
+                blended = tip - pos_mm
+                blended /= np.maximum(np.linalg.norm(blended, axis=1, keepdims=True), 1e-12)
+                flat = blended.astype(np.float32)
+        out.append((sf["role"], pos, flat))
     return out
+
+
+def skeleton_names(glb: Path) -> list[str]:
+    from cadkit.solids import read_skinned
+    return [b["name"] for b in read_skinned(glb)["bones"]]
+
+
+def _pose_instances(slug: str) -> list[tuple[str, float, tuple[float, float, float]]]:
+    """The scene's `POSE_INSTANCES` (slug, degrees about Y, offset in mm): skinned scenes it instances, which the posed
+    review view draws too, taking the same pose entries by bone name. Read from its build script, if it has one."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "scenes" / f"{slug}.py"
+    if not path.is_file():
+        return []
+    spec = importlib.util.spec_from_file_location(f"cadkit_pose_{slug}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return list(getattr(mod, "POSE_INSTANCES", []))
 
 
 def skinned_glb(slug: str) -> Path:
@@ -103,8 +133,33 @@ def posed_scene(slug: str, pose: dict[str, tuple[float, float, float]]) -> str:
     from cadkit.solids import write_glb
     d = library.REPO / "build" / "wrap"
     d.mkdir(parents=True, exist_ok=True)
-    write_glb(d / f"{slug}_posed.glb", f"{slug}_posed", posed_surfaces(skinned_glb(slug), pose))
+    surfs = posed_surfaces(skinned_glb(slug), pose, ignore_unknown=True)
+    names = set(skeleton_names(skinned_glb(slug)))
+    for inst_slug, ry, offset_mm in _pose_instances(slug):       # skinned scenes the scene instances, posed alike
+        inst = posed_surfaces(skinned_glb(inst_slug), pose, ignore_unknown=True)
+        names |= set(skeleton_names(skinned_glb(inst_slug)))
+        c, sn = np.cos(np.radians(ry)), np.sin(np.radians(ry))
+        rot = np.array([[c, 0, sn], [0, 1, 0], [-sn, 0, c]])      # about +Y, as the scene's instance transform
+        off = np.array(offset_mm) / 1000.0
+        surfs += [(role, (pos @ rot.T + off).astype(np.float32), (nrm @ rot.T).astype(np.float32)) for role, pos, nrm in inst]
+    unknown = sorted(set(pose) - names)
+    if unknown:
+        raise ValueError(f"no bone {unknown[0]!r}: {sorted(names)}")
+    write_glb(d / f"{slug}_posed.glb", f"{slug}_posed", surfs)
     return _wrap_glb(f"{slug}_posed", f"res://build/wrap/{slug}_posed.glb")
+
+
+def shot_command(group: str, scene: str, out: Path, cams: Path | None, top: bool = False) -> list[str]:
+    """The Godot command (before any xvfb wrapper) that renders `scene` into `out`. `facilities` scenes get `--seabed`:
+    a seabed patch, the neutral sea key and an extra `sea_only` camera (tests/scene_shot.gd). Other groups render as before."""
+    cmd = [godot(), "--path", str(library.REPO), "--rendering-driver", "vulkan", SHOT_SCENE, "--", scene, str(out)]
+    if cams is not None and cams.is_file():
+        cmd.append(str(cams))
+    elif top:
+        cmd.append("--top")                   # a posed render also gets a top-down view
+    if group == "facilities":
+        cmd.append("--seabed")
+    return cmd
 
 
 def render(slug: str, out: Path | None = None, cameras: Path | None = None,
@@ -125,11 +180,7 @@ def render(slug: str, out: Path | None = None, cameras: Path | None = None,
     out.mkdir(parents=True)
     cams = cameras or scene_dir(slug) / "review" / "cameras.json"
     subprocess.run([godot(), "--headless", "--path", str(library.REPO), "--import"], capture_output=True, timeout=900)
-    cmd = [godot(), "--path", str(library.REPO), "--rendering-driver", "vulkan", SHOT_SCENE, "--", entry["scene"], str(out)]
-    if cams.is_file():
-        cmd.append(str(cams))
-    elif pose:
-        cmd.append("--top")                   # a posed render also gets a top-down view
+    cmd = shot_command(entry.get("group", ""), entry["scene"], out, cams, top=bool(pose))
     if not os.environ.get("DISPLAY"):
         if not shutil.which("xvfb-run"):
             raise RuntimeError("no display and no xvfb-run: install xvfb and mesa-vulkan-drivers")

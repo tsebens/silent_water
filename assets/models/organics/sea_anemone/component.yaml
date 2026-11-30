@@ -2,21 +2,45 @@ slug: sea_anemone
 group: organics
 kind: organic
 summary: 'Sea anemone, 15 cm tall and across: flared dark-teal faceted column on a chamfered disc base, crowned
-  by 76 short blunt pale-teal hexagonal tentacles in 5 rings, upright inside and splayed outside. Static; no script.'
+  by 76 short blunt pale-teal hexagonal tentacles in 5 rings, upright inside and splayed outside. Rigged: a 2-bone
+  column and 20 sector bones (s<ring>_<k>) at the crown. No script.'
 tags:
 - organic
 - anemone
 - sea anemone
 - creature
-- static
+- rigged
 - tentacles
 scene: res://assets/models/organics/sea_anemone/sea_anemone.tscn
 footprint_mm:
 - 150.0
 - 150.0
 stand_out_mm: 150.0
-mount: base on Y=0, centred on X/Z, radially symmetric about Y; static, no behaviour
+mount: base on Y=0, centred on X/Z, radially symmetric about Y; no behaviour
 triangles: 2716
+bones:
+- col_0
+- col_1
+- s1_0
+- s1_1
+- s2_0
+- s2_1
+- s2_2
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+- s4_4
+- s5_0
+- s5_1
+- s5_2
+- s5_3
+- s5_4
+- s5_5
 built_by: tools/cadkit/scenes/sea_anemone.py
 files:
 - component.yaml

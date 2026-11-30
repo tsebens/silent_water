@@ -4,10 +4,10 @@
     cadkit check                           build everything in a staging folder; write nothing
     cadkit build                           the same, then write the result if every scene passed (all or nothing)
     cadkit verify                          the same, then report generated files that are stale or hand-edited
-    cadkit render <slug> [--out DIR] [--cameras FILE] [--pose BONE=RX,RY,RZ ...]
+    cadkit render <slug> [--out DIR] [--cameras FILE] [--pose BONE=RX,RY,RZ[,SCALE] ...]
                                            PNGs of a scene (default out: build/renders/<slug>/); --pose renders the
                                            scene's skinned mesh alone with those bones rotated (degrees)
-    cadkit sheet <slug> [--pose BONE=RX,RY,RZ ...]
+    cadkit sheet <slug> [--pose BONE=RX,RY,RZ[,SCALE] ...]
                                            render afresh, then write review sheets in <scene>/review/; --pose adds a posed view
     cadkit plan <program.yaml> [out_dir]   check a facility floorplan program, write its plan images and report.txt
     cadkit site <program.yaml> [out_dir]   check an exterior site program, write its plan, elevation, layout.json and report.txt

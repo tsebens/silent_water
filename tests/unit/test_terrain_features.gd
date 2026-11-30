@@ -70,6 +70,58 @@ func test_a_cliffs_foot_ignores_the_cliff_above_it() -> void:
 	expect(is_inf(f2.get_cell(3, 3)), "the lowest ground sees no rim")
 
 
+## The per-band exact transform [method TerrainFeatures.cliff_distance] replaced: one full distance transform per band.
+func _cliff_distance_reference(height: TerrainGrid, rims: PackedByteArray, fr: FeatureRules) -> TerrainGrid:
+	var out: TerrainGrid = TerrainGrid.create(height.nx, height.nz, height.cell_m, INF)
+	var n: int = height.size()
+	var d: PackedFloat32Array = height.data
+	var lo: float = INF
+	for v: float in d:
+		lo = minf(lo, v)
+	var band: float = maxf(fr.cliff_band_m, 0.01)
+	var bands: Dictionary = {}
+	for q: int in range(n):
+		bands[int(floor((d[q] + fr.cliff_climb_m - lo) / band))] = true
+	var ks: Array = bands.keys()
+	ks.sort()
+	for k: int in ks:
+		var cutoff: float = lo + k * band
+		var mask: PackedByteArray = PackedByteArray()
+		mask.resize(n)
+		var count: int = 0
+		for q: int in range(n):
+			var ok: bool = rims[q] != 0 and d[q] < cutoff
+			mask[q] = 1 if ok else 0
+			count += 1 if ok else 0
+		if count == 0:
+			continue
+		var dist: PackedFloat32Array = TerrainFeatures.distance_cells(mask, height.nx, height.nz)
+		for q: int in range(n):
+			if int(floor((d[q] + fr.cliff_climb_m - lo) / band)) == k:
+				out.data[q] = dist[q] * height.cell_m
+	return out
+
+
+func test_cliff_distance_matches_the_per_band_transform_on_rough_ground() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 77
+	# Terraces with random jitter, on a grid that is not a multiple of the pruning block size.
+	var g: TerrainGrid = _grid(37, 29, func(i: int, j: int) -> float:
+		return -300.0 + 40.0 * floorf(float(i + j) / 9.0) + rng.randf_range(0.0, 12.0))
+	var fr: FeatureRules = FeatureRules.new()
+	var rims: PackedByteArray = TerrainFeatures.cliff_rims(g, fr)
+	var fast: TerrainGrid = TerrainFeatures.cliff_distance(g, rims, fr)
+	var slow: TerrainGrid = _cliff_distance_reference(g, rims, fr)
+	var finite: int = 0
+	for q: int in range(g.size()):
+		if is_inf(slow.data[q]):
+			expect(is_inf(fast.data[q]), "cell %d is out of every rim's reach in both" % q)
+		else:
+			finite += 1
+			expect_near(fast.data[q], slow.data[q], 0.0001, "cell %d" % q)
+	expect(finite > 100, "the test ground has cliffs to measure (%d finite cells)" % finite)
+
+
 func test_cave_field_is_infinite_everywhere() -> void:
 	var res: TerrainFeatures.Result = TerrainFeatures.run(_scarp(35.0), _forms([]), MapPreset.new(), TerrainRules.new(), 5)
 	var cave: TerrainGrid = res.get_field(&"cave")

@@ -1,0 +1,12 @@
+# Concept brief for the lanternfish (#1507, concept #1251): a static smooth-shaded fish, no behaviour.
+asset: lanternfish
+summary: >
+  A lanternfish about 8 cm nose to tail, centred on the origin, Y up, nose toward +Z. Slender dark silver-black body,
+  blunt head with very large eyes, rows of small pale blue light spots along the belly and flanks, a forked tail and
+  small fins.
+concept:
+  images:
+    - {path: assets/models/organics/lanternfish/concept/lanternfish_concept.png, role: primary, view: two fish, three-quarter and side, nose left}
+  compare_on: [silhouette and proportions, eye size, light-spot rows, fork of the tail, fin placement]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 0.08, triangle_budget: 8000}

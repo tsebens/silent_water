@@ -112,7 +112,7 @@
    },
    "base_y": 15.5,
    "height": 2.5,
-   "notes": "Hears the coded acoustic command from the sub's countermeasures station that switches it on and off."
+   "notes": "Receives the commands from the map table over the seabed network (#1001) that switch it on and off."
   }
  ],
  "cables": [],
@@ -146,8 +146,7 @@
    "tags": [
     "objective_reset"
    ],
-   "notes": "Reset and arm. Once armed",
-   "the sub's countermeasures station switches it on and off from a distance.": null
+   "notes": "Reset and arm. Once armed, the sub's map table switches it on and off over the seabed network (#1001)."
   }
  ],
  "sub_hover": {

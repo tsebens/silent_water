@@ -1,0 +1,56 @@
+slug: hermit_crab
+group: organics
+kind: organic
+summary: 'Hermit crab, 10 cm: a pale spiral snail shell on its back, a rust-red body, two claws (+X larger), four
+  walking legs and eyes on stalks at the shell opening. Smooth-shaded. Rigged: a carapace root (body and shell),
+  a 4-bone chain per leg (leg<R|L><0-1>_<0-3>, front to back), per claw two arm bones, a palm and a moving finger
+  (claw<R|L>_arm0, _arm1, _palm, _finger; +X larger) and an eye bone each (eyeR, eyeL). No script.'
+tags:
+- organic
+- crab
+- hermit_crab
+- creature
+- rigged
+- shell
+scene: res://assets/models/organics/hermit_crab/hermit_crab.tscn
+footprint_mm:
+- 95.8
+- 100.0
+stand_out_mm: 64.1
+mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
+triangles: 3224
+bones:
+- carapace
+- legR0_0
+- legR0_1
+- legR0_2
+- legR0_3
+- legR1_0
+- legR1_1
+- legR1_2
+- legR1_3
+- clawR_arm0
+- clawR_arm1
+- clawR_palm
+- clawR_finger
+- eyeR
+- legL0_0
+- legL0_1
+- legL0_2
+- legL0_3
+- legL1_0
+- legL1_1
+- legL1_2
+- legL1_3
+- clawL_arm0
+- clawL_arm1
+- clawL_palm
+- clawL_finger
+- eyeL
+built_by: tools/cadkit/scenes/hermit_crab.py
+files:
+- component.yaml
+- hermit_crab.glb
+- hermit_crab.tscn
+- review/.gdignore
+- review/cameras.json

@@ -144,3 +144,37 @@ func test_client_does_not_act() -> void:
 	var c: LockoutTrunk = _make(true)
 	expect(not c.seal_top())
 	expect_eq(c.state, S.DRY_OPEN)
+
+
+func test_mated_lower_hatch_opens_dry() -> void:
+	var t: LockoutTrunk = _make()
+	t.seal_top()
+	expect(not t.open_bottom(), "unmated: needs the flooding cycle")
+	expect(t.set_mated(true))
+	expect(t.open_bottom())
+	expect_eq(t.state, S.BOTTOM_OPEN)
+	expect(not t.pump_running())
+	expect(t.close_bottom())
+	expect_eq(t.state, S.DRY_SEALED, "closes back dry")
+
+
+func test_unmated_underwater_uses_normal_cycle() -> void:
+	var t: LockoutTrunk = _make()
+	t.seal_top()
+	expect(not t.open_bottom())
+	expect(t.start_flood())
+	t.step(t.flood_time)
+	expect(t.open_bottom())
+	expect(t.close_bottom())
+	expect_eq(t.state, S.FLOODED)
+
+
+func test_unmate_refused_with_lower_hatch_open() -> void:
+	var t: LockoutTrunk = _make()
+	t.set_mated(true)
+	t.seal_top()
+	t.open_bottom()
+	expect(not t.set_mated(false))
+	expect(t.mated)
+	t.close_bottom()
+	expect(t.set_mated(false))

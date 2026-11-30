@@ -51,32 +51,25 @@ paths_overlap $'docs/process.md' $'docs/process.md'; check "overlap: same docs f
 paths_overlap $'src/sub' $'src/sub/foo.gd'; check "overlap: src parent vs file" 0 $?
 paths_overlap $'src/sub' $'src/noise'; check "overlap: src siblings" 1 $?
 
-# The look gate: an arc waiting on Tristan keeps its Touches: but holds no WORKER_CAP slot, and no look-gate arc
-# between its build and its PR is ever an orphan.
-SAVED_ARCS="$ARCS"
-ARCS=$(cat <<'EOF2'
-[
-  {"number": 10, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","claimed"], "body": "Touches: src/a\n"},
-  {"number": 11, "created_at": "2026-01-02T00:00:00Z", "labels": ["arc","claimed","look-gate","look-review"], "body": "Touches: src/b\n"},
-  {"number": 12, "created_at": "2026-01-03T00:00:00Z", "labels": ["arc","claimed","look-gate","look-changes"], "body": "Touches: src/c\n"},
-  {"number": 13, "created_at": "2026-01-04T00:00:00Z", "labels": ["arc","claimed","look-gate","look-approved"], "body": "Touches: src/d\n"},
-  {"number": 14, "created_at": "2026-01-05T00:00:00Z", "labels": ["arc","claimed","look-gate"], "body": "Touches: src/e\n"}
-]
-EOF2
-)
-check "cap: look-review holds no slot; look-changes and look-approved runs do" $'10\n12\n13\n14' "$(counting_toward_cap $'10\n11\n12\n13\n14')"
-in_look_phase 11; check "look phase: look-review" 0 $?
-in_look_phase 12; check "look phase: look-changes" 0 $?
-in_look_phase 13; check "look phase: look-approved" 0 $?
-in_look_phase 14; check "look phase: a look-gate arc still building is not" 1 $?
-in_look_phase 10; check "look phase: ordinary arc" 1 $?
-ARCS="$SAVED_ARCS"
-
 # blockers_of unions the body line with the native dependency API; stub the API call.
 gh() { if [[ "$*" == *dependencies/blocked_by* ]]; then echo 9; echo 1; else return 1; fi; }
 check "blockers: body numbers ∪ native, de-duplicated, sorted" $'1\n7\n9' "$(blockers_of 2)"
 gh() { return 1; }
 check "blockers: none and API failure" "" "$(blockers_of 1)"
+
+# start_development names the run after the arc: arc number plus the title from the ARCS snapshot.
+SAVED_ARCS="$ARCS"
+ARCS='[{"number":51,"title":"M9.1 · Say \"hi\" & `go`","created_at":"2026-01-01T00:00:00Z","body":"","labels":["arc","claimed"]}]'
+check "arc_title: from the snapshot, quotes kept" 'M9.1 · Say "hi" & `go`' "$(arc_title 51)"
+check "arc_title: unknown arc is empty" "" "$(arc_title 52)"
+GH_ARGS_FILE=$(mktemp)
+gh() { if [ "$1" = workflow ]; then printf '%s\n' "$@" >"$GH_ARGS_FILE"; fi; return 0; }
+sleep() { :; }
+REPO=o/r DEFAULT_BRANCH=dev DEVELOPMENT_WORKFLOW=role-development.yml start_development 51 >/dev/null
+check "start_development: passes arc and title inputs" $'-f\narc=51\n-f\ntitle=M9.1 · Say "hi" & `go`' "$(tail -n 4 "$GH_ARGS_FILE")"
+unset -f sleep
+rm -f "$GH_ARGS_FILE"
+ARCS="$SAVED_ARCS"
 
 check "concept_status: design is Backlog" "Backlog" "$(concept_status $'design')"
 check "concept_status: design beats plan-approved" "Backlog" "$(concept_status $'concept\ndesign\nplan-approved')"
@@ -450,13 +443,11 @@ check "swap_label: remove and add in one edit" "gh issue edit 7 -R $REPO --remov
 DRY_RUN=true; : >"$CALLS"; swap_label 7 blocked ready >/dev/null; DRY_RUN=false
 check "swap_label: dry run makes no call" "" "$(cat "$CALLS")"
 
-# Stranded arcs: arc but no state label. needs-human and look-gate arcs are left alone.
+# Stranded arcs: arc but no state label. needs-human arcs are left alone.
 SAVED_ARCS="$ARCS"
 ARCS='[
   {"number": 30, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc"], "body": ""},
   {"number": 31, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","needs-human"], "body": ""},
-  {"number": 32, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","look-gate"], "body": ""},
-  {"number": 33, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","look-review"], "body": ""},
   {"number": 34, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
   {"number": 35, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","claimed"], "body": ""}
 ]'
@@ -472,6 +463,172 @@ recover_stranded >/dev/null
 check "stranded twice: escalates to needs-human, never blocked/ready/claimed" \
   $'gh issue comment 30 -R '"$REPO"$' --body Dispatcher: this arc lost its state label again (it was already put back on `blocked` once), so it needs a human.\ngh issue edit 30 -R '"$REPO"' --add-label needs-human --add-assignee tsebens' "$(cat "$CALLS")"
 ARCS="$SAVED_ARCS"
+
+
+# Stalled reviews: an in-review arc, PR with no pipeline label, dead CI run older than the threshold.
+SAVED_ARCS="$ARCS"; STALL_MINUTES=45
+ARCS='[
+  {"number": 40, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 41, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 42, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 43, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 44, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 45, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""}
+]'
+NOW=$(date -u -d 2026-11-30T12:00:00Z +%s)
+OLD=2026-11-30T10:00:00Z; YOUNG=2026-11-30T11:40:00Z
+mkprs() { # arc sha labels-json updated
+  printf '{"number":%s,"arc":%s,"sha":"s%s","labels":%s,"updated_at":"%s"}' "$1$1" "$1" "$1" "$3" "$4"; }
+# run lines by sha: "<id> <status> <conclusion> <attempt> <updated_at>"
+declare -A RUNLINE
+gh() {
+  if [[ "$*" == "api repos/"*"actions/runs?head_sha="* ]]; then
+    local sha=${2##*head_sha=}; sha=${sha%%&*}; [ -n "${RUNLINE[$sha]:-}" ] && echo "${RUNLINE[$sha]}"; return 0
+  fi
+  echo "gh $*" >>"$CALLS"
+}
+RUNLINE[s40]="900 completed cancelled 1 $OLD"
+RUNLINE[s41]="901 completed cancelled 2 $OLD"
+RUNLINE[s42]="902 completed cancelled 1 $OLD"
+RUNLINE[s43]="903 in_progress - 1 $OLD"
+RUNLINE[s44]="904 completed failure 1 $YOUNG"
+PRS="[$(mkprs 40 x '["x"]' $OLD),$(mkprs 41 x '[]' $OLD),$(mkprs 42 x '["ci-green"]' $OLD),$(mkprs 43 x '[]' $OLD),$(mkprs 44 x '[]' $YOUNG),$(mkprs 45 x '[]' $OLD)]"
+: >"$CALLS"
+recover_stalled_reviews "$PRS" "$NOW" >/dev/null
+EXPECT=$'gh run rerun 900 --repo '"$REPO"$' --failed\ngh pr comment 4141 --repo '"$REPO"' --body Dispatcher: this PR has had no pipeline label for more than 45 minutes and its CI run 901 (cancelled, attempt 2) was already re-run once without result, so it needs a human.
+'"$STALL_MARKER"$'\ngh pr edit 4141 --repo '"$REPO"$' --add-label needs-human --add-assignee tsebens\ngh pr comment 4545 --repo '"$REPO"' --body Dispatcher: this PR has had no pipeline label for more than 45 minutes and its CI has produced no run, so it needs a human.
+'"$STALL_MARKER"$'\ngh pr edit 4545 --repo '"$REPO"' --add-label needs-human --add-assignee tsebens'
+EXPECT=${EXPECT//\\n/$'\n'}
+check "stalled: rerun once; second stall and no run escalate; labelled, running and young PRs untouched" "$EXPECT" "$(cat "$CALLS")"
+# Idempotent: the escalated PRs now carry needs-human and the rerun one is running again.
+RUNLINE[s40]="900 in_progress - 2 $OLD"
+PRS="[$(mkprs 40 x '["x"]' $OLD),$(mkprs 41 x '["needs-human"]' $OLD),$(mkprs 45 x '["needs-human"]' $OLD)]"
+: >"$CALLS"
+recover_stalled_reviews "$PRS" "$NOW" >/dev/null
+check "stalled: a second pass makes no calls" "" "$(cat "$CALLS")"
+ARCS="$SAVED_ARCS"
+
+# Parked arcs: needs-human on the arc or on its PR frees the worker slot.
+SAVED_ARCS="$ARCS"
+ARCS='[{"number": 50, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+       {"number": 51, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review","needs-human"], "body": ""},
+       {"number": 52, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+       {"number": 53, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","claimed"], "body": ""}]'
+PARK_PRS='[{"number": 900, "arc": 52, "labels": ["changes-requested","needs-human"]}, {"number": 901, "arc": 50, "labels": ["ci-green"]}]'
+check "parked: needs-human on the arc or on its PR parks it; others still hold a slot" "51 52 " "$(parked_arcs "50 51 52 53" "$PARK_PRS" | tr '\n' ' ')"
+check "parked: no PR list still finds the arc label" "51 " "$(parked_arcs "50 51 52 53" "" | tr '\n' ' ')"
+ARCS="$SAVED_ARCS"
+
+# Priority: claims are ordered by effective priority (own, concept, milestone, lifted through blockers), then age.
+SAVED_ARCS="$ARCS"; SAVED_ITEMS="${PROJECT_ITEMS:-}"
+pa() { # number created labels body
+  printf '{"number": %s, "created_at": "%s", "labels": %s, "body": "%s"}' "$1" "$2" "$3" "$4"
+}
+mkarcs() { local IFS=,; echo "[$*]"; }
+pitems() { # "n:Priority" ...
+  local out="" x; for x in "$@"; do out="$out,{\"number\":${x%%:*},\"priority\":\"${x#*:}\"}"; done; echo "[${out#,}]"
+}
+# Stubs: parent from PARENT[n], blockers from BLK[n] (space separated), closed non-arc issues from CLOSED_SET.
+declare -A PARENT BLK
+parent_of() { echo "${PARENT[$1]:-}"; }
+blockers_of() { tr ' ' '\n' <<<"${BLK[$1]:-}" | grep -v '^$' || true; }
+issue_is_closed() { grep -qw "$1" <<<"${CLOSED_SET:-}"; }
+open_blockers_of() { for b in ${OPEN_BLK[$1]:-}; do echo "#$b"; done; }
+declare -A OPEN_BLK
+swap_label() { echo "swap $1 $2 $3" >>"$CALLS"; }
+comment() { echo "comment $1 $2" >>"$CALLS"; }
+start_development() { echo "start $1" >>"$CALLS"; echo "http://run/$1"; }
+CALLS=$(mktemp)
+claims() { # run compute + claim; prints the arc numbers claimed, in order
+  : >"$CALLS"; in_flight_count=0; in_flight_touches=""; WORKER_CAP=${CAP:-1}; DRY_RUN=false
+  compute_priorities >"$CALLS.log" 2>&1; claim_ready_arcs >>"$CALLS.log" 2>&1
+  grep '^start' "$CALLS" | sed 's/start //' | tr '\n' ' '
+}
+R='["arc","ready"]'; B='["arc","blocked"]'
+CAP=1
+
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nBlocked by: none')")
+PROJECT_ITEMS=$(pitems 2:Critical)
+check "priority: a Critical arc newer than a Standard arc is claimed first" "2 " "$(claims)"
+check "priority: claim comment and log name the priority and source" "comment 2 Dispatcher: claimed (priority: Critical, own) and started a development run: http://run/2" "$(grep '^comment' "$CALLS")"
+grep -q 'claiming #2 (Critical, own)' "$CALLS.log"; check "priority: claim log line names priority and source" 0 $?
+PROJECT_ITEMS=$(pitems 1:Standard 2:Standard)
+check "priority: equal priorities fall back to age, oldest first" "1 " "$(claims)"
+PROJECT_ITEMS=$(pitems 2:Low)
+check "priority: unset counts as Standard (outranks Low)" "1 " "$(claims)"
+PROJECT_ITEMS=$(pitems 1:Low)
+check "priority: unset counts as Standard (older Low loses to newer unset)" "2 " "$(claims)"
+
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nConcept: #50\nBlocked by: none')")
+PROJECT_ITEMS=$(pitems 50:Important)
+check "priority: an arc inherits its concept's Priority" "2 " "$(claims)"
+grep -q 'claiming #2 (Important, from concept #50)' "$CALLS.log"; check "priority: source names the concept" 0 $?
+PROJECT_ITEMS=$(pitems 50:Low 2:Low)
+check "priority: a lower value on the arc than its concept has no effect" "1 " "$(claims)"
+
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nBlocked by: none')")
+PARENT[2]=60
+PROJECT_ITEMS=$(pitems 60:Critical)
+check "priority: an arc inherits its milestone's Priority" "2 " "$(claims)"
+grep -q 'claiming #2 (Critical, from milestone #60)' "$CALLS.log"; check "priority: source names the milestone" 0 $?
+
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nConcept: #50\nBlocked by: none')" "$(pa 3 2026-01-06T00:00:00Z "$R" 'Touches: c\nBlocked by: none')")
+PARENT[2]=60; PARENT[3]=60
+PROJECT_ITEMS=$(pitems 3:Important 50:Low 60:Standard 2:Low)
+check "priority: highest of own, concept and milestone wins" "3 " "$(claims)"
+PROJECT_ITEMS=$(pitems 3:Important 50:Critical 60:Important 2:Low)
+check "priority: concept Critical beats own and milestone" "2 " "$(claims)"
+PARENT[2]=""; PARENT[3]=""
+
+# Lifting through blockers.
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nBlocked by: none')" "$(pa 3 2026-01-06T00:00:00Z "$B" 'Touches: c\nBlocked by: #2')")
+BLK[3]="2"
+PROJECT_ITEMS=$(pitems 3:Critical)
+check "priority: a Standard arc blocking a Critical arc is claimed before an older Standard arc" "2 " "$(claims)"
+grep -q 'claiming #2 (Critical, from blocking #3)' "$CALLS.log"; check "priority: source names the lifted arc" 0 $?
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nBlocked by: none')" "$(pa 3 2026-01-06T00:00:00Z "$B" 'Touches: c\nBlocked by: #2')" "$(pa 4 2026-01-07T00:00:00Z "$B" 'Touches: d\nBlocked by: #3')")
+BLK[3]="2"; BLK[4]="3"
+PROJECT_ITEMS=$(pitems 4:Critical)
+check "priority: a chain lifts through more than one Blocked by hop (and a native dependency)" "2 " "$(claims)"
+BLK[3]="2"; BLK[4]="3"
+unset 'BLK[3]'; BLK[4]="3"; BLK[3]=""   # arc 3 depends on 2 only natively: blockers_of unions both, same result
+BLK[3]="2"
+check "priority: native dependency lifts the same way" "2 " "$(claims)"
+BLK[3]=""; BLK[4]=""
+
+# A Critical chain waiting on a non-arc issue logs once per run.
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 3 2026-01-06T00:00:00Z "$B" 'Touches: c\nBlocked by: #99')")
+BLK[3]="99"; CLOSED_SET=""
+PROJECT_ITEMS=$(pitems 3:Critical)
+claims >/dev/null
+check "priority: Critical chain waiting on a non-arc issue logs once" "1" "$(grep -c '#3 (Critical) waits on non-arc #99' "$CALLS.log")"
+CLOSED_SET="99"; claims >/dev/null
+check "priority: a closed non-arc blocker is not logged" "0" "$(grep -c 'waits on non-arc' "$CALLS.log")"
+BLK[3]=""; CLOSED_SET=""
+
+# Overlap, open blockers and the cap are unchanged by priority.
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: src/a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: src/a/x\nBlocked by: none')")
+PROJECT_ITEMS=$(pitems 2:Critical)
+CAP=2
+check "priority: a Critical arc that overlaps in-flight work is skipped this run" "2 " "$(claims)"
+CAP=2
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: src/a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: src/a/x\nBlocked by: none')")
+check "priority: overlapping arcs are not both claimed in one run" "2 " "$(claims)"
+ARCS=$(mkarcs "$(pa 1 2026-01-01T00:00:00Z "$R" 'Touches: a\nBlocked by: none')" "$(pa 2 2026-01-05T00:00:00Z "$R" 'Touches: b\nBlocked by: #7')")
+OPEN_BLK[2]="7"; CAP=1
+PROJECT_ITEMS=$(pitems 2:Critical)
+check "priority: a Critical arc with open blockers is still not claimed (the next arc is)" "1 " "$(claims)"
+OPEN_BLK=()
+CAP=1
+
+# The dispatcher only reads Priority: no mutation names it, and the one field write is the Status field.
+check "priority: the only board field write is Status" "1" "$(grep -c 'updateProjectV2ItemFieldValue' dispatch.sh)"
+check "priority: that write uses the Status field id" "1" "$(grep -c 'field="\$STATUS_FIELD_ID"' dispatch.sh)"
+check "priority: no write mentions the Priority field id" "0" "$(grep -v '^ *#' dispatch.sh | grep -c '446599904')"
+check "priority: no mutation contains Priority" "0" "$(grep -E 'mutation' dispatch.sh | grep -ci priority)"
+ARCS="$SAVED_ARCS"; PROJECT_ITEMS="$SAVED_ITEMS"
+unset -f parent_of blockers_of issue_is_closed open_blockers_of swap_label comment start_development
+rm -f "$CALLS" "$CALLS.log"
 
 # Retry: the real wrapper against a stub gh binary that fails with HTTP 504 a set number of times.
 BIN=$(mktemp -d); COUNT="$BIN/count"

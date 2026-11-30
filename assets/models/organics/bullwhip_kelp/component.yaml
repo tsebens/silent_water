@@ -1,0 +1,60 @@
+slug: bullwhip_kelp
+group: organics
+kind: organic
+summary: 'Bullwhip kelp, 10 m tall: a small holdfast on the floor, one long thin olive stipe, a single round float
+  bulb at the top and a spray of long strap blades streaming from it toward +X. Rigged: a root bone, a 5-bone stipe
+  chain and three 5-bone blade chains. Smooth-shaded; no script.'
+tags:
+- organic
+- kelp
+- bullwhip_kelp
+- flora
+- rigged
+- stipe
+- bulb
+scene: res://assets/models/organics/bullwhip_kelp/bullwhip_kelp.tscn
+footprint_mm:
+- 5769.8
+- 3087.3
+stand_out_mm: 10000.0
+mount: holdfast on Y=0, centred on X/Z at the origin; stands straight up, blades stream toward +X; rigged, no behaviour
+triangles: 2418
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s0_4
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s1_4
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s2_4
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s3_4
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+- s4_4
+- s5_0
+- s5_1
+- s5_2
+- s5_3
+- s5_4
+built_by: tools/cadkit/scenes/bullwhip_kelp.py
+files:
+- bullwhip_kelp.glb
+- bullwhip_kelp.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json

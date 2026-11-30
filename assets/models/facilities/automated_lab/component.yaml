@@ -1,0 +1,56 @@
+slug: automated_lab
+group: facilities
+kind: facility
+summary: 'Automated lab site: an armoured gable wedge on a stepped plinth with a ribbed ridge and beacon mast, six
+  science module bays (three per 45 degree face, each holding a module scene), a carousel hatch on the east end
+  and the power cell hatch on the west, an intake mast, two work lights, data and power cables and the shared dry
+  cube. Static; anchors only. Frame: ground at Y=0, front toward -Z.'
+tags:
+- facility
+- site
+- automated lab
+- unmanned
+- science
+- module
+- carousel
+- intake
+- beacon
+- dry cube
+scene: res://assets/models/facilities/automated_lab/automated_lab.tscn
+behaviour:
+  script: null
+anchors:
+- beacon
+- carousel_hatch
+- chamber
+- diver_lock
+- intake_head
+- module_1
+- module_2
+- module_3
+- module_4
+- module_5
+- module_6
+- power_cell
+- sub_hover
+uses:
+- service_hatch
+- dry_cube
+- scan_module
+- sweep_module
+- probe_module
+- camera_module
+footprint_mm:
+- 6500
+- 13600
+mount: 'site frame: ground at Y=0, front toward -Z; sub_hover is at the sub''s keel'
+triangles: 11635
+built_by: tools/cadkit/scenes/automated_lab.py
+files:
+- automated_lab.tscn
+- automated_lab_cables.glb
+- automated_lab_exterior.glb
+- automated_lab_masts.glb
+- component.yaml
+- review/.gdignore
+- review/cameras.json

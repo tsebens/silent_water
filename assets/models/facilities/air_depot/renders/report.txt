@@ -1,10 +1,10 @@
 ok   needs a flat pad 34 x 34 m (x -17..17, z -16..19), front toward -z
 ok   service point gauges sits on valve_house
-ok   service point gauges: 1.4 m above where the diver hangs (band 0.6-1.8)
+ok   service point gauges: 1.7 m above where the diver hangs (band 0.6-1.8)
 ok   service point gauges is within valve_house's height
 ok   service point gauges: 1.5 m of clear water in front
 ok   service point valve_panel sits on valve_house
-ok   service point valve_panel: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point valve_panel: 1.0 m above where the diver hangs (band 0.6-1.8)
 ok   service point valve_panel is within valve_house's height
 ok   service point valve_panel: 1.5 m of clear water in front
 ok   service point power_cell sits on charger

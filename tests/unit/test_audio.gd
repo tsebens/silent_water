@@ -75,6 +75,7 @@ func test_impact_type_carries_the_thud_on_the_felt_bus() -> void:
 
 
 func test_strike_plays_impact_stream_at_prior_level() -> void:
+	AudioBuses.ensure()
 	var a: SubAudio = SubAudio.new()
 	runner.add_child(a)
 	var p: AudioStreamPlayer = a.play_strike(6.0)

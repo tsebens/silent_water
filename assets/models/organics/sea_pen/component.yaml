@@ -1,0 +1,50 @@
+slug: sea_pen
+group: organics
+kind: organic
+summary: 'Sea pen: a rigged 40 cm pennatulacean, a bulb-like stalk base, one plump upright quill and two rows of
+  fleshy leaves either side, pale orange, smooth-shaded. A root bone, a 4-bone stalk chain (s0_*) and four 4-bone
+  leaf-row chains (s1_*..s4_*). Base on Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- sea pen
+- pennatulacean
+- octocoral
+- organic
+- seabed
+- rigged
+- soft bottom
+scene: res://assets/models/organics/sea_pen/sea_pen.tscn
+footprint_mm:
+- 297
+- 84
+stand_out_mm: 418
+mount: sits on the floor at Y=0, centred on X/Z; rigged, no behaviour
+triangles: 4050
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+built_by: tools/cadkit/scenes/sea_pen.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sea_pen.glb
+- sea_pen.tscn

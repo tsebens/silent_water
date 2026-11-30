@@ -23,8 +23,8 @@ from cadkit.library import entry, note, out_dir, res, scene_module, scene_path, 
 from cadkit.tscn import NodePath, Scene, SName, Xform
 
 SLUG, GROUP = "pilot_station", "stations"
-USES: list[str] = ["pilot_seat", "operator_seat", "joystick", "multidisplay", "navball", "depth_finder", "gauge",
-                   "lit_toggle", "indicator_lamp"]
+USES: list[str] = ["pilot_seat", "operator_seat", "joystick", "multidisplay", "navball", "depth_finder", "gauge", "digital_gauge",
+                   "digital_gauge",                   "lit_toggle", "indicator_lamp"]
 TRIANGLE_BUDGET = 15000     # approved on #482 (the station comes to about 14,300): recorded in the entry
 
 # --- where the station sits in the hull (the program's pilot position and the cockpit floor), mm
@@ -68,17 +68,27 @@ LAMP_UP = 8.0                       # shifts the lamp, its dark plate and its la
 
 
 # --- what each instrument is set to (tier-1 instance settings), and the lamp drivers (readout, threshold, threshold_of, above)
-SETTINGS: dict[str, dict] = {
-    # speed (m/s, primary) and throttle (engine_output, -1..+1, secondary), the scale +/- the physics model's top speed (#475)
-    "SpeedGauge": {"title": "SPEED m/s", "readout": SName("speed"), "readout_b": SName("engine_output"),
-                   "scale_readout": SName("top_speed"), "min_value": -3.0, "max_value": 3.0, "sweep_deg": 240.0,
-                   "major_divisions": 6},
-}
+SETTINGS: dict[str, dict] = {}     # the speed gauge's are on its Screen: _digital_screen
 TOGGLE_LABELS = {"ExternalLightSwitch": "external light", "ExternalColourSwitch": "external light colour",
                  "CabinLightSwitch": "cabin light", "CabinColourSwitch": "cabin light colour"}
 LAMP_DRIVERS = {"BilgeLamp": ("bilge_water_t", 0.25, "bilge_limit", True),     # a quarter of max_surfaceable_bilge_t()
                 "Co2Lamp": ("", 0.0, "", True),                                  # no CO2 simulation yet: never lit
                 "LowO2Lamp": ("", 0.0, "", False)}                               # no O2 simulation yet: never lit
+
+
+# the speed gauge is a digital_gauge in version 3 (#1335): inner band the hand (speed, scale +/- top_speed), outer band the radial
+# line (throttle, engine_output, -1..+1, full sweep, zero at the top). Same sweep for both (centre 0 = zero at the top).
+DIGITAL_ANCHORS = ("SpeedGauge",)
+DIGITAL_TEXT = {"title": "SPEED m/s", "label": "SPEED", "label2": "THROTTLE"}
+SPEED_SWEEP_DEG = 240.0
+SAMPLES = {"speed": 0.0, "top_speed": 3.0, "engine_output": 0.0}
+SAMPLE_GROUP = "sub_readouts"
+
+
+def _digital_extent(radius_m: float) -> tuple[float, float, float]:
+    """A digital_gauge's half-width, top and bottom extents (mm): its bezel is round, so the same each way."""
+    r = radius_m * 1000.0 * entry("digital_gauge")["extent_radii"]["bezel"]
+    return r, r, r
 
 
 def _gauge_extent(radius_m: float) -> tuple[float, float, float]:
@@ -334,15 +344,15 @@ def anchors(wings: dict[str, Wing]) -> dict[str, dict]:
     out: dict[str, dict] = {}
 
     def add(name, side, facet, slug, w, h, along=0.0, up=0.0, o=0.0, y_range=None, ledge=False, **settings):
-        if slug == "gauge":
+        if slug in ("gauge", "digital_gauge"):
             o = mount.stand_off(o)      # the dial's face is drawn on the anchor's Z=0: off the facet by the mount gap
         out[name] = {"wing": side, "facet": facet, "slug": slug, "along": along, "up": up, "out": o, "size": (w, h),
                      "y_range": y_range or (-h / 2, h / 2), "ledge": ledge,
                      "stand_out": entry(slug).get("stand_out_mm") or entry(slug)["depth_mm"]["in_front_of_origin"], "settings": settings}
 
     add("DepthFinder", "left", 1, "depth_finder", *entry("depth_finder")["footprint_mm"])
-    sp, _t, sb = _gauge_extent(SPEED_R)
-    add("SpeedGauge", "left", 2, "gauge", 2 * sp, _t + sb, up=GAUGE_UP[0], y_range=(-sb, _t), radius=SPEED_R)
+    sp, _t, sb = _digital_extent(SPEED_R)
+    add("SpeedGauge", "left", 2, "digital_gauge", 2 * sp, _t + sb, up=GAUGE_UP[0], y_range=(-sb, _t), radius=SPEED_R)
     nb, nt, nbot = _gauge_extent(NOISE_R)
     add("NoiseRepeater", "left", 2, "gauge", 2 * nb, nt + nbot, up=GAUGE_UP[1], y_range=(-nbot, nt), radius=NOISE_R)
     add("Navball", "right", 1, "navball", *entry("navball")["footprint_mm"])
@@ -617,6 +627,17 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
             "stick_clearance_mm": round(jdist)}
 
 
+def _digital_screen(s: Scene, name: str, a: dict) -> None:
+    """The digital speed gauge's Screen: version 3, speed on the hand, throttle on the outer line (a node override)."""
+    top = {"script": s.ext("Script", "res://src/interact/digital_gauge_value.gd")}
+    v1 = s.sub("Resource", f"{name}_speed", {"script": top["script"], "readout": SName("speed"), "scale_readout": SName("top_speed"),
+                                            "sweep_deg": SPEED_SWEEP_DEG, "sweep_center_deg": 0.0})
+    v2 = s.sub("Resource", f"{name}_throttle", {"script": top["script"], "readout": SName("engine_output"), "min_value": -1.0,
+                                               "max_value": 1.0, "sweep_deg": SPEED_SWEEP_DEG, "sweep_center_deg": 0.0})
+    s.node("Screen", parent=f"Anchors/{name}", type_=None,
+           props={"version": 3, "value": v1, "value2": v2, **DIGITAL_TEXT})
+
+
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     sol, info = solids()
@@ -640,8 +661,13 @@ def build() -> dict:
         props.update(SETTINGS.get(name, {}))
         if a["slug"] == "gauge":
             props["radius"] = a["settings"]["radius"]
+        elif a["slug"] == "digital_gauge":      # the kit scene scales X and Y of its root by radius / 0.1 and leaves Z
+            k = a["settings"]["radius"] / 0.1
+            props["transform"] = Xform.frame(x * k, y * k, z, tuple(o / 1000.0))
         inst_path = "res://src/noise/noise_gauge.tscn" if name == "NoiseRepeater" else scene_path(a["slug"])
         s.node(name, parent="Anchors", instance=inst_path, props=props)
+        if name in DIGITAL_ANCHORS:
+            _digital_screen(s, name, a)
     # the four light switches sit at the seat's armrest anchors (same node names, the seat's frames; the seat is at the origin)
     for name, sx, idx in pm.MOUNTS:
         s.node(name, parent="Anchors", instance=scene_path("lit_toggle"),
@@ -658,9 +684,13 @@ def build() -> dict:
     s.node("HologramAnchor", parent="Anchors",
            props={"transform": Xform.frame(hx, (0, 1, 0), np.cross(hx, (0, 1, 0)), tuple(ho / 1000.0))})
     s.write(d / f"{SLUG}.tscn")
-    _cameras(d)
+    sx, sy, sz, so = anchor_frame(wings, an["SpeedGauge"])
+    _cameras(d, so, sz)
+    review = d / "review"
+    (review / "samples.json").write_text(json.dumps({"group": SAMPLE_GROUP, "values": SAMPLES}, indent=1) + "\n")
+    note(review / "samples.json")
     mounts = [mount.record(f"Anchors/{n}", a["slug"], a["out"], f"{a['wing']} wing facet {a['facet']}")
-              for n, a in an.items() if a["slug"] == "gauge"]
+              for n, a in an.items() if a["slug"] in ("gauge", "digital_gauge")]
     stand = {m["offset_mm"] for m in mounts}
     expect(mounts and min(stand) > mount.COPLANAR_TOL_MM and not mount.problems(SLUG, {"mounts": mounts}, entry),
            f"no gauge face (back, dial face on Z=0, bezel front) within {mount.COPLANAR_TOL_MM} mm of its facet; gap {sorted(stand)} mm")
@@ -701,7 +731,19 @@ def build() -> dict:
     return {"slug": SLUG, "triangles": total, "strip": rep["triangles"]}
 
 
-def _cameras(d) -> None:
+def _speed_cams(at_mm: np.ndarray, out: np.ndarray) -> list[dict]:
+    """Close-ups of the digital speed gauge: idle, half and full throttle (speed following), and full under red light."""
+    c = at_mm / 1000.0
+    pos = [round(float(v), 3) for v in c + out * 0.45]
+    look = [round(float(v), 3) for v in c]
+    base = {"pos": pos, "look_at": look, "fov": 35.0}
+    return [{"name": "speed_idle", **base, "values": {"speed": 0.0, "engine_output": 0.0}},
+            {"name": "speed_half", **base, "values": {"speed": 1.5, "engine_output": 0.5}},
+            {"name": "speed_full", **base, "values": {"speed": 3.0, "engine_output": 1.0}},
+            {"name": "speed_full_red", **base, "light": "red", "values": {"speed": 3.0, "engine_output": 1.0}}]
+
+
+def _cameras(d, speed_at: np.ndarray, speed_out: np.ndarray) -> None:
     """Review cameras: the concept viewpoints, the seated eye (white and red light), orthographic profile, front and plan."""
     eye = [round(float(v) / 1000, 3) for v in EYE_MM]
     cams = [
@@ -709,6 +751,7 @@ def _cameras(d) -> None:
         {"name": "concept_behind", "pos": [0.0, 1.75, 1.7], "look_at": [0.0, 0.7, -0.6], "fov": 60.0},
         {"name": "operator_eye", "pos": eye, "look_at": [0.0, 0.62, -1.0], "fov": 75.0},
         {"name": "operator_eye_red", "pos": eye, "look_at": [0.0, 0.62, -1.0], "fov": 75.0, "light": "red"},
+        *_speed_cams(speed_at, speed_out),
         {"name": "profile_right", "pos": [4.0, 0.7, -0.4], "look_at": [0.0, 0.7, -0.4], "ortho": 2.4},
         {"name": "front", "pos": [0.0, 0.7, 4.0], "look_at": [0.0, 0.7, 0.0], "ortho": 2.4},
         {"name": "plan", "pos": [0.0, 4.0, -0.4], "look_at": [0.0, 0.0, -0.4], "ortho": 3.0, "up": [0, 0, -1]},

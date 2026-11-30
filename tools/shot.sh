@@ -2,6 +2,8 @@
 # Render a review shot of the game: one camera, one depth (or a sheet of depths), single player, no networking.
 # Usage: tools/shot.sh <camera> [--depth <m>] [--light day|night] [--out <png>] [--size WxH] [--sheet <d1,d2,..>]
 #                      [--frames <n>] [--renderer forward_plus|mobile|gl_compatibility] [--timeout <s>]
+#          terrain_<mud|sediment|hard|cliff|reef|vent|ventfield|ventlib> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
+#          it takes --before <shader.gdshader> to draw with an older shader, and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>.
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.
 # Env:   GODOT  Godot binary (default: godot).  SHOT_TIMEOUT  hard timeout in seconds (default 240, --timeout wins).
@@ -21,7 +23,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
     --out) out="${2:?--out needs a path}"; shift 2 ;;
     --size) size="${2:?--size needs WxH}"; args+=(--size "$size"); shift 2 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done
@@ -37,7 +39,9 @@ rm -f "$out"
 gargs=(--path . --resolution "$size")
 [ -n "$RENDERER" ] && gargs+=(--rendering-method "$RENDERER")
 # The scene is res://tests/world_shot.tscn; user args follow `--`. It starts no networking and reads no input.
-timeout --kill-after=10 "$TIMEOUT" "$GODOT" "${gargs[@]}" res://tests/world_shot.tscn -- "${args[@]}" --out "$out" >"$log" 2>&1
+scene=res://tests/world_shot.tscn
+case "$camera" in terrain_*) scene=res://tests/terrain_shot.tscn ;; esac
+timeout --kill-after=10 "$TIMEOUT" "$GODOT" "${gargs[@]}" "$scene" -- "${args[@]}" --out "$out" >"$log" 2>&1
 rc=$?
 if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then echo "shot: timed out after ${TIMEOUT}s (log: $log)" >&2; exit 124; fi
 if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error|Failed to load script" "$log"; then

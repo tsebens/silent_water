@@ -71,3 +71,34 @@ func test_committed_png_matches_tool() -> void:
 	if rc != 0:
 		return
 	expect(FileAccess.get_file_as_bytes(out) == FileAccess.get_file_as_bytes(MASK), "navball_mask.png is stale: run tools/navball_texture.py and commit")
+
+
+## Rows of the ladder line at its far end (clear of the number) at `lat`, and rows of the number beside its middle.
+func _ladder_metrics(img: Image, lat: int) -> Vector2i:
+	var c: float = cos(deg_to_rad(float(absi(lat))))
+	var row: int = int(round((90.0 - lat) * HEIGHT / 180.0 - 0.5))
+	var cx: int = int(round(45.0 * WIDTH / 360.0))
+	var half_px: int = int(minf(8.0 / c, 35.0) * WIDTH / 360.0)
+	var gap_px: int = int((11 * 5) / c / 2.0) + 8
+	var line: int = 0
+	for y in range(row - 20, row + 21):
+		if img.get_pixel(cx - half_px + 2, y).b > 0.5:
+			line += 1
+	var digits: int = 0
+	for y in range(row - 40, row + 41):
+		for x in range(cx - gap_px + 4, cx + gap_px - 3):
+			if img.get_pixel(x, y).b > 0.5:
+				digits += 1
+				break
+	return Vector2i(line, digits)
+
+
+func test_ladder_reads_to_sixty_degrees() -> void:
+	var img: Image = _load()
+	var ref: Vector2i = _ladder_metrics(img, 50)
+	expect(ref.y >= 30, "number at 50 is legibly tall (%d rows)" % ref.y)
+	for lat: int in [-60, -50, 50, 60]:
+		var m: Vector2i = _ladder_metrics(img, lat)
+		expect_eq(m.x, ref.x, "line thickness at %d" % lat)
+		expect_eq(m.y, ref.y, "number height at %d" % lat)
+	expect(ref.x >= 5, "line is thick enough")

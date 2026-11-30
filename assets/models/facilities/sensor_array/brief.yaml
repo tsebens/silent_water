@@ -1,0 +1,34 @@
+# Facility brief for the sensor array (concept #1049). The program is authoritative for layout.
+facility: sensor_array
+class: unmanned
+
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/sensor_array/concept/sensor_array_primary.png
+      role: primary
+      view: three-quarter over the whole site, the sub hovering at the node
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/sensor_array/concept/sensor_array_overview.png
+      role: context
+      view: overview, the cable fan from the node
+      camera: overview
+    - path: assets/models/concepts/infrastructure/sensor_array/concept/sensor_array_node_detail.png
+      role: context
+      view: a diver at the node's hatches under amber lamps
+      camera: node_diver
+    - path: assets/models/concepts/infrastructure/sensor_array/concept/sensor_array_post_detail.png
+      role: context
+      view: a diver at a post's pod hatch
+      camera: post_diver
+  doc: assets/models/concepts/infrastructure/sensor_array/concept/README.md
+  compare_on:
+    - overall massing and silhouette: the node on its plinth, the six posts fanned out, the cables between
+    - the node's ribbed housing, its hatches at a diver's working height under amber lamps, the cable bay
+    - the posts: ribbed shafts on wider feet, a sensor head on top, a pod hatch at working height
+    - the beacon mast and pinger
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
+
+program: assets/models/facilities/sensor_array/program.yaml

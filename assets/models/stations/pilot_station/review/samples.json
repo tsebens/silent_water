@@ -1,0 +1,8 @@
+{
+ "group": "sub_readouts",
+ "values": {
+  "speed": 0.0,
+  "top_speed": 3.0,
+  "engine_output": 0.0
+ }
+}

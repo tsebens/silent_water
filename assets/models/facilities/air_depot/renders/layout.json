@@ -26,39 +26,26 @@
    "role": "tank",
    "cylinder": {
     "at": [
-     -8,
+     -6.5,
      9
     ],
-    "radius": 2.4
+    "radius": 2.2
    },
    "base_y": 1.0,
-   "height": 5.0
-  },
-  {
-   "id": "tank_c",
-   "role": "tank",
-   "cylinder": {
-    "at": [
-     0,
-     9
-    ],
-    "radius": 2.4
-   },
-   "base_y": 1.0,
-   "height": 5.0
+   "height": 7.5
   },
   {
    "id": "tank_e",
    "role": "tank",
    "cylinder": {
     "at": [
-     8,
+     6.5,
      9
     ],
-    "radius": 2.4
+    "radius": 2.2
    },
    "base_y": 1.0,
-   "height": 5.0
+   "height": 7.5
   },
   {
    "id": "valve_house",
@@ -239,10 +226,10 @@
    "id": "gauges",
    "element": "valve_house",
    "at": [
-    -1.5,
+    0,
     2
    ],
-   "y": 2.4,
+   "y": 2.7,
    "stand_y": 1.0,
    "faces": "south",
    "tags": [
@@ -255,10 +242,10 @@
    "id": "valve_panel",
    "element": "valve_house",
    "at": [
-    1.5,
+    0,
     2
    ],
-   "y": 2.2,
+   "y": 2.0,
    "stand_y": 1.0,
    "faces": "south",
    "tags": [
