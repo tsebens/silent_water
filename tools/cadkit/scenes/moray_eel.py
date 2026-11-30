@@ -1,4 +1,10 @@
-"""moray_eel: a smooth-shaded moray eel about 1.2 m long (organics; M26.54, concept #1237). No script, no rig.
+"""moray_eel: a smooth-shaded moray eel about 1.2 m long (organics; M26.54, concept #1237). No script. Rigged (M26.55).
+
+Skeleton: `spine0`..`spine7` from the head to the tail root along the body's S, then `tail` as the last spine child, so
+`SwimTuning` fits; `jaw` hinges on `spine0` and carries the lower jaw and its teeth. The body, the ribbon fin, the head
+shell and the blotches are weighted along the spine and tail; the eyes and the upper teeth are rigid on `spine0`, the
+dark mouth wedge takes half jaw, half `spine0`. There is no gill bone (the mesh has no gill). Rest pose and triangle
+count are those of the static mesh.
 
 Brief: a long thick snake-like body, a continuous ribbon fin along the back and round the tail, a blunt head with an
 open mouth and small teeth, and mottled green-brown colour blocking. Centred on the origin (bounding box), Y up, nose
@@ -15,9 +21,13 @@ import math
 
 import build123d as bd
 
-from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb
+import numpy as np
+
+from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, res, write_entry
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, Weighted, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "moray_eel", "organics"
 USES: list[str] = []
@@ -39,6 +49,9 @@ LOWER = [(400.0, 40.0, 30.0), (460.0, 38.0, 30.0), (520.0, 30.0, 22.0), (570.0, 
 GAPE = 38.0                   # how far the lower jaw tip drops below the mouth line
 JAW_Z0 = 400.0
 EYE_R, EYE_Z = 8.0, 480.0
+SPINE_BONES = 8
+HEAD_Z, TAIL_ROOT_Z, TAIL_END_Z = 600.0, -480.0, -600.0   # pre-centring z: spine at the snout; tail bone start; tail tip
+MAX_BIND_MM = 200.0
 
 
 def _cr(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
@@ -151,26 +164,41 @@ def _blotches() -> list[bd.Shape]:
     return out
 
 
-def solids() -> list[Solid]:
-    parts: list[tuple[bd.Shape, str]] = [(_body(), "kelp_olive"), (_fin(), "organic_umber"), (_upper(), "kelp_olive"),
-                                         (_lower(), "kelp_olive"), (_cavity(), "organic_cavity")]
+def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
+    """The eel's bones in the final (centred) frame."""
+    line = [(_cx(z) + dx, dy, z + dz) for z in np.linspace(HEAD_Z, TAIL_ROOT_Z, 40)]
+    spine = lay_chain("spine", line, SPINE_BONES)
+    last = spine[-1]
+    tail = Bone("tail", last.tail, (_cx(TAIL_END_Z) + dx, dy, TAIL_END_Z + dz), last.name)
+    jaw = Bone("jaw", (dx, MOUTH_Y + dy, JAW_Z0 + dz), (dx, MOUTH_Y - GAPE + dy, LOWER[-1][0] + dz), "spine0")
+    return Skeleton(spine + [tail, jaw])
+
+
+def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
+    spine = [f"spine{i}" for i in range(SPINE_BONES)]
+    along = Chain(spine + ["tail"])
+    parts: list = [(_body(), "kelp_olive", along), (_fin(), "organic_umber", along), (_upper(), "kelp_olive", along),
+                   (_lower(), "kelp_olive", Rigid("jaw")),
+                   (_cavity(), "organic_cavity", Weighted({"jaw": 0.5, "spine0": 0.5}))]
     for b in _blotches():
-        parts.append((b, "kelp_gold"))
+        parts.append((b, "kelp_gold", along))
     for z in (430.0, 465.0, 500.0, 535.0, 565.0):
         w = _interp(UPPER, z)[0]
         for side in (1, -1):
-            parts.append((_tooth(side * (w - 7.0), MOUTH_Y + 1.0, z, True), "creature_bone"))
+            parts.append((_tooth(side * (w - 7.0), MOUTH_Y + 1.0, z, True), "creature_bone", Rigid("spine0")))
             lw = _interp(LOWER, z + 15.0)[0]
-            parts.append((_tooth(side * (lw - 8.0), MOUTH_Y - _drop(z + 15.0) - 1.0, z + 15.0, False), "creature_bone"))
+            parts.append((_tooth(side * (lw - 8.0), MOUTH_Y - _drop(z + 15.0) - 1.0, z + 15.0, False), "creature_bone",
+                          Rigid("jaw")))
     for side in (1, -1):
         w = _interp(UPPER, EYE_Z)[0]
-        parts.append((at(bd.Sphere(EYE_R), x=side * (w - 5.0), y=MOUTH_Y + 24.0, z=EYE_Z), "trim_black"))
-    lo = [min(bbox_mm(p)[0][i] for p, _ in parts) for i in range(3)]
-    hi = [max(bbox_mm(p)[1][i] for p, _ in parts) for i in range(3)]
+        parts.append((at(bd.Sphere(EYE_R), x=side * (w - 5.0), y=MOUTH_Y + 24.0, z=EYE_Z), "trim_black", Rigid("spine0")))
+    lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
+    hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
     d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
-    parts = [(at(p, x=d[0], y=d[1], z=d[2]), r) for p, r in parts]
-    lo = [min(bbox_mm(p)[0][i] for p, _ in parts) for i in range(3)]
-    hi = [max(bbox_mm(p)[1][i] for p, _ in parts) for i in range(3)]
+    parts = [(at(p, x=d[0], y=d[1], z=d[2]), r, b) for p, r, b in parts]
+    lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
+    hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
+    skel = _skeleton(*d)
     length = hi[2] - lo[2]
     expect(0.9 * LENGTH <= length <= 1.1 * LENGTH, f"moray eel {length:.0f} mm long; the brief says about {LENGTH:.0f}")
     expect(all(abs(lo[i] + hi[i]) < 1.0 for i in range(3)), f"moray eel bounds {lo}..{hi} are not centred on the origin")
@@ -178,16 +206,23 @@ def solids() -> list[Solid]:
     expect(hi[1] - lo[1] < 0.3 * length, "a slim body: its height is under 30% of its length")
     head = bbox_mm(parts[2][0])
     expect(head[1][2] > hi[2] - 1.0, "the head is the +Z end")
-    eyes = [p for p, r in parts if r == "trim_black"]
+    eyes = [p for p, r, _ in parts if r == "trim_black"]
     expect(len(eyes) == 2, "two eyes")
-    return [Solid(p, r, shading="smooth") for p, r in parts]
+    expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
+    expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail tip")
+    expect(abs(skel.bone("spine0").head[2] - hi[2]) < 1.0, "the spine starts at the snout")
+    expect(skel.bone("jaw").parent == "spine0" and skel.bone("jaw").head[2] > 0, "the jaw hinges on the head bone")
+    return ([Solid(p, r, b, shading="smooth") for p, r, b in parts], skel, [Solid(p, r, shading="smooth") for p, r, _ in parts])
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "MorayEel", smooth_tol_mm=0.4, smooth_ang=0.4)
+    bound, skel, static = solids()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "MorayEel", skeleton=skel, smooth_tol_mm=0.4, smooth_ang=0.4)
     tris = rep["triangles"]
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static, smooth_tol_mm=0.4, smooth_ang=0.4)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("MorayEel")
     s.node("Body", instance=rep["glb"])
@@ -196,11 +231,11 @@ def build() -> dict:
         "kind": "organic",
         "summary": "Smooth-shaded moray eel, about 1.2 m long: long thick green-brown mottled body with a gentle S, "
                    "a ribbon fin along the back and round the tail, a blunt head with an open toothed mouth. "
-                   "Static, no script.",
-        "tags": ["moray eel", "moray", "eel", "fish", "creature", "organic", "reef"],
+                   "Skinned to an 8-bone spine, a tail bone and a jaw bone. No script.",
+        "tags": ["moray eel", "moray", "eel", "fish", "creature", "organic", "reef", "rigged"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [1200.0, 200.0],
         "mount": "centred on the origin, Y up, nose toward +Z",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
