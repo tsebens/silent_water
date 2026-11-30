@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_isoey"]
+
+[resource]
+resource_name = "isopod_eye"
+script = ExtResource("1_isoey")
+roughness = 0.6
+swatch = &"info_black"
