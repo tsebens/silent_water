@@ -1,0 +1,21 @@
+# Review brief for the hub junction site (concept #1263, build #1294). The program is authoritative; the images are compared on compare_on only.
+summary: The largest low concrete vault half-sunk in the seabed (10 x 6 m), a breaker hatch and a readout on its front, seven heavy glands with heavy-gauge cables fanning out, a 6 m marker mast with an amber strobe, 21 route markers along the lines (dead red past trunk_5's break), and the shared access cube on its plinth in front, cabled to the vault, with the sub docked on its roof.
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_hub_docked.png
+      role: primary
+      view: the hub from three-quarter, the cable fan, the sub docked on the access cube
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_trunk_docked.png
+      role: context
+      view: a trunk junction, the sub docked on its access cube (the smaller sibling)
+      camera: docked
+  compare_on:
+    - overall massing: a low half-sunk vault, the glands and armoured cables, the marker mast and strobe
+    - the breaker hatch and the readout beside it, at a diver's working height
+    - route markers along each line, amber on live lines and dim red on the dead one past its break
+    - the access cube in front of the vault, cabled to it, the sub resting on its roof
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
