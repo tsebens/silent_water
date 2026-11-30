@@ -3,8 +3,10 @@ extends TestCase
 ## and landform as the concept lists. Boulders and outcrops collide; gravel and cobbles do not.
 
 const OLD: Array[String] = ["rock_small", "rock_medium"]
-## Today's counts (before the x10 density change) in an 800 m square around the default start, DiveTerrain.DEFAULT_SEED.
-const BEFORE: Dictionary = {&"rock_boulders": 47, &"rock_cobbles": 1557, &"rock_gravel": 247, &"rock_gravel_mud": 5, &"rock_outcrops": 5}
+## The counts a x1 density would give in an 800 m square around the default start, DiveTerrain.DEFAULT_SEED (one tenth of
+## the x10 placement). Re-baselined when the deepest ground moved to about 500 m (#1728): the terrain and its biome bands
+## changed, so the old absolute counts no longer applied.
+const BEFORE: Dictionary = {&"rock_boulders": 28, &"rock_cobbles": 464, &"rock_gravel": 33, &"rock_gravel_mud": 1, &"rock_outcrops": 2}
 ## Allowed ratio (after / before / 10) per class. Dense classes land close to x10; the sparse ones (a handful of lattice
 ## points before) wander further, so their band is wide.
 const RATIO_BAND: Dictionary = {&"rock_cobbles": Vector2(0.8, 1.2), &"rock_gravel": Vector2(0.8, 1.2), &"rock_boulders": Vector2(0.6, 1.8),

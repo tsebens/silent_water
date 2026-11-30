@@ -36,8 +36,8 @@
  {
   "id": "station_d",
   "depth_band": [
-   -520,
-   -340
+   -410,
+   -270
   ],
   "footprint_m": 20,
   "max_relief_m": 8
@@ -45,8 +45,8 @@
  {
   "id": "station_e",
   "depth_band": [
-   -520,
-   -340
+   -410,
+   -270
   ],
   "footprint_m": 20,
   "max_relief_m": 8,
@@ -61,8 +61,8 @@
  {
   "id": "station_f",
   "depth_band": [
-   -520,
-   -340
+   -410,
+   -270
   ],
   "footprint_m": 20,
   "max_relief_m": 8
@@ -79,8 +79,8 @@
  {
   "id": "station_h",
   "depth_band": [
-   -650,
-   -500
+   -520,
+   -405
   ],
   "footprint_m": 30,
   "max_relief_m": 25,
