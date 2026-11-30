@@ -169,6 +169,32 @@ func test_a_start_inside_the_territory_fails_the_gate() -> void:
 	expect(v.ok, "start outside passes: %s" % str(v.reasons))
 
 
+func test_a_territory_pool_under_the_minimum_volume_fails_the_gate() -> void:
+	var terr_mask: PackedByteArray = _territory(func(x: float, _z: float) -> bool: return x < -100.0)
+	var r: TerrainRules = _rules()
+	var res: TerrainPlacement.Result = TerrainPlacement.run(_flat(), _preset(), r, _stations(5), {}, terr_mask, 9)
+	var terr: TerrainTerritory.Result = TerrainTerritory.Result.new()
+	terr.territory = terr_mask
+	terr.start = Vector3(400.0, 400.0, -200.0)
+	terr.water_volume = 1000.0
+	terr.level = -42.0
+	terr.area_share = 0.3
+	terr.volume_share = r.gate.min_territory_volume_frac * 0.5
+	var v: TerrainLateGate.Verdict = TerrainLateGate.check(_flat(), _preset(), r, _stations(5), res, terr, {})
+	expect(not v.ok, "a pool under the minimum fails")
+	var named: bool = false
+	for reason: String in v.reasons:
+		named = named or reason.contains("water")
+	expect(named, "with its reason: %s" % str(v.reasons))
+	expect_eq(v.area_share, 0.3, "the verdict carries the area share")
+	expect_eq(v.flood_level, -42.0, "and the flood level")
+	expect(v.log[0].contains("flood level -42"), "and the log shows it: %s" % v.log[0])
+	terr.volume_share = r.gate.min_territory_volume_frac * 1.5
+	v = TerrainLateGate.check(_flat(), _preset(), r, _stations(5), res, terr, {})
+	expect(v.ok, "above the minimum it passes: %s" % str(v.reasons))
+	expect_eq(v.volume_share, terr.volume_share, "the verdict carries the volume share")
+
+
 func test_the_late_gate_fails_an_outlier_and_a_missing_station() -> void:
 	var r: TerrainRules = _rules()
 	r.gate.max_nearest_m = 300.0

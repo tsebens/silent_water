@@ -32,6 +32,18 @@ uniform float detail_strength : hint_range(0.0, 1.0) = 1.0;
 uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_strength : hint_range(0.0, 1.0) = 1.0;
 
+// Optional pattern (WorldRoleMaterial.pattern): a mask blends the albedo toward a second swatch. Mode 0 = mask texture,
+// 1 = gradient along a rest-pose axis, 2 = both multiplied. Off, none of it runs.
+uniform bool use_pattern = false;
+uniform vec4 pattern_albedo : source_color = vec4(1.0);
+uniform int pattern_mode = 0;
+uniform sampler2D surface_mask : repeat_enable, filter_linear_mipmap;
+uniform float pattern_contrast : hint_range(0.0, 20.0) = 1.0;
+uniform float pattern_threshold : hint_range(0.0, 1.0) = 0.5;
+uniform vec3 pattern_axis = vec3(0.0, 1.0, 0.0);
+uniform float pattern_offset = 0.0; // metres along the axis where the gradient is half way
+uniform float pattern_softness = 0.1; // metres over which the gradient fades
+
 varying float depth_m;
 varying vec3 stripe_pos;
 varying vec3 rest_pos;
@@ -62,6 +74,23 @@ void fragment() {
 		base = s < 0.5 ? albedo : stripe_albedo;
 	}
 	float rough = roughness;
+	if (use_pattern) {
+		vec3 pw = pow(abs(rest_n), vec3(4.0));
+		pw /= (pw.x + pw.y + pw.z + 1e-5);
+		float m = 1.0;
+		if (pattern_mode != 1) {
+			vec2 mx = rest_pos.zy / surface_tiling;
+			vec2 my = rest_pos.xz / surface_tiling;
+			vec2 mz = rest_pos.xy / surface_tiling;
+			m = texture(surface_mask, mx).r * pw.x + texture(surface_mask, my).r * pw.y + texture(surface_mask, mz).r * pw.z;
+		}
+		if (pattern_mode != 0) {
+			float g = smoothstep(pattern_offset - pattern_softness, pattern_offset + pattern_softness, dot(rest_pos, normalize(pattern_axis)));
+			m *= g;
+		}
+		m = clamp((m - pattern_threshold) * pattern_contrast + 0.5, 0.0, 1.0);
+		base.rgb = mix(base.rgb, pattern_albedo.rgb, m);
+	}
 	if (use_surface) {
 		vec3 w = pow(abs(rest_n), vec3(4.0));
 		w /= (w.x + w.y + w.z + 1e-5);

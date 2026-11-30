@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="NetworkOverlayTuning" format=3]
+
+[ext_resource type="Script" path="res://src/map/network_overlay_tuning.gd" id="1_not"]
+
+[resource]
+script = ExtResource("1_not")
+line_swatch = &"light_infra_amber"
+junction_swatch = &"light_infra_amber"
+site_swatch = &"light_infra_yellow"
+connected_factor = 1.6
+not_connected_factor = 0.4
+packet_speed_min = 2.0
+packet_speed_max = 4.0
+packets_per_line = 3
+packet_spacing_min = 0.03
+packet_spacing_max = 0.09
+packet_start_offset_max = 0.05
+wave_interval = 3.0
+wave_jitter = 0.4
+packet_size = 0.01
+packet_swatch = &"light_infra_yellow"
+flash_duration = 0.3
+flash_factor = 2.2
