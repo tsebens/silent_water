@@ -51,6 +51,13 @@ func test_basis_at_extreme_pitch_and_full_roll() -> void:
 	_check_pose(0.0, 30.0, -170.0)
 
 
+func test_basis_at_sixty_degrees_pitch() -> void:
+	_check_pose(47.0, 60.0, 0.0)
+	_check_pose(47.0, -60.0, 0.0)
+	_check_pose(200.0, 60.0, 25.0)
+	_check_pose(200.0, -60.0, -25.0)
+
+
 func test_mounting_offset_applies() -> void:
 	nav.mount_rotation_deg = Vector3(0.0, 90.0, 0.0)
 	var b: Basis = nav.ball_basis(Basis.IDENTITY)
@@ -70,6 +77,9 @@ func test_pitch_text() -> void:
 	expect_eq(Navball.pitch_text(0.0), "0")
 	expect_eq(Navball.pitch_text(12.0), "+12")
 	expect_eq(Navball.pitch_text(-0.2), "0")
+	expect_eq(Navball.pitch_text(60.0), "+60")
+	expect_eq(Navball.pitch_text(-60.0), "-60")
+	expect_eq(Navball.pitch_text(-59.6), "-60")
 
 
 func test_material_uses_palette_and_compiles() -> void:
