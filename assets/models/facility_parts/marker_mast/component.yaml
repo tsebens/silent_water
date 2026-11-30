@@ -1,0 +1,42 @@
+slug: marker_mast
+group: facility_parts
+kind: element
+summary: 'Marker mast on a junction vault: a thin mast (radius 0.18 m) on a small footing with an amber strobe head
+  (0.4 m tall, radius 0.3 m) at the top, in its own node `Strobe` so a light can be attached later. Three scenes
+  by site height above the base: marker_mast_field 3.5 m, marker_mast_trunk 6.1 m, marker_mast_hub 6.0 m. Static;
+  no script.'
+tags:
+- mast
+- marker
+- strobe
+- junction
+- facility
+- static
+- amber
+scene: res://assets/models/facility_parts/marker_mast/marker_mast_trunk.tscn
+variants:
+  field: res://assets/models/facility_parts/marker_mast/marker_mast_field.tscn
+  trunk: res://assets/models/facility_parts/marker_mast/marker_mast_trunk.tscn
+  hub: res://assets/models/facility_parts/marker_mast/marker_mast_hub.tscn
+footprint_mm:
+- 640.0
+- 640.0
+stand_out_mm: 0.0
+mount: base at Y=0, mast axis through the origin; stands on the vault's roof
+anchor: Strobe (node) at the top of the mast; its top is the site height
+uses: []
+triangles: 208
+built_by: tools/cadkit/scenes/marker_mast.py
+files:
+- component.yaml
+- marker_mast_field.tscn
+- marker_mast_field_body.glb
+- marker_mast_field_strobe.glb
+- marker_mast_hub.tscn
+- marker_mast_hub_body.glb
+- marker_mast_hub_strobe.glb
+- marker_mast_trunk.tscn
+- marker_mast_trunk_body.glb
+- marker_mast_trunk_strobe.glb
+- review/.gdignore
+- review/cameras.json
