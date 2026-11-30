@@ -1,0 +1,28 @@
+slug: whip_coral
+group: organics
+kind: organic
+summary: 'Whip coral: a static, rigid clump of eight thin unbranched pale-orange stalks of different heights, most
+  coiled into a loose spiral at the tip, covered in tiny polyps, on a small pad. Up to 1.5 m tall, smooth-shaded.
+  Sits on the floor at Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- whip coral
+- coral
+- reef
+- organic
+- seabed
+- rigid
+- spiral
+scene: res://assets/models/organics/whip_coral/whip_coral.tscn
+footprint_mm:
+- 736
+- 441
+stand_out_mm: 1386
+mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 4616
+built_by: tools/cadkit/scenes/whip_coral.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- whip_coral.glb
+- whip_coral.tscn

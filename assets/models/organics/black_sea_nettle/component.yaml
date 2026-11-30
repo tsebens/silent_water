@@ -2,7 +2,8 @@ slug: black_sea_nettle
 group: organics
 kind: organic
 summary: 'Black sea nettle, 80 cm across: a near-black maroon domed bell with a scalloped rim, four long thick frilly
-  oral arms spiralling to about 3 m and long thin trailing tentacles. Smooth-shaded, static, no script.'
+  oral arms spiralling to about 3 m and long thin trailing tentacles. Smooth-shaded, rigged (root, rim bones, arm
+  and tentacle chains), no script.'
 tags:
 - organic
 - jelly
@@ -15,8 +16,66 @@ footprint_mm:
 - 797
 - 797
 stand_out_mm: 3117
-mount: centred on the origin, Y up, front toward +Z; static, no script
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
 triangles: 5088
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- rim_6
+- rim_7
+- arm0_0
+- arm0_1
+- arm0_2
+- arm0_3
+- arm1_0
+- arm1_1
+- arm1_2
+- arm1_3
+- arm2_0
+- arm2_1
+- arm2_2
+- arm2_3
+- arm3_0
+- arm3_1
+- arm3_2
+- arm3_3
+- tent0_0
+- tent0_1
+- tent0_2
+- tent0_3
+- tent1_0
+- tent1_1
+- tent1_2
+- tent1_3
+- tent2_0
+- tent2_1
+- tent2_2
+- tent2_3
+- tent3_0
+- tent3_1
+- tent3_2
+- tent3_3
+- tent4_0
+- tent4_1
+- tent4_2
+- tent4_3
+- tent5_0
+- tent5_1
+- tent5_2
+- tent5_3
+- tent6_0
+- tent6_1
+- tent6_2
+- tent6_3
+- tent7_0
+- tent7_1
+- tent7_2
+- tent7_3
 built_by: tools/cadkit/scenes/black_sea_nettle.py
 files:
 - black_sea_nettle.glb
