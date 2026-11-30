@@ -1,0 +1,27 @@
+slug: bladderwrack
+group: organics
+kind: organic
+summary: 'Bladderwrack, 50 cm tall: a small holdfast, a short stipe and flat olive fronds that fork repeatedly,
+  each with a midrib and pairs of round air bladders, fanned out facing +Z. Static, smooth-shaded; no script.'
+tags:
+- organic
+- seaweed
+- bladderwrack
+- flora
+- rigid
+- fronds
+- bladders
+scene: res://assets/models/organics/bladderwrack/bladderwrack.tscn
+footprint_mm:
+- 501.9
+- 114.6
+stand_out_mm: 500.0
+mount: holdfast on Y=0, centred on X/Z at the origin; the fan faces +Z; no behaviour
+triangles: 7084
+built_by: tools/cadkit/scenes/bladderwrack.py
+files:
+- bladderwrack.glb
+- bladderwrack.tscn
+- component.yaml
+- review/.gdignore
+- review/cameras.json
