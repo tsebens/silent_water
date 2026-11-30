@@ -164,16 +164,18 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the fork's tips")
     expect(skel.bone("dorsal").parent not in ("spine0", "tail"), "the dorsal fin roots on the mid-body spine")
-    return [Solid(p, r, b) for p, r, b in parts], skel, [Solid(p, r) for p, r, _ in parts]
+    sm = ["smooth" if i < 2 else "flat" for i in range(len(parts))]       # the back and flank; fins, eyes and gills stay crisp
+    return ([Solid(p, r, b, shading=h) for (p, r, b), h in zip(parts, sm)], skel,
+            [Solid(p, r, shading=h) for (p, r, _), h in zip(parts, sm)])
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     bound, skel, static = solids()
     expect_bone_count(skel, SLUG)
-    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "Herring", skeleton=skel)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "Herring", skeleton=skel, smooth_tol_mm=0.5, smooth_ang=0.8)
     tris = rep["triangles"]
-    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static, smooth_tol_mm=0.5, smooth_ang=0.8)]) * 1000.0
     check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     expect(tris == STATIC_TRIANGLES, f"{tris} triangles; the static herring has {STATIC_TRIANGLES}")
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")

@@ -109,7 +109,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | Job | Runs |
 | --- | --- |
 | `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
-| `dispatcher-tests` | `test_dispatch.sh` and `test_ci_verdict.sh` |
+| `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh` and `test_ci_recovery.sh` |
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
 | `cadkit` | cadkit tests and `cadkit verify`; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
@@ -122,6 +122,8 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 `tools/check.sh` with no `PARTS` still runs everything, which is what a developer runs locally.
 
 **The verdict rule** (`.github/scripts/ci_verdict.sh`, tested by `test_ci_verdict.sh`): a needed job passes only with result `success`. `failure`, `cancelled` (which is how a timeout appears), any unknown result and `skipped` are failures; the single exception is `skipped` for the path-gated `cadkit` job. On a pass the verdict adds `ci-green`. On a failure it posts `## CI failed` naming each failed job and, on an `arc/*` PR, adds `changes-requested`. Because `verdict` runs even when a job was cancelled, a PR run ends in exactly one verdict and is never left unlabelled. Pushes to `dev` and `main`, and fork PRs, get the pass/fail result without labels.
+
+**Cancelled checks retry once.** A `cancelled` job is a timeout or a runner loss, not a failing test, so rework cannot fix it. On an arc PR where every failed job is `cancelled`, `verdict` posts nothing and adds no label. `ci-recovery.yml` (`workflow_run`, completed; default-branch copy, no PR code, holds the PAT) then runs `ci_recovery.sh` (tested by `test_ci_recovery.sh`): on attempt 1 it re-runs the failed jobs once (`gh run rerun --failed`); if attempt 2 is cancelled too it comments `## CI cancelled twice` (run link, attempt, jobs) and applies `needs-human` with `tsebens` assigned. Any genuine `failure` is left to `verdict` and goes to `changes-requested` as before; non-arc, fork and push runs get nothing. The workflow is separate from `ci.yml` because a run can only be re-run once it has completed. `timeout-minutes` is unchanged.
 
 **Token boundary.** Only `clear-green` and `verdict` hold the PAT, and neither runs PR code: `verdict` checks out the PR's **base** commit, so the script it runs with the PAT is the trusted copy, not the PR's. A PR that changes `ci_verdict.sh` is tested by `dispatcher-tests` but only takes effect once merged. (On the PR that introduced the script, the base has none, and `verdict` fails closed without labelling.) The PR-code jobs have read-only `contents` and no secrets.
 

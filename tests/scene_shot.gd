@@ -5,6 +5,9 @@ extends Node3D
 ## Without cameras.json the scene is framed automatically: a three-quarter view, front, right side and top.
 ## cameras.json is a list of {name, pos: [x,y,z], look_at: [x,y,z], fov (deg) or ortho (m), light: "white"|"red"|"sea", reach (m, sea only)},
 ## in the scene's own frame (metres), plus optional "on": true, which drives a switch scene to its on end before the shot (put these last), and "cap_open": true, which lifts a guarded switch's cap first (after "on", so "on" with the cap open is a switch thrown). Lighting is neutral and dim, close to the sub's interior; red is the sub's red light. "sea" is the game outside: dark teal ambient and fog with about 100 m reach (`reach` overrides it), a white work light from the sub's side, and glow so infrastructure neon shows.
+## Facilities: the flag `--seabed` (cadkit passes it for `facilities` scenes only; optionally `--pad=x0,x1,z0,z1`, the site pad in metres) turns every "sea" camera into "sea_key": the sea preset with a soft, slightly warm
+## overhead key light, over a flat seabed patch at Y = 0 in the `floor_silt` palette role (the pad, else the scene's footprint, plus a margin; added at render time only, never to the scene).
+## One extra camera, `sea_only`, keeps the plain sea view (the in-game read) from the first sea camera.
 
 var _env: WorldEnvironment
 var _key: DirectionalLight3D
@@ -15,6 +18,13 @@ var _work: OmniLight3D
 ## A scene whose bounding box diagonal is longer than this (m) also gets a sea-lit camera.
 const LARGE_SCENE: float = 20.0
 const SEA_REACH: float = 100.0
+const SEABED_MARGIN: float = 10.0
+const SEABED_THICKNESS: float = 0.2
+const SEABED_NODE: String = "SeabedPatch"
+## The warm tint of the neutral key (a slight warm shift of white).
+const KEY_WARM: Color = Color(1.0, 0.94, 0.84)
+
+var _seabed: MeshInstance3D
 
 
 func _ready() -> void:
@@ -28,7 +38,17 @@ func _ready() -> void:
 	add_child(scene)
 	_sample_source(args[0])
 	_lights()
-	var cams: Array = _auto_cameras(scene) if args.size() < 3 or args[2] == "--top" else JSON.parse_string(FileAccess.get_file_as_string(args[2])) as Array
+	var seabed: bool = args.has("--seabed")
+	var pad: Array = []
+	for a: String in args:
+		if a.begins_with("--pad="):
+			for v: String in a.substr(6).split(","):
+				pad.append(float(v))
+	if seabed:
+		_seabed = add_seabed(scene, pad)
+	var cams: Array = _auto_cameras(scene) if args.size() < 3 or args[2].begins_with("--") else JSON.parse_string(FileAccess.get_file_as_string(args[2])) as Array
+	if seabed:
+		cams = seabed_cameras(cams)
 	if args.has("--top") and args.size() < 4:      # a posed render: add a top-down view, where a bend in the body reads
 		var box: AABB = _aabb(scene)
 		cams.append({"name": "top", "pos": _arr(box.get_center() + Vector3(0, box.size.length() * 1.2, 0)), "look_at": _arr(box.get_center()), "ortho": box.size.length() * 1.1})
@@ -38,6 +58,8 @@ func _ready() -> void:
 	cam.current = true
 	for spec: Dictionary in cams:
 		_set_light(String(spec.get("light", "white")), float(spec.get("reach", SEA_REACH)))
+		if _seabed != null:
+			_seabed.visible = String(spec.get("light", "white")) == "sea_key"
 		if bool(spec.get("on", false)) and scene.has_method("host_set_value"):
 			scene.call("host_set_value", scene.get("max_value"))
 		if bool(spec.get("cap_open", false)) and scene.has_method("_set_cap_local"):
@@ -89,12 +111,14 @@ func _lights() -> void:
 
 func _set_light(kind: String, reach: float = SEA_REACH) -> void:
 	var env: Environment = _env.environment
-	var sea: bool = kind == "sea"
+	var sea: bool = kind == "sea" or kind == "sea_key"
 	_work.visible = sea
 	env.fog_enabled = sea
 	env.glow_enabled = sea
 	if sea:
 		_sea_light(env, reach)
+		if kind == "sea_key":
+			_neutral_key()
 		return
 	var red: bool = kind == "red"
 	var c: Color = Color(1.0, 0.12, 0.08) if red else Color(1.0, 0.97, 0.92)
@@ -127,6 +151,62 @@ func _sea_light(env: Environment, reach: float) -> void:
 	_work.light_energy = 6.0
 	_work.omni_range = 40.0
 	_work.position = Vector3(8.0, 1.0, 4.0)
+
+
+## The sea preset's neutral-key variant, for facilities over a seabed: the teal fog, ambient and work light stay,
+## and the key becomes a soft, slightly warm light straight overhead, so palette roles read near their true tone.
+func _neutral_key() -> void:
+	_key.rotation_degrees = Vector3(-80, -35, 0)
+	_key.light_color = KEY_WARM
+	_key.light_energy = 0.9
+	_key.shadow_enabled = false
+
+
+## A flat ground patch at Y = 0 in the `floor_silt` role. `pad` is [x0, x1, z0, z1] (the site pad); empty falls back to
+## the scene's footprint. Either way plus SEABED_MARGIN. Added to the shot, never to the scene.
+func add_seabed(scene: Node3D, pad: Array) -> MeshInstance3D:
+	var x0: float
+	var x1: float
+	var z0: float
+	var z1: float
+	if pad.size() == 4:
+		x0 = float(pad[0]); x1 = float(pad[1]); z0 = float(pad[2]); z1 = float(pad[3])
+	else:
+		var box: AABB = _aabb(scene)
+		x0 = box.position.x; x1 = box.end.x; z0 = box.position.z; z1 = box.end.z
+	x0 -= SEABED_MARGIN; x1 += SEABED_MARGIN; z0 -= SEABED_MARGIN; z1 += SEABED_MARGIN
+	var mesh: BoxMesh = BoxMesh.new()
+	mesh.size = Vector3(x1 - x0, SEABED_THICKNESS, z1 - z0)
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.albedo_color = Palette.main().color(&"floor_silt")
+	mat.roughness = 1.0
+	mesh.material = mat
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.name = SEABED_NODE
+	mi.mesh = mesh
+	mi.position = Vector3((x0 + x1) * 0.5, -SEABED_THICKNESS * 0.5, (z0 + z1) * 0.5)   # top face at Y = 0
+	add_child(mi)
+	return mi
+
+
+## Seabed mode's camera list: each "sea" camera becomes "sea_key" (over the seabed), and the first sea camera is
+## kept once more as `sea_only`, the plain sea view. Other cameras are unchanged.
+static func seabed_cameras(cams: Array) -> Array:
+	var out: Array = []
+	var plain: Dictionary = {}
+	for spec: Dictionary in cams:
+		if String(spec.get("light", "white")) != "sea":
+			out.append(spec)
+			continue
+		if plain.is_empty():
+			plain = spec.duplicate()
+			plain["name"] = "sea_only"
+		var keyed: Dictionary = spec.duplicate()
+		keyed["light"] = "sea_key"
+		out.append(keyed)
+	if not plain.is_empty():
+		out.append(plain)
+	return out
 
 
 func _auto_cameras(scene: Node3D) -> Array:

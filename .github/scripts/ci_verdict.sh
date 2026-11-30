@@ -9,6 +9,8 @@
 #        ci_verdict.sh apply    decide, then label the PR through gh (GH_TOKEN is the PAT): on pass add `ci-green`; on
 #                               failure comment `## CI failed` naming the jobs and, if HEAD_REF is `arc/*`, add
 #                               `changes-requested`. Needs PR, GITHUB_REPOSITORY, RUN_URL, HEAD_SHA, HEAD_REF.
+#                               Exception: on an arc PR where every failed job is `cancelled`, it only returns 1; the
+#                               recovery workflow (ci_recovery.sh) re-runs once, then escalates.
 #        ci_verdict.sh clear    remove `ci-green` (start of a PR run).
 set -uo pipefail
 
@@ -32,6 +34,11 @@ apply() {
     gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label ci-green
     return
   fi
+  # Only cancellations (timeout, runner loss) on an arc PR: ci_recovery.sh re-runs once, then escalates. Rework
+  # cannot fix those, so neither comment nor changes-requested here.
+  case "${HEAD_REF:-}" in
+    arc/*) if ! grep -qv ': cancelled$' <<<"$failed"; then echo "cancelled only: left to ci_recovery.sh"; return 1; fi ;;
+  esac
   local list
   list=$(printf '%s\n' "$failed" | sed 's/^/- `/; s/: /`: /')
   gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "## CI failed

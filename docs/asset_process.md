@@ -537,6 +537,13 @@ and `expect_collar_clear`, `expect_dock_envelope` and `expect_clear_approach` fo
 The interior-lit review would tell nothing about an exterior. `tests/scene_shot.gd` has a `"light": "sea"` camera
 preset: dark teal ambient and fog with about 100 m reach (`"reach"` overrides it), a white work light from the sub's
 side, and glow so the infrastructure neon shows. A scene larger than 20 m across also gets a sea-lit automatic camera.
+For a `facilities` scene, `cadkit sheet` and `cadkit render` pass `--seabed` to the shot, and the shot changes three
+things; stations and kit scenes render exactly as before. Every `"sea"` camera is drawn as `sea_key`: the sea preset with a
+neutral key (a soft, slightly warm light straight overhead; the teal fog, ambient and work light stay), so palette roles read
+near their true tone beside the concept art. Under it stands a flat seabed patch at Y = 0 in the `floor_silt` role,
+the site pad (else the scene's footprint) plus 10 m. The patch is added at render time only, never to the scene or GLB, so
+`cadkit verify` needs no rebuild. The plain sea view is kept as one extra camera, `sea_only` (the in-game read), copied from the
+first sea camera.
 A facility's `review/cameras.json` reuses its greybox cameras (`chasm_approach`, `overview`, ...), so `cadkit sheet`
 writes `*_vs_concept.png` beside the concept art painted from the same camera, and adds one interior camera per level
 under white and red light, as for stations.

@@ -1,0 +1,12 @@
+# Brief for giant kelp (concept #1219, scene arc #1281). Only the part the review sheets read is kept here.
+asset: giant_kelp
+concept:
+  images:
+    - {path: assets/models/organics/giant_kelp/concept/giant_kelp_concept.png, role: primary, camera: concept_front, view: orthographic front}
+  compare_on:
+    - overall silhouette (tall, narrow trunk of stipes with a rounded drooping canopy on top)
+    - bundle of straight rope-like stipes with wrinkled blades and small bladders along them
+    - root-like holdfast at the base
+    - colour blocking (olive stipes, golden-brown and olive blades)
+  ignore:
+    - the exact blade count and wrinkle pattern, the second (side) view, lighting, background
