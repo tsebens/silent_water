@@ -200,6 +200,8 @@ def test_a_catalogue_entry_carries_bone_names_only_when_there_are_some(staging):
 
 def test_posing_maths():
     assert render.parse_pose(["spine3=0,0,90", "spine1=10,0,0"]) == {"spine3": (0, 0, 90), "spine1": (10, 0, 0)}
+    assert render.parse_pose(["spine3=0,0,0,1.2"]) == {"spine3": (0, 0, 0, 1.2)}
+    assert render.rotation_matrix(0, 0, 0, 1.5) == pytest.approx(np.eye(3) * 1.5)
     with pytest.raises(ValueError):
         render.parse_pose(["spine3=1,2"])
     r = render.rotation_matrix(0, 0, 90)
