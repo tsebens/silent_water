@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/crystal_jelly_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"crystal_jelly"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"reef", &"hard_ground", &"mud_flat", &"sediment_plain", &"vent_field"])
+depth_min = 100.0
+depth_max = 150.0
+density = 0.0001
+clustering = 0.2
+scale_range = Vector2(0.9, 1.1)
+random_yaw = true
+collides = false
+creature_count = 4
+roam_radius = 10.0
