@@ -473,6 +473,50 @@ check "stranded twice: escalates to needs-human, never blocked/ready/claimed" \
   $'gh issue comment 30 -R '"$REPO"$' --body Dispatcher: this arc lost its state label again (it was already put back on `blocked` once), so it needs a human.\ngh issue edit 30 -R '"$REPO"' --add-label needs-human --add-assignee tsebens' "$(cat "$CALLS")"
 ARCS="$SAVED_ARCS"
 
+
+# Stalled reviews: an in-review arc, PR with no pipeline label, dead CI run older than the threshold.
+SAVED_ARCS="$ARCS"; STALL_MINUTES=45
+ARCS='[
+  {"number": 40, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 41, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 42, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 43, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 44, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+  {"number": 45, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""}
+]'
+NOW=$(date -u -d 2026-11-30T12:00:00Z +%s)
+OLD=2026-11-30T10:00:00Z; YOUNG=2026-11-30T11:40:00Z
+mkprs() { # arc sha labels-json updated
+  printf '{"number":%s,"arc":%s,"sha":"s%s","labels":%s,"updated_at":"%s"}' "$1$1" "$1" "$1" "$3" "$4"; }
+# run lines by sha: "<id> <status> <conclusion> <attempt> <updated_at>"
+declare -A RUNLINE
+gh() {
+  if [[ "$*" == "api repos/"*"actions/runs?head_sha="* ]]; then
+    local sha=${2##*head_sha=}; sha=${sha%%&*}; [ -n "${RUNLINE[$sha]:-}" ] && echo "${RUNLINE[$sha]}"; return 0
+  fi
+  echo "gh $*" >>"$CALLS"
+}
+RUNLINE[s40]="900 completed cancelled 1 $OLD"
+RUNLINE[s41]="901 completed cancelled 2 $OLD"
+RUNLINE[s42]="902 completed cancelled 1 $OLD"
+RUNLINE[s43]="903 in_progress - 1 $OLD"
+RUNLINE[s44]="904 completed failure 1 $YOUNG"
+PRS="[$(mkprs 40 x '["x"]' $OLD),$(mkprs 41 x '[]' $OLD),$(mkprs 42 x '["ci-green"]' $OLD),$(mkprs 43 x '[]' $OLD),$(mkprs 44 x '[]' $YOUNG),$(mkprs 45 x '[]' $OLD)]"
+: >"$CALLS"
+recover_stalled_reviews "$PRS" "$NOW" >/dev/null
+EXPECT=$'gh run rerun 900 --repo '"$REPO"$' --failed\ngh pr comment 4141 --repo '"$REPO"' --body Dispatcher: this PR has had no pipeline label for more than 45 minutes and its CI run 901 (cancelled, attempt 2) was already re-run once without result, so it needs a human.
+'"$STALL_MARKER"$'\ngh pr edit 4141 --repo '"$REPO"$' --add-label needs-human --add-assignee tsebens\ngh pr comment 4545 --repo '"$REPO"' --body Dispatcher: this PR has had no pipeline label for more than 45 minutes and its CI has produced no run, so it needs a human.
+'"$STALL_MARKER"$'\ngh pr edit 4545 --repo '"$REPO"' --add-label needs-human --add-assignee tsebens'
+EXPECT=${EXPECT//\\n/$'\n'}
+check "stalled: rerun once; second stall and no run escalate; labelled, running and young PRs untouched" "$EXPECT" "$(cat "$CALLS")"
+# Idempotent: the escalated PRs now carry needs-human and the rerun one is running again.
+RUNLINE[s40]="900 in_progress - 2 $OLD"
+PRS="[$(mkprs 40 x '["x"]' $OLD),$(mkprs 41 x '["needs-human"]' $OLD),$(mkprs 45 x '["needs-human"]' $OLD)]"
+: >"$CALLS"
+recover_stalled_reviews "$PRS" "$NOW" >/dev/null
+check "stalled: a second pass makes no calls" "" "$(cat "$CALLS")"
+ARCS="$SAVED_ARCS"
+
 # Retry: the real wrapper against a stub gh binary that fails with HTTP 504 a set number of times.
 BIN=$(mktemp -d); COUNT="$BIN/count"
 cat >"$BIN/gh" <<'STUB'

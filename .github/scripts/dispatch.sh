@@ -11,6 +11,9 @@
 #      `ready` once; orphaned again, it gets `needs-human`
 #      An arc in its look gate (`look-review`, `look-approved`, `look-changes`) is never an orphan: it waits on
 #      Tristan, or on a run that a label started, not the dispatcher's build
+#   2c. recover stalled reviews: an `in-review` arc whose PR carries no pipeline label (ci-green, changes-requested,
+#      needs-human) and whose latest CI run was cancelled/failed (or never appeared) more than STALL_MINUTES ago has
+#      that run re-run once; already retried (or no run to retry), the PR gets a comment and `needs-human`
 #   3. claim: drop a stray `ready` from arcs already claimed/in-review; while in-flight arcs < WORKER_CAP, claim the oldest `ready` arc whose
 #      Touches: do not overlap an in-flight arc, and start a development run. An arc waiting on Tristan's look review
 #      (`look-review`) does not count toward WORKER_CAP, but its Touches: still block overlapping arcs
@@ -37,6 +40,7 @@ STALE_MINUTES="${STALE_MINUTES:-30}"
 ORPHAN_GRACE_MINUTES="${ORPHAN_GRACE_MINUTES:-15}"
 DEVELOPMENT_WORKFLOW="${DEVELOPMENT_WORKFLOW:-role-development.yml}"
 MILESTONE_QUIET_HOURS="${MILESTONE_QUIET_HOURS:-24}"
+STALL_MINUTES="${STALL_MINUTES:-45}"
 DRY_RUN="${DRY_RUN:-false}"
 
 # Shared-but-safe prefixes. Arcs routinely add a new test file or docs page, so naming the whole directory in
@@ -259,6 +263,52 @@ recover_orphans() {
 $ORPHAN_MARKER"
     fi
   done
+}
+
+# ---------------------------------------------------------------------------
+# Stalled reviews: an `in-review` arc whose PR sits with no pipeline label and a dead CI run.
+# ---------------------------------------------------------------------------
+
+STALL_MARKER="<!-- dispatcher:ci-stalled -->"
+PIPELINE_PR_LABELS=("ci-green" "changes-requested" "needs-human")
+
+# $1 = JSON [{number, arc, sha, labels, updated_at}] of open arc PRs, $2 = now (epoch s). Adds no labels but
+# needs-human on the PR; a re-run is `gh run rerun --failed` and happens only for a run on its first attempt.
+recover_stalled_reviews() {
+  local row pr arc sha updated run rid status concl attempt ref l skip age what limit=$((STALL_MINUTES * 60))
+  while IFS= read -r row; do
+    [ -z "$row" ] && continue
+    pr=$(jq -r .number <<<"$row"); arc=$(jq -r .arc <<<"$row"); sha=$(jq -r .sha <<<"$row")
+    updated=$(jq -r .updated_at <<<"$row")
+    arc_has "$arc" in-review || continue
+    arc_has "$arc" needs-human && continue
+    skip=false
+    for l in "${PIPELINE_PR_LABELS[@]}"; do jq -e --arg l "$l" '.labels | index($l) != null' <<<"$row" >/dev/null && skip=true; done
+    [ "$skip" = true ] && continue
+    run=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
+      --jq '[.workflow_runs[] | select(.name == "CI" and .event == "pull_request")] | sort_by(.created_at) | last // empty
+            | "\(.id) \(.status) \(.conclusion // "-") \(.run_attempt) \(.updated_at)"' 2>/dev/null) \
+      || { log "  PR #$pr: CI run lookup failed; leaving alone"; continue; }
+    if [ -n "$run" ]; then
+      read -r rid status concl attempt ref <<<"$run"
+      [ "$status" = "completed" ] || continue                    # queued or running: not stalled
+      case "$concl" in cancelled|failure|timed_out) ;; *) continue ;; esac
+    else
+      rid=""; concl="-"; attempt=0; ref="$updated"
+    fi
+    age=$(( $2 - $(date -u -d "$ref" +%s) ))
+    if [ "$age" -lt "$limit" ]; then continue; fi
+    if [ -n "$rid" ] && [ "$attempt" = "1" ]; then
+      log "  PR #$pr (arc #$arc) has no pipeline label and CI run $rid ${concl} ${age}s ago; re-running it once"
+      act gh run rerun "$rid" --repo "$REPO" --failed >/dev/null || log "    re-run of $rid failed; continuing"
+    else
+      if [ -n "$rid" ]; then what="run $rid ($concl, attempt $attempt) was already re-run once without result"; else what="has produced no run"; fi
+      log "  PR #$pr (arc #$arc) is stalled again (${rid:-no run}, attempt $attempt); escalating"
+      act gh pr comment "$pr" --repo "$REPO" --body "Dispatcher: this PR has had no pipeline label for more than ${STALL_MINUTES} minutes and its CI ${what}, so it needs a human.
+$STALL_MARKER" >/dev/null
+      act gh pr edit "$pr" --repo "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
+    fi
+  done < <(jq -c '.[]' <<<"$1")
 }
 
 # ---------------------------------------------------------------------------
@@ -585,6 +635,12 @@ OPEN_ARC_PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
   --jq '.[] | select(.head.ref | test("^arc/[0-9]+-")) | .head.ref | capture("^arc/(?<n>[0-9]+)-").n' || true)
 recover_orphans "$OPEN_ARC_PRS"
 load_arcs
+
+log "2c. Recover stalled reviews"
+STALL_PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&base=dev&per_page=100" \
+  --jq '[.[] | select(.head.ref | test("^arc/[0-9]+-")) | {number, arc: (.head.ref | capture("^arc/(?<n>[0-9]+)-").n | tonumber),
+        sha: .head.sha, labels: [.labels[].name], updated_at}]' | jq -s 'add // []')
+recover_stalled_reviews "$STALL_PRS" "$(date -u +%s)"
 
 log "3. Claim"
 in_flight=$( { arcs_with claimed; arcs_with in-review; } | sort -un)
