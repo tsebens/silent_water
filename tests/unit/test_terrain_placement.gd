@@ -263,3 +263,27 @@ func test_viable_fraction_matches_the_prototype() -> void:
 	# territories) with a 60 m minimum passage. The area-flood baseline on this setup was 15 of 30; the bar is 10
 	# points under it.
 	expect(viable / 30.0 >= 15.0 / 30.0 - 0.10 - 1.0e-9, "viable %d of 30, area-flood baseline 15 of 30" % viable)
+
+
+## #1728: the deepest ground of a viable map lands at about 500 m (the preset floor of 520 m less what the
+## erosion and the soft clamp leave). Measured on seeds 1..30: viable maps bottom out between 482 m and 509 m.
+func test_the_deepest_point_of_a_viable_map_is_about_500_m() -> void:
+	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
+	_stat_rules = TerrainRules.new()
+	_stat_rules.gate.min_station_share = 0.4
+	_stat_rules.landform.bank_count = Vector2i(0, 0)
+	_stat_out.resize(30)
+	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var checked: int = 0
+	for o: TerrainOutput in _stat_out:
+		if not o.ok:
+			continue
+		var lo: float = INF
+		for y: float in o.height.data:
+			lo = minf(lo, y)
+		expect(absf(-lo - 500.0) <= 30.0, "seed %d deepest %.0f m" % [o.seed_value, -lo])
+		checked += 1
+	expect(checked >= 5, "%d viable seeds checked" % checked)
+	var seven: TerrainOutput = _stat_out[6]
+	expect(seven.ok, "the default seed 7 stays viable")

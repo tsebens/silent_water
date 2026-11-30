@@ -24,9 +24,9 @@ func _list(entries: Array[StationEntry]) -> StationList:
 
 
 func test_interval_stabbing_matches_prototype() -> void:
-	# Prototype (tools/terrain_sketch, terrace_bands on stations_example.json): three flats.
+	# Prototype (tools/terrain_sketch, terrace_bands on stations_example.json): three flats; the deep flat moved with the bands in #1728.
 	var bands: Array[Vector2] = TerrainLandforms.terrace_bands(_stations(), MapPreset.new())
-	var expected: Array[Vector2] = [Vector2(-516, -504), Vector2(-232, -208), Vector2(-104, -86)]
+	var expected: Array[Vector2] = [Vector2(-409, -406), Vector2(-232, -208), Vector2(-104, -86)]
 	expect_eq(bands.size(), expected.size(), "number of flats")
 	for k: int in range(mini(bands.size(), expected.size())):
 		expect_near(bands[k].x, expected[k].x, 0.01, "flat %d deep end" % k)
