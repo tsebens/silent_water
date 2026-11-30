@@ -17,14 +17,17 @@ class Placed:
 
 
 ## Everything to place inside [param rect] (world x, z; half-open).
-static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2) -> Array[Placed]:
+static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2, only: Array[DecorationDef] = []) -> Array[Placed]:
 	var result: Array[Placed] = []
 	var bm: BiomeMap.Result = out.biome_map
 	if bm == null or out.height == null or bm.ids.is_empty():
 		return result
 	var seed_value: int = out.seed_value
 	var has_classes: bool = out.landform_classes.size() == out.height.size()
+	var filtered: bool = not only.is_empty()
 	for def: DecorationDef in registry.entries():
+		if filtered and not only.has(def):
+			continue
 		var slots: Array[int] = []
 		for b: StringName in def.biomes:
 			var s: int = bm.ids.find(b)
@@ -48,7 +51,9 @@ static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2)
 			if p.z >= chance:
 				continue
 			result.append(_make(out.height, def, seed_value, key, p, y))
-	result.append_array(VentPlacer.place(out, registry, rect))
+	var tpl: DecorationDef = VentPlacer.template(registry)
+	if not filtered or (tpl != null and only.has(tpl)):
+		result.append_array(VentPlacer.place(out, registry, rect))
 	return result
 
 
