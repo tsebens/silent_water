@@ -12,7 +12,7 @@ enum BreakerState { OFF, ON, TRIPPED, BLOWN }
 const GROUP: StringName = &"network_system"
 
 ## A site's power changed (its subnetwork went live or dead).
-signal site_powered(site: int, powered: bool)
+signal site_powered(site: Variant, powered: bool)
 signal breaker_changed(line_id: int, state: BreakerState)
 ## A broken line was spliced (host and clients). [param live]: it was live at the break.
 signal line_spliced(line_id: int, peer: int, live: bool)
@@ -74,12 +74,12 @@ func _ready() -> void:
 
 
 ## Attach a site (by id) to the junction serving it. Its power is announced from now on.
-func attach_site(site: int, junction_id: int) -> void:
+func attach_site(site: Variant, junction_id: int) -> void:
 	graph.attach_site(site, junction_id)
 	_site_power[site] = graph.site_power(site) > 0.0
 
 
-func site_is_powered(site: int) -> bool:
+func site_is_powered(site: Variant) -> bool:
 	return graph != null and graph.site_power(site) > 0.0
 
 
@@ -327,7 +327,7 @@ func _push_all() -> void:
 
 ## Emit site_powered for every site whose power flipped.
 func _announce() -> void:
-	for site: int in _site_power.keys():
+	for site: Variant in _site_power.keys():
 		var p: bool = graph.site_power(site) > 0.0
 		if p != _site_power[site]:
 			_site_power[site] = p
