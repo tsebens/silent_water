@@ -94,7 +94,7 @@ The original concept also had a charts station. It became the **map table** (M7)
 - **Discrete controls stay physical**, worked with the mouse: switches and breakers are clicked, levers are moved, the ballast valves stay wheels. **Deliberate slow work** is done by occupying a station with a simple held or repeated key (the manual bilge pump), not by fiddly manipulation.
 - **Discrete, occasional actions stay with the station that owns them.** The pilot's own driving is not split across the crew: engine speed moved to the pilot's throttle in M7, because an order telegraph made driving feel sluggish, and ballast followed (#445, 2026-11-25): calling every depth change back to the engineer was too clunky. The pilot blows and floods the tanks from the keyboard; the ballast valves in engineering stay as the manual backup. Side thrusters let the sub turn in place, at a noise cost.
 - **Speed of movement sets noise.** Easing a lever is quiet; slamming it clanks.
-- **No HUD by default.** In-world screens the camera zooms into, like Helldivers 2's map table, are fine where a physical version is impractical. Prefer handling cargo physically over grid inventories.
+- **No HUD by default.** In-world screens the camera zooms into, like Helldivers 2's map table, are fine where a physical version is impractical. Prefer handling cargo physically over grid inventories. The one display fixed to the view is the **dive helmet's**: a diver in a suit reads their O2 and a small map on the inside of the helmet (Tristan, 2026-11-30, #1826).
 
 ### Weight and buoyancy
 
@@ -403,6 +403,10 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 - Side objectives can serve the main one. Restore a deterrent buoy first, and it covers you for the rest.
 - **Gear decides what's possible.** A dive can list more objectives than a loadout can complete (a capture net, a drone clamp). The game warns but never blocks, and rewards each completed objective.
 - Rescued survivors and salvage add weight, so bringing things back competes with getting back. A survivor aboard also breathes: more O2 used and more CO2 made.
+- **Moving survivors** (Tristan, 2026-11-30, #904, #1825): interacting with a **conscious** survivor tells them to **follow** you; interacting again tells them to **wait**. An **unconscious** survivor must be **carried**: interacting picks them up, and the carrier moves much more slowly.
+- **The survivors' air clock** (#905): a rescue's survivors run out of air in two phases, first until they **pass out**, then until they **die**. Survivors can die. The map shows it above the rescue's mission indicator as a **digital countdown** of the current phase, with a small two-bar gauge: **green** for the time they stay conscious, **red** for the time left once unconscious.
+- **Where they sit** (#906): two or three **fold-down jump seats** on the forward face of the aft bulkhead in midships; anyone beyond that sits on the deck in the aisle, in the crew's way.
+- Survivors make **no noise** for now (#907); whether they should is a later design question (#1827).
 
 ### Dive size and the point budget
 
@@ -456,6 +460,9 @@ Composition runs six stages, all drawn from one sub-seed:
 - Radio signal degrades with distance and walls, worst inside facilities.
 - Emergencies can force a dive, not just objectives.
 - **Two ways out of the sub** (#843): the **dorsal hatch** in the conning tower (the surface hatch, and the hatch that mates to a station's docking collar; passengers who aren't divers use it) and the **lock-out trunk** in the midships floor (the diver's way out underwater: seal the top hatch, flood, open to the sea). Both are built. The **dorsal hatch** (M18.10) is dry-only, not an airlock: it opens by hand (a wheel on the port wall) only when the sub is at the surface or mated to a collar, refuses underwater, and closes itself with the alarm chime if the sub dives while it is open; the crew climb a ladder up the tower shaft through the roof. The **lock-out trunk** is the only way out while submerged, and also operated by hand.
+- **Dive suits** (Tristan, 2026-11-30; #897, #898, #899, #1824): **four**, one per crew member, kept in **suit lockers beside the lock-out trunk**, along the port hull astern of the map table (overhead lockers along the top of the hull, like an airliner's luggage bins, if they do not fit there). Suiting up and down is an interaction at the locker. A suit carries its own tank; hung back in its locker it **refills quickly from the sub's O2**, so every dive costs the sub air. Facilities keep their own dive lockers by the airlock.
+- **Inside the helmet** (#1826): there is no air clock aboard the sub. In a suit, the helmet frames the view and moves with the look, and a small display on its inside shows the suit's **O2** (no CO2: exhaled gas is vented) and a **small map** like the pilot's, centred on the diver. A visible glass layer between the eye and the water is a later effect.
+- **Suit radio** (#900): muffled and tinny, degrading with distance and walls (see the voice treatments). Not yet implemented: there is no voice playback (#1828).
 
 ## Facilities
 
