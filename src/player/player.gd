@@ -263,6 +263,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"activate"):
 		_activate()
 		return
+	if event.is_action_released(&"activate"):
+		release_activate()
 	if event.is_action_pressed(&"interact"):
 		press_interact(aim_target())
 	elif event.is_action_released(&"interact"):
@@ -566,11 +568,19 @@ func worn() -> Wearable:
 func _activate() -> void:
 	if _climb != null:
 		return  # Movement is locked until the climb ends.
+	activate_on(aim_target())
+
+
+## E pressed while aiming at [param node] (null: nothing).
+func activate_on(node: Interactable) -> void:
+	if _climb != null:
+		return
 	if _seat != null:
 		stand_up()
 		return
-	var node: Interactable = aim_target()
-	if node is ClimbTransit:
+	if node is HandPump:
+		_try_grab(node, true)
+	elif node is ClimbTransit:
 		start_climb(node as ClimbTransit)
 	elif node is StationSeat:
 		_release_held()
@@ -603,9 +613,17 @@ func release_interact() -> void:
 	_release_held()
 
 
-func _try_grab(node: Interactable) -> void:
+## The E button came up: lets go of a hand pump held with it.
+func release_activate() -> void:
+	if _held is HandPump:
+		_release_held()
+
+
+func _try_grab(node: Interactable, with_activate: bool = false) -> void:
 	if node == null or node is StationSeat or node is Wearable or node is ClimbTransit:
 		return  # Stations are taken with E, not grabbed.
+	if node is HandPump and not with_activate:
+		return  # The hand pump is worked by holding E, not by clicking.
 	_held = node
 	_held.begin_interaction()
 
