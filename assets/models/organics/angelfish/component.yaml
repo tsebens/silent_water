@@ -1,0 +1,23 @@
+slug: angelfish
+group: organics
+kind: organic
+summary: 'Smooth-shaded angelfish, about 30 cm: a tall flat yellow disc body with blue bands, swept-back blue-edged
+  dorsal and anal fins, forked tail, small pectoral fins, two pelvic filaments, round eye and small mouth. Static;
+  no script.'
+tags:
+- angelfish
+- fish
+- creature
+- organic
+- reef
+scene: res://assets/models/organics/angelfish/angelfish.tscn
+footprint_mm:
+- 60
+- 300.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 5684
+built_by: tools/cadkit/scenes/angelfish.py
+files:
+- angelfish.glb
+- angelfish.tscn
+- component.yaml

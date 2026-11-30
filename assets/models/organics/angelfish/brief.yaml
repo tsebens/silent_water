@@ -1,0 +1,11 @@
+# Concept brief for the angelfish (concept #1224, arc #1423): a static smooth-shaded fish, no behaviour yet.
+asset: angelfish
+summary: >
+  An angelfish about 30 cm nose to tail, centred on the origin, Y up, nose toward +Z. A tall flat disc body with
+  swept-back dorsal and anal fins, a small mouth, and blue and yellow bands.
+concept:
+  images:
+    - {path: assets/models/organics/angelfish/concept/angelfish_concept.png, role: primary, camera: concept_primary, view: side view with nose left}
+  compare_on: [silhouette and proportions, band placement, fin shapes]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 0.30, triangle_budget: 8000}
