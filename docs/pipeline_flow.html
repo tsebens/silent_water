@@ -69,13 +69,13 @@ ul.guard li { margin-bottom: 6px; }
   <div><b>239</b><span>arc PRs squash-merged into dev since 20 Nov</span></div>
   <div><b>254</b><span>arcs closed, 32 open</span></div>
   <div><b>83</b><span>concepts carried to completion</span></div>
-  <div><b>30</b><span>arcs that stopped for a look review</span></div>
+  <div><b>30</b><span>arcs that stopped for a look review before the gate was removed (decision #1391)</span></div>
 </div>
 
 <h2>The flow</h2>
 <figure>
 <div class="scroll">
-<svg viewBox="0 0 1672 722" role="img" aria-label="Swimlane flow chart of the Silent Water pipeline: a concept issue goes through breakdown, plan review, dispatcher, build, CI and review to a squash-merge into dev, with Tristan stopping it only at needs-human and look-review." xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 1672 722" role="img" aria-label="Swimlane flow chart of the Silent Water pipeline: a concept issue goes through breakdown, plan review, dispatcher, build, CI and review to a squash-merge into dev, with Tristan stopping it only at needs-human." xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/></marker></defs>
 <rect class="lane humanlane" x="0" y="34" width="1672" height="84"/>
 <text class="lane-label" x="14" y="80">Tristan / head developer</text>
@@ -115,12 +115,6 @@ ul.guard li { margin-bottom: 6px; }
 <text class="el" x="962" y="296" text-anchor="middle">Touches clear of in-flight arcs</text>
 <path class="edge " d="M 1042 357 L 1042 412 L 1128 412" marker-end="url(#arrow)"/>
 <text class="el" x="1050" y="379" text-anchor="start">gh workflow run</text>
-<path class="edge dashed" d="M 1202 383 L 1202 105" marker-end="url(#arrow)"/>
-<text class="el" x="1210" y="154" text-anchor="start">look-gate arcs only:</text>
-<text class="el" x="1210" y="167" text-anchor="start">render, look-review</text>
-<path class="edge dashed" d="M 1172 105 L 1172 383" marker-end="url(#arrow)"/>
-<text class="el" x="1166" y="248" text-anchor="end">look-approved → open PR</text>
-<text class="el" x="1166" y="261" text-anchor="end">look-changes → look rework</text>
 <path class="edge " d="M 1202 441 L 1202 496 L 1288 496" marker-end="url(#arrow)"/>
 <text class="el" x="1194" y="463" text-anchor="end">PR into dev opened</text>
 <path class="edge " d="M 1436 496 L 1442 496 L 1442 580 L 1448 580" marker-end="url(#arrow)"/>
@@ -147,8 +141,6 @@ ul.guard li { margin-bottom: 6px; }
 <text class="nl" x="562" y="80" text-anchor="middle">Tristan decides</text>
 <rect class="node human" x="808" y="47" width="148" height="58" rx="6"/>
 <text class="nl" x="882" y="80" text-anchor="middle">Board: drag to Ready</text>
-<rect class="node human" x="1128" y="47" width="148" height="58" rx="6"/>
-<text class="nl" x="1202" y="80" text-anchor="middle">Look review</text>
 <rect class="node human" x="1448" y="47" width="148" height="58" rx="6"/>
 <text class="nl" x="1522" y="80" text-anchor="middle">Tristan decides</text>
 <rect class="node" x="328" y="131" width="148" height="58" rx="6"/>
@@ -184,7 +176,7 @@ ul.guard li { margin-bottom: 6px; }
 <text class="nl" x="1522" y="676" text-anchor="middle">arc closed</text>
 </svg>
 </div>
-<figcaption>Each row is an actor; each box is a job or a state, with the label it sets underneath. Orange boxes are the only places a person acts. Dashed arrows are optional paths: Tristan promoting from the board, and the look gate that asset arcs take before their PR. <span class="key"></span>human stop &nbsp; <span class="key dash"></span>optional path</figcaption>
+<figcaption>Each row is an actor; each box is a job or a state, with the label it sets underneath. Orange boxes are the only places a person acts. The dashed arrow is an optional path: Tristan promoting from the board. There is no look gate (decision #1391): asset arcs go straight to a PR. <span class="key"></span>human stop &nbsp; <span class="key dash"></span>optional path</figcaption>
 </figure>
 
 <h2>What the dispatcher does on every run</h2>
@@ -194,6 +186,7 @@ ul.guard li { margin-bottom: 6px; }
   <li><b>Mirror the board.</b> An arc dragged to Ready gets the <code>ready</code> label, but only if none of its blockers is open.</li>
   <li><b>Unblock.</b> A <code>blocked</code> arc whose <code>Blocked by:</code> issues and native dependencies are all closed becomes <code>ready</code>. A missing or malformed blocker line stops the arc with <code>needs-human</code>.</li>
   <li><b>Recover orphans.</b> A <code>claimed</code> arc whose build run died goes back to <code>ready</code> once; a second time it gets <code>needs-human</code>.</li>
+  <li><b>Recover stalled reviews.</b> An <code>in-review</code> arc whose PR has no pipeline label and whose latest CI run was cancelled or failed (or never appeared) for over 45 minutes has that run re-run once; stalled again, the PR gets <code>needs-human</code>.</li>
   <li><b>Claim.</b> While in-flight arcs are below <code>WORKER_CAP</code>, take the oldest <code>ready</code> arc whose <code>Touches:</code> overlap nothing in flight, mark it <code>claimed</code> and start a development run.</li>
   <li><b>Close finished concepts</b>, and finished milestones once their last sub-issue has been closed for 24 hours.</li>
   <li><b>Project labels onto the board.</b> It is the only writer of board Status: blocked → Backlog, ready → Ready, claimed → In progress, in-review → In review, closed → Done.</li>
@@ -211,7 +204,6 @@ ul.guard li { margin-bottom: 6px; }
 <tr><td><code>arc</code>, <code>blocked</code></td><td>arc</td><td>Plan-review agent</td><td>Dispatcher clears <code>blocked</code></td></tr>
 <tr><td><code>ready</code> → <code>claimed</code></td><td>arc</td><td>Dispatcher (claim starts the build)</td><td>Development agent, when its PR opens</td></tr>
 <tr><td><code>in-review</code></td><td>arc</td><td>Development agent</td><td>Dispatcher, when the arc closes</td></tr>
-<tr><td><code>look-gate</code> → <code>look-review</code></td><td>arc</td><td>Plan review marks the gate; the build applies <code>look-review</code> and stops</td><td>Tristan answers with <code>look-approved</code> or <code>look-changes</code></td></tr>
 <tr><td><code>ci-green</code></td><td>PR</td><td>CI, on a passing head (starts review)</td><td>CI, on the next push</td></tr>
 <tr><td><code>changes-requested</code>, <code>rework:N</code></td><td>PR</td><td>Review agent, or CI on a red arc PR (starts rework)</td><td>Rework clears <code>changes-requested</code> before it pushes</td></tr>
 <tr><td><code>approved</code></td><td>PR</td><td>Review agent, then squash-merge</td><td>never</td></tr>

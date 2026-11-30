@@ -1,0 +1,23 @@
+slug: lanternfish
+group: organics
+kind: organic
+summary: 'Smooth-shaded lanternfish, about 8 cm: slender dark silver-black body, blunt head with very large eyes,
+  rows of small pale blue light spots along belly and flanks, forked tail, small fins. No script, no rig.'
+tags:
+- lanternfish
+- fish
+- creature
+- organic
+- deep sea
+- bioluminescent
+scene: res://assets/models/organics/lanternfish/lanternfish.tscn
+footprint_mm:
+- 30
+- 80.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 3748
+built_by: tools/cadkit/scenes/lanternfish.py
+files:
+- component.yaml
+- lanternfish.glb
+- lanternfish.tscn

@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/vase_sponge/vase_sponge.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"vase_sponge"
+kind = 1
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"hard_ground"])
+slope_max = 35.0
+depth_min = 50.0
+depth_max = 200.0
+density = 0.1
+clustering = 0.5
+scale_range = Vector2(0.6, 1.4)
+tilt_max_deg = 8.0
+random_yaw = true
+collides = false

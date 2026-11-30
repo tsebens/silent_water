@@ -11,6 +11,8 @@ extends Resource
 ## Sites input source (TerrainLabSitesModel.Source) and the dive size a point buy uses.
 @export var sites_source: int = 1
 @export var sites_size: StringName = &"medium"
+## The lab's decoration toggle, read by the preview scene.
+@export var decorations: bool = false
 
 
 ## Snapshots the live inputs (deep copies; later edits to them do not change this).

@@ -15,7 +15,7 @@ extent_m:
 - 0.1826
 - 0.0395
 - 0.0637
-triangles: 472
+triangles: 512
 bones:
 - arm_0
 - arm_1

@@ -1,7 +1,7 @@
 class_name TerrainSite
 extends Node3D
 ## The dive site built from a generator [TerrainOutput] with macro data only. The 10 m height grid is cut into fixed
-## tiles ([member tile_cells] cells a side), each its own [TerrainTile] mesh on the world role material (#879).
+## tiles ([member tile_cells] cells a side), each its own [TerrainTile] mesh on the [TerrainMaterial] (#879, #1173).
 ##
 ## - Culling: a tile is visible only while its rectangle is within [member fog_distance] + [member fog_margin] of the
 ##   viewer; past that the fog has swallowed it.
@@ -20,21 +20,34 @@ extends Node3D
 @export var collision_range: float = 150.0
 @export var tile_cells: int = 64
 @export_range(0.0, 1.0) var roughness: float = 0.95
+## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165). 0 turns it off.
+@export var decoration_radius: float = 100.0
 
 ## Every tile of the detail layout has been filled in (see [method begin_detail]).
 signal detail_complete
 ## The tiles around the start are finished; the dive may begin.
 signal start_ready
+## A detail tile has just replaced its macro ground; [param area] is its world (x, z) rectangle. Things seated on the
+## ground (cables, markers) re-seat themselves.
+signal detail_tile_applied(area: Rect2)
 
 var output: TerrainOutput = null
 var tiles: Array[TerrainTile] = []
 
-var _material: WorldRoleMaterial = null
+var _material: TerrainMaterial = null
 var _scheduler: TerrainTileScheduler = null
 var _detail_tiles: Dictionary = {}
 var _preset: MapPreset = null
 var _detail_done: bool = false
 var _map_mesh: ArrayMesh = null
+var _macro_rock: PackedFloat32Array = PackedFloat32Array()
+## Entries to place; loaded from the default folder on first use unless set before then.
+var decoration_registry: DecorationRegistry = null
+## TerrainTile -> DecoratorTile for the decorated tiles.
+var _decorated: Dictionary = {}
+## TerrainTile -> {task: int, result: Array} for tiles being placed on the worker pool.
+var _pending: Dictionary = {}
+var _prop_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -42,6 +55,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t, false)
 	if _scheduler != null:
 		_scheduler.drain()
 
@@ -54,8 +70,7 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 		tile_cells = p_tile_cells
 	if out == null or out.height == null:
 		return
-	_material = WorldRoleMaterial.make(&"", roughness)
-	_material.vertex_color = true
+	_material = TerrainMaterial.make(roughness)
 	var g: TerrainGrid = out.height
 	for j0: int in range(0, g.nz - 1, tile_cells):
 		for i0: int in range(0, g.nx - 1, tile_cells):
@@ -126,6 +141,7 @@ func _on_detail_tile(tx: int, tz: int, tile: TerrainDetailTile.Tile) -> void:
 	var t: TerrainTile = _detail_tiles.get(Vector2i(tx, tz)) as TerrainTile
 	if t != null:
 		t.set_detail(tile)
+		detail_tile_applied.emit(t.rect)
 
 
 func _check_done() -> void:
@@ -136,12 +152,14 @@ func _check_done() -> void:
 
 
 func clear() -> void:
+	_clear_decoration()
 	if _scheduler != null:
 		_scheduler.drain()
 		_scheduler = null
 	_detail_tiles.clear()
 	_preset = null
 	_map_mesh = null
+	_macro_rock = PackedFloat32Array()
 	for t: TerrainTile in tiles:
 		remove_child(t)
 		t.free()
@@ -162,6 +180,82 @@ func update_focus(view_pos: Vector3, focus_points: Array[Vector3]) -> void:
 			t.enable_collision()
 		else:
 			t.disable_collision()
+	if not focus_points.is_empty():
+		_update_decoration(focus_points[0])
+
+
+## Apply the decoration tiles the worker pool has finished. Returns how many were applied.
+func poll_decoration() -> int:
+	var applied: int = 0
+	for t: TerrainTile in _pending.keys():
+		var job: Dictionary = _pending[t]
+		if WorkerThreadPool.is_task_completed(job.task):
+			_finish_decoration(t)
+			applied += 1
+	return applied
+
+
+## Block until every queued decoration tile is applied (tests).
+func finish_decoration() -> void:
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t)
+
+
+func decorated_tile_count() -> int:
+	return _decorated.size()
+
+
+## The [DecoratorTile] of a terrain tile, or null if it is not decorated.
+func decoration_of(t: TerrainTile) -> DecoratorTile:
+	return _decorated.get(t) as DecoratorTile
+
+
+func _update_decoration(focus: Vector3) -> void:
+	if output == null or decoration_radius <= 0.0:
+		return
+	if decoration_registry == null:
+		decoration_registry = DecorationRegistry.load_dir()
+	for t: TerrainTile in tiles:
+		var near: bool = t.distance_to(focus.x, focus.z) <= decoration_radius
+		if near and not _decorated.has(t) and not _pending.has(t):
+			var result: Array = []
+			_pending[t] = {"task": WorkerThreadPool.add_task(_place_job.bind(t.rect, result), false, "terrain decoration"), "result": result}
+		elif not near:
+			if _pending.has(t):
+				_finish_decoration(t, false)
+			if _decorated.has(t):
+				(_decorated[t] as DecoratorTile).free()
+				_decorated.erase(t)
+	poll_decoration()
+
+
+func _place_job(rect: Rect2, result: Array) -> void:
+	result.assign(Decorator.place(output, decoration_registry, rect))
+
+
+func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
+	var job: Dictionary = _pending[t]
+	WorkerThreadPool.wait_for_task_completion(job.task)
+	_pending.erase(t)
+	if not apply or not is_instance_valid(t):
+		return
+	var placed: Array[Decorator.Placed] = []
+	placed.assign(job.result)
+	for p: Decorator.Placed in placed:
+		p.transform.origin.y = height_at(p.transform.origin.x, p.transform.origin.z)
+	var d: DecoratorTile = DecoratorTile.new()
+	d.name = "Decor_%s" % t.name
+	d.build(placed, _prop_cache)
+	add_child(d)
+	_decorated[t] = d
+
+
+func _clear_decoration() -> void:
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t, false)
+	for t: TerrainTile in _decorated:
+		(_decorated[t] as DecoratorTile).free()
+	_decorated.clear()
 
 
 func visible_tile_count() -> int:
@@ -182,13 +276,61 @@ func collision_tile_count() -> int:
 
 ## Ground height (world y) at (x, z): bilinear on the 2 m tile where it has finished, else on the macro grid.
 func height_at(x: float, z: float) -> float:
-	if _preset != null and not _detail_tiles.is_empty():
-		var span: float = _preset.tile_cells * _preset.detail_cell_m
-		var o: Vector2 = TerrainDetailTile.tile_origin(_preset, 0, 0)
-		var t: TerrainTile = _detail_tiles.get(Vector2i(floori((x - o.x) / span), floori((z - o.y) / span))) as TerrainTile
-		if t != null and t.detail:
-			return t.sampled_height(x, z)
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null and t.detail:
+		return t.sampled_height(x, z)
 	return output.height.sample(x, z)
+
+
+## The surface at (x, z) as Vector2(rock weight 0..1, sediment thickness m): bilinear on the finished 2 m tile, else
+## from the macro grids (rock from slope and sediment, as the detail pass derives it).
+func surface_at(x: float, z: float) -> Vector2:
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null and t.detail:
+		return t.sampled_surface(x, z)
+	var g: TerrainGrid = output.height
+	var fx: float = clampf((x - g.x_of(0)) / g.cell_m, 0.0, g.nx - 1.0)
+	var fz: float = clampf((z - g.z_of(0)) / g.cell_m, 0.0, g.nz - 1.0)
+	var i0: int = mini(int(floor(fx)), g.nx - 2)
+	var j0: int = mini(int(floor(fz)), g.nz - 2)
+	var u: float = fx - i0
+	var v: float = fz - j0
+	if _macro_rock.is_empty():
+		_build_macro_rock()
+	var k: int = j0 * g.nx + i0
+	var r: float = lerpf(lerpf(_macro_rock[k], _macro_rock[k + 1], u), lerpf(_macro_rock[k + g.nx], _macro_rock[k + g.nx + 1], u), v)
+	var sd: float = 0.0
+	var sg: TerrainGrid = output.sediment
+	if sg != null:
+		sd = maxf(lerpf(lerpf(sg.data[k], sg.data[k + 1], u), lerpf(sg.data[k + g.nx], sg.data[k + g.nx + 1], u), v), 0.0)
+	return Vector2(r, sd)
+
+
+func _build_macro_rock() -> void:
+	var g: TerrainGrid = output.height
+	var d: DetailRules = TerrainRules.new().detail
+	_macro_rock.resize(g.nx * g.nz)
+	for j: int in range(g.nz):
+		for i: int in range(g.nx):
+			var im: int = maxi(i - 1, 0)
+			var ip: int = mini(i + 1, g.nx - 1)
+			var jm: int = maxi(j - 1, 0)
+			var jp: int = mini(j + 1, g.nz - 1)
+			var gx: float = (g.get_cell(ip, j) - g.get_cell(im, j)) / ((ip - im) * g.cell_m)
+			var gz: float = (g.get_cell(i, jp) - g.get_cell(i, jm)) / ((jp - jm) * g.cell_m)
+			var s: float = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+			var sed: float = 0.0
+			if output.sediment != null:
+				sed = maxf(output.sediment.data[j * g.nx + i], 0.0)
+			_macro_rock[j * g.nx + i] = smoothstep(d.rock_slope_lo_deg, d.rock_slope_hi_deg, s) * (1.0 - smoothstep(1.0, 4.0, sed))
+
+
+func _detail_tile_at(x: float, z: float) -> TerrainTile:
+	if _preset == null or _detail_tiles.is_empty():
+		return null
+	var span: float = _preset.tile_cells * _preset.detail_cell_m
+	var o: Vector2 = TerrainDetailTile.tile_origin(_preset, 0, 0)
+	return _detail_tiles.get(Vector2i(floori((x - o.x) / span), floori((z - o.y) / span))) as TerrainTile
 
 
 ## World position of the start point, on the ground.

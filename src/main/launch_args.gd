@@ -7,7 +7,7 @@ extends RefCounted
 ##   --join [address]      join a host (default 127.0.0.1)
 ##   --port <n>            port for host or join
 ##   --name <s>            display name for this player
-##   --seed <n>            terrain seed for the dive site (the same on every peer)
+##   --seed <n>            terrain seed for the dive site (the host's seed is sent to clients on join)
 ## Both `--key value` and `--key=value` forms are accepted.
 
 var host: bool = false

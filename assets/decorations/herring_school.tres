@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"herring_school"
+kind = 2
+biomes = Array[StringName]([&"reef", &"mud_flat"])
+depth_min = 5.0
+depth_max = 10000.0
+density = 0.005
+clustering = 0.0
+random_yaw = false
+creature_count = 12
+roam_radius = 25.0

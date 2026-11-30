@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="DecorationDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/decoration_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/seagrass/seagrass.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"seagrass"
+kind = 1
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"mud_flat"])
+slope_max = 15.0
+depth_min = 0.0
+depth_max = 30.0
+density = 0.4
+clustering = 0.9
+scale_range = Vector2(0.6, 1.5)
+tilt_max_deg = 6.0
+random_yaw = true
+collides = false

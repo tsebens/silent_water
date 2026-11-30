@@ -1,0 +1,36 @@
+slug: clownfish
+group: organics
+kind: organic
+summary: 'Smooth-shaded clownfish, about 10 cm: rounded orange body, three white bands edged in black, rounded dorsal,
+  tail, pectoral and pelvic fins with a white rim and black edge. Skinned to a 5-bone spine, tail and fin bones.
+  No script.'
+tags:
+- clownfish
+- fish
+- creature
+- organic
+- reef
+- rigged
+scene: res://assets/models/organics/clownfish/clownfish.tscn
+footprint_mm:
+- 60
+- 100.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 4140
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- tail
+- dorsal
+- pectoral_l
+- pectoral_r
+- pelvic_l
+- pelvic_r
+built_by: tools/cadkit/scenes/clownfish.py
+files:
+- clownfish.glb
+- clownfish.tscn
+- component.yaml

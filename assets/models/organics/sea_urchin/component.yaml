@@ -1,0 +1,26 @@
+slug: sea_urchin
+group: organics
+kind: organic
+summary: 'Sea urchin: a static, rigid 12 cm across the spines, deep purple, a flattened dome with long tapering
+  straight spines in all directions. Sits on the floor at Y=0, centred on X/Z. No script.'
+tags:
+- sea urchin
+- urchin
+- spines
+- organic
+- seabed
+- rigid
+scene: res://assets/models/organics/sea_urchin/sea_urchin.tscn
+footprint_mm:
+- 119
+- 119
+stand_out_mm: 51
+mount: sits on the floor at Y=0, centred on X/Z
+triangles: 1208
+built_by: tools/cadkit/scenes/sea_urchin.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sea_urchin.glb
+- sea_urchin.tscn

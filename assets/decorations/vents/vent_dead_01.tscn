@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/vent_scene.gd" id="1_scene"]
+[ext_resource type="PackedScene" path="res://assets/decorations/vents/vent_dead_01.glb" id="2_model"]
+
+[node name="vent_dead_01" type="Node3D"]
+script = ExtResource("1_scene")
+
+[node name="Model" parent="." instance=ExtResource("2_model")]

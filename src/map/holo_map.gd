@@ -44,8 +44,10 @@ const OUTLINE_SEGMENTS: int = 48
 @export var relief_depth_m: float = 230.0
 ## World Y that sits on the base of the relief.
 @export var relief_floor_y: float = -230.0
-## Contour lines per relief height.
-@export var contour_count: int = 10
+## World metres between major contour lines (full weight).
+@export var contour_major_m: float = 25.0
+## World metres between minor contour lines (half weight, fade when crowded).
+@export var contour_minor_m: float = 5.0
 ## Outline is a D (flat edge at the back, -Z) rather than a full disc/ellipse.
 @export var d_shaped: bool = false
 ## Normalised Z (of [member clip_rz]) of the D's flat edge.
@@ -447,7 +449,11 @@ func _marker(mesh: Mesh, c: Color, a: float) -> MeshInstance3D:
 func _terrain_material() -> ShaderMaterial:
 	if not relief:
 		return _holo_material(readout_color(), 0.025, 0.03)
-	var m: ShaderMaterial = _holo_material(readout_color(), 0.0, height / float(maxi(contour_count, 1)))
+	var vs: float = _vertical_scale()
+	var m: ShaderMaterial = _holo_material(readout_color(), 0.0, maxf(contour_major_m, 0.0) * vs)
+	m.set_shader_parameter(&"contour_minor", maxf(contour_minor_m, 0.0) * vs)
+	# Lines fall on round world heights, not on multiples of the floor-relative height.
+	m.set_shader_parameter(&"contour_offset", relief_floor_y * vs)
 	m.set_shader_parameter(&"contour_strength", 0.9)
 	m.set_shader_parameter(&"edge_boost", 0.0)
 	return m
@@ -458,7 +464,7 @@ func _holo_material(c: Color, a: float, contour: float) -> ShaderMaterial:
 	m.shader = _shader
 	m.set_shader_parameter(&"holo_color", c)
 	m.set_shader_parameter(&"alpha", a)
-	m.set_shader_parameter(&"contour_spacing", contour)
+	m.set_shader_parameter(&"contour_major", contour)
 	m.set_shader_parameter(&"top_fade", 0.0 if relief else 1.0)
 	_materials.append(m)
 	return m

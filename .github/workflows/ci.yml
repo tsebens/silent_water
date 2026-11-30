@@ -5,43 +5,61 @@ on:
     branches: [dev, main]
   pull_request:
 
+# Layout (docs/process.md, "CI"): independent jobs run in parallel, and one final `verdict` job is the only place that
+# decides pass or fail and applies labels. Only `clear-green` and `verdict` hold the PAT, and neither runs PR code:
+# `clear-green` has no checkout, `verdict` checks out the BASE commit (the trusted copy of ci_verdict.sh).
+# ci-green is applied with the PAT, not GITHUB_TOKEN: label events made with GITHUB_TOKEN do not start other
+# workflows, and the review role fires on this label.
 jobs:
-  check:
+  # The review role fires when ci-green is ADDED. Drop it first on every PR run so the label only ever describes the
+  # current head; verdict adds it back on success.
+  clear-green:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 2
     permissions:
       contents: read
     env:
-      # ci-green is applied with the PAT, not GITHUB_TOKEN: label events made with
-      # GITHUB_TOKEN do not start other workflows, and the review role fires on this label.
       GH_TOKEN: ${{ secrets.GH_MCP_PAT }}
-      PR: ${{ github.event.pull_request.number }}
-      IS_LOCAL_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - run: gh pr edit "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --remove-label ci-green || true
+
+  dispatcher-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2   # the PR merge commit and its parents, to see which files the PR changed
+      - run: .github/scripts/test_dispatch.sh
+      - run: .github/scripts/test_ci_verdict.sh
+      - run: .github/scripts/test_ci_recovery.sh
 
-      # The review role fires when ci-green is ADDED (docs/process.md, "Triggers"). Drop it on
-      # every PR run so the label only ever describes the current head; add it back on success.
-      - name: Clear ci-green
-        if: env.IS_LOCAL_PR == 'true'
-        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --remove-label ci-green || true
-
-      - name: Dispatcher unit tests
-        run: .github/scripts/test_dispatch.sh
-
+  asset-pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-
       - uses: ./.github/actions/setup-blender
-
       - name: Asset pipeline tests
         working-directory: tools/asset_pipeline
         run: uv run pytest -q
 
-      # Generated assets (docs/asset_process.md): the GLBs, scenes and catalogue entries under assets/models/ must be
-      # exactly what their build scripts make. Runs only when a PR touches the scripts, the generated tree or the
-      # palette; always on a push. It is part of this job so that ci-green cannot be applied without it.
+  # Generated assets (docs/asset_process.md): the GLBs, scenes and catalogue entries under assets/models/ must be
+  # exactly what their build scripts make. Runs only when a PR touches the scripts, the generated tree or the
+  # palette; always on a push. It is the one job verdict lets be skipped.
+  cadkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # the PR merge commit and its parents, to see which files the PR changed
       - name: Did generated assets or their scripts change?
         id: cad
         run: |
@@ -52,48 +70,146 @@ jobs:
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
           fi
-
+      - uses: astral-sh/setup-uv@v5
+        if: steps.cad.outputs.run == 'true'
       - uses: ./.github/actions/setup-cadkit
         if: steps.cad.outputs.run == 'true'
-
       - name: cadkit tests and generated-asset sync
         if: steps.cad.outputs.run == 'true'
         working-directory: tools/cadkit
-        run: |
-          uv run pytest -q
-          uv run cadkit verify
+        # The sync check is tests/test_tree.py (it calls the same build.run("verify") as `cadkit verify`),
+        # so pytest runs it once; a separate `cadkit verify` here would repeat its ~80 s.
+        run: uv run pytest -q
 
+  terrain-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - name: Terrain texture generator tests
         working-directory: tools/terrain_textures
         run: uv run pytest -q
 
+  rockgen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Rock generator tests
+        working-directory: tools/rockgen
+        run: uv run pytest -q
+
+  # Godot unit tests in four shards (tests/test_runner.gd --shard i --shards 4); each job imports, then runs its shard.
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
       - uses: ./.github/actions/setup-godot
-
-      - name: Check project
+      - name: Import and unit-test shard ${{ matrix.shard }} of 4
+        env:
+          PARTS: import,unit
+          SHARD: ${{ matrix.shard }}
+          SHARDS: 4
         run: tools/check.sh
-
       - name: Upload logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: godot-logs
+          name: godot-logs-unit-${{ matrix.shard }}
           path: ${{ runner.temp }}/godot-logs
 
-      - name: Mark ci-green
-        if: success() && env.IS_LOCAL_PR == 'true'
-        run: gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label ci-green
-
-      # A red arc PR goes back to the development role (rework mode) through the same label
-      # the reviewer uses, with a comment that says CI, not a reviewer, sent it.
-      - name: Send arc PR to rework
-        if: failure() && env.IS_LOCAL_PR == 'true' && startsWith(github.event.pull_request.head.ref, 'arc/')
+  # The shard lists must cover every test file exactly once (tests/test_shards.gd).
+  shard-coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: ./.github/actions/setup-godot
+      - name: Shard coverage
         env:
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "## CI failed
+          PARTS: import,coverage
+        run: tools/check.sh
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-logs-shard-coverage
+          path: ${{ runner.temp }}/godot-logs
 
-          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (head ${HEAD_SHA}). The development role takes it from here in rework mode; Godot output is in the run's \`godot-logs\` artifact."
-          gh pr edit "$PR" --repo "$GITHUB_REPOSITORY" --add-label changes-requested
+  # Network smoke test, three-instance autotest and the small Python checks.
+  godot-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: ./.github/actions/setup-godot
+      - name: Net smoke, autotest, style bible, asset sizes, export presets
+        env:
+          PARTS: import,net,autotest,small
+        run: tools/check.sh
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: godot-logs-integration
+          path: ${{ runner.temp }}/godot-logs
+
+  # The only job that decides the outcome and labels the PR. `if: always()` so a failed, cancelled or timed-out job
+  # still produces exactly one verdict (and a PR is never left unlabelled). It checks out the BASE commit, so the
+  # script that runs with the PAT is never the PR's own copy.
+  verdict:
+    if: always()
+    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, rockgen, unit, shard-coverage, godot-integration]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.GH_MCP_PAT }}
+      NEEDS: ${{ toJSON(needs) }}
+      SKIP_OK: cadkit
+      PR: ${{ github.event.pull_request.number }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      IS_LOCAL_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+          persist-credentials: false
+      # clear-green is skipped on pushes and fork PRs, which have no labels to clear, so it only counts on local PRs.
+      - name: Verdict
+        run: |
+          if [ ! -x .github/scripts/ci_verdict.sh ]; then
+            echo "::error::.github/scripts/ci_verdict.sh is not on the base commit yet; no verdict applied"
+            exit 1
+          fi
+          if [ "$IS_LOCAL_PR" = "true" ]; then
+            .github/scripts/ci_verdict.sh apply
+          else
+            NEEDS="$(jq -c 'del(.["clear-green"])' <<<"$NEEDS")" .github/scripts/ci_verdict.sh decide
+          fi
 
   # The world-shot tool (tools/shot.sh) proven on the runner: the game scene rendered under Xvfb with the software
   # Vulkan driver, once at the surface and once at 100 m. It holds no PAT (no secrets at all, read-only contents,

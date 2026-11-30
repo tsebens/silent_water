@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/stingray_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"stingray"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"mud_flat", &"sediment_plain"])
+depth_min = 0.0
+depth_max = 100.0
+density = 0.0004
+clustering = 0.2
+scale_range = Vector2(0.9, 1.3)
+random_yaw = true
+collides = false
+creature_count = 2
+roam_radius = 25.0

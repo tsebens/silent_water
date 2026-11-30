@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -61,6 +61,10 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_back` | `sub_grey_dark` | A fish's darker blue-grey back |
 | `fish_flank` | `sub_control_grey` | A fish's pale silver flank and belly |
 | `fish_fin` | `infra_metal_light` | A fish's fins and tail |
+| `fish_orange` | `sub_orange` | A clownfish's orange body and fins (no new swatch) |
+| `fish_white` | `sub_glass` | A clownfish's white bands (no new swatch) |
+| `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
+| `fish_yellow` | `sub_yellow` | An angelfish's yellow body and fins (no new swatch) |
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -92,6 +96,12 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_rock` | Sea floor: rock |
 | `floor_rock_light` | Sea floor: weathered rock |
 | `floor_rock_black` | Sea floor: dark rock |
+| `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
+| `floor_gravel` | Sea floor layer: gravel and scree |
+| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
+| `vent_rust` | Hydrothermal vents: rust staining on chimneys, the lowest band (#1305) |
+| `vent_ochre` | Hydrothermal vents: ochre staining, the middle band |
+| `vent_sulphide` | Hydrothermal vents: pale yellow sulphide at the very top of a chimney. Vents are drawn by `VentMaterial` with `floor_rock_black` and `floor_rock` for the rock itself |
 | `life_violet` | Organic life: bright, cool, near neon |
 | `life_magenta` | Organic life |
 | `life_coral` | Organic life |
@@ -194,8 +204,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `floor_rock_black` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
+| `kelp_olive` | `kelp_olive` | The giant kelp's stipes and part of its blades. `kelp_olive` is a new olive paint swatch |
+| `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
+| `squid_skin` | `life_peach` | The squid's pale reddish mantle, head, arms and tentacle stalks (an existing swatch, no new paint) |
+| `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
+| `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
 **Life**
 

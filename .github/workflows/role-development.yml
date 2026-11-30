@@ -1,26 +1,37 @@
 name: "Role: development"
 
+# The run's title in the Actions list names the arc it works on: the build's arc number and, when
+# the dispatcher passes it, the arc title; a rework's PR; Runs whose
+# job is skipped (any other label event) keep the plain issue or PR title.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && inputs.title != '' && format('Build #{0} · {1}', inputs.arc, inputs.title)
+  || github.event_name == 'workflow_dispatch' && format('Build #{0}', inputs.arc)
+  || github.event_name == 'pull_request_target' && github.event.label.name == 'changes-requested' && format('Rework #{0} · {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || github.event.pull_request.title || github.event.issue.title }}
+
 # Builds one arc on an arc/<n>-<slug> branch and opens a PR into dev (build mode), or fixes an
-# arc PR that was sent back by review or CI (rework mode). A `look-gate` arc stops for Tristan
-# before its PR; his answer starts look-approved (open the PR) or look-changes (look rework).
+# arc PR that was sent back by review or CI (rework mode).
 # Spec: docs/process.md. Prompt: .github/agents/development.md.
 #
 # Build is started by the dispatcher (gh workflow run) once it has claimed a `ready` arc, or by
 # hand. Rework is started by `changes-requested` being ADDED to an arc PR, by the reviewer or by
 # CI. pull_request_target runs from the base branch, so the role's instructions come from dev and
-# the PR head is fetched as content. The look modes are started by `look-approved` or
-# `look-changes` being ADDED to a `look-gate` arc issue (issues events also run from dev).
+# the PR head is fetched as content.
+# The look gate was removed (decision #1391): asset arcs go straight to a PR.
 
 on:
   pull_request_target:
-    types: [labeled]
-  issues:
     types: [labeled]
   workflow_dispatch:
     inputs:
       arc:
         description: Arc issue number to build
         required: true
+        type: string
+      title:
+        description: Arc title, shown in the run's name (optional)
+        required: false
+        default: ''
         type: string
 
 concurrency:
@@ -39,14 +50,6 @@ jobs:
           startsWith(github.event.pull_request.head.ref, 'arc/') &&
           github.event.pull_request.head.repo.full_name == github.repository &&
           !contains(github.event.pull_request.labels.*.name, 'needs-human')
-        ) ||
-        (
-          github.event_name == 'issues' &&
-          (github.event.label.name == 'look-approved' || github.event.label.name == 'look-changes') &&
-          contains(github.event.issue.labels.*.name, 'arc') &&
-          contains(github.event.issue.labels.*.name, 'look-gate') &&
-          !contains(github.event.issue.labels.*.name, 'needs-human') &&
-          github.event.issue.state == 'open'
         )
       )
     runs-on: ubuntu-latest
@@ -79,16 +82,6 @@ jobs:
               echo "- Head: \`${PR_HEAD}\` at \`${PR_SHA}\`; base: \`dev\`"
               echo "- Labels on the PR now: ${PR_LABELS}"
               echo "- The checkout is the base branch. Fetch and check out the head branch to work on it."
-            elif [ "$EVENT" = "issues" ] && [ "$LABEL" = "look-approved" ]; then
-              echo "- Mode: **look approved** (open the PR)"
-              echo "- Event: \`issues.labeled\`, label added: \`look-approved\` (Tristan approved the look)"
-              echo "- Arc issue: #${ARC}; its branch is \`arc/${ARC}-*\` on origin"
-              echo "- Integration branch: \`dev\`"
-            elif [ "$EVENT" = "issues" ]; then
-              echo "- Mode: **look rework**"
-              echo "- Event: \`issues.labeled\`, label added: \`look-changes\` (Tristan asked for changes to the look)"
-              echo "- Arc issue: #${ARC}; its branch is \`arc/${ARC}-*\` on origin"
-              echo "- Integration branch: \`dev\`"
             else
               echo "- Mode: **build**"
               echo "- Event: \`workflow_dispatch\` (started by the dispatcher, or by hand)"

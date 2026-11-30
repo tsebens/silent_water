@@ -16,7 +16,7 @@ const SPAWN_POINTS: Array[Vector3] = [
 
 ## Shallowest and deepest swim band of the apex (world y).
 const APEX_Y_BAND: Vector2 = Vector2(-640.0, -30.0)
-## The terrain seed; every peer must use the same (`--seed <n>` on each).
+## The terrain seed. The host's (`--seed <n>`) is sent to each client on join and replaces the client's own.
 var site_seed: int = DiveTerrain.DEFAULT_SEED
 var site: TerrainSite = null
 
@@ -36,6 +36,7 @@ func _ready() -> void:
 	sub_frame.add_to_group(&"sub_frame")
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
+	_build_network(DiveTerrain.output(site_seed))
 
 
 func _build_site() -> void:
@@ -57,6 +58,49 @@ func _build_site() -> void:
 	apex.spawn_position = seed_pt + Vector3(0.0, ApexMonster.GROUND_CLEARANCE_M * 2.0, 0.0)
 
 
+## Sets up the [NetworkSystem] from the dive's record (every peer builds the same one) and attaches each placed
+## site to the junction serving it. A rebuild for a new seed replaces the previous record.
+func _build_network(out: TerrainOutput) -> void:
+	if out == null or out.network == null:
+		return
+	var net: NetworkSystem = get_node_or_null("NetworkSystem") as NetworkSystem
+	if net == null:
+		net = NetworkSystem.new()
+		net.name = "NetworkSystem"
+		add_child(net)
+	net.splice_seed = site_seed
+	net.setup(out.network)
+	for site_id: Variant in out.network.site_junctions:
+		net.attach_site(site_id, out.network.site_junctions[site_id] as int)
+	var net_site: NetworkSite = get_node_or_null("World/NetworkSite") as NetworkSite
+	if net_site != null and site != null:
+		var trunk: LockoutTrunk = null
+		var found: Array[Node] = find_children("*", "LockoutTrunk", true, false)
+		if not found.is_empty():
+			trunk = found[0] as LockoutTrunk
+		net_site.build(out.network, site, net, trunk)
+
+
+## Host to client on join: the host's terrain seed wins over the client's own `--seed`.
+@rpc("authority", "call_remote", "reliable")
+func _rpc_set_site_seed(host_seed: int) -> void:
+	apply_site_seed(host_seed)
+
+
+## Rebuilds the terrain (and what is placed on it) if [param new_seed] differs from the current one.
+func apply_site_seed(new_seed: int) -> void:
+	if new_seed == site_seed:
+		return
+	site_seed = new_seed
+	_build_site()
+	_build_network(DiveTerrain.output(site_seed))
+	var sub: SubController = get_node("SubController") as SubController
+	sub.model.position = sub.start_position
+	var target: ScanTarget = get_node_or_null("World/ScanTarget") as ScanTarget
+	if target != null:
+		target.place_on_site()
+
+
 func _process(_delta: float) -> void:
 	if site == null or site.output == null:
 		return
@@ -66,6 +110,9 @@ func _process(_delta: float) -> void:
 	if apex != null and apex.active:
 		focus.append(apex.position)
 	site.update_focus(view, focus)
+	var net_site: NetworkSite = get_node_or_null("World/NetworkSite") as NetworkSite
+	if net_site != null:
+		net_site.update_focus(view)
 
 
 func start_session() -> void:
@@ -113,6 +160,8 @@ func local_player() -> Player:
 
 
 func _on_peer_joined(peer_id: int) -> void:
+	if multiplayer.is_server() and peer_id != Net.local_id():
+		_rpc_set_site_seed.rpc_id(peer_id, site_seed)
 	if _active and multiplayer.is_server():
 		_spawn_player(peer_id)
 

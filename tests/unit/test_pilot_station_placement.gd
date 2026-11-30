@@ -48,16 +48,31 @@ func test_one_of_each_and_no_old_pods() -> void:
 		expect(_pilot().get_node_or_null(gone) == null, "%s is gone" % gone)
 	for path: String in ["Seat", "Throttle", "Rudder", "Planes", "Strip"]:
 		expect(_pilot().get_node_or_null(path) != null, "%s resolves" % path)
-	expect_eq(_count(_pilot(), &"Gauge"), 2, "two dials: the speed gauge and the noise repeater")
+	expect_eq(_count(_pilot(), &"Gauge"), 1, "one analogue dial: the noise repeater")
+	expect_eq(_count(_pilot(), &"DigitalGauge"), 1, "and the digital speed gauge")
 
 
 func test_speed_gauge_scale_is_the_models_top_speed() -> void:
-	var g: Gauge = _pilot().get_node("Anchors/SpeedGauge") as Gauge
+	var g: DigitalGauge = _pilot().get_node("Anchors/SpeedGauge/Screen") as DigitalGauge
 	await runner.get_tree().process_frame
 	await runner.get_tree().process_frame
 	var top: float = ctl.model.top_forward_speed()
-	expect_near(g.max_value, top, 0.001, "max is top speed")
-	expect_near(g.min_value, -top, 0.001, "min is minus top speed")
+	var lim: Vector2 = g.value.limits(g.scale_reading)
+	expect_near(lim.y, top, 0.001, "max is top speed")
+	expect_near(lim.x, -top, 0.001, "min is minus top speed")
+
+
+func test_full_throttle_ends_the_line_and_the_hand_follows_speed() -> void:
+	var g: DigitalGauge = _pilot().get_node("Anchors/SpeedGauge/Screen") as DigitalGauge
+	await runner.get_tree().process_frame
+	await runner.get_tree().process_frame
+	var top: float = ctl.model.top_forward_speed()
+	expect_near(g.angle2_for(1.0), g.value2.sweep_deg * 0.5, 0.001, "full throttle puts the line at the end of its sweep")
+	expect_near(g.angle2_for(-1.0), -g.value2.sweep_deg * 0.5, 0.001, "full astern puts it at the other end")
+	expect_near(g.angle2_for(0.0), 0.0, 0.001, "idle is at the top")
+	expect_near(g.angle_for(0.0), 0.0, 0.001, "stopped: the hand is at the top")
+	expect_near(g.angle_for(top), g.value.sweep_deg * 0.5, 0.001, "top speed: the hand is at the end of its sweep")
+	expect(g.angle_for(top * 0.5) > 0.0 and g.angle_for(top * 0.5) < g.angle_for(top), "the hand moves with speed")
 
 
 func test_bilge_lamp_lights_over_threshold() -> void:

@@ -99,6 +99,8 @@ func _commit_toward(point: Vector3) -> void:
 	apex.brain.state = SuspicionModel.State.COMMITTED
 
 
+## The first test in this file also pays the process-wide terrain generation (`DiveTerrain.output()`, about
+## 10.5 s, cached afterwards; #1368), not this test's own 600 frames (about 1 s).
 func test_quiet_sub_is_not_noticed() -> void:
 	apex.position = _home()
 	await _frames(60 * 10)

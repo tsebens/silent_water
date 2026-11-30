@@ -23,6 +23,7 @@ static func run(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, fea
 	var sub: int = sub_seed(seed_value)
 	var layout: JunctionLayout.Result = JunctionLayout.layout(sites, heights, tuning, sub)
 	var rec: NetworkRecord = layout.record
+	rec.site_junctions = layout.site_junction.duplicate()
 	if rec.lines.is_empty():
 		return rec
 	var chasm: TerrainGrid = features.get(&"chasm") as TerrainGrid

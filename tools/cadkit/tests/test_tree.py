@@ -1,4 +1,6 @@
-"""The real tree: every generated file in the repository is what its build script makes."""
+"""The real tree: every generated file in the repository is what its build script makes.
+
+This is the repository's one sync check: CI runs it through pytest and does not call `cadkit verify` again."""
 from cadkit import build, catalogue
 
 

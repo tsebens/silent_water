@@ -2,7 +2,7 @@ class_name TerrainLabPreviewScene
 extends Node3D
 ## The Terrain Lab's preview: the lab's map as the game would show it, with the game's water pass, absorption, light
 ## presets and palette colours, and a free-flying camera. WASD moves, Q and E go down and up, Shift is fast, hold the
-## right mouse button to look, N switches between the day and night presets, Escape quits. It reads the handoff the
+## right mouse button to look, N switches between the day and night presets, B adds or frees the decorations, Escape quits. It reads the handoff the
 ## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and draws the macro grid with the map-view mesh
 ## builder. The detail pass is not run. No autoload is needed, and nothing in the game refers to this scene.
 
@@ -19,6 +19,12 @@ var world: Node3D
 var sub_frame: SubFrame
 var lighting: SurfaceLighting
 var water_path: WaterPath
+## Decoration is placed within this of the camera's focus (the start point) (m).
+const DECORATION_RADIUS_M: float = 100.0
+## Whether the decorated tile is shown; B toggles it.
+var decorations_on: bool = false
+var decor_tile: DecoratorTile = null
+var _decor_cache: Dictionary = {}
 ## What went wrong, or "" when the scene built.
 var problem: String = ""
 
@@ -91,6 +97,32 @@ func build(c: TerrainConfiguration) -> void:
 	lighting.sub_frame = sub_frame
 	add_child(lighting)
 	snap_camera()
+	set_decorations(c.decorations)
+
+
+## Adds (on) or frees (off) the decorated tile: the registry's props for the area around the start, placed from the
+## map's seed. Needs the generator's biome map; without one nothing is placed.
+func set_decorations(on: bool) -> void:
+	decorations_on = on
+	if decor_tile != null:
+		decor_tile.free()
+		decor_tile = null
+	if not on or output == null or output.height == null or world == null:
+		return
+	var rect: Rect2 = decoration_rect()
+	var placed: Array[Decorator.Placed] = Decorator.place(output, DecorationRegistry.load_dir(), rect)
+	decor_tile = DecoratorTile.new()
+	decor_tile.name = "Decoration"
+	decor_tile.build(placed, _decor_cache)
+	world.add_child(decor_tile)
+
+
+## World x, z rectangle that is decorated: a square of [constant DECORATION_RADIUS_M] around the start, kept on the map.
+func decoration_rect() -> Rect2:
+	var g: TerrainGrid = output.height
+	var r: float = DECORATION_RADIUS_M
+	var rect: Rect2 = Rect2(output.start.x - r, output.start.y - r, 2.0 * r, 2.0 * r)
+	return rect.intersection(Rect2(-g.width_m() / 2.0, -g.length_m() / 2.0, g.width_m(), g.length_m()))
 
 
 ## Puts the camera in the map view's default view of the generated map.
@@ -139,6 +171,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if k != null and k.pressed and not k.echo:
 		if k.keycode == KEY_N:
 			toggle_night()
+		elif k.keycode == KEY_B:
+			set_decorations(not decorations_on)
 		elif k.keycode == KEY_HOME:
 			snap_camera()
 		elif k.keycode == KEY_ESCAPE:

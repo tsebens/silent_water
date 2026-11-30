@@ -1,0 +1,82 @@
+slug: crystal_jelly
+group: organics
+kind: organic
+summary: 'Crystal jelly, 20 cm across: a glass-clear dome bell with fine radial ribs, a rim ring set with small
+  green-blue light points, four frilly oral arms and many fine long tentacles. Smooth-shaded, rigged (root, rim
+  bones, arm and tentacle chains), no script.'
+tags:
+- organic
+- jelly
+- crystal jelly
+- jellyfish
+- creature
+- glass
+- bioluminescent
+scene: res://assets/models/organics/crystal_jelly/crystal_jelly.tscn
+footprint_mm:
+- 214
+- 214
+stand_out_mm: 384
+mount: centred on the origin, Y up, front toward +Z; rigged, no behaviour
+triangles: 6440
+bones:
+- root
+- rim_0
+- rim_1
+- rim_2
+- rim_3
+- rim_4
+- rim_5
+- rim_6
+- rim_7
+- arm0_0
+- arm0_1
+- arm0_2
+- arm1_0
+- arm1_1
+- arm1_2
+- arm2_0
+- arm2_1
+- arm2_2
+- arm3_0
+- arm3_1
+- arm3_2
+- tent0_0
+- tent0_1
+- tent0_2
+- tent0_3
+- tent1_0
+- tent1_1
+- tent1_2
+- tent1_3
+- tent2_0
+- tent2_1
+- tent2_2
+- tent2_3
+- tent3_0
+- tent3_1
+- tent3_2
+- tent3_3
+- tent4_0
+- tent4_1
+- tent4_2
+- tent4_3
+- tent5_0
+- tent5_1
+- tent5_2
+- tent5_3
+- tent6_0
+- tent6_1
+- tent6_2
+- tent6_3
+- tent7_0
+- tent7_1
+- tent7_2
+- tent7_3
+built_by: tools/cadkit/scenes/crystal_jelly.py
+files:
+- component.yaml
+- crystal_jelly.glb
+- crystal_jelly.tscn
+- review/.gdignore
+- review/cameras.json
