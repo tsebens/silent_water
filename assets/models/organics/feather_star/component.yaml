@@ -1,0 +1,27 @@
+slug: feather_star
+group: organics
+kind: organic
+summary: 'Feather star: a static, rigid 25 cm crinoid, ten feathered arms flaring up from a small cup with five
+  curled cirri beneath, yellow and black, smooth-shaded. Base on Y=0, centred on X/Z. No script.'
+tags:
+- feather star
+- crinoid
+- echinoderm
+- organic
+- seabed
+- rigid
+- reef
+scene: res://assets/models/organics/feather_star/feather_star.tscn
+footprint_mm:
+- 253
+- 287
+stand_out_mm: 245
+mount: sits on the floor at Y=0, centred on X/Z
+triangles: 3588
+built_by: tools/cadkit/scenes/feather_star.py
+files:
+- component.yaml
+- feather_star.glb
+- feather_star.tscn
+- review/.gdignore
+- review/cameras.json
