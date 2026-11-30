@@ -1,0 +1,12 @@
+# Concept brief for the sailfish (concept #1235, arc #1461): a static smooth-shaded sailfish, no behaviour yet.
+asset: sailfish
+summary: >
+  A sailfish about 2.5 m bill tip to tail tip, centred on the origin, Y up, nose toward +Z. Long streamlined body, long
+  sharp bill, a huge sail-like dorsal fin along most of the back, a deeply forked crescent tail, dark blue back and
+  silver belly.
+concept:
+  images:
+    - {path: assets/models/organics/sailfish/concept/sailfish_concept.png, role: primary, camera: concept_primary, view: left side and three-quarter, nose to the left}
+  compare_on: [silhouette and proportions, sail fin, bill, forked tail, dark back over silver belly]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 2.5, triangle_budget: 8000}
