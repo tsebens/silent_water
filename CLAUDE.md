@@ -33,8 +33,8 @@ The same server carries the `labels` toolset (`list_label`, `get_label`, `label_
 
 Tristan runs several interactive sessions on this repo at once; their titles are how he tells them apart (#1810). Pipeline roles (GitHub Actions, headless) have no session title and skip this.
 
-- **Pick one name and keep it.** On your first turn, choose a short first name (for example `Adam`) that no other active session on Tristan's account is using: list his sessions (`list_sessions`, `mine: true`) and check their titles. Keep that name for the life of the session.
-- **Title format:** `<Name> - <work subject>`, for example `Wren - seabed network concepts`. The work subject is brief: aim for 6 words or fewer, never more than 10.
+- **Pick one name and keep it.** On your first turn, choose the name of a **Titan from Greek mythology** that no other active session on Tristan's account is using: list his sessions (`list_sessions`, `mine: true`) and check their titles. The twelve elder Titans come first: Oceanus, Tethys, Hyperion, Theia, Coeus, Phoebe, Crius, Iapetus, Mnemosyne, Themis, Cronus, Rhea; if all are taken, use a younger Titan (Atlas, Prometheus, Epimetheus, Helios, Selene, Eos, Leto, Asteria, Astraeus, Pallas, Perses, Metis). Keep that name for the life of the session.
+- **Title format:** `<Name> - <work subject>`, for example `Oceanus - seabed network concepts`. The work subject is brief: aim for 6 words or fewer, never more than 10.
 - **Check it every turn.** The first thing to do on every message is to check whether the title's work subject still describes what you are working on. If it does not, update it (`set_session_title` on your own session) before anything else. The name never changes; only the subject does.
 
 ## Assets
