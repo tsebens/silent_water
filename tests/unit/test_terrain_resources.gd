@@ -105,8 +105,8 @@ func test_classes_instantiate_headless() -> void:
 	for f: String in DirAccess.get_files_at("res://src/terrain"):
 		if not f.ends_with(".gd"):
 			continue
-		# The site and its tiles are scene code (nodes, palette, materials); the generator is not.
-		if f == "terrain_site.gd" or f == "terrain_tile.gd":
+		# The site, its tiles and the terrain material are scene code (nodes, palette, materials); the generator is not.
+		if f == "terrain_site.gd" or f == "terrain_tile.gd" or f == "terrain_material.gd":
 			continue
 		var src: String = FileAccess.get_file_as_string("res://src/terrain/" + f)
 		for token: String in forbidden:
