@@ -29,6 +29,14 @@ Create issues and sub-issues with the regular GitHub MCP tools (`issue_write` wi
 
 The same server carries the `labels` toolset (`list_label`, `get_label`, `label_write`) for creating and editing repository labels. The pipeline's label set is defined in `docs/process.md`; pipeline agents apply labels but never create them.
 
+## Session names (interactive sessions)
+
+Tristan runs several interactive sessions on this repo at once; their titles are how he tells them apart (#1810). Pipeline roles (GitHub Actions, headless) have no session title and skip this.
+
+- **Pick one name and keep it.** On your first turn, choose a short first name (for example `Adam`) that no other active session on Tristan's account is using: list his sessions (`list_sessions`, `mine: true`) and check their titles. Keep that name for the life of the session.
+- **Title format:** `<Name> - <work subject>`, for example `Wren - seabed network concepts`. The work subject is brief: aim for 6 words or fewer, never more than 10.
+- **Check it every turn.** The first thing to do on every message is to check whether the title's work subject still describes what you are working on. If it does not, update it (`set_session_title` on your own session) before anything else. The name never changes; only the subject does.
+
 ## Assets
 
 - **Mechanical and industrial assets** (controls, displays, panels, furniture, stations) are generated: parametric CAD scripts make the solids, Godot scenes assemble them, and the pipeline builds a station from a brief and concept art. The spec is [`docs/asset_process.md`](docs/asset_process.md). Read it before touching `assets/models/kit`, `furniture`, `stations` or `tools/cadkit/`.
