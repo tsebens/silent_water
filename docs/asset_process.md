@@ -9,7 +9,7 @@ document disagree, this document wins. The evidence behind each rule is in
 [`research/scene_assembly_spike.md`](research/scene_assembly_spike.md).
 
 Organic assets (creatures, plants, corals) are built through cadkit too (the `organics` group): the M20 experiment
-worked, and section 11 is their process. They are **not gated on Tristan's look review**. The image-to-3D route in
+worked, and section 11 is their process. They go straight to a pull request like every asset (section 6.5). The image-to-3D route in
 Asset Studio ([`asset_pipeline.md`](asset_pipeline.md)) remains for anything cadkit cannot reach. The hull is out of scope:
 it is generated from `program.yaml` by a parametric script.
 
@@ -118,7 +118,7 @@ Refinements:
 - **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split.**
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
-12,000; organics 8,000 (the creature class); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene whose look gate approved a larger budget
+12,000; organics 8,000 (the creature class); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
 records it as `triangle_budget` in its catalogue entry (the life_support station: 24,000; the navball: 10,000, #467), and that replaces the group's.
 
 ## 4. When a part needs to differ: three tiers
@@ -318,39 +318,23 @@ Rules:
   the operator's eye under white and red light, and orthographic front and profile. A context solid the brief asks
   for (a piece of rail) is built as a local solid and named as context in the entry.
 
-### 6.5 Tristan's look review
+### 6.5 No look gate
 
-**Organic assets are exempt** (section 11): no arc of an organic asset concept is marked `Look gate: yes`.
+Decision #1391 (Tristan, 2026-11-30): asset arcs are not held for a look approval. A lifespan review of 123 merged arcs
+found the look gate was the largest single source of waiting (median 3.75 h for the 13 arcs that used it) and it never
+caught anything a follow-up request could not handle easily.
 
-Tristan approves the look of what he asked for, before it becomes a pull request. **The level is set by the
-concept**: a station brief gates the station's assembly arc and he sees the finished station; a concept for one new
-button gates the button's arc and he sees the button. Leaves under a gated arc are not gated.
+An asset arc goes from build straight to a pull request, CI, review and merge, like every other arc. The development
+agent still renders the review sheets (cadkit sheets; for an arc that changes the *world*, in-game sheets from
+`xvfb-run -a tools/shot.sh <camera> --sheet 0,20,100 --out sheet.png`, with `--light night`, `--size WxH` and
+`--renderer` also supported and the Godot log written beside the PNG as `sheet.log`), opens every one, fixes what is
+plainly wrong, commits them and embeds them in the pull request body by commit permalink (for a station, the
+`*_vs_concept.png` sheets first). A look that differs from the concept art, or from what the scene was before, is
+described in the pull request body. A world arc that cannot render says so in the pull request with the tail of that
+log pasted in; it never deletes the attempt.
 
-1. **Marking.** The organization agent writes `Look gate: yes` on the arc (or arcs, if the concept asked for several
-   separate assets) that delivers what the concept asked for. Plan review checks the placement and creates that arc
-   with the `look-gate` label. Tristan may add or remove `look-gate` on an arc himself before it is built.
-2. **Build.** The development agent builds as in 6.4, pushes, renders the sheets from the pushed head, and posts
-   `## Look review: ready for approval` on the arc: what was built, every sheet by commit permalink (for a station,
-   the `*_vs_concept.png` sheets first), the check summaries, and anything it judged doubtful. Then it applies
-   `look-review`, which notifies Tristan, and ends with the arc still `claimed`. No pull request yet. An arc that changes
-   the *world* (fog, palette, sky, surface, lighting) carries in-game sheets made by `tools/shot.sh --sheet` at the
-   depths the concept names (default surface, 20 m, 100 m) in place of cadkit sheets; their captions name the renderer.
-   The command is `xvfb-run -a tools/shot.sh <camera> --sheet 0,20,100 --out sheet.png` (`--light night`, `--size WxH`
-   and `--renderer` are also supported; the Godot log is written beside the PNG as `sheet.log`). The sheet is committed
-   and embedded by commit permalink like any other. A world arc that cannot render says so in the review with the tail
-   of that log pasted in; it never deletes the attempt.
-3. **Tristan's answer**, given in the session the notification opens, or by hand:
-   - **Approve:** a `## Look review: approved` comment (with any small notes), then remove `look-review` and add
-     `look-approved`. A development run integrates `dev`, does the small notes, opens the pull request and hands it
-     to review as usual.
-   - **Change:** a `## Look review: changes requested` comment with numbered points, then remove `look-review` and
-     add `look-changes`. A look-rework run fixes them in the build script on the same branch, re-renders and posts
-     the next round. There is no round cap; each round is Tristan's.
-4. **While it waits**, the arc holds its `Touches:` (overlapping arcs stay queued) but no worker slot, and the
-   dispatcher never treats it as an orphan. The board shows it In review.
-
-A point that belongs to another scene, the palette or game code is discovered work, filed and named in the next
-round, never a shared part bent to suit one parent.
+**Tristan reviews assets after merge** and files follow-up concepts for anything he wants changed. A point that belongs
+to another scene, the palette or game code is discovered work, never a shared part bent to suit one parent.
 
 ### 6.6 Review
 
@@ -368,9 +352,9 @@ For a pull request that touches generated assets, on top of the usual checks:
      and red light; nothing floats, intersects or faces the wrong way;
    - a station: compare each `*_vs_concept.png` on the brief's `compare_on` list **only**. Differences on the
      `ignore` list are not findings. Each finding names its owner.
-   - a `look-gate` arc: Tristan has approved the look (6.5). Don't re-judge it against the concept; check only that
-     the committed sheets are the approved ones, or that the pull request says why they were re-rendered, and that
-     nothing is plainly broken.
+   - the review does not request changes on taste (6.5, decision #1391). It requires the sheets to be committed and
+     embedded in the pull request, and nothing plainly broken: missing geometry, wrong palette roles, z-fighting,
+     clipping.
 
 Routing a finding:
 
@@ -571,8 +555,8 @@ station's reads `cadkit.facility.load`.
 
 ## 11. Organic assets
 
-Creatures, plants and corals in the `organics` group (Tristan, 2026-11-29). There are too many of them to wait on a
-look review each: **an organic asset goes from concept to pull request with no human gate.** An asset that is merged
+Creatures, plants and corals in the `organics` group (Tristan, 2026-11-29). There are too many of them to wait on
+(and they are not look-gated, see 6.5): **an organic asset goes from concept to pull request with no human gate.** An asset that is merged
 and usable but imperfect is better than one waiting; look, rig and movement changes come afterwards as follow-up
 issues.
 
@@ -586,8 +570,7 @@ issues.
    hard edges where the surface folds sharper than that.
 3. **Self-review.** The development agent renders the sheets, compares them with the concept art itself, and fixes what
    is plainly off: silhouette, proportions, colour blocking, parts missing or floating. It stops when it is reasonably
-   close, at most three rounds, and says in the pull request what still differs. It does **not** post a look review or
-   apply `look-review`.
+   close, at most three rounds, and says in the pull request what still differs.
 4. **Rig**, in the build script (the cadkit skeleton API), for anything that moves or sways. Rigid assets (hard corals,
    shells, sponges that don't sway) skip only the rig, the movement behaviour and the demo (steps 4 to 6); they
    still get their decoration entry and pull request (steps 7 and 8).
@@ -599,6 +582,5 @@ issues.
 8. **Pull request**, reviewed and merged as usual. The review agent checks the asset rules and that nothing is plainly
    broken; it does not hold the look to the concept art.
 
-**For the organizer and plan review:** no arc of an organic asset concept carries `Look gate: yes`, and a missing gate
-is not a reason to reject. Prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
+**For the organizer and plan review:** prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
 decoration entry may share arcs where they fit one job.

@@ -63,6 +63,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_fin` | `infra_metal_light` | A fish's fins and tail |
 | `fish_orange` | `sub_orange` | A clownfish's orange body and fins (no new swatch) |
 | `fish_white` | `sub_glass` | A clownfish's white bands (no new swatch) |
+| `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
+| `fish_yellow` | `sub_yellow` | An angelfish's yellow body and fins (no new swatch) |
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
