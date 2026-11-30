@@ -1,5 +1,5 @@
 extends TestCase
-## JunctionDock: docking mates the hatch and connects the sub to the junction's subnetwork.
+## JunctionDock: docking mates the lock-out trunk and connects the sub to the junction's subnetwork.
 
 
 func _record(size: int) -> NetworkRecord:
@@ -24,49 +24,67 @@ func _record(size: int) -> NetworkRecord:
 	return r
 
 
-func _dock(size: int, net: NetworkSystem, hatch: DorsalHatch) -> JunctionDock:
+func _dock(size: int, net: NetworkSystem, trunk: LockoutTrunk) -> JunctionDock:
 	net.setup(_record(size))
 	var d: JunctionDock = JunctionDock.new()
 	d.junction = net.graph._record.junction(2)
 	d.network = net
-	d.hatch = hatch
+	d.trunk = trunk
 	return d
 
 
 func test_dock_mates_and_connects() -> void:
 	for size: int in [NetworkJunction.Size.HUB, NetworkJunction.Size.TRUNK]:
 		var net: NetworkSystem = NetworkSystem.new()
-		var hatch: DorsalHatch = DorsalHatch.new()
-		var d: JunctionDock = _dock(size, net, hatch)
+		var trunk: LockoutTrunk = LockoutTrunk.new()
+		var d: JunctionDock = _dock(size, net, trunk)
 		expect(d.set_docked(true))
-		expect(hatch.mated)
+		expect(trunk.mated)
 		expect_eq(net.connection.junction_id, 2)
 		expect_eq(net.connection.subnetwork(net.graph), net.graph.subnetwork_of(1), "on the junction's subnetwork")
 		d.free()
-		hatch.free()
+		trunk.free()
 		net.free()
 
 
 func test_undock_reverses() -> void:
 	var net: NetworkSystem = NetworkSystem.new()
-	var hatch: DorsalHatch = DorsalHatch.new()
-	var d: JunctionDock = _dock(NetworkJunction.Size.HUB, net, hatch)
+	var trunk: LockoutTrunk = LockoutTrunk.new()
+	var d: JunctionDock = _dock(NetworkJunction.Size.HUB, net, trunk)
 	d.set_docked(true)
 	expect(d.set_docked(false))
-	expect(not hatch.mated)
+	expect(not trunk.mated)
 	expect(not net.connection.is_connected_to_network())
 	d.free()
-	hatch.free()
+	trunk.free()
 	net.free()
 
 
 func test_field_junction_rejected() -> void:
 	var net: NetworkSystem = NetworkSystem.new()
-	var hatch: DorsalHatch = DorsalHatch.new()
-	var d: JunctionDock = _dock(NetworkJunction.Size.FIELD, net, hatch)
+	var trunk: LockoutTrunk = LockoutTrunk.new()
+	var d: JunctionDock = _dock(NetworkJunction.Size.FIELD, net, trunk)
 	expect(not d.set_docked(true))
-	expect(not hatch.mated)
+	expect(not trunk.mated)
 	expect(not net.connection.is_connected_to_network())
 	d.free()
-	hatch.free()
+	trunk.free()
+	net.free()
+
+
+func test_undock_refused_with_lower_hatch_open() -> void:
+	var net: NetworkSystem = NetworkSystem.new()
+	var trunk: LockoutTrunk = LockoutTrunk.new()
+	var d: JunctionDock = _dock(NetworkJunction.Size.HUB, net, trunk)
+	d.set_docked(true)
+	trunk.seal_top()
+	expect(trunk.open_bottom())
+	expect(not d.set_docked(false), "refused while open")
+	expect(d.docked and trunk.mated)
+	expect(net.connection.is_connected_to_network())
+	trunk.close_bottom()
+	expect(d.set_docked(false))
+	expect(not trunk.mated)
+	d.free()
+	trunk.free()
 	net.free()
