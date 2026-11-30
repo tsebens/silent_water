@@ -78,6 +78,20 @@ check "blockers: body numbers ∪ native, de-duplicated, sorted" $'1\n7\n9' "$(b
 gh() { return 1; }
 check "blockers: none and API failure" "" "$(blockers_of 1)"
 
+# start_development names the run after the arc: arc number plus the title from the ARCS snapshot.
+SAVED_ARCS="$ARCS"
+ARCS='[{"number":51,"title":"M9.1 · Say \"hi\" & `go`","created_at":"2026-01-01T00:00:00Z","body":"","labels":["arc","claimed"]}]'
+check "arc_title: from the snapshot, quotes kept" 'M9.1 · Say "hi" & `go`' "$(arc_title 51)"
+check "arc_title: unknown arc is empty" "" "$(arc_title 52)"
+GH_ARGS_FILE=$(mktemp)
+gh() { if [ "$1" = workflow ]; then printf '%s\n' "$@" >"$GH_ARGS_FILE"; fi; return 0; }
+sleep() { :; }
+REPO=o/r DEFAULT_BRANCH=dev DEVELOPMENT_WORKFLOW=role-development.yml start_development 51 >/dev/null
+check "start_development: passes arc and title inputs" $'-f\narc=51\n-f\ntitle=M9.1 · Say "hi" & `go`' "$(tail -n 4 "$GH_ARGS_FILE")"
+unset -f sleep
+rm -f "$GH_ARGS_FILE"
+ARCS="$SAVED_ARCS"
+
 check "concept_status: design is Backlog" "Backlog" "$(concept_status $'design')"
 check "concept_status: design beats plan-approved" "Backlog" "$(concept_status $'concept\ndesign\nplan-approved')"
 check "concept_status: plan-approved is In progress" "In progress" "$(concept_status $'concept\nplan-approved')"
