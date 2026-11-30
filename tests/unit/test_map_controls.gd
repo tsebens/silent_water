@@ -98,3 +98,21 @@ func test_indicator_lamp_switches_emission() -> void:
 	l.set_lit(false)
 	expect(not (m.material_override as StandardMaterial3D).emission_enabled, "unlit dark")
 	l.free()
+
+
+func test_number_keys_choose_pin_types_when_no_site_is_selected() -> void:
+	var m: MapTable = MapTable.new()
+	m.holo = HoloMap.new()
+	m._local_grabbing = true
+	expect_eq(m.selected_site, null)
+	var e: InputEventKey = InputEventKey.new()
+	e.pressed = true
+	e.keycode = KEY_3
+	m._unhandled_input(e)
+	expect_eq(m.pin_kind, MapTable.KEY_KINDS[2], "key 3 picks the third pin type")
+	m.selected_site = 7
+	e.keycode = KEY_2
+	m._unhandled_input(e)
+	expect_eq(m.pin_kind, MapTable.KEY_KINDS[2], "with a site selected the key is a command, not a pin type")
+	m.holo.free()
+	m.free()
