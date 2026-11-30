@@ -26,11 +26,30 @@ const ZOOM_STEP: float = 1.15
 ## ballast falls back to the manual wheels. Steering and planes keep working.
 var helm_powered: bool = true
 var _has_ballast: bool = false
+var _grab_layers: Dictionary = {}
 
 
 func _ready() -> void:
 	super._ready()
 	PowerSink.bind(self, PowerSystem.Circuit.HELM, set_helm_powered)
+
+
+## The seat's own grab box wraps the armrests, so while the local player sits
+## it would swallow the ray aimed at the light switches inside it. It is
+## switched off for the sitting and restored when they stand.
+func _set_grab_enabled(on: bool) -> void:
+	for node: Node in find_children("Grab", "CollisionObject3D", true, false):
+		var grab: CollisionObject3D = node as CollisionObject3D
+		if on:
+			if _grab_layers.has(grab):
+				grab.collision_layer = _grab_layers[grab]
+		elif grab.collision_layer != 0:
+			_grab_layers[grab] = grab.collision_layer
+			grab.collision_layer = 0
+
+
+func _on_lost_hold() -> void:
+	_set_grab_enabled(true)
 
 
 func set_helm_powered(on: bool) -> void:
@@ -41,6 +60,7 @@ func set_helm_powered(on: bool) -> void:
 
 func begin_interaction() -> void:
 	super.begin_interaction()
+	_set_grab_enabled(false)
 	for c: Interactable in _helm():
 		c.begin_interaction()
 
@@ -50,6 +70,7 @@ func end_interaction() -> void:
 	for c: Interactable in _helm():
 		c.end_interaction()
 	super.end_interaction()
+	_set_grab_enabled(true)
 
 
 ## Local pilot input, each -1..1: throttle (+ ahead), rudder (+ starboard),
