@@ -10,6 +10,7 @@ const NOISE_FRACTION: float = 0.1
 const SPAWN_FRACTION: float = 0.3
 
 var school: School = null
+var _def: SpawnerDef = null
 
 
 ## Builds the school for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
@@ -25,6 +26,7 @@ func setup(def: SpawnerDef, seed_value: int, base: SchoolTuning = null) -> void:
 	t.radius_noise_amplitude = r * NOISE_FRACTION
 	t.height_noise_amplitude = minf(t.height_noise_amplitude, r * NOISE_FRACTION)
 	t.spawn_volume = Vector3(r * SPAWN_FRACTION, minf(t.spawn_volume.y, r * SPAWN_FRACTION), r * SPAWN_FRACTION)
+	_def = def
 	school = School.new()
 	school.name = "School"
 	school.tuning = t
@@ -34,3 +36,18 @@ func setup(def: SpawnerDef, seed_value: int, base: SchoolTuning = null) -> void:
 ## How many creatures this spawner owns (declared, so it is known before the node enters the tree).
 func creature_count() -> int:
 	return school.fish_count() if school != null else 0
+
+
+func _enter_tree() -> void:
+	# The tile has placed this node by now, so its world y is known; the school builds its fish after this.
+	_apply_limit()
+
+
+## Gives the school the def's vertical limit in this node's space.
+func _apply_limit() -> void:
+	if school == null or _def == null or not _def.has_roam_limit():
+		return
+	var lim: Vector2 = _def.local_roam_limit(global_position.y if is_inside_tree() else position.y)
+	school.tuning.limit_y = true
+	school.tuning.limit_min_y = lim.x
+	school.tuning.limit_max_y = lim.y

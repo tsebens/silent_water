@@ -62,6 +62,22 @@ func test_steep_and_detail_distance_parameters_exist_with_documented_defaults() 
 	expect(code.contains("macro_large_m = %.1f;" % TerrainMaterial.DEFAULT_MACRO_LARGE_M), "large macro default matches")
 
 
+func test_second_scale_and_mid_scale_defaults_match_and_the_ratio_is_not_whole() -> void:
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("detail_second_ratio : hint_range(1.5, 8.0) = %.1f;" % TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO), "ratio default matches")
+	expect(code.contains("detail_second_mix : hint_range(0.0, 1.0) = %.1f;" % TerrainMaterial.DEFAULT_DETAIL_SECOND_MIX), "mix default matches")
+	expect(code.contains("mid_scale_m : hint_range(10.0, 30.0) = %.1f;" % TerrainMaterial.DEFAULT_MID_SCALE_M), "mid size default matches")
+	expect(code.contains("mid_strength : hint_range(0.0, 1.0) = %.2f;" % TerrainMaterial.DEFAULT_MID_STRENGTH), "mid strength default matches")
+	expect(not is_equal_approx(TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO, roundf(TerrainMaterial.DEFAULT_DETAIL_SECOND_RATIO)), "ratio is not whole")
+	expect(TerrainMaterial.DEFAULT_MID_SCALE_M >= 10.0 and TerrainMaterial.DEFAULT_MID_SCALE_M <= 30.0, "mid size is 10-30 m")
+	expect(code.contains("Final fetch counts"), "header states the final fetch counts")
+	var uniforms: Dictionary = {}
+	for u: Dictionary in TerrainMaterial.make().shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	for n: StringName in [&"detail_second_ratio", &"detail_second_mix", &"mid_scale_m", &"mid_strength"]:
+		expect(uniforms.has(n), "shader has %s" % n)
+
+
 func test_the_steep_parameters_are_settable() -> void:
 	var m: TerrainMaterial = TerrainMaterial.make()
 	m.steep_threshold = 0.5
@@ -89,3 +105,42 @@ func test_the_terrain_shot_arguments() -> void:
 	expect_eq(a["kind"], "cliff")
 	expect(TerrainShot.parse_args(PackedStringArray(["terrain_moon"]))["errors"].size() > 0, "unknown kind")
 	expect(TerrainShot.parse_args(PackedStringArray([]))["errors"].size() > 0, "kind required")
+
+
+func test_stochastic_tiling_is_deterministic_and_on_by_default() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	var code: String = TerrainMaterial.SHADER.code
+	var body: String = code.substr(code.find("render_mode"))
+	for banned: String in ["TIME", "rand(", "random"]:
+		expect(not body.contains(banned), "shader code has no %s" % banned)
+	var uniforms: Dictionary = {}
+	for u: Dictionary in m.shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation"]:
+		expect(uniforms.has(n), "shader has %s" % n)
+	expect(code.contains("uniform bool stochastic_tiling = true;"), "tiling defaults on in the shader")
+	expect(code.contains("tiling_variants : hint_range(1.0, 32.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_VARIANTS), "variants default matches")
+	expect(code.contains("tiling_rotation : hint_range(0.0, 1.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_ROTATION), "rotation default matches")
+	expect_eq(m.stochastic_tiling, TerrainMaterial.DEFAULT_STOCHASTIC_TILING)
+	expect(m.get_shader_parameter(&"stochastic_tiling") == true, "default is on")
+	m.stochastic_tiling = false
+	expect(m.get_shader_parameter(&"stochastic_tiling") == false, "can be switched off")
+
+
+func test_the_header_states_the_tiling_fetch_counts() -> void:
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("23 texture fetches"), "flat count")
+	expect(code.contains("at worst 63"), "worst-case count")
+
+
+func test_the_terrain_shot_height_tiling_and_bench_arguments() -> void:
+	var a: Dictionary = TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--height", "20", "--tiling", "off", "--bench", "30"]))
+	expect_eq(a["errors"].size(), 0)
+	expect_eq(a["height"], 20.0)
+	expect_eq(a["tiling"], false)
+	expect_eq(a["bench"], 30)
+	var d: Dictionary = TerrainShot.parse_args(PackedStringArray(["terrain_mud"]))
+	expect_eq(d["tiling"], true)
+	expect_eq(d["height"], 0.0)
+	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--tiling", "maybe"]))["errors"].size() > 0, "bad tiling")
+	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--height", "-3"]))["errors"].size() > 0, "bad height")

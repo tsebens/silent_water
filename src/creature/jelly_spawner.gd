@@ -23,6 +23,7 @@ const PULSE_INTENSITY: float = 0.4
 var jellies: Array[Node3D] = []
 var pulses: Array[PulseModifier] = []
 var roam_radius: float = 20.0
+var _def: SpawnerDef = null
 var _amp: PackedFloat32Array = PackedFloat32Array()
 var _omega: PackedFloat32Array = PackedFloat32Array()
 var _phase: PackedFloat32Array = PackedFloat32Array()
@@ -40,6 +41,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 	_omega.clear()
 	_phase.clear()
 	_pulse_phase.clear()
+	_def = def
 	roam_radius = maxf(def.roam_radius, 1.0)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -77,7 +79,14 @@ func creature_count() -> int:
 func position_at(i: int, t: float) -> Vector3:
 	var a: float = _phase[i] + _omega[i] * t
 	var b: float = _phase[i] * 1.7 + _omega[i] * 0.7 * t
-	return Vector3(cos(a) * _amp[i], sin(b) * _amp[i] * VERTICAL_SCALE, sin(a) * _amp[i])
+	var y: float = sin(b) * _amp[i] * VERTICAL_SCALE
+	if _def != null:
+		y = _def.clamp_local_y(y, _origin_y())
+	return Vector3(cos(a) * _amp[i], y, sin(a) * _amp[i])
+
+
+func _origin_y() -> float:
+	return global_position.y if is_inside_tree() else position.y
 
 
 ## Advances every jelly's drift by [param delta] seconds. The pulse animates itself.

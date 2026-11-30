@@ -61,7 +61,7 @@ func _step_cost(from_idx: int, to_idx: int) -> float:
 	var bz: int = to_idx / _heights.nx
 	var d: float = _heights.cell_m * (1.0 if ax == bx or az == bz else 1.41421356)
 	var climb: float = absf(_heights.data[to_idx] - _heights.data[from_idx])
-	return d + _tuning.slope_cost * climb + _penalty(to_idx) * d / _heights.cell_m
+	return d + (_tuning.slope_cost + _tuning.height_change_cost) * climb + _penalty(to_idx) * d / _heights.cell_m
 
 
 func _penalty(idx: int) -> float:
@@ -73,9 +73,10 @@ func _penalty(idx: int) -> float:
 	return p
 
 
-## Cost of a straight run, sampled at half-cell steps with the same terms as [method _step_cost].
+## Cost of a straight run, sampled at quarter-cell steps (fine enough not to skip a rise) with the same terms
+## as [method _step_cost], so the climb and descent over a rise count.
 func _segment_cost(a: Vector2, b: Vector2) -> float:
-	var step: float = _heights.cell_m * 0.5
+	var step: float = _heights.cell_m * 0.25
 	var n: int = maxi(1, int(ceil(a.distance_to(b) / step)))
 	var s: float = a.distance_to(b) / n
 	var total: float = 0.0
@@ -84,7 +85,7 @@ func _segment_cost(a: Vector2, b: Vector2) -> float:
 		var p: Vector2 = a.lerp(b, float(k) / n)
 		var h: float = _heights.sample(p.x, p.y)
 		var cell: Vector2i = _heights.world_to_cell(p.x, p.y)
-		total += s + _tuning.slope_cost * absf(h - prev) + _penalty(_heights.index(cell.x, cell.y)) * s / _heights.cell_m
+		total += s + (_tuning.slope_cost + _tuning.height_change_cost) * absf(h - prev) + _penalty(_heights.index(cell.x, cell.y)) * s / _heights.cell_m
 		prev = h
 	return total
 

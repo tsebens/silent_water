@@ -34,6 +34,35 @@ static func parts_of(def: DecorationDef, cache: Dictionary, variant: int = 0) ->
 	return parts
 
 
+## The first [ConvexPolygonShape3D] in the entry's [param variant]th scene, as {shape, local} (local to the scene root), or an
+## empty dictionary if it has none. Cached in [param cache] beside the parts.
+static func convex_of(def: DecorationDef, cache: Dictionary, variant: int = 0) -> Dictionary:
+	var scene: PackedScene = def.scene_at(variant)
+	if scene == null:
+		return {}
+	var key: String = "convex_%d" % scene.get_instance_id()
+	if cache.has(key):
+		return cache[key]
+	var root: Node = scene.instantiate()
+	var found: Dictionary = _find_convex(root, Transform3D.IDENTITY)
+	root.free()
+	cache[key] = found
+	return found
+
+
+static func _find_convex(n: Node, xf: Transform3D) -> Dictionary:
+	var here: Transform3D = xf
+	if n is Node3D:
+		here = xf * (n as Node3D).transform
+		if n is CollisionShape3D and (n as CollisionShape3D).shape is ConvexPolygonShape3D:
+			return {"shape": (n as CollisionShape3D).shape, "local": here}
+	for c: Node in n.get_children():
+		var r: Dictionary = _find_convex(c, here)
+		if not r.is_empty():
+			return r
+	return {}
+
+
 static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
 	var here: Transform3D = xf
 	if n is Node3D:
@@ -73,7 +102,7 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 			for part: PropMesh in parts:
 				_add_batch(def, part, vlist)
 			if def.collides:
-				_add_bodies(parts, vlist)
+				_add_bodies(parts, vlist, convex_of(def, cache, v))
 
 
 ## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
@@ -105,17 +134,24 @@ func _add_batch(def: DecorationDef, part: PropMesh, list: Array[Decorator.Placed
 	batches.append(inst)
 
 
-func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed]) -> void:
+func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed], convex: Dictionary = {}) -> void:
 	if parts.is_empty():
+		return
+	if body == null:
+		body = StaticBody3D.new()
+		body.name = "Body"
+		add_child(body)
+	if not convex.is_empty():
+		for p: Decorator.Placed in list:
+			var cc: CollisionShape3D = CollisionShape3D.new()
+			cc.shape = convex.shape
+			cc.transform = p.transform * (convex.local as Transform3D)
+			body.add_child(cc)
 		return
 	var box: AABB = AABB()
 	for k: int in range(parts.size()):
 		var a: AABB = parts[k].local * parts[k].mesh.get_aabb()
 		box = a if k == 0 else box.merge(a)
-	if body == null:
-		body = StaticBody3D.new()
-		body.name = "Body"
-		add_child(body)
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = box.size
 	for p: Decorator.Placed in list:

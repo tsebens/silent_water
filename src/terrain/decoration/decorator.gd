@@ -14,17 +14,35 @@ class Placed:
 	var transform: Transform3D = Transform3D.IDENTITY
 	## Index into [method DecorationDef.scene_at]; picked from the placement hash.
 	var variant: int = 0
+	## Metres the instance sits above the ground the site snaps it to (demersal).
+	var lift: float = 0.0
+	## True when the transform's y is a water depth to keep, not ground to snap to (pelagic).
+	var keep_y: bool = false
+
+
+const BANDS_PATH: String = "res://assets/biota/depth_bands.tres"
 
 
 ## Everything to place inside [param rect] (world x, z; half-open).
-static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2) -> Array[Placed]:
+static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2, only: Array[DecorationDef] = []) -> Array[Placed]:
 	var result: Array[Placed] = []
 	var bm: BiomeMap.Result = out.biome_map
 	if bm == null or out.height == null or bm.ids.is_empty():
 		return result
 	var seed_value: int = out.seed_value
+	var depth_bands: DepthBands = load(BANDS_PATH) as DepthBands
+	var deepest: float = 0.0
+	var banded: bool = false
+	for d: DecorationDef in registry.entries():
+		banded = banded or not d.bands.is_empty()
+	if banded:
+		for h: float in out.height.data:
+			deepest = maxf(deepest, -h)
 	var has_classes: bool = out.landform_classes.size() == out.height.size()
+	var filtered: bool = not only.is_empty()
 	for def: DecorationDef in registry.entries():
+		if filtered and not only.has(def):
+			continue
 		var slots: Array[int] = []
 		for b: StringName in def.biomes:
 			var s: int = bm.ids.find(b)
@@ -43,16 +61,19 @@ static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2)
 			var chance: float = 0.0
 			for s: int in slots:
 				var id: StringName = bm.ids[s]
-				if def.fits(id, cls, slope, -y):
+				if def.fits(id, cls, slope, -y, depth_bands, deepest):
 					chance += bm.weight_at(cell.x, cell.y, s)
 			if p.z >= chance:
 				continue
-			result.append(_make(out.height, def, seed_value, key, p, y))
-	result.append_array(VentPlacer.place(out, registry, rect))
+			result.append(_make(out.height, def, seed_value, key, p, y, depth_bands, deepest))
+	var tpl: DecorationDef = VentPlacer.template(registry)
+	if not filtered or (tpl != null and only.has(tpl)):
+		result.append_array(VentPlacer.place(out, registry, rect))
 	return result
 
 
-static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key: int, p: Vector3, y: float) -> Placed:
+static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key: int, p: Vector3, y: float,
+		depth_bands: DepthBands = null, deepest: float = 0.0) -> Placed:
 	var qx: int = int(round(p.x * 100.0))
 	var qz: int = int(round(p.y * 100.0))
 	var e: float = height.cell_m * 0.5
@@ -67,12 +88,18 @@ static func _make(height: TerrainGrid, def: DecorationDef, seed_value: int, key:
 	var basis: Basis = Basis(Quaternion(Vector3.UP, normal))
 	if def.random_yaw:
 		basis = basis * Basis(Vector3.UP, PlacementSampler.unit(seed_value, key, qx + 1, qz) * TAU)
-	var sc: float = lerpf(def.scale_range.x, def.scale_range.y, PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
+	var sc: float = def.scale_for(PlacementSampler.unit(seed_value, key, qx + 1, qz + 1))
 	var placed: Placed = Placed.new()
 	placed.def = def
 	var n: int = def.scene_count()
 	if n > 1:
 		placed.variant = mini(int(PlacementSampler.unit(seed_value, key, qx + 2, qz) * n), n - 1)
 	var origin: Vector3 = Vector3(p.x, y, p.y) - basis.y * (def.burial_depth * sc)
+	if def.is_biotic() and def.habitat == DecorationDef.Habitat.DEMERSAL:
+		placed.lift = DecorationDef.DEMERSAL_LIFT_M * PlacementSampler.unit(seed_value, key, qx + 2, qz + 1)
+		origin.y += placed.lift
+	elif def.is_biotic() and def.habitat == DecorationDef.Habitat.PELAGIC:
+		origin.y = -def.pelagic_depth(-y, PlacementSampler.unit(seed_value, key, qx + 3, qz), depth_bands, deepest)
+		placed.keep_y = true
 	placed.transform = Transform3D(basis.scaled(Vector3.ONE * sc), origin)
 	return placed

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/yeti_crab_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"yeti_crab"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"vent_field"])
+slope_max = 25.0
+depth_min = 150.0
+depth_max = 250.0
+density = 0.02
+clustering = 0.7
+scale_range = Vector2(0.8, 1.2)
+random_yaw = true
+collides = false
+creature_count = 3
+roam_radius = 3.0

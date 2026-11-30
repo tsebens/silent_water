@@ -22,6 +22,20 @@ extends Resource
 ## Height as a share of the depth span.
 @export var seamount_height_frac: Vector2 = Vector2(0.45, 0.7)
 @export var seamount_crater_chance: float = 0.35
+@export_group("Banks")
+## Flat-topped shallow banks, 0 disables them. Drawn from their own random stream, so the other forms do not move.
+@export var bank_count: Vector2i = Vector2i(1, 3)
+## Depth of the bank top below the surface (m), 5 to 50.
+@export var bank_top_depth_m: Vector2 = Vector2(5.0, 50.0)
+@export var bank_radius_m: Vector2 = Vector2(180.0, 320.0)
+## Share of the radius the steep flank takes, measured inward from the edge.
+@export_range(0.05, 0.6) var bank_edge_frac: float = 0.28
+## Softness of the knee where the flank meets the slope (0 sharp, 1 as soft as the flank).
+@export_range(0.0, 1.0) var bank_knee: float = 0.35
+## Edge wobble as a share of the radius.
+@export var bank_edge_noise: float = 0.12
+## Smooth-max radius of the press-up (m).
+@export var bank_blend_m: float = 4.0
 @export_group("Chasms")
 ## Maps above this area (km2) get a second chasm.
 @export var second_chasm_area_km2: float = 3.5

@@ -18,6 +18,9 @@ func _out() -> TerrainOutput:
 	o.early_verdict = TerrainEarlyGate.Verdict.new()
 	o.late_verdict = TerrainLateGate.Verdict.new()
 	o.late_verdict.ok = false
+	o.late_verdict.volume_share = 0.19
+	o.late_verdict.area_share = 0.35
+	o.late_verdict.flood_level = -60.0
 	o.late_verdict.reasons = PackedStringArray(["too few inside", "outlier"])
 	for spec: Array in [[&"in", 20.0, -50.0], [&"out", -20.0, -80.0]]:
 		var p: TerrainPlacement.Placed = TerrainPlacement.Placed.new()
@@ -82,3 +85,12 @@ func test_log_lines_keep_their_order_in_the_text() -> void:
 	var text: String = TerrainLabResultsModel.describe([], false, _out(), _stations())
 	expect(text.find("first") < text.find("second") and text.find("second") < text.find("third"), "log order")
 	expect(text.contains("too few inside"), "failed gate reasons are listed")
+
+
+func test_the_territory_pool_shares_are_exposed_and_described() -> void:
+	var ts: Dictionary = TerrainLabResultsModel.territory_stats(_out())
+	expect_eq(ts["volume_share"], 0.19)
+	expect_eq(ts["area_share"], 0.35)
+	expect(TerrainLabResultsModel.territory_stats(null).is_empty(), "nothing before the late gate")
+	var text: String = TerrainLabResultsModel.describe([], false, _out(), _stations())
+	expect(text.contains("pool 19.0% of the map's water, 35.0% of its area"), text)

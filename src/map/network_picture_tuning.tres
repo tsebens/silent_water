@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="NetworkPictureTuning" format=3]
+
+[ext_resource type="Script" path="res://src/map/network_picture_tuning.gd" id="1_npt"]
+
+[resource]
+script = ExtResource("1_npt")
+floor_intensity = 0.25
+fall_time_s = 600.0
+max_contacts_per_subnetwork = 128
