@@ -21,6 +21,7 @@ const FULL_TURN: float = 0.4
 
 var squid: Array[SquidSwimmer] = []
 var roam_radius: float = 20.0
+var _def: SpawnerDef = null
 var _rate_x: PackedFloat32Array = PackedFloat32Array()
 var _rate_z: PackedFloat32Array = PackedFloat32Array()
 var _phase_x: PackedFloat32Array = PackedFloat32Array()
@@ -41,6 +42,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 	_phase_z.clear()
 	_bob_phase.clear()
 	_jet_phase.clear()
+	_def = def
 	roam_radius = maxf(def.roam_radius, 1.0)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -69,9 +71,12 @@ func creature_count() -> int:
 ## Position of squid [param i] (in this node's space) at [param t] seconds.
 func position_at(i: int, t: float) -> Vector3:
 	var ext: float = roam_radius * PATH_FRACTION
+	var y: float = SWIM_HEIGHT + BOB * sin(_bob_phase[i] + 0.3 * t)
+	if _def != null:
+		y = _def.clamp_local_y(y, global_position.y if is_inside_tree() else position.y)
 	return Vector3(
 		ext * sin(_phase_x[i] + _rate_x[i] * t),
-		SWIM_HEIGHT + BOB * sin(_bob_phase[i] + 0.3 * t),
+		y,
 		ext * cos(_phase_z[i] + _rate_z[i] * t))
 
 
@@ -85,6 +90,7 @@ func _place(i: int, t: float) -> void:
 	if d.length_squared() > 0.000001:
 		var before: Vector3 = r.basis.z
 		r.look_at_from_position(p, p + d, Vector3.UP, true)
+		r.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 		var yaw: float = before.signed_angle_to(r.basis.z, Vector3.UP)
 		r.set_turn(clampf(yaw / FULL_TURN, -1.0, 1.0))
 
