@@ -451,6 +451,13 @@ per vertex, and the posed render turns smooth normals with the bones. A scene wi
 bytes as before. At the default tessellation, a few corners of a curved smooth solid may lean off where the mesh has
 T-junctions; a finer `smooth_tol_mm` fixes them.
 
+**Build scripts must be deterministic across machines.** A script's control flow must not depend on a float comparison
+near a threshold: no early-exit fitting loop (`while err > tol: ...`, `break` once a residual is small enough). The
+residual can land either side of the threshold on different CPUs, the loop runs one more or one fewer pass, and the
+GLB bytes differ, so `cadkit verify` fails on a machine other than the one that built the file. Use a fixed iteration
+count, chosen large enough that the result has converged, and `expect(...)` the result afterwards. (#1381's giant kelp
+was the case that taught this.)
+
 Rendering uses Godot (`$GODOT`, else `godot`) with the Vulkan renderer, under `xvfb-run` when there is no display.
 The game's tests need only Godot: the GLBs are committed.
 
