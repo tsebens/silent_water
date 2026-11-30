@@ -1,4 +1,8 @@
-"""octopus: the finished octopus, a static scene (no script) of one body GLB and eight `octopus_arm` instances (#775).
+"""octopus: the finished octopus, a scene (no script) of one body GLB and eight `octopus_arm` instances (#775).
+
+Rigged (#1204): the body GLB has a `body` root bone and two mantle bones, `mantle_0` (the base, pivoting where the mantle
+meets the hub) and `mantle_1` (its child, the upper mantle). The mantle is skinned along the two; the eyes follow
+`mantle_0`; the hub and the spots on the arms stay on `body`. The arm bone names (`arm_0`..`arm_5`) come from `octopus_arm`.
 
 Brief: a rounded faceted mantle raised and set back from the arms' root, two eyes on short bulges facing +Z with a
 pupil slit, eight arms at even angles curling at the tips, a few small flat teal spots on the mantle and arms.
@@ -8,10 +12,14 @@ import math
 
 import build123d as bd
 
-from cadkit.solids import Solid, at, box, prism, expect, bbox_mm, export_solids_glb
+import numpy as np
+
+from cadkit.solids import Solid, at, box, prism, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit import library
 from cadkit.library import out_dir, res, write_entry
 from cadkit.tscn import Scene, Xform, rot_y
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "octopus", "organics"
 USES: list[str] = ["octopus_arm"]
@@ -26,6 +34,13 @@ HUB_R, HUB_Y0, HUB_Y1 = 30.0, 16.0, 44.0
 SPOT_R, SPOT_T = 4.5, 1.6
 ARM_SPOT_ARMS = (0, 2, 4, 6)
 ARM_SPOT_FRACS = (0.22, 0.45)
+MAX_BIND_MM = 160.0                     # the spots on the arms lie up to 150 mm from the root bone
+MANTLE_BONES = ["mantle_0", "mantle_1"]
+# the posed review view: the mantle swelled and tipped back, every arm curled in plan (octopus_arm bones, by name)
+POSE = ["mantle_0=-12,0,0,1.12", "arm_0=0,22,0", "arm_1=0,14,0", "arm_2=0,12,0", "arm_3=0,10,0"]
+POSE_INSTANCES = [("octopus_arm", 360.0 * k / ARMS, (ARM_RADIUS * math.cos(math.radians(360.0 * k / ARMS)), 0.0,
+                                                      -ARM_RADIUS * math.sin(math.radians(360.0 * k / ARMS))))
+                  for k in range(ARMS)]
 
 
 def _octagon(y: float, r: float, cz: float) -> bd.Wire:
@@ -97,18 +112,38 @@ def _arm_spots(arm) -> list[bd.Shape]:
     return out
 
 
-def solids() -> tuple[list[Solid], dict]:
+def skeleton() -> Skeleton:
+    """`body` (the fixed root at the floor), `mantle_0` from the mantle's base up to its middle, `mantle_1` to its tip."""
+    base, mid, top = MANTLE[0], MANTLE[2], MANTLE[4]
+    return Skeleton([
+        Bone("body", (0.0, 0.0, 0.0), (0.0, base[0], base[2])),
+        Bone("mantle_0", (0.0, base[0], base[2]), (0.0, mid[0], mid[2]), "body"),
+        Bone("mantle_1", (0.0, mid[0], mid[2]), (0.0, top[0], top[2]), "mantle_0"),
+    ])
+
+
+def rigged() -> tuple[list[Solid], list[Solid], dict]:
+    """(bound solids, the same unbound, info)."""
     arm = library.scene_module("octopus_arm")
     mantle = bd.Solid.make_loft([_octagon(*s) for s in MANTLE], ruled=True)
     hub = at(prism(8, HUB_R, HUB_Y1 - HUB_Y0), y=HUB_Y1, rx=90)       # +Z of the prism points down; rises to HUB_Y1
     bulges = [at(prism(8, EYE_R, EYE_L), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0) for sx in (-1, 1)]
     irises = [at(prism(8, IRIS_R, 1.2), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0 + EYE_L - 0.3) for sx in (-1, 1)]
     pupils = [at(box(PUPIL_W, PUPIL_H, 1.0), x=sx * EYE_X, y=EYE_Y, z=EYE_Z0 + EYE_L + 0.7) for sx in (-1, 1)]
-    spots = _mantle_spots() + _arm_spots(arm)
+    m_spots, a_spots = _mantle_spots(), _arm_spots(arm)
 
-    parts = ([Solid(mantle, "octopus_skin"), Solid(hub, "octopus_skin")] + [Solid(b, "octopus_skin") for b in bulges]
-             + [Solid(i, "octopus_sucker") for i in irises] + [Solid(p, "octopus_eye") for p in pupils]
-             + [Solid(s, "octopus_spot") for s in spots])
+    def build_parts(bind: bool) -> list[Solid]:
+        def b(binding):
+            return (binding,) if bind else ()
+        return ([Solid(mantle, "octopus_skin", *b(Chain(MANTLE_BONES))), Solid(hub, "octopus_skin", *b(Rigid("body")))]
+                + [Solid(x, "octopus_skin", *b(Rigid("mantle_0"))) for x in bulges]
+                + [Solid(x, "octopus_sucker", *b(Rigid("mantle_0"))) for x in irises]
+                + [Solid(x, "octopus_eye", *b(Rigid("mantle_0"))) for x in pupils]
+                + [Solid(x, "octopus_spot", *b(Chain(MANTLE_BONES))) for x in m_spots]
+                + [Solid(x, "octopus_spot", *b(Rigid("body"))) for x in a_spots])
+
+    parts = build_parts(False)
+    bound = build_parts(True)
 
     # measure the whole octopus: the body and every placed arm
     arm_sols = arm.solids()
@@ -130,13 +165,19 @@ def solids() -> tuple[list[Solid], dict]:
     angs = sorted(360.0 * k / ARMS for k in range(ARMS))
     gaps = {round(angs[(i + 1) % ARMS] - angs[i], 6) % 360 for i in range(ARMS)}
     expect(gaps == {360.0 / ARMS}, f"arms must be evenly spaced, got gaps {gaps}")
-    return parts, {"footprint": (width, depth), "stand_out": hi[1] - max(lo[1], 0.0), "top": hi[1], "arm": arm}
+    return bound, parts, {"footprint": (width, depth), "stand_out": hi[1] - max(lo[1], 0.0), "top": hi[1], "arm": arm}
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts, info = solids()
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "OctopusBody")
+    bound, parts, info = rigged()
+    skel = skeleton()
+    expect_bone_count(skel, SLUG)
+    expect(skel.names() == ["body"] + MANTLE_BONES, f"bones: {skel.names()}")
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "OctopusBody", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(parts)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(rep["triangles"] == len(static_pos) // 3, f"{rep['triangles']} body triangles; the static body has {len(static_pos) // 3}")
     arm_entry = library.entry("octopus_arm")
     total = rep["triangles"] + ARMS * arm_entry["triangles"]
     expect(total <= MAX_TRIANGLES, f"{total} triangles including the arms; the brief allows {MAX_TRIANGLES}")
@@ -157,15 +198,16 @@ def build() -> dict:
         "kind": "element",
         "summary": "The octopus: a rounded faceted mantle raised and set back from the arms' root, two eyes on short bulges "
                    "facing +Z with pupil slits, eight curling octopus_arm instances at even angles, small flat teal spots. "
-                   "Static; no script. About 0.40 m across.",
-        "tags": ["octopus", "creature", "organic", "static"],
+                   "Rigged body: a root `body` bone and mantle bones mantle_0 and mantle_1 carry the mantle and the eyes; "
+                   "the arm bones are octopus_arm's (arm_0..arm_5 in each instance). No script. About 0.40 m across.",
+        "tags": ["octopus", "creature", "organic", "rigged"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(w, 1), round(dep, 1)],
         "stand_out_mm": round(info["top"], 1),
         "mount": "floor at Y=0, centred; eyes face +Z",
         "uses": ["octopus_arm"],
         "triangles": total,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": total}
 
 

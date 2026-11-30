@@ -1,0 +1,98 @@
+[
+ {
+  "name": "approach",
+  "pos": [
+   10,
+   4,
+   -42
+  ],
+  "look_at": [
+   0,
+   1,
+   0
+  ],
+  "fov": 41.1,
+  "light": "sea",
+  "reach": 150
+ },
+ {
+  "name": "three_quarter",
+  "pos": [
+   -22,
+   10.2,
+   -24
+  ],
+  "look_at": [
+   0,
+   0.5,
+   1.5
+  ],
+  "fov": 43.8,
+  "light": "sea",
+  "reach": 150
+ },
+ {
+  "name": "diver_hatch",
+  "pos": [
+   2.5,
+   1.6,
+   -5.5
+  ],
+  "look_at": [
+   0,
+   1.0,
+   -1.5
+  ],
+  "fov": 50.2,
+  "light": "sea",
+  "reach": 60
+ },
+ {
+  "name": "along_line",
+  "pos": [
+   77.11,
+   2.0,
+   40.65
+  ],
+  "look_at": [
+   0,
+   0.8,
+   0
+  ],
+  "fov": 38.7,
+  "light": "sea",
+  "reach": 150
+ },
+ {
+  "name": "overview",
+  "pos": [
+   0,
+   70,
+   -60
+  ],
+  "look_at": [
+   0,
+   0,
+   20
+  ],
+  "fov": 41.1,
+  "light": "sea",
+  "reach": 150
+ },
+ {
+  "name": "diver_socket",
+  "pos": [
+   5.2,
+   1.6,
+   -4.2
+  ],
+  "look_at": [
+   1.2,
+   0.9,
+   -0.9
+  ],
+  "fov": 50.2,
+  "light": "sea",
+  "reach": 60
+ }
+]
