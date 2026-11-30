@@ -1,0 +1,27 @@
+slug: yeti_crab
+group: organics
+kind: organic
+summary: 'Yeti crab, 15 cm long: a smooth white eyeless carapace, a curled abdomen with a tail fan, three walking
+  legs a side, and two long bristled arms (short tapered spines) ending in claws, toward +Z. Static, smooth-shaded
+  where organic. No rig, no script.'
+tags:
+- organic
+- crab
+- yeti_crab
+- creature
+- bristles
+- claws
+scene: res://assets/models/organics/yeti_crab/yeti_crab.tscn
+footprint_mm:
+- 98.7
+- 150.0
+stand_out_mm: 42.0
+mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
+triangles: 5116
+built_by: tools/cadkit/scenes/yeti_crab.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- yeti_crab.glb
+- yeti_crab.tscn
