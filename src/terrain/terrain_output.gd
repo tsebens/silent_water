@@ -5,7 +5,7 @@ extends RefCounted
 
 ## False when a gate failed; [member reasons] says why. The grids up to the failing stage are still filled in.
 var ok: bool = false
-## Which stage ended the run: &"early_gate", &"late_gate" or &"done".
+## Which stage ended the run: &"early_gate", &"shallow", &"late_gate" or &"done".
 var stopped_at: StringName = &"done"
 var seed_value: int = 0
 var reasons: PackedStringArray = PackedStringArray()
