@@ -1,4 +1,8 @@
-"""sea_anemone: a static sea anemone (organics, M20 experiment). No script, no behaviour.
+"""sea_anemone: a rigged sea anemone (organics, M20 experiment). No script, no behaviour.
+
+Rig: a 2-bone column (`col_0`, `col_1`) from the base disc to the crown, and an angular sector bone `s<ring>_<k>` per
+sector of each ring, parented to `col_1`. Each tentacle is weighted to its sector bone and blended with the neighbouring
+sector by angle. The base disc is bound to `col_0` alone, whose head sits on the disc top, so nothing below it follows `col_1`.
 
 Brief (#773, #783): about 15 cm tall, crown about 15 cm across; a flared dark-teal column on a chamfered disc base, and a
 crown of roughly 60-100 short blunt pale-teal hexagonal-prism tentacles in 4-5 concentric rings, the inner ring upright
@@ -13,10 +17,13 @@ tentacle, so other organics with repeated limbs can reuse `tentacle` and `ring`.
 import math
 
 import build123d as bd
+import numpy as np
 
-from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, prism
+from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, prism, surfaces
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, Weighted, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "sea_anemone", "organics"
 USES: list[str] = []
@@ -32,6 +39,10 @@ RING_PHASE = [0.0, 0.5, 0.0, 0.5, 0.0]          # each ring's offset, in steps o
 TENT_SIDES, TENT_R, TENT_TIP = 6, 2.7, 1.0      # hexagonal prism, to the corners; the tip chamfer keeps it blunt
 HEIGHT, CROWN = 150.0, 150.0
 TENT_RANGE = (60, 100)
+SECTORS = [2, 3, 4, 5, 6]                       # sector bones per ring, inner to outer
+STATIC_TRIANGLES = 2716                         # the unrigged anemone, unchanged by the rig
+MAX_BIND_MM = 80.0
+SECTOR_BONE_LEN = 30.0
 
 
 def frustum(sides: int, r0: float, r1: float, z0: float, z1: float) -> bd.Shape:
@@ -65,7 +76,48 @@ def up(shape: bd.Shape) -> bd.Shape:
     return shape.rotate(axis=bd.Axis.X, angle=-90)
 
 
-def solids() -> tuple[list[Solid], int]:
+def yup(p: tuple[float, float, float]) -> tuple[float, float, float]:
+    """A point in the Z-up modelling frame, in the Y-up frame (the same turn as `up`)."""
+    return (p[0], p[2], -p[1])
+
+
+def sector_name(ring_i: int, k: int) -> str:
+    return f"s{ring_i + 1}_{k}"
+
+
+def sector_weights(ring_i: int, angle_deg: float) -> dict[str, float]:
+    """A tentacle at `angle_deg` on its ring: its own sector's bone, and the nearer neighbour's by how far it is from the
+    sector's centre (nothing at the centre, half at the boundary between two sectors)."""
+    n = SECTORS[ring_i]
+    width = 360.0 / n
+    u = (angle_deg % 360.0) / width - 0.5                     # sector k's centre is at u = k
+    k = int(math.floor(u + 0.5 + 1e-9)) % n
+    off = u - round(u)
+    if abs(off) < 1e-6:
+        return {sector_name(ring_i, k): 1.0}
+    other = (k + (1 if off > 0 else -1)) % n
+    if abs(abs(off) - 0.5) < 1e-6:                            # on the boundary: u is half-way between two centres
+        k = int(math.floor(u)) % n
+        return {sector_name(ring_i, k): 0.5, sector_name(ring_i, (k + 1) % n): 0.5}
+    return {sector_name(ring_i, k): 1.0 - abs(off), sector_name(ring_i, other): abs(off)}
+
+
+def skeleton(z_top: float) -> Skeleton:
+    """`col_0` from the disc top to the column's middle, `col_1` to the crown; a bone per sector, parented to `col_1`."""
+    line = [yup((0.0, 0.0, BASE_H)), yup((0.0, 0.0, z_top))]
+    bones = lay_chain("col_", line, 2)
+    for ri, (_, r, lean, length) in enumerate(RINGS):
+        n = SECTORS[ri]
+        for k in range(n):
+            a = math.radians(360.0 / n * (k + 0.5))
+            d = (math.sin(math.radians(lean)) * math.cos(a), math.sin(math.radians(lean)) * math.sin(a), math.cos(math.radians(lean)))
+            head = (r * math.cos(a), r * math.sin(a), z_top)
+            tail = tuple(h + SECTOR_BONE_LEN * x for h, x in zip(head, d))
+            bones.append(Bone(sector_name(ri, k), yup(head), yup(tail), "col_1"))
+    return Skeleton(bones)
+
+
+def solids() -> tuple[list[Solid], Skeleton, list[Solid], int]:
     base = prism(SIDES, BASE_R, BASE_H, chamfer_top=BASE_CHAMFER, rotation_deg=180.0 / SIDES)
     column = (frustum(SIDES, FOOT_R, FOOT_R, BASE_H - 1.0, FOOT_Z) + frustum(SIDES, FOOT_R, WAIST_R, FOOT_Z, WAIST_Z)
               + frustum(SIDES, WAIST_R, COLLAR_R, WAIST_Z, COLLAR_Z))
@@ -73,8 +125,10 @@ def solids() -> tuple[list[Solid], int]:
     body = base + column + disc
     z_top = COLLAR_Z + DISC_H
     tents: list[bd.Shape] = []
-    for (n, r, lean, length), ph in zip(RINGS, RING_PHASE):
+    blends: list[dict[str, float]] = []
+    for ri, ((n, r, lean, length), ph) in enumerate(zip(RINGS, RING_PHASE)):
         tents += ring(n, r, lean, length, ph, z_top)
+        blends += [sector_weights(ri, 360.0 / n * (i + ph)) for i in range(n)]
     count = len(tents)
     crown = bd.Compound(tents)
 
@@ -97,14 +151,36 @@ def solids() -> tuple[list[Solid], int]:
     cy = sum((t.bounding_box().min.Y + t.bounding_box().max.Y) / 2 for t in tents) / count
     expect(math.hypot(cx, cy) <= 1.0, f"tentacle centroid {math.hypot(cx, cy):.2f} mm off the axis: not radially symmetric")
     expect(len(body.solids()) == 1, "base, column and disc are one solid")
-    return [Solid(up(body), "anemone_column"), Solid(up(crown), "anemone_tentacle")], count
+
+    skel = skeleton(z_top)
+    expect(len(RINGS) == len(SECTORS), f"{len(SECTORS)} sector counts for {len(RINGS)} rings")
+    expect(len(skel.bones) == 2 + sum(SECTORS), f"{len(skel.bones)} bones; expected 2 column + {sum(SECTORS)} sector bones")
+    expect(skel.names()[:2] == ["col_0", "col_1"] and skel.bone("col_1").parent == "col_0" and skel.bone("col_0").parent is None,
+           "the column is a chain of 2 bones")
+    for ri in range(len(RINGS)):
+        names = [sector_name(ri, k) for k in range(SECTORS[ri])]
+        expect(all(skel.bone(n).parent == "col_1" for n in names), f"ring {ri + 1}'s sector bones hang from the top column bone")
+    expect(abs(skel.bone("col_0").head[1] - BASE_H) < 0.01, "col_0 begins on the base disc's top, so the disc is below every blend")
+    expect(skel.bone("col_1").tail[1] == z_top, "the column ends at the crown")
+    for b in blends:
+        expect(abs(sum(b.values()) - 1.0) < 1e-6 and 1 <= len(b) <= 2, f"a tentacle's blend is one or two sector bones: {b}")
+
+    body_y = up(body)
+    tent_solids = [Solid(up(t), "anemone_tentacle", Weighted(b)) for t, b in zip(tents, blends)]
+    bound = [Solid(body_y, "anemone_column", Chain(["col_0", "col_1"]))] + tent_solids
+    static = [Solid(body_y, "anemone_column"), Solid(up(crown), "anemone_tentacle")]
+    return bound, skel, static, count
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts, count = solids()
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaAnemoneBody")
+    bound, skel, static, count = solids()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "SeaAnemoneBody", skeleton=skel)
     tris = rep["triangles"]
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(tris == STATIC_TRIANGLES, f"{tris} triangles; the static anemone has {STATIC_TRIANGLES}")
     expect(tris <= 8000, f"{tris} triangles; the arc allows 8000")
     s = Scene("SeaAnemone")
     s.node("Body", instance=rep["glb"])
@@ -113,14 +189,15 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "organic",
         "summary": f"Sea anemone, 15 cm tall and across: flared dark-teal faceted column on a chamfered disc base, crowned by {count} short "
-                   "blunt pale-teal hexagonal tentacles in 5 rings, upright inside and splayed outside. Static; no script.",
-        "tags": ["organic", "anemone", "sea anemone", "creature", "static", "tentacles"],
+                   "blunt pale-teal hexagonal tentacles in 5 rings, upright inside and splayed outside. Rigged: a 2-bone column and "
+                   f"{sum(SECTORS)} sector bones (s<ring>_<k>) at the crown. No script.",
+        "tags": ["organic", "anemone", "sea anemone", "creature", "rigged", "tentacles"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [CROWN, CROWN],
         "stand_out_mm": HEIGHT,
-        "mount": "base on Y=0, centred on X/Z, radially symmetric about Y; static, no behaviour",
+        "mount": "base on Y=0, centred on X/Z, radially symmetric about Y; no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from cadkit import library
-from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain, limit_influences, skin_positions
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, Weighted, lay_chain, limit_influences, skin_positions
 from cadkit.solids import Solid, at, box, export_solids_glb, read_glb, surfaces, write_glb
 
 
@@ -59,6 +59,13 @@ def test_rigid_binding_is_one_bone_fully():
     sk = spine()
     j, w = sk.weights(Rigid("spine2"), np.zeros((5, 3)))
     assert (j[:, 0] == 2).all() and (w[:, 0] == 1).all() and (w[:, 1:] == 0).all()
+
+
+def test_weighted_binding_is_a_fixed_normalised_blend():
+    sk = spine()
+    j, w = sk.weights(Weighted({"spine1": 1.0, "spine3": 3.0}), np.zeros((4, 3)))
+    got = {int(a): float(b) for a, b in zip(j[0], w[0]) if b > 0}
+    assert got == pytest.approx({1: 0.25, 3: 0.75}) and (j == j[0]).all() and (w == w[0]).all()
 
 
 def test_at_most_four_influences_normalised():
