@@ -3,18 +3,21 @@ extends Node3D
 ## Review demo for the rigged moon jelly: it hovers above the floor grid, pulsing in place.
 ## Keys: 1, 2, 3 set the pulse intensity (slow, steady, hard). Camera keys come from DemoCamera.
 
-const TUNING: PulseTuning = preload("res://src/creature/moon_jelly_pulse_tuning.tres")
 ## Intensity (0..1) for each of the keys 1, 2, 3.
 const INTENSITIES: Dictionary = {KEY_1: 0.0, KEY_2: 0.5, KEY_3: 1.0}
 const HOVER_HEIGHT: float = 0.25
 
-@onready var jelly: Node3D = $MoonJelly as Node3D
+## The pulse tuning for the jelly in `jelly_path`; other jellies reuse this demo by setting both on their scene.
+@export var tuning: PulseTuning = preload("res://src/creature/moon_jelly_pulse_tuning.tres")
+@export var jelly_path: NodePath = ^"MoonJelly"
+
+@onready var jelly: Node3D = get_node(jelly_path) as Node3D
 var pulse: PulseModifier = null
 
 
 func _ready() -> void:
 	jelly.position = Vector3(0.0, HOVER_HEIGHT, 0.0)
-	pulse = PulseModifier.attach(jelly, TUNING)
+	pulse = PulseModifier.attach(jelly, tuning)
 	if pulse != null:
 		pulse.set_intensity(intensity_for_key(KEY_2))
 

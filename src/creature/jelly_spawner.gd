@@ -4,8 +4,8 @@ extends Node3D
 ## radius. Freed with its parent tile, which frees the jellies. Unreplicated: every peer builds the same jellies from
 ## the same seed, and drift positions are a pure function of elapsed time.
 
-const JELLY: PackedScene = preload("res://assets/models/organics/moon_jelly/moon_jelly.tscn")
-const TUNING: PulseTuning = preload("res://src/creature/moon_jelly_pulse_tuning.tres")
+const MOON_JELLY: PackedScene = preload("res://assets/models/organics/moon_jelly/moon_jelly.tscn")
+const MOON_TUNING: PulseTuning = preload("res://src/creature/moon_jelly_pulse_tuning.tres")
 ## Drift amplitude range as fractions of the roam radius (per axis; the vertical one is further scaled down).
 const MIN_DRIFT_FRACTION: float = 0.3
 const MAX_DRIFT_FRACTION: float = 0.55
@@ -14,6 +14,11 @@ const VERTICAL_SCALE: float = 0.4
 const MIN_ANGULAR: float = 0.03
 const MAX_ANGULAR: float = 0.09
 const PULSE_INTENSITY: float = 0.4
+
+## The jelly to spawn and the pulse tuning that drives its bones. Other jellies set these on their own spawner scene.
+@export var jelly_scene: PackedScene = MOON_JELLY
+@export var tuning: PulseTuning = MOON_TUNING
+@export var jelly_name: String = "MoonJelly"
 
 var jellies: Array[Node3D] = []
 var pulses: Array[PulseModifier] = []
@@ -43,8 +48,8 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 		_omega.append(rng.randf_range(MIN_ANGULAR, MAX_ANGULAR))
 		_phase.append(rng.randf_range(0.0, TAU))
 		var pulse_phase: float = rng.randf_range(0.0, TAU)
-		var j: Node3D = JELLY.instantiate() as Node3D
-		j.name = "MoonJelly_%d" % i
+		var j: Node3D = jelly_scene.instantiate() as Node3D
+		j.name = "%s_%d" % [jelly_name, i]
 		jellies.append(j)
 		add_child(j)
 		j.position = position_at(i, 0.0)
@@ -56,7 +61,7 @@ func _ready() -> void:
 	if not pulses.is_empty():
 		return
 	for i: int in range(jellies.size()):
-		var pm: PulseModifier = PulseModifier.attach(jellies[i], TUNING)
+		var pm: PulseModifier = PulseModifier.attach(jellies[i], tuning)
 		if pm != null:
 			pm.set_intensity(PULSE_INTENSITY)
 			pm.set_phase(_pulse_phase[i])
