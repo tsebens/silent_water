@@ -2,21 +2,47 @@ slug: seaweed
 group: organics
 kind: organic
 summary: 'Seaweed clump, 50 cm tall, leaning toward +X: an umber holdfast disc, 6 tapered stipes, 6 strap-like dark
-  olive ruffled fronds and 5 faceted bladders. Static; no script.'
+  olive ruffled fronds and 5 faceted bladders. Rigged: a root bone and a 4-bone chain per stipe. No script.'
 tags:
 - organic
 - seaweed
 - kelp
 - flora
-- static
+- rigged
 - fronds
 scene: res://assets/models/organics/seaweed/seaweed.tscn
 footprint_mm:
 - 243.8
 - 330.5
 stand_out_mm: 496.6
-mount: holdfast on Y=0, centred on X/Z at the origin; fronds lean toward +X; static, no behaviour
+mount: holdfast on Y=0, centred on X/Z at the origin; fronds lean toward +X; rigged, no behaviour
 triangles: 1708
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s0_3
+- s1_0
+- s1_1
+- s1_2
+- s1_3
+- s2_0
+- s2_1
+- s2_2
+- s2_3
+- s3_0
+- s3_1
+- s3_2
+- s3_3
+- s4_0
+- s4_1
+- s4_2
+- s4_3
+- s5_0
+- s5_1
+- s5_2
+- s5_3
 built_by: tools/cadkit/scenes/seaweed.py
 files:
 - component.yaml

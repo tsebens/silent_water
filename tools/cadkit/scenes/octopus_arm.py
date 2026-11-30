@@ -11,8 +11,12 @@ import math
 
 import build123d as bd
 
-from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb
+import numpy as np
+
+from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, surfaces
 from cadkit.library import out_dir, write_entry
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 
 SLUG, GROUP = "octopus_arm", "organics"
 USES: list[str] = []
@@ -29,6 +33,9 @@ SUCKER_FROM, SUCKER_TO = 0.12, 0.88
 CHORD_MIN, CHORD_MAX = 170.0, 190.0
 FLOOR_BAND = 40.0
 MAX_TRIANGLES = 1000
+STATIC_TRIANGLES = 472                          # the unrigged arm, unchanged by the rig
+ARM_BONES = 6                                   # a chain along the spine, root to tip: arm_0 .. arm_5
+MAX_BIND_MM = 40.0
 
 
 def _lerp(a: float, b: float, t: float) -> float:
@@ -91,8 +98,31 @@ def _section(p, tangent, width: float, height: float) -> bd.Wire:
     return bd.Wire.make_polygon(pts, close=True)
 
 
+def skeleton() -> Skeleton:
+    """ARM_BONES bones of equal length along the spine, root first; each is parented to the one before."""
+    return Skeleton(lay_chain("arm_", [p for p, _ in _spine()], ARM_BONES))
+
+
+def _nearest_bone(skel: Skeleton, p) -> str:
+    best, name = float("inf"), ""
+    for b in skel.bones:
+        a, e = np.array(b.head), np.array(b.tail)
+        t = float(np.clip(np.dot(np.array(p) - a, e - a) / np.dot(e - a, e - a), 0.0, 1.0))
+        d = float(np.linalg.norm(np.array(p) - (a + t * (e - a))))
+        if d < best:
+            best, name = d, b.name
+    return name
+
+
 def solids() -> list[Solid]:
+    """The unrigged solids (the shape other scenes measure against)."""
+    return rigged()[2]
+
+
+def rigged() -> tuple[list[Solid], Skeleton, list[Solid]]:
+    """(bound solids, skeleton, the same solids unbound for the static comparison)."""
     spine = _spine()
+    skel = skeleton()
     wires = []
     for i, (p, tan) in enumerate(spine):
         w, h = _size(i / (SECTIONS - 1))
@@ -120,7 +150,7 @@ def solids() -> list[Solid]:
             with bd.BuildSketch(base):
                 bd.RegularPolygon(r, 6)
             bd.extrude(amount=SUCKER_H + 0.5)
-        suckers.append(Solid(b.part, "octopus_sucker"))
+        suckers.append((b.part, _nearest_bone(skel, p)))
 
     lo, hi = bbox_mm(arm)
     first, last = spine[0][0], spine[-1][0]
@@ -128,26 +158,34 @@ def solids() -> list[Solid]:
     expect(CHORD_MIN <= chord <= CHORD_MAX, f"arm chord {chord:.1f} mm; the brief says {CHORD_MIN:.0f} to {CHORD_MAX:.0f}")
     expect(last[1] + H_TIP / 2 <= FLOOR_BAND, f"tip curl reaches {last[1] + H_TIP / 2:.1f} mm above the floor; the brief allows {FLOOR_BAND:.0f}")
     expect(lo[1] >= -0.01, f"arm reaches {lo[1]:.2f} mm below the floor")
-    for s in suckers:
-        slo, _ = bbox_mm(s.shape)
+    for part, _ in suckers:
+        slo, _ = bbox_mm(part)
         expect(slo[1] >= -0.01, f"a sucker reaches {slo[1]:.2f} mm below the floor")
     expect(lo[0] >= -10.0 and hi[0] > 100.0, "arm runs from the root along +X")
-    return [Solid(arm, "octopus_skin")] + suckers
+    expect(skel.names() == [f"arm_{i}" for i in range(ARM_BONES)], f"bones: {skel.names()}")
+    expect(math.dist(skel.bones[-1].tail, last) < 0.5, "the last bone ends at the tip")
+    bound = [Solid(arm, "octopus_skin", Chain(skel.names()))] + [Solid(part, "octopus_sucker", Rigid(b)) for part, b in suckers]
+    static = [Solid(arm, "octopus_skin")] + [Solid(part, "octopus_sucker") for part, _ in suckers]
+    return bound, skel, static
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    sol = solids()
-    rep = export_solids_glb(sol, d / f"{SLUG}.glb", "OctopusArm")
+    bound, skel, static = rigged()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "OctopusArm", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(rep["triangles"] == STATIC_TRIANGLES, f"{rep['triangles']} triangles; the static arm has {STATIC_TRIANGLES}")
     expect(rep["triangles"] <= MAX_TRIANGLES, f"{rep['triangles']} triangles; the brief allows {MAX_TRIANGLES}")
     lo, hi = rep["bbox_m"]
     write_entry(GROUP, SLUG, {
         "kind": "solid_set",
-        "summary": "One octopus arm: flattened, tapering, rises from the body, lies on the seabed, curls at the tip; suckers underneath.",
-        "tags": ["octopus", "arm", "creature", "organic"],
+        "summary": "One octopus arm: flattened, tapering, rises from the body, lies on the seabed, curls at the tip; suckers underneath. Rigged: a 6-bone chain along the spine, root first.",
+        "tags": ["octopus", "arm", "creature", "organic", "rigged"],
         "glb": rep["glb"],
         "mount": "root at the origin end, running along +X, Y up, floor at Y=0; tip curls toward +Z",
         "extent_m": [round(hi[c] - lo[c], 4) for c in range(3)],
         "triangles": rep["triangles"],
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": rep["triangles"]}
