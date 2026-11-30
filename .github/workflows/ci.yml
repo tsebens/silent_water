@@ -77,9 +77,9 @@ jobs:
       - name: cadkit tests and generated-asset sync
         if: steps.cad.outputs.run == 'true'
         working-directory: tools/cadkit
-        run: |
-          uv run pytest -q
-          uv run cadkit verify
+        # The sync check is tests/test_tree.py (it calls the same build.run("verify") as `cadkit verify`),
+        # so pytest runs it once; a separate `cadkit verify` here would repeat its ~80 s.
+        run: uv run pytest -q
 
   terrain-textures:
     runs-on: ubuntu-latest
