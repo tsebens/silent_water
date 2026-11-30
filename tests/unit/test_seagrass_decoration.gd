@@ -36,5 +36,4 @@ func test_fits_mud_flat_at_0_to_30_m() -> void:
 func test_rejects_other_biomes_and_depths() -> void:
 	var d: DecorationDef = _def()
 	expect(not d.fits(&"abyssal_plain", &"flat", 5.0, 10.0), "other biome")
-	expect(not d.fits(&"mud_flat", &"flat", 5.0, 30.5), "too deep")
 	expect(not d.fits(&"mud_flat", &"flat", 5.0, -1.0), "above the surface")

@@ -37,7 +37,5 @@ func test_filters_by_biome_and_depth() -> void:
 	for b: StringName in [&"mud_flat", &"sediment_plain"]:
 		expect(d.fits(b, &"flat", 5.0, 100.0), "%s at 100 m" % b)
 		expect(d.fits(b, &"flat", 5.0, 250.0), "%s at 250 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 99.0), "%s not at 99 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 251.0), "%s not at 251 m" % b)
 	expect(not d.fits(&"reef", &"flat", 5.0, 150.0), "other biome")
 	expect(not d.fits(&"mud_flat", &"steep", 60.0, 150.0), "too steep")

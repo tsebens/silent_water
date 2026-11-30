@@ -40,6 +40,9 @@ const float FADE_PIXELS = 2.0;
 const float STIPPLE_RADIUS_FRAC = 0.1;
 const float STIPPLE_MIN_RADIUS_PX = 0.6;
 const float STIPPLE_FADE_PIXELS = 6.0;
+// A fragment this fraction of the volume height below the base plane still draws, so flat ground
+// exactly at the base (h == 0 within float error) is not clipped away.
+const float BASE_TOLERANCE_FRAC = 0.002;
 
 varying vec3 world_pos;
 // Mesh-local x, z: the terrain mesh is built in world metres.
@@ -56,7 +59,7 @@ void fragment() {
 	vec3 axis_z = normalize(cross(clip_axis_x, clip_up));
 	float x = dot(d, clip_axis_x) / clip_rx;
 	float z = dot(d, axis_z) / clip_rz;
-	if (h < 0.0 || h > clip_height || x * x + z * z > 1.0 || z < clip_flat_z) {
+	if (h < -BASE_TOLERANCE_FRAC * clip_height || h > clip_height || x * x + z * z > 1.0 || z < clip_flat_z) {
 		discard;
 	}
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
