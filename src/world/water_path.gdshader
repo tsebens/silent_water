@@ -78,6 +78,10 @@ void fragment() {
 
 	vec3 t = exp(-K_VIEW_RGB * len);
 	float cam_depth = max(-cam_w.y, 0.0);
+	if (sky && y0 < 0.0) {
+		// Sky pixels seen from underwater carry the sky's light, absorbed down to the camera's depth.
+		col *= absorb(cam_depth);
+	}
 	vec3 scatter = scatter_base * absorb(cam_depth);
 	ALBEDO = col * t + scatter * (vec3(1.0) - t);
 	ALPHA = 1.0;
