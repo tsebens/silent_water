@@ -16,7 +16,7 @@ footprint_mm:
 - 100.0
 stand_out_mm: 64.0
 mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
-triangles: 3128
+triangles: 3130
 built_by: tools/cadkit/scenes/hermit_crab.py
 files:
 - component.yaml
