@@ -16,7 +16,7 @@ extends Node
 ##   Crew1 then tours every placed station (TOUR) from 3.2 s, one per TOUR_STEP seconds: it stands in the aisle beside
 ##   each one, logs `AUTOTEST_VISIT <id>` and lists it under `visits` in its report (#581).
 ##   Crew1 collapses at COLLAPSE_AT (host forces its CO2 past 7%) and is rescued at RESCUE_AT; each instance reports whether it saw both.
-##   At 10.0 (engine fully spooled, so noise is steady) the host tells every
+##   At 10.0 after the last peer joined (a client's own clock starts on joining; engine fully spooled, so noise is steady) the host tells every
 ##   instance to report at once; clients then quit, and the host quits once
 ##   they are gone. The host holds the report for up to REPORT_GRACE while any
 ##   peer's last voice report is older than VOICE_FRESH, so a lost unreliable
@@ -65,6 +65,8 @@ var _saw_rescue: bool = false
 var _held: float = 0.0
 var _stable: float = 0.0
 var _ref: Dictionary = {}
+## Host time the most recent peer joined (s).
+var _last_join: float = 0.0
 
 
 func setup(game: Game, player_name: String) -> void:
@@ -72,6 +74,7 @@ func setup(game: Game, player_name: String) -> void:
 	role = player_name
 	Net.hosting_started.connect(_begin)
 	Net.connected_to_host.connect(_begin)
+	multiplayer.peer_connected.connect(func(_peer: int) -> void: _last_join = maxf(_t, 0.0))
 
 
 func _begin() -> void:
@@ -126,7 +129,7 @@ func _physics_process(delta: float) -> void:
 		var ages: Array[float] = []
 		for peer: int in multiplayer.get_peers():
 			ages.append(Acoustics.voice_age(peer))
-		if report_due(_t, ages):
+		if report_due(_t, ages, _last_join):
 			_rpc_report.rpc()
 	if _done.has("report") and not _done.has("reported"):
 		_settle_step(delta)
@@ -219,10 +222,13 @@ func _watch_collapse() -> void:
 ## ago each connected peer last reported its voice. True once REPORT_AT has
 ## passed and every report is fresher than VOICE_FRESH, or once REPORT_GRACE
 ## more has run out either way.
-static func report_due(t: float, voice_ages: Array[float]) -> bool:
-	if t < REPORT_AT:
+## [param joined_at] is the host time the last peer joined: each client's scenario clock starts when it
+## connects, so the host waits REPORT_AT after that, or it snapshots clients still mid-scenario (#1302).
+static func report_due(t: float, voice_ages: Array[float], joined_at: float = 0.0) -> bool:
+	var at: float = REPORT_AT + joined_at
+	if t < at:
 		return false
-	if t >= REPORT_AT + REPORT_GRACE:
+	if t >= at + REPORT_GRACE:
 		return true
 	for age: float in voice_ages:
 		if age >= VOICE_FRESH:
