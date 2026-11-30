@@ -1,7 +1,10 @@
 """Sea pen (organics): a 40 cm pennatulacean, a bulb-like stalk base, one plump upright quill and two rows of fleshy leaves
 either side, pale orange.
 
-Concept #1247: assets/models/organics/sea_pen/concept/. Rigid: no skeleton, script or behaviour (the rig arc adds that).
+Concept #1247: assets/models/organics/sea_pen/concept/. Rigged (arc #1500): a `root` bone for the bulb, a 4-bone chain
+`s0_0`..`s0_3` up the stalk and quill, and four 4-bone leaf-row chains `s1_*` (+X front), `s2_*` (+X back), `s3_*` (-X front),
+`s4_*` (-X back) laid up the same heights beside the quill (21 bones). Each leaf is bound rigidly to the bone of its row
+nearest its base. No script or behaviour.
 Frame (organics, asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z.
 
 The bulb and stalk are one lathed shell (umber below, ochre on the stalk); the quill is a flattened tube ending in a
@@ -15,7 +18,9 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -26,6 +31,9 @@ HEIGHT_MM = 400.0
 BODY, BULB = "organic_ochre", "organic_umber"           # existing organic roles; no new swatch
 QUILL_Y0, QUILL_Y1 = 95.0, 395.0
 PAIRS = 11                       # leaf stations up the quill; four leaves per station (two rows, two sides)
+CHAIN_BONES = 4                  # bones per chain: the stalk and each of the four leaf rows
+CHAIN_Y0 = 60.0                  # chains run from here to the quill tip
+MAX_BIND_MM = 200.0              # far-binding limit: a leaf tip is at most about 140 mm from its row bone
 LEAF_U, LEAF_V = 4, 8            # leaf grid: along the length, around the section
 
 
@@ -111,7 +119,12 @@ def faces(tris: list[tuple]) -> list[bd.Face]:
     return [bd.Face(bd.Wire.make_polygon([bd.Vector(*p) for p in t], close=True)) for t in tris]
 
 
-def solids() -> list[Solid]:
+def bound(tris: list[tuple], role: str, bind) -> Solid:
+    return Solid(bd.Compound(faces(tris)), role, bind, shading="smooth")
+
+
+def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The sea pen bound to its skeleton, and the same parts unbound."""
     # bulb: round at the base on Y=0, narrowing to a stalk that runs into the quill
     prof = [(0.0, 0.0), (22.0, 1.0), (36.0, 14.0), (42.0, 34.0), (36.0, 58.0), (20.0, 76.0), (10.0, 90.0),
             (9.0, QUILL_Y0 + 5.0)]
@@ -121,7 +134,19 @@ def solids() -> list[Solid]:
     stalk = [t for y, t in shell if y >= 62.0]
     body: list[tuple] = stalk
     quill(body)
-    parts = [Solid(bd.Compound(faces(bulb)), BULB, shading="smooth"), Solid(bd.Compound(faces(body)), BODY, shading="smooth")]
+    top = QUILL_Y1 + 10.0
+    bones = [Bone("root", (0.0, 0.0, 0.0), (0.0, CHAIN_Y0, 0.0))]
+    stalk_chain = lay_chain("s0_", [(0.0, CHAIN_Y0, 0.0), (0.0, top, 0.0)], CHAIN_BONES, "root")
+    bones += stalk_chain
+    rows: dict[tuple[float, int], list[Bone]] = {}
+    k = 1
+    for side in (1.0, -1.0):
+        for row, zoff in ((0, 0.28), (1, -0.28)):
+            rows[(side, row)] = lay_chain(f"s{k}_", [(side * 10.0, CHAIN_Y0, zoff * 12.0), (side * 10.0, top, zoff * 12.0)],
+                                          CHAIN_BONES, "root")
+            bones += rows[(side, row)]
+            k += 1
+    parts: list[tuple] = [(BULB, bulb, Rigid("root")), (BODY, body, Chain([b.name for b in stalk_chain]))]
     for k in range(PAIRS):
         t = (k + 0.5) / PAIRS
         y = QUILL_Y0 + 20.0 + (QUILL_Y1 - QUILL_Y0 - 35.0) * t
@@ -136,13 +161,19 @@ def solids() -> list[Solid]:
                 base = np.array([side * 10.0, y + stagger, zoff * 12.0])
                 lf: list[tuple] = []
                 leaf(base, d, wide, length, half_w, 5.5, lf)
-                parts.append(Solid(bd.Compound(faces(lf)), BODY, shading="smooth"))
-    return parts
+                chain = rows[(side, row)]
+                bi = min(int((base[1] - CHAIN_Y0) / (top - CHAIN_Y0) * CHAIN_BONES), CHAIN_BONES - 1)
+                parts.append((BODY, lf, Rigid(chain[bi].name)))
+    skel = Skeleton(bones)
+    return ([bound(t, role, bind) for role, t, bind in parts],
+            [Solid(bd.Compound(faces(t)), role, shading="smooth") for role, t, _ in parts], skel)
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, static, skel = solids()
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + 5 * CHAIN_BONES, f"{len(skel.bones)} bones is not a root plus five chains of {CHAIN_BONES}")
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 1.0, f"base on Y=0, lowest point {lo[1]:.2f} mm")
     expect(380.0 < hi[1] < 440.0, f"about 40 cm tall: {hi[1]:.0f} mm")
@@ -150,7 +181,9 @@ def build() -> dict:
     expect(150.0 < w < 340.0, f"leaves spread to either side of the quill: {w:.0f} mm")
     expect(dp < w, f"flatter front to back than side to side: {dp:.0f} x {w:.0f} mm")
     expect(abs((hi[0] + lo[0]) / 2) < 20.0 and abs((hi[2] + lo[2]) / 2) < 20.0, "centred on X and Z")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaPen")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "SeaPen", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("SeaPen")
@@ -159,16 +192,17 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Sea pen: a static, rigid 40 cm pennatulacean, a bulb-like stalk base, one plump upright quill and two "
-                   "rows of fleshy leaves either side, pale orange, smooth-shaded. Leaves are separate parts for rigging. "
-                   "Base on Y=0, centred on X/Z, front toward +Z. No script.",
-        "tags": ["sea pen", "pennatulacean", "octocoral", "organic", "seabed", "rigid", "soft bottom"],
+        "summary": "Sea pen: a rigged 40 cm pennatulacean, a bulb-like stalk base, one plump upright quill and two "
+                   "rows of fleshy leaves either side, pale orange, smooth-shaded. A root bone, a 4-bone stalk chain "
+                   "(s0_*) and four 4-bone leaf-row chains (s1_*..s4_*). Base on Y=0, centred on X/Z, front toward +Z. "
+                   "No script.",
+        "tags": ["sea pen", "pennatulacean", "octocoral", "organic", "seabed", "rigged", "soft bottom"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(w), round(dp)],
         "stand_out_mm": round(hi[1]),
-        "mount": "sits on the floor at Y=0, centred on X/Z",
+        "mount": "sits on the floor at Y=0, centred on X/Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
