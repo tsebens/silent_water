@@ -3,11 +3,15 @@
 # Usage: tools/check.sh            (exits non-zero on any failure)
 # Env:   GODOT  path to the Godot binary (default: godot)
 #        SHARD, SHARDS  run only unit-test shard SHARD (0-based) of SHARDS (default: all)
+#        PARTS  comma list of parts to run: import, unit, coverage, net, autotest, small (default: all).
+#               CI runs one part group per job (docs/process.md, "CI").
 set -uo pipefail
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-godot}"
 LOG_DIR="${LOG_DIR:-$(mktemp -d)}"
 status=0
+PARTS="${PARTS:-import,unit,coverage,net,autotest,small}"
+part() { case ",$PARTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
 run() { # name, timeout, args...
   local name="$1" t="$2"; shift 2
@@ -29,43 +33,53 @@ if [ -z "$GODOT_PATH" ] || ! GODOT_VERSION="$("$GODOT_PATH" --version 2>&1 | hea
 fi
 echo "Godot $GODOT_VERSION at $GODOT_PATH"
 
-run import 120 --import --quit; step import $?
+if part import; then run import 120 --import --quit; step import $?; fi
 
-# --fixed-fps runs the simulation as fast as the CPU allows instead of in
-# real time, so tests that simulate whole dives finish in seconds.
-SHARD_ARGS=()
-if [ -n "${SHARDS:-}" ]; then SHARD_ARGS=(-- --shard "${SHARD:-0}" --shards "$SHARDS"); fi
-run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"}; rc=$?
-grep -E "test\(s\) passed|^FAIL|PARSE FAIL|^  +[0-9]+ ms" "$LOG_DIR/unit.log" | sed 's/^/      /'
-step unit $rc
+if part unit; then
+  # --fixed-fps runs the simulation as fast as the CPU allows instead of in
+  # real time, so tests that simulate whole dives finish in seconds.
+  SHARD_ARGS=()
+  if [ -n "${SHARDS:-}" ]; then SHARD_ARGS=(-- --shard "${SHARD:-0}" --shards "$SHARDS"); fi
+  run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn ${SHARD_ARGS[@]+"${SHARD_ARGS[@]}"}; rc=$?
+  grep -E "test\(s\) passed|^FAIL|PARSE FAIL|^  +[0-9]+ ms" "$LOG_DIR/unit.log" | sed 's/^/      /'
+  step unit $rc
+fi
 
-# Coverage check: shards for n = 1..6 each cover the full test set exactly once.
-rc=0
-for n in 1 2 3 4 5 6; do
-  run "shards_$n" 120 res://tests/test_runner.tscn -- --list-shards "$n" || rc=1
-  grep -q "SHARD COVERAGE OK" "$LOG_DIR/shards_$n.log" || rc=1
-done
-step shard_coverage $rc
+if part coverage; then
+  # Coverage check: shards for n = 1..6 each cover the full test set exactly once.
+  rc=0
+  for n in 1 2 3 4 5 6; do
+    run "shards_$n" 120 res://tests/test_runner.tscn -- --list-shards "$n" || rc=1
+    grep -q "SHARD COVERAGE OK" "$LOG_DIR/shards_$n.log" || rc=1
+  done
+  step shard_coverage $rc
+fi
 
-PORT=$(( 25000 + RANDOM % 5000 ))
-run net_host 30 res://tests/net_smoke.tscn -- --host --port "$PORT" & host_pid=$!
-sleep 1
-run net_client 30 res://tests/net_smoke.tscn -- --join --port "$PORT"; client_rc=$?
-wait $host_pid; host_rc=$?
-step net_host $host_rc
-step net_client $client_rc
+if part net; then
+  PORT=$(( 25000 + RANDOM % 5000 ))
+  run net_host 30 res://tests/net_smoke.tscn -- --host --port "$PORT" & host_pid=$!
+  sleep 1
+  run net_client 30 res://tests/net_smoke.tscn -- --join --port "$PORT"; client_rc=$?
+  wait $host_pid; host_rc=$?
+  step net_host $host_rc
+  step net_client $client_rc
+fi
 
-# Multi-instance session: 1 host + 2 clients run scripted bots and compare state.
-PORT=$(( 25000 + RANDOM % 5000 ))
-HEADLESS=1 WAIT_ALL=1 PORT=$PORT GAME_ARGS=--autotest GODOT="$GODOT" \
-  timeout 60 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
-if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error" "$LOG_DIR/autotest.log"; then rc=1; fi
-python3 tools/compare_autotest.py "$LOG_DIR/autotest.log" 3 || rc=1
-step autotest $rc
+if part autotest; then
+  # Multi-instance session: 1 host + 2 clients run scripted bots and compare state.
+  PORT=$(( 25000 + RANDOM % 5000 ))
+  HEADLESS=1 WAIT_ALL=1 PORT=$PORT GAME_ARGS=--autotest GODOT="$GODOT" \
+    timeout 60 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
+  if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error" "$LOG_DIR/autotest.log"; then rc=1; fi
+  python3 tools/compare_autotest.py "$LOG_DIR/autotest.log" 3 || rc=1
+  step autotest $rc
+fi
 
-python3 tools/validate_style_bible.py >"$LOG_DIR/style_bible.log" 2>&1; step style_bible $?
+if part small; then
+  python3 tools/validate_style_bible.py >"$LOG_DIR/style_bible.log" 2>&1; step style_bible $?
 
-python3 tools/check_asset_sizes.py >"$LOG_DIR/asset_sizes.log" 2>&1; step asset_sizes $?
-python3 tools/check_export_presets.py >"$LOG_DIR/export_presets.log" 2>&1; step export_presets $?
+  python3 tools/check_asset_sizes.py >"$LOG_DIR/asset_sizes.log" 2>&1; step asset_sizes $?
+  python3 tools/check_export_presets.py >"$LOG_DIR/export_presets.log" 2>&1; step export_presets $?
+fi
 
 exit $status
