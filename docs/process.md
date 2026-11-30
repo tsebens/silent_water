@@ -111,7 +111,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
 | `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh` and `test_ci_recovery.sh` |
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
-| `cadkit` | cadkit tests and `cadkit verify`; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
+| `cadkit` | cadkit tests (the tree-sync test runs `cadkit verify`'s check once); gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
 | `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests |
 | `shard-coverage` | `PARTS=import,coverage`: the shard lists cover every test file exactly once, for shard counts 1 to 6 |
