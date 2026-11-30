@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="NetworkOverlayTuning" format=3]
+
+[ext_resource type="Script" path="res://src/map/network_overlay_tuning.gd" id="1_not"]
+
+[resource]
+script = ExtResource("1_not")
+line_swatch = &"light_infra_amber"
+junction_swatch = &"light_infra_amber"
+site_swatch = &"light_infra_yellow"
+connected_factor = 1.6
+not_connected_factor = 0.4
