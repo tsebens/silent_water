@@ -187,7 +187,7 @@ func test_property_tree_covers_every_rule_export() -> void:
 func test_property_tree_empty_group_pruned() -> void:
 	var tree: Dictionary = TerrainLabPropertyTree.build(TerrainRules.new(), "Rules")
 	expect(not _find(tree, "Cliff").is_empty(), "feature rules' Cliff group is nested")
-	expect_eq((tree["children"] as Array[Dictionary]).size(), 6)
+	expect_eq((tree["children"] as Array[Dictionary]).size(), 7)
 
 
 func test_seed_model() -> void:
