@@ -1,9 +1,9 @@
 """blue_tang: a smooth-shaded blue tang (organics), static (M26.21, concept #1223). No script, no rig.
 
-Brief: about 25 cm nose to tail, centred on the origin, Y up, nose toward +Z. A flat oval royal-blue body, a black
+Brief: about 25 cm nose to tail, centred on the origin, Y up, nose toward +Z. A flat oval blue body, a black
 marking along the back that sweeps down to the tail root around a blue oval, a bright yellow lunate tail, small
-pectoral, dorsal and anal fins and a small mouth. Palette roles only: `fish_blue` and `fish_yellow` (new roles on the new
-swatches `tang_blue` and `tang_yellow`) and `trim_black`. All solids are smooth-shaded.
+pectoral, dorsal and anal fins and a small mouth. Palette roles only: `fish_blue` and `fish_yellow` (the angelfish's roles, reused; no new swatch)
+and `trim_black`.
 
 The marking is a thin partial loft of the body's own sections, pushed out a little, so it follows the flank.
 """
@@ -138,7 +138,7 @@ def build() -> dict:
     s.write(d / f"{SLUG}.tscn")
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Smooth-shaded blue tang, about 25 cm: flat oval royal-blue body, black back marking around a blue "
+        "summary": "Smooth-shaded blue tang, about 25 cm: flat oval blue body, black back marking around a blue "
                    "oval, bright yellow lunate tail, small pectoral, dorsal and anal fins, small mouth. No script, no rig.",
         "tags": ["blue tang", "fish", "creature", "organic", "reef"],
         "scene": res(d / f"{SLUG}.tscn"),

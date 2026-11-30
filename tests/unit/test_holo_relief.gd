@@ -109,3 +109,22 @@ func test_back_panel_is_at_least_as_tall_as_the_relief() -> void:
 func test_pilot_relief_inside_station_hologram_envelope() -> void:
 	const HOLO_H_M: float = 0.2  # tools/cadkit/scenes/pilot_station.py HOLO_H (200 mm)
 	expect(pilot_holo.relief_max_height() + HoloMap.RELIEF_MARGIN <= HOLO_H_M, "disc relief plus margin inside the 200 mm envelope")
+
+
+func test_contours_are_two_gauges_in_world_metres() -> void:
+	await _frames(3)
+	for h: HoloMap in [table_holo, pilot_holo]:
+		expect_near(h.contour_major_m, 25.0, 0.0001, "major default 25 m")
+		expect_near(h.contour_minor_m, 5.0, 0.0001, "minor default 5 m")
+		var vs: float = h.height / h.relief_depth_m
+		var found: bool = false
+		for c: Node in h.get_node("Content").get_children():
+			var mat: ShaderMaterial = (c as MeshInstance3D).material_override as ShaderMaterial if c is MeshInstance3D else null
+			if mat == null or float(mat.get_shader_parameter(&"contour_minor")) <= 0.0:
+				continue
+			found = true
+			expect_near(float(mat.get_shader_parameter(&"contour_major")), 25.0 * vs, 0.00001, "major in display units")
+			expect_near(float(mat.get_shader_parameter(&"contour_minor")), 5.0 * vs, 0.00001, "minor in display units")
+			expect_near(float(mat.get_shader_parameter(&"contour_offset")), h.relief_floor_y * vs, 0.00001, "datum at world 0")
+			break
+		expect(found, "terrain carries the two-gauge contour material")

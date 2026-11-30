@@ -24,6 +24,7 @@ var _grid: TerrainGrid = null
 var _sampled: bool = false
 var _hs: PackedFloat32Array = PackedFloat32Array()
 var _rockw: PackedFloat32Array = PackedFloat32Array()
+var _sed: PackedFloat32Array = PackedFloat32Array()
 ## Five layer weights per sample (see [TerrainLayerWeights]); empty until a detail tile arrives.
 var _layers: PackedFloat32Array = PackedFloat32Array()
 var _n: int = 0
@@ -72,6 +73,7 @@ func set_detail(t: TerrainDetailTile.Tile) -> void:
 	_origin = t.origin
 	_hs = t.height
 	_rockw = t.rock
+	_sed = t.sediment
 	_layers = t.layers
 	detail = true
 	var had_collision: bool = body != null
@@ -100,6 +102,23 @@ func sampled_height(x: float, z: float) -> float:
 	var a: float = lerpf(_hs[j0 * _n + i0], _hs[j0 * _n + i0 + 1], u)
 	var b: float = lerpf(_hs[(j0 + 1) * _n + i0], _hs[(j0 + 1) * _n + i0 + 1], u)
 	return lerpf(a, b, v)
+
+
+## Rock weight (0..1) and sediment thickness (m) at world (x, z) as a Vector2, bilinear on the finished detail tile.
+## Only meaningful once [member detail] is true.
+func sampled_surface(x: float, z: float) -> Vector2:
+	var fx: float = clampf((x - _origin.x) / _step, 0.0, _n - 1.0)
+	var fz: float = clampf((z - _origin.y) / _step, 0.0, _n - 1.0)
+	var ci: int = mini(int(floor(fx)), _n - 2)
+	var cj: int = mini(int(floor(fz)), _n - 2)
+	var u: float = fx - ci
+	var v: float = fz - cj
+	var k: int = cj * _n + ci
+	var r: float = lerpf(lerpf(_rockw[k], _rockw[k + 1], u), lerpf(_rockw[k + _n], _rockw[k + _n + 1], u), v)
+	var sd: float = 0.0
+	if _sed.size() == _hs.size():
+		sd = lerpf(lerpf(_sed[k], _sed[k + 1], u), lerpf(_sed[k + _n], _sed[k + _n + 1], u), v)
+	return Vector2(r, sd)
 
 
 func _build_sampled_mesh() -> ArrayMesh:

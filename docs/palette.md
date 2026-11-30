@@ -63,6 +63,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_fin` | `infra_metal_light` | A fish's fins and tail |
 | `fish_orange` | `sub_orange` | A clownfish's orange body and fins (no new swatch) |
 | `fish_white` | `sub_glass` | A clownfish's white bands (no new swatch) |
+| `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
+| `fish_yellow` | `sub_yellow` | An angelfish's yellow body and fins (no new swatch) |
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -83,8 +85,6 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | Paint swatch | What it is |
 | --- | --- |
 | `creature_rust` | Creatures: muted rust-brown (the crab's carapace and legs) |
-| `tang_blue` | Creatures: royal blue (the blue tang's body and fins) |
-| `tang_yellow` | Creatures: bright yellow (the blue tang's tail and fin edges) |
 | `creature_bone` | Creatures: bone (the crab's claws and underside) |
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
@@ -202,8 +202,6 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
-| `fish_blue` | `tang_blue` | The blue tang's royal-blue body and fins. `tang_blue` is a new royal-blue paint swatch (the black marking is `trim_black`) |
-| `fish_yellow` | `tang_yellow` | The blue tang's yellow tail and fin edges. `tang_yellow` is a new bright yellow paint swatch |
 
 **Life**
 

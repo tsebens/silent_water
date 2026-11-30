@@ -7,8 +7,6 @@ script = ExtResource("1_8mbnv")
 paint = Dictionary[StringName, Color]({
 &"creature_bone": Color(0.78, 0.72, 0.62, 1),
 &"creature_rust": Color(0.52, 0.25, 0.16, 1),
-&"tang_blue": Color(0.10, 0.24, 0.62, 1),
-&"tang_yellow": Color(0.95, 0.80, 0.10, 1),
 &"kelp_gold": Color(0.55, 0.40, 0.14, 1),
 &"kelp_olive": Color(0.33, 0.35, 0.12, 1),
 &"env_abyss": Color(0.012, 0.102, 0.141, 1),
@@ -21,6 +19,7 @@ paint = Dictionary[StringName, Color]({
 &"floor_rock_light": Color(0.41960785, 0.4392157, 0.4392157, 1),
 &"floor_sand": Color(0.827451, 0.84705883, 0.84705883, 1),
 &"floor_silt": Color(0.19607843, 0.29411766, 0.2901961, 1),
+&"fish_blue": Color(0.2, 0.4, 0.78, 1),
 &"flora_deep": Color(0, 0.40784314, 0.3529412, 1),
 &"flora_pale": Color(0.95686275, 0.8980392, 0.5254902, 1),
 &"flora_sage": Color(0.54901963, 0.7882353, 0.48235294, 1),

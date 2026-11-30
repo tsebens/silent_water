@@ -1,9 +1,10 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
-[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_tang"]
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_gdpnc"]
 
 [resource]
 resource_name = "fish_yellow"
-script = ExtResource("1_tang")
-roughness = 0.85
-swatch = &"tang_yellow"
+script = ExtResource("1_gdpnc")
+metallic = 0.25
+roughness = 0.6
+swatch = &"sub_yellow"
