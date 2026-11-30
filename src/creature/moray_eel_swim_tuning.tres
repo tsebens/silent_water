@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="SwimTuning" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/creature/swim_tuning.gd" id="1"]
+
+[sub_resource type="Curve" id="Curve_amp"]
+_data = [Vector2(0, 0.35), 0.0, 0.0, 0, 0, Vector2(0.5, 0.8), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 3
+
+[resource]
+script = ExtResource("1")
+spine_bones = PackedStringArray("spine0", "spine1", "spine2", "spine3", "spine4", "spine5", "spine6", "spine7")
+dorsal_bones = PackedStringArray()
+pectoral_bones = PackedStringArray()
+pelvic_bones = PackedStringArray()
+idle_frequency = 0.25
+swim_frequency = 0.9
+lag_per_bone = 0.11
+max_yaw_deg = 14.0
+amplitude_curve = SubResource("Curve_amp")
+idle_amplitude = 0.35
+tail_extra_lag = 0.04
+tail_extra_amplitude = 0.5
+body_length = 1.2
+stride = 1.0
+turn_bend_deg = 10.0
+max_turn_rate_deg = 60.0
+full_turn_rate_deg = 40.0
+bank_deg_per_accel = 3.0
+pectoral_frequency = 0.2
+pectoral_deg = 0.0
+pectoral_turn_gain = 0.0
+pectoral_idle_gain = 0.0
+dorsal_deg = 0.3
+pelvic_deg = 0.0
+flutter_frequency = 0.6
+flutter_deg = 0.2
