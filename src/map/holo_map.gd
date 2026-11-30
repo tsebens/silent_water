@@ -93,6 +93,9 @@ var _markers: Node3D
 var _pins_root: Node3D
 var _marks_root: Node3D
 var _network_layer: NetworkBaseLayer
+var _contacts_layer: NetworkContactsLayer
+var _readout_label: Label3D
+var _picture: NetworkPicture
 var _materials: Array[ShaderMaterial] = []
 var _terrain_built: bool = false
 var _sub_arrow: MeshInstance3D
@@ -133,6 +136,10 @@ func _ready() -> void:
 		_network_layer.name = "NetworkBaseLayer"
 		_network_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
 		add_child(_network_layer)
+		_contacts_layer = NetworkContactsLayer.new()
+		_contacts_layer.name = "NetworkContactsLayer"
+		_contacts_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
+		add_child(_contacts_layer)
 	if back_panel:
 		_build_back_panel()
 	_sub_arrow = _marker(_arrow_mesh(), readout_color().lightened(0.5), 0.5)
@@ -233,6 +240,15 @@ func _build_back_panel() -> void:
 	surface.name = "Surface"
 	surface.position = Vector3(0, panel_height * 0.5, back_z)
 	panel.add_child(surface)
+	_readout_label = Label3D.new()
+	_readout_label.name = "NetworkReadout"
+	_readout_label.pixel_size = 0.0008
+	_readout_label.font_size = 48
+	_readout_label.modulate = readout_color()
+	_readout_label.shaded = false
+	_readout_label.text = ""
+	_readout_label.position = Vector3(0, panel_height * 0.85, 0)
+	surface.add_child(_readout_label)
 
 
 ## World metres represented by one display metre, clamped to the zoom range.
@@ -300,6 +316,31 @@ func _sync_network() -> void:
 	if rec != _network_layer.record():
 		_network_layer.build(rec, _content)
 	_network_layer.update_positions(to_display)
+	_sync_contacts()
+
+
+## The contacts layer, or null when [member show_network] is off.
+func contacts_layer() -> NetworkContactsLayer:
+	return _contacts_layer
+
+
+## The back panel's network readout label, or null (no panel).
+func readout_label() -> Label3D:
+	return _readout_label
+
+
+## Binds the contacts layer to the dive's [NetworkPicture], positions it and refreshes the readout.
+func _sync_contacts() -> void:
+	if _contacts_layer == null:
+		return
+	if _picture == null:
+		_picture = get_tree().get_first_node_in_group(NetworkPicture.GROUP) as NetworkPicture
+		if _picture != null:
+			_contacts_layer.bind(_picture)
+	_contacts_layer.refresh()
+	_contacts_layer.update_positions(to_display)
+	if _readout_label != null:
+		_readout_label.text = _contacts_layer.readout()
 
 
 func _update_markers(sub_pos: Vector3) -> void:
