@@ -33,7 +33,9 @@ SUCKER_FROM, SUCKER_TO = 0.12, 0.88
 CHORD_MIN, CHORD_MAX = 170.0, 190.0
 FLOOR_BAND = 40.0
 MAX_TRIANGLES = 1000
-STATIC_TRIANGLES = 472                          # the unrigged arm, unchanged by the rig
+SPOT_R, SPOT_T = 4.5, 1.6                       # the teal spots on the top of the arm (same size the mantle spots use)
+SPOT_FRACS = (0.22, 0.45)
+STATIC_TRIANGLES = 512                          # the unrigged arm, unchanged by the rig
 ARM_BONES = 6                                   # a chain along the spine, root to tip: arm_0 .. arm_5
 MAX_BIND_MM = 40.0
 
@@ -98,6 +100,17 @@ def _section(p, tangent, width: float, height: float) -> bd.Wire:
     return bd.Wire.make_polygon(pts, close=True)
 
 
+def disc(origin, normal, x_dir, r: float) -> bd.Shape:
+    """A flat hexagonal disc standing SPOT_T out of a surface at `origin` with outward `normal`, sunk 0.6 mm in."""
+    base = bd.Plane(origin=bd.Vector(*(origin[c] - normal[c] * 0.6 for c in range(3))),
+                    x_dir=bd.Vector(*x_dir), z_dir=bd.Vector(*normal))
+    with bd.BuildPart() as b:
+        with bd.BuildSketch(base):
+            bd.RegularPolygon(r, 6)
+        bd.extrude(amount=SPOT_T + 0.6)
+    return b.part
+
+
 def skeleton() -> Skeleton:
     """ARM_BONES bones of equal length along the spine, root first; each is parented to the one before."""
     return Skeleton(lay_chain("arm_", [p for p, _ in _spine()], ARM_BONES))
@@ -152,6 +165,20 @@ def rigged() -> tuple[list[Solid], Skeleton, list[Solid]]:
             bd.extrude(amount=SUCKER_H + 0.5)
         suckers.append((b.part, _nearest_bone(skel, p)))
 
+    spots = []
+    for f in SPOT_FRACS:
+        i = f * (SECTIONS - 1)
+        i0 = int(i)
+        fr = i - i0
+        p0, t0 = spine[i0]
+        p1, t1 = spine[i0 + 1]
+        p = tuple(_lerp(p0[c], p1[c], fr) for c in range(3))
+        tan = tuple(_lerp(t0[c], t1[c], fr) for c in range(3))
+        w, h = _size(f)
+        _, wd, n = _frame(tan)
+        top = tuple(p[c] + n[c] * h / 2 * 0.924 for c in range(3))
+        spots.append((disc(top, n, wd, min(SPOT_R * 0.7, w * 0.14)), _nearest_bone(skel, p)))
+
     lo, hi = bbox_mm(arm)
     first, last = spine[0][0], spine[-1][0]
     chord = math.dist(first, last)
@@ -165,7 +192,9 @@ def rigged() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(skel.names() == [f"arm_{i}" for i in range(ARM_BONES)], f"bones: {skel.names()}")
     expect(math.dist(skel.bones[-1].tail, last) < 0.5, "the last bone ends at the tip")
     bound = [Solid(arm, "octopus_skin", Chain(skel.names()))] + [Solid(part, "octopus_sucker", Rigid(b)) for part, b in suckers]
+    bound += [Solid(part, "octopus_spot", Rigid(b)) for part, b in spots]
     static = [Solid(arm, "octopus_skin")] + [Solid(part, "octopus_sucker") for part, _ in suckers]
+    static += [Solid(part, "octopus_spot") for part, _ in spots]
     return bound, skel, static
 
 
