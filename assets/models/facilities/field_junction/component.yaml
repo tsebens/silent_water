@@ -3,9 +3,8 @@ group: facilities
 kind: facility
 summary: 'Field junction (unmanned): a low concrete vault half-sunk in the seabed (1.4 m proud) with three cable_gland
   instances, the breaker hatch (service_hatch) and readout (readout_housing field) on the front toward -z, a lead
-  socket on the east face, a marker_mast with strobe, nine route_marker posts (the two past the break on out_e dead-red)
-  and armoured cables cut at the break. Static; anchors only (breaker_bay, readout, lead_socket, vault, sub_hover,
-  marker_*).'
+  socket on the east face, a marker_mast with strobe. No cable runs or route markers (the network draws those).
+  Static; anchors only (breaker_bay, readout, lead_socket, vault, beacon, sub_hover).'
 tags:
 - facility
 - junction
@@ -14,8 +13,6 @@ tags:
 - site
 - vault
 - gland
-- cable
-- marker
 - readout
 - socket
 - raindrop
@@ -23,17 +20,9 @@ scene: res://assets/models/facilities/field_junction/field_junction.tscn
 behaviour:
   script: null
 anchors:
+- beacon
 - breaker_bay
 - lead_socket
-- marker_feed_in_1
-- marker_feed_in_2
-- marker_feed_in_3
-- marker_out_e_1
-- marker_out_e_2
-- marker_out_e_3
-- marker_out_w_1
-- marker_out_w_2
-- marker_out_w_3
 - readout
 - sub_hover
 - vault
@@ -46,13 +35,11 @@ uses:
 - service_hatch
 - readout_housing
 - marker_mast
-- route_marker
-triangles: 3120
+triangles: 1564
 built_by: tools/cadkit/scenes/field_junction.py
 files:
 - component.yaml
 - field_junction.tscn
-- field_junction_cables.glb
 - field_junction_exterior.glb
 - review/.gdignore
 - review/cameras.json

@@ -2,15 +2,14 @@
 
 The largest vault (10 x 6 m, 2.0 m proud), ribbed and half-sunk in the seabed, with the breaker hatch and the
 `readout_housing` (standard) on its front (toward -z), seven heavy `cable_gland` (hub size) instances where the feed and the six
-trunk lines enter, a `marker_mast` (hub, standing on the vault's roof; its strobe is the part's own node), 21 `route_marker`
-instances along the lines (amber on a live line, dead red on the two past `trunk_5`'s break), seven heavy-gauge cable runs and the
-`cube_link` conduit, and the shared `dry_cube` on its own plinth at the program's
+trunk lines enter, a `marker_mast` (hub, standing on the vault's roof; its strobe is the part's own node),
+the `cube_link` conduit (no cable runs or route markers: the network draws those), and the shared `dry_cube` on its own plinth at the program's
 `include` position, where the sub docks on its roof saddle. The layout is the program's (`cadkit.site.load`); where the
 concept art disagrees, the program wins. Static; no script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z. The
-exterior (vault, hatch, cube plinth, link) and the cables are separate GLBs. The readout and the breaker hatch face -z.
-Anchors: every service point by id, `sub_hover` (the docked keel), `sub_dock` (the cube's saddle top) and `beacon`.
+exterior is one GLB (vault, hatch, cube plinth, link). The readout and the breaker hatch face -z.
+Anchors: every service point by id, `vault` (the roof's centre), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle top) and `beacon`.
 """
 import json
 import math
@@ -24,7 +23,7 @@ from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "hub_junction", "facilities"
-USES: list[str] = ["cable_gland", "marker_mast", "readout_housing", "route_marker", "dry_cube"]
+USES: list[str] = ["cable_gland", "marker_mast", "readout_housing", "dry_cube"]
 PROGRAM = library.REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
 M = 1000.0
 
@@ -120,42 +119,6 @@ def link_conduit(s, c: dict) -> bd.Shape:
     return union([run, rise, over])
 
 
-def segment(a: tuple[float, float], b: tuple[float, float], r: float) -> bd.Shape:
-    length = math.dist(a, b)
-    theta = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
-    return at(at(prism(6, r, length, rotation_deg=0.0), ry=theta), a[0], r * math.sqrt(3) / 2, a[1])
-
-
-def lerp(a, b, t):
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-
-
-def cable_runs(c: dict, gap: float) -> list[list[tuple[float, float]]]:
-    """The cable's polyline(s) in mm: one, or two with a `gap` cut centred on `break_at`."""
-    pts = [(x * M, z * M) for x, z in c["path"]]
-    if "break_at" not in c:
-        return [pts]
-    bp = (c["break_at"][0] * M, c["break_at"][1] * M)
-    best = min(range(len(pts) - 1), key=lambda i: cadsite.seg_dist(bp, pts[i], pts[i + 1]))
-    a, b = pts[best], pts[best + 1]
-    d = math.dist(a, b)
-    t = ((bp[0] - a[0]) * (b[0] - a[0]) + (bp[1] - a[1]) * (b[1] - a[1])) / (d * d)
-    return [pts[:best + 1] + [lerp(a, b, t - gap / 2 / d)], [lerp(a, b, t + gap / 2 / d)] + pts[best + 1:]]
-
-
-def cables(s) -> tuple[bd.Shape, dict[str, list[list[tuple[float, float]]]]]:
-    segs, info = [], {}
-    for c in s.p["cables"]:
-        if c["to"] != "offsite":
-            continue
-        r = c["gauge_m"] * M / 2
-        rs = cable_runs(c, 900.0)
-        info[c["id"]] = rs
-        for run in rs:
-            segs += [segment(a, b, r) for a, b in zip(run, run[1:])]
-    return union(segs), info
-
-
 def cameras(s) -> list[dict]:
     out = []
     for c in s.p["cameras"]:
@@ -171,7 +134,7 @@ def build() -> dict:
     failed, _ = cadsite.check(s)
     expect(not failed, "the site program no longer checks clean: " + "; ".join(failed))
     d = out_dir(GROUP, SLUG)
-    gland, mast_e, readout, marker, cube = (entry(k) for k in ("cable_gland", "marker_mast", "readout_housing", "route_marker", "dry_cube"))
+    gland, mast_e, readout, cube = (entry(k) for k in ("cable_gland", "marker_mast", "readout_housing", "dry_cube"))
     cube_mod = library.scene_module("dry_cube")
 
     vault, vault_body = vault_parts(s)
@@ -179,7 +142,6 @@ def build() -> dict:
     plinth = cube_plinth(s)
     pole, head, face = work_light(s)
     conduit = link_conduit(s, next(c for c in s.p["cables"] if c["id"] == "cube_link"))
-    cable_shape, runs = cables(s)
 
     # ---- checks ----
     expect_grounded(vault_body, "vault, half-sunk (its base is the program's -1 m)", ground_y=box_of(s, "vault")[2])
@@ -193,23 +155,17 @@ def build() -> dict:
     mast = s.els["marker_mast"]
     mproxy = column(8, mast.r * M, mast.base * M, mast.top * M, mast.at[0] * M, mast.at[1] * M)
     expect_grounded(mproxy, "marker mast, on the vault roof", ground_y=box_of(s, "vault")[3])
-    markers = [e for e in s.els.values() if e.role == "marker"]
-    mk_proxy = {e.id: column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M) for e in markers}
-    for i, shp in mk_proxy.items():
-        expect_grounded(shp, f"route marker {i}")
     glands = [e for e in s.els.values() if e.id.startswith("gland_")]
     for e in glands:
         expect(abs(e.r * M - 1430.0) <= 1, f"{e.id}'s radius {e.r} m is not the cable_gland_hub's 1.43 m")
         expect_grounded(column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M), f"gland {e.id}")
-    expect(len(glands) == 7 and len(markers) == 21, f"{len(glands)} glands and {len(markers)} markers; the site has 7 and 21")
-    expect(sum(1 for e in markers if "dead" in e.tags) == 2, "two markers past trunk_5's break are dead")
+    expect(len(glands) == 7, f"{len(glands)} glands; the site has 7")
 
     # service points: the working height band, fits the vault, and clear water in front
     lo_m, hi_m = (v * M for v in s.c["service_height_m"])
     obstacles = {"vault": vault, "cube_plinth": plinth, "cube_chamber": prog_box(s, "cube_chamber"), "cube_lock": prog_box(s, "cube_lock"),
-                 "cube_link": conduit, "cables": cable_shape, "mast": mproxy,
-                 **{f"gland {e.id}": column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M) for e in glands},
-                 **{f"marker {i}": shp for i, shp in mk_proxy.items()}}
+                 "cube_link": conduit, "mast": mproxy,
+                 **{f"gland {e.id}": column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M) for e in glands}}
     for sp in s.p["service_points"]:
         if not sp["element"] == "vault":
             continue
@@ -234,16 +190,6 @@ def build() -> dict:
         col = bx(cx - DIVER_W / 2, cx + DIVER_W / 2, 300.0, DIVER_H, gap_z0 + 20.0, gap_z1)
         blocked = _hits({k: v for k, v in obstacles.items() if k not in ("vault",)}, col)
         expect(not blocked, f"the gap between vault and cube is blocked at x={cx:.0f} by {', '.join(blocked)}")
-
-    # every cable leaves at its gland, and the gauge is the heavy one (feed 0.83 m, trunks 0.55 m)
-    for c in s.p["cables"]:
-        if c["to"] != "offsite":
-            continue
-        ge = s.els[c["from"]]
-        sx, sz = runs[c["id"]][0][0]
-        expect(math.hypot(sx - ge.at[0] * M, sz - ge.at[1] * M) <= 1.0, f"cable {c['id']} leaves at ({sx:.0f}, {sz:.0f}) mm, not at {c['from']} ({ge.at[0] * M:.0f}, {ge.at[1] * M:.0f})")
-        expect(c["gauge_m"] >= 0.55, f"cable {c['id']} is {c['gauge_m']} m; the hub's are heavy-gauge (0.55 m or more)")
-    expect(sum(1 for c in s.p["cables"] if c["to"] == "offsite") == 7, "the hub has seven cable runs besides cube_link")
 
     # cube_link meets the vault and the cube
     expect(conduit.distance_to(vault_body) <= 25.0, "cube_link meets the vault")
@@ -281,25 +227,18 @@ def build() -> dict:
                   Solid(hatch["lamps"][5], "infra_lamp_red"), Solid(conduit, "trim_black"),
                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
     ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "HubJunctionExterior")
-    cab = export_solids_glb([Solid(cable_shape, "infra_metal")], d / f"{SLUG}_cables.glb", "HubJunctionCables")
-    parts = len(glands) * gland["sizes"]["hub"]["triangles"] + mast_e["triangles"] + readout["triangles"] + len(markers) * marker["triangles"]
-    triangles = ext["triangles"] + cab["triangles"] + parts
+    parts = len(glands) * gland["sizes"]["hub"]["triangles"] + mast_e["triangles"] + readout["triangles"]
+    triangles = ext["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("HubJunction", script=None)
     sc.node("Exterior", instance=ext["glb"])
-    sc.node("Cables", instance=cab["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
                 props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
     mx, mz = mast.at
     sc.node("MarkerMast", instance=mast_e["scene"].replace("marker_mast_trunk", "marker_mast_hub"), props={"transform": Xform(origin=(mx, mast.base, mz))})
-    rm_dir = marker["scene"].rsplit("/", 1)[0]
-    for e in markers:
-        kind = "red" if "dead" in e.tags else "amber"
-        sc.node("Marker_" + e.id.removeprefix("marker_"), instance=f"{rm_dir}/route_marker_{kind}.tscn",
-                props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
     rp = next(p for p in s.p["service_points"] if p["id"] == "readout")
     rx, ry, rz = rp["at"][0], rp["y"], rp["at"][1] - READOUT_DEPTH / M
     sc.node("Readout", instance=readout["scene"],
@@ -307,6 +246,8 @@ def build() -> dict:
     anchors = {p["id"]: (p["at"][0], p["y"], p["at"][1]) for p in s.p["service_points"] if p["element"] == "vault"}
     anchors["sub_hover"] = (hx, keel, hz)
     anchors["sub_dock"] = (saddle.centre()[0], saddle.top, saddle.centre()[1])
+    vx0_, vx1_, _, vy1_, vz0_, vz1_ = box_of(s, "vault")
+    anchors["vault"] = ((vx0_ + vx1_) / 2 / M, vy1_ / M, (vz0_ + vz1_) / 2 / M)
     anchors["beacon"] = (mx, s.els["strobe"].top, mz)
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
@@ -321,10 +262,9 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "facility",
         "summary": "Major hub junction site: the largest ribbed concrete vault (10 x 6 m) half-sunk in the seabed with a breaker hatch (six line lamps, the "
-                   "dead one red) and a readout_housing on its front, seven hub cable_gland instances, a marker mast on the roof with its strobe, 21 route_marker "
-                   "instances (amber live, red past trunk_5's break), seven heavy-gauge armoured cable runs (trunk_5 cut), the cube_link conduit and the shared "
+                   "dead one red) and a readout_housing on its front, seven hub cable_gland instances, a marker mast on the roof with its strobe, the cube_link conduit and the shared "
                    "dry_cube on its plinth in front, where the sub docks on the roof saddle. Static; anchors only.",
-        "tags": ["facility", "hub junction", "junction", "unmanned", "site", "vault", "breaker", "readout", "route marker", "dry cube"],
+        "tags": ["facility", "hub junction", "junction", "unmanned", "site", "vault", "breaker", "readout", "dry cube"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
         "anchors": sorted(anchors),
