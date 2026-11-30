@@ -18,7 +18,7 @@ stand_out_mm: 104.0
 mount: floor at Y=0, centred; eyes face +Z
 uses:
 - octopus_arm
-triangles: 4256
+triangles: 4416
 bones:
 - body
 - mantle_0

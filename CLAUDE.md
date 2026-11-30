@@ -23,6 +23,8 @@ All work is tracked on the GitHub Project board **"silent_water"** (user project
 
 The `github-projects` MCP server in `.mcp.json` provides `projects_list`, `projects_get` and `projects_write`. It authenticates with the `GITHUB_MCP_PAT` environment variable. Status options are Backlog, Ready, In progress, In review and Done. Use the `{"name": "Status", "value": "<option>"}` form for `updated_field`.
 
+**Priority** (Critical, Important, Standard, Low) is set by Tristan, or by an interactive session on his say-so; pipeline roles never set it. The dispatcher reads it to order claims (`docs/process.md`, "Priority").
+
 Create issues and sub-issues with the regular GitHub MCP tools (`issue_write` with `parent_issue_number`).
 
 The same server carries the `labels` toolset (`list_label`, `get_label`, `label_write`) for creating and editing repository labels. The pipeline's label set is defined in `docs/process.md`; pipeline agents apply labels but never create them.
