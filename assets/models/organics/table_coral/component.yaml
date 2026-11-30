@@ -1,0 +1,27 @@
+slug: table_coral
+group: organics
+kind: organic
+summary: 'Table coral: a static, rigid 1.2 m wide flat plate of fine radial branching ridges on a short central
+  stalk, tan with a cream rim, smooth-shaded. Sits on the floor at Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- table coral
+- coral
+- reef
+- organic
+- seabed
+- rigid
+- plate
+scene: res://assets/models/organics/table_coral/table_coral.tscn
+footprint_mm:
+- 1241
+- 1247
+stand_out_mm: 299
+mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 4992
+built_by: tools/cadkit/scenes/table_coral.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- table_coral.glb
+- table_coral.tscn
