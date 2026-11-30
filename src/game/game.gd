@@ -36,6 +36,7 @@ func _ready() -> void:
 	sub_frame.add_to_group(&"sub_frame")
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
+	_build_network(DiveTerrain.output(site_seed))
 
 
 func _build_site() -> void:
@@ -57,6 +58,22 @@ func _build_site() -> void:
 	apex.spawn_position = seed_pt + Vector3(0.0, ApexMonster.GROUND_CLEARANCE_M * 2.0, 0.0)
 
 
+## Sets up the [NetworkSystem] from the dive's record (every peer builds the same one) and attaches each placed
+## site to the junction serving it. A rebuild for a new seed replaces the previous record.
+func _build_network(out: TerrainOutput) -> void:
+	if out == null or out.network == null:
+		return
+	var net: NetworkSystem = get_node_or_null("NetworkSystem") as NetworkSystem
+	if net == null:
+		net = NetworkSystem.new()
+		net.name = "NetworkSystem"
+		add_child(net)
+	net.splice_seed = site_seed
+	net.setup(out.network)
+	for site_id: Variant in out.network.site_junctions:
+		net.attach_site(site_id, out.network.site_junctions[site_id] as int)
+
+
 ## Host to client on join: the host's terrain seed wins over the client's own `--seed`.
 @rpc("authority", "call_remote", "reliable")
 func _rpc_set_site_seed(host_seed: int) -> void:
@@ -69,6 +86,7 @@ func apply_site_seed(new_seed: int) -> void:
 		return
 	site_seed = new_seed
 	_build_site()
+	_build_network(DiveTerrain.output(site_seed))
 	var sub: SubController = get_node("SubController") as SubController
 	sub.model.position = sub.start_position
 	var target: ScanTarget = get_node_or_null("World/ScanTarget") as ScanTarget
