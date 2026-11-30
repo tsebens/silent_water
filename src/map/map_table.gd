@@ -71,6 +71,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	add_to_group(&"map_table")
 	if pan_ball != null:
 		pan_ball.rolled.connect(_on_ball_rolled)
 	if follow_toggle != null:
