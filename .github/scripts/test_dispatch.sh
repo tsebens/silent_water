@@ -508,6 +508,17 @@ recover_stalled_reviews "$PRS" "$NOW" >/dev/null
 check "stalled: a second pass makes no calls" "" "$(cat "$CALLS")"
 ARCS="$SAVED_ARCS"
 
+# Parked arcs: needs-human on the arc or on its PR frees the worker slot.
+SAVED_ARCS="$ARCS"
+ARCS='[{"number": 50, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+       {"number": 51, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review","needs-human"], "body": ""},
+       {"number": 52, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","in-review"], "body": ""},
+       {"number": 53, "created_at": "2026-01-01T00:00:00Z", "labels": ["arc","claimed"], "body": ""}]'
+PARK_PRS='[{"number": 900, "arc": 52, "labels": ["changes-requested","needs-human"]}, {"number": 901, "arc": 50, "labels": ["ci-green"]}]'
+check "parked: needs-human on the arc or on its PR parks it; others still hold a slot" "51 52 " "$(parked_arcs "50 51 52 53" "$PARK_PRS" | tr '\n' ' ')"
+check "parked: no PR list still finds the arc label" "51 " "$(parked_arcs "50 51 52 53" "" | tr '\n' ' ')"
+ARCS="$SAVED_ARCS"
+
 # Priority: claims are ordered by effective priority (own, concept, milestone, lifted through blockers), then age.
 SAVED_ARCS="$ARCS"; SAVED_ITEMS="${PROJECT_ITEMS:-}"
 pa() { # number created labels body
