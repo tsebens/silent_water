@@ -30,6 +30,15 @@ static func gate_rows(out: TerrainOutput) -> Array[Dictionary]:
 	return [gate_row("early gate", out.early_verdict), gate_row("late gate", out.late_verdict)]
 
 
+## The apex territory's pool: `volume_share` of the map's water, `area_share` of its area and the flood `level`
+## (world y), from the late verdict. Empty when the late gate has not run.
+static func territory_stats(out: TerrainOutput) -> Dictionary:
+	if out == null or out.late_verdict == null:
+		return {}
+	var v: TerrainLateGate.Verdict = out.late_verdict
+	return {"volume_share": v.volume_share, "area_share": v.area_share, "level": v.flood_level}
+
+
 ## One row per placement, in station-list order then any extras: station, depth band, placed depth (m below the
 ## surface, positive), `inside` the territory, and `distances` (feature to metres at the placed cell, INF none).
 ## `stations` supplies the depth band and attractor features; an id missing from it gets no band.
@@ -91,6 +100,11 @@ static func describe(status: Array[Dictionary], stale: bool, out: TerrainOutput,
 		lines.append("  %s: %s" % [g["gate"], g["state"]])
 		for reason: String in g["reasons"] as PackedStringArray:
 			lines.append("    - %s" % reason)
+	var ts: Dictionary = territory_stats(out)
+	if not ts.is_empty():
+		lines.append("Territory")
+		lines.append("  pool %.1f%% of the map's water, %.1f%% of its area, flood level %.0f m" % [
+				100.0 * (ts["volume_share"] as float), 100.0 * (ts["area_share"] as float), ts["level"]])
 	lines.append("Placements")
 	for p: Dictionary in placement_rows(out, stations):
 		var parts: PackedStringArray = PackedStringArray()
