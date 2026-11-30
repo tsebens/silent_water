@@ -483,7 +483,10 @@ rotation = Vector3(0, 1.5708, 0)
 [node name="PilotHolo" type="Node3D" parent="Stations/Maps"]
 script = ExtResource("15")
 heading_up = true
+follow_sub = true
 meters_per_unit = 120.0
+min_meters_per_unit = 60.0
+max_meters_per_unit = 240.0
 clip_rx = 0.1
 clip_rz = 0.1
 height = 0.06
