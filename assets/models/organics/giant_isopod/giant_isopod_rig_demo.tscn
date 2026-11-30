@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/models/organics/giant_isopod/giant_isopod_rig_demo.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_stage.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_camera.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://src/creature/isopod_walker.tscn" id="4"]
+
+[node name="GiantIsopodRigDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DemoStage" parent="." instance=ExtResource("2")]
+
+[node name="DemoCamera" parent="." instance=ExtResource("3")]
+framing_size = 0.45
+focus_point = Vector3(0, 0.04, 0.15)
+
+[node name="IsopodWalker" parent="." instance=ExtResource("4")]

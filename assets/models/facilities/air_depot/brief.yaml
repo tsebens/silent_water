@@ -1,0 +1,49 @@
+# Facility brief (#1051), the concept the air depot scene is built to.
+facility: air_depot
+class: unmanned
+
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/air_depot/concept/air_depot_primary.png
+      role: primary
+      view: the sub docked under the arm, the tank yard behind, from the seabed
+      camera: docked
+    - path: assets/models/concepts/infrastructure/air_depot/concept/air_depot_three_quarter.png
+      role: context
+      view: three-quarter, the bottles, the valve house, the gantry
+      camera: three_quarter
+    - path: assets/models/concepts/infrastructure/air_depot/concept/air_depot_approach.png
+      role: context
+      view: the approach
+      camera: approach
+    - path: assets/models/concepts/infrastructure/air_depot/concept/air_depot_valve_detail.png
+      role: context
+      view: a diver at the gauges and valve panel
+      camera: diver_gauges
+  doc: assets/models/concepts/infrastructure/air_depot/concept/README.md
+  compare_on:
+    - overall massing: the tank yard behind, the gantry in front, the gas main carried overhead between them
+    - the three bottles in their cradles, the valve house, the charger
+    - the gantry: four legs, the arm, the lit collar in its underside, the transfer chamber above
+    - the gauges and hand valves at a diver's working height
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
+
+program: assets/models/facilities/air_depot/program.yaml
+
+functions:
+  - {id: dock, kind: dock, anchor: "arm (collar_at in sub_hover.dock)", binds: the sub's dorsal hatch and the dock logic, status: anchor only, the function is not implemented yet}
+  - {id: fill_valves, kind: objective, anchor: valve_panel, status: anchor only}
+  - {id: reserves, kind: objective, anchor: gauges, status: anchor only}
+  - {id: power_cell, kind: power, anchor: power_cell, status: anchor only}
+  - {id: supply_locker, kind: objective, anchor: chamber, status: anchor only}
+  - {id: charge, kind: power, anchor: charger, binds: the seabed network (#1001), status: anchor only}
+
+constraints:
+  frame: the program's site frame, metres, y up from the seabed at 0, the front toward -z
+  triangle_budget: 60000
+  ground: a flat pad, as the program's report gives it
+  overhangs: the docking arm on its four legs, and the gas main on its post
+  sub_envelope: docked under the arm with the hatch on the collar, 10 x 3.8 x 3 m plus the tower, keel 2 m clear of the seabed

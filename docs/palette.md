@@ -16,6 +16,19 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    post-import script gives each surface the shared role material. Code asks for a swatch by name:
    `Palette.main().color(&"light_readout")`.
 
+4. **World roles absorb, interior roles don't.** A role is either an interior role (`RoleMaterial`, a
+   StandardMaterial3D) or a world role (`WorldRoleMaterial`, a ShaderMaterial with the same `swatch`, `glow`, `stripe`,
+   `stripe_width` and `opacity` settings). The sun reaches a world surface through the water above it, so a world
+   role multiplies directional light by `absorb(depth of the fragment)` (`src/world/water_light.gdshaderinc`, mirrored
+   by `WaterLight`): red is gone by 50 m, the rest by 200 m, and every world surface is black below that, whatever
+   depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
+   world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
+   is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
+   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
+   used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
+   interior `pipe_metal`).
+
 **To change a shade,** edit one swatch: open `palette.tres` in the inspector, or call `Palette.main().set_color()`.
 Every role that uses the swatch, and every asset with that role, follows at once, in the editor and in the game, with
 no rebuild or re-import. **To change a rule** ("levers are yellow"), point the role at another swatch. **To add a
@@ -48,6 +61,10 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_back` | `sub_grey_dark` | A fish's darker blue-grey back |
 | `fish_flank` | `sub_control_grey` | A fish's pale silver flank and belly |
 | `fish_fin` | `infra_metal_light` | A fish's fins and tail |
+| `fish_orange` | `sub_orange` | A clownfish's orange body and fins (no new swatch) |
+| `fish_white` | `sub_glass` | A clownfish's white bands (no new swatch) |
+| `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
+| `fish_yellow` | `sub_yellow` | An angelfish's yellow body and fins (no new swatch) |
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -69,6 +86,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | --- | --- |
 | `creature_rust` | Creatures: muted rust-brown (the crab's carapace and legs) |
 | `creature_bone` | Creatures: bone (the crab's claws and underside) |
+| `creature_lilac` | Creatures: pale lilac-grey (the giant isopod's shell) |
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
 | `env_teal` | Background: lit water, near fog |
@@ -79,6 +97,12 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_rock` | Sea floor: rock |
 | `floor_rock_light` | Sea floor: weathered rock |
 | `floor_rock_black` | Sea floor: dark rock |
+| `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
+| `floor_gravel` | Sea floor layer: gravel and scree |
+| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
+| `vent_rust` | Hydrothermal vents: rust staining on chimneys, the lowest band (#1305) |
+| `vent_ochre` | Hydrothermal vents: ochre staining, the middle band |
+| `vent_sulphide` | Hydrothermal vents: pale yellow sulphide at the very top of a chimney. Vents are drawn by `VentMaterial` with `floor_rock_black` and `floor_rock` for the rock itself |
 | `life_violet` | Organic life: bright, cool, near neon |
 | `life_magenta` | Organic life |
 | `life_coral` | Organic life |
@@ -174,14 +198,23 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | Role | Swatches | For |
 | --- | --- | --- |
 | `organic_ochre` | `sub_yellow` | Upper side of cadkit organics (the sea star). Stand-in until organics get their own swatches |
-| `organic_umber` | `infra_concrete_dark` | Undersides of cadkit organics. Stand-in, as above |
+| `organic_umber` | `infra_concrete_dark` | Undersides of cadkit organics, and the anglerfish body. Stand-in, as above |
+| `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `floor_rock_black` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
+| `kelp_olive` | `kelp_olive` | The giant kelp's stipes and part of its blades. `kelp_olive` is a new olive paint swatch |
+| `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
+| `creature_isopod_eye` | `info_black` | The giant isopod's eyes (an existing swatch, no new paint) |
+| `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
+| `squid_skin` | `life_peach` | The squid's pale reddish mantle, head, arms and tentacle stalks (an existing swatch, no new paint) |
+| `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
+| `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
 **Life**
 
@@ -221,3 +254,11 @@ use it only for colours that are generated, not chosen (for example a hue per pe
 - The game's hard-coded colours: the world, creatures and objectives are done (M13.6); still to go are the gauges,
   the chart screen, the holographic maps and the debug overlay.
 - The image-to-3D route's vertex-colour palettes (creatures, terrain).
+
+## Surfaces (world roles)
+
+A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd`): greyscale detail (multiplies the albedo), normal and roughness textures, tiling in metres per repeat and a strength for each; many roles share one. `world_role.gdshader` samples it triplanar in rest-pose space (`UV` = x, y and `UV2.x` = z, falling back to object space when a mesh has none), normals blended by whiteout, no tangents. A role without a surface sets no surface parameters and skips the block. A surfaced role adds 9 texture samples (3 maps x 3 planes). The surface's mask texture feeds `pattern` (below). `TestSurface` generates the one test surface.
+
+### Pattern
+
+A role's `pattern` names a second swatch. A mask value in 0..1 blends the role's `swatch` toward it, after the stripe and before absorption, so colour still comes only from swatches and a swatch edit reaches the pattern. `mask_mode` picks the mask: `TEXTURE` (the surface's `mask`, triplanar in rest-pose space, 3 samples), `GRADIENT` (a smoothstep along `gradient_axis` in rest-pose metres, with `gradient_offset` and `gradient_softness`; no samples, so countershading needs no surface) or `PRODUCT` (both multiplied). `pattern_contrast` and `pattern_threshold` shape the mask: `clamp((mask - threshold) * contrast + 0.5, 0, 1)`; low contrast is soft mottling, high is hard spots. A texture mode with no surface mask turns the pattern off. A role without `pattern` sets no pattern parameters. Cost: a pattern adds at most 3 samples (one mask), so surface plus pattern is 12 per fragment; each further mask would add 3.

@@ -5,7 +5,8 @@ rotation, so a joint node sits at its bone's head and its inverse bind matrix is
 
 A solid is bound before `solids.surfaces` merges solids per role, so each vertex keeps its own binding through the merge:
   Rigid(bone)      the whole solid follows one bone (a fin, an eye, a gill plate);
-  Chain([bones])   each vertex is projected onto the chain and blended linearly between the two nearest bones.
+  Chain([bones])   each vertex is projected onto the chain and blended linearly between the two nearest bones;
+  Weighted({bone: w})  the whole solid takes the same fixed blend of a few bones (a tentacle between two sectors).
 Weights are at most four influences per vertex, normalised to sum to 1.
 """
 from __future__ import annotations
@@ -36,6 +37,16 @@ class Chain:
 
     def __init__(self, bones):
         object.__setattr__(self, "bones", tuple(bones))
+
+
+@dataclass(frozen=True)
+class Weighted:
+    """A fixed blend: every vertex of the solid gets these weights (normalised to sum to 1)."""
+    blend: tuple[tuple[str, float], ...]
+
+    def __init__(self, blend):
+        items = blend.items() if hasattr(blend, "items") else blend
+        object.__setattr__(self, "blend", tuple((str(b), float(w)) for b, w in items))
 
 
 @dataclass
@@ -72,6 +83,12 @@ class Skeleton:
         elif isinstance(binding, Chain):
             full[:, [self.index(b) for b in binding.bones]] = chain_weights(
                 np.array([self.bone(b).head for b in binding.bones]), self.bone(binding.bones[-1]).tail, pos_mm)
+        elif isinstance(binding, Weighted):
+            total = sum(w for _, w in binding.blend)
+            if total <= 0 or any(w < 0 for _, w in binding.blend):
+                raise ValueError(f"a blend needs positive weights: {binding.blend}")
+            for b, w in binding.blend:
+                full[:, self.index(b)] = w / total
         else:
             raise TypeError(f"not a binding: {binding!r}")
         return limit_influences(full)

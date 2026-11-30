@@ -16,12 +16,15 @@ extends Node
 ##   Crew1 then tours every placed station (TOUR) from 3.2 s, one per TOUR_STEP seconds: it stands in the aisle beside
 ##   each one, logs `AUTOTEST_VISIT <id>` and lists it under `visits` in its report (#581).
 ##   Crew1 collapses at COLLAPSE_AT (host forces its CO2 past 7%) and is rescued at RESCUE_AT; each instance reports whether it saw both.
-##   At 10.0 (engine fully spooled, so noise is steady) the host tells every
+##   At 10.0 after the last peer joined (a client's own clock starts on joining; engine fully spooled, so noise is steady) the host tells every
 ##   instance to report at once; clients then quit, and the host quits once
 ##   they are gone. The host holds the report for up to REPORT_GRACE while any
 ##   peer's last voice report is older than VOICE_FRESH, so a lost unreliable
 ##   packet or a scheduler stall near the snapshot can't read a timed-out voice
 ##   as silence (#86). After the grace it reports regardless.
+##   Each instance then holds its own report until the compared values have stopped changing (SETTLE_WINDOW),
+##   for at most SETTLE_MAX, so a snapshot taken mid-sync isn't read as a divergence (#1123).
+##   After the bound it reports regardless, so a real divergence still shows.
 
 const REPORT_AT: float = 10.0
 ## Longest the host waits past REPORT_AT for fresh voice reports (s).
@@ -40,6 +43,16 @@ const TOUR_REACH: float = 1.6
 const COLLAPSE_AT: float = 7.9
 const RESCUE_AT: float = 8.7
 const COLLAPSE_CO2_PPM: float = 90000.0
+## How long the compared values must sit unchanged before an instance reports (s). A few sync intervals.
+const SETTLE_WINDOW: float = 0.3
+## Longest an instance holds its report waiting for that (s).
+const SETTLE_MAX: float = 2.0
+## How far a value may move from where the window started and still count as unchanged.
+## Each is the resolution the report rounds to (or a little over): the comparison's own tolerances are in tools/compare_autotest.py.
+const SETTLE_TOL: Dictionary = {
+	"throttle": 0.002, "flood": 0.002, "rudder": 0.002, "depth": 0.02, "tank": 0.002,
+	"sub_db": 0.05, "ambient_db": 0.05, "apex_pos": 0.5, "player": 0.02,
+}
 const STATIONS: String = "Interior/Stations/"
 
 var role: String = ""
@@ -49,6 +62,11 @@ var _done: PackedStringArray = PackedStringArray()
 var _visits: PackedStringArray = PackedStringArray()
 var _saw_collapse: bool = false
 var _saw_rescue: bool = false
+var _held: float = 0.0
+var _stable: float = 0.0
+var _ref: Dictionary = {}
+## Host time the most recent peer joined (s).
+var _last_join: float = 0.0
 
 
 func setup(game: Game, player_name: String) -> void:
@@ -56,6 +74,7 @@ func setup(game: Game, player_name: String) -> void:
 	role = player_name
 	Net.hosting_started.connect(_begin)
 	Net.connected_to_host.connect(_begin)
+	multiplayer.peer_connected.connect(func(_peer: int) -> void: _last_join = maxf(_t, 0.0))
 
 
 func _begin() -> void:
@@ -110,10 +129,71 @@ func _physics_process(delta: float) -> void:
 		var ages: Array[float] = []
 		for peer: int in multiplayer.get_peers():
 			ages.append(Acoustics.voice_age(peer))
-		if report_due(_t, ages):
+		if report_due(_t, ages, _last_join):
 			_rpc_report.rpc()
-	if role == "Crew1" and _done.has("report") and multiplayer.get_peers().is_empty():
+	if _done.has("report") and not _done.has("reported"):
+		_settle_step(delta)
+	if role == "Crew1" and _done.has("reported") and multiplayer.get_peers().is_empty():
 		_once("quit", 0.0, func() -> void: get_tree().quit(0))
+
+
+## One physics frame of waiting to report: restart the stable timer whenever the compared values move, report when settled or at the bound.
+func _settle_step(delta: float) -> void:
+	var now: Dictionary = _settle_values()
+	_held += delta
+	if _ref.is_empty() or values_changed(_ref, now):
+		_ref = now
+		_stable = 0.0
+	else:
+		_stable += delta
+	if settle_due(_held, _stable):
+		_done.append("reported")
+		_report()
+
+
+## The values tools/compare_autotest.py compares across instances, flattened for the settle check.
+func _settle_values() -> Dictionary:
+	var controller: SubController = _game.get_node("SubController") as SubController
+	var v: Dictionary = {
+		"throttle": (_node("Pilot/Throttle") as Interactable).get_value(),
+		"flood": (_node("Ballast/Panel/FloodWheel") as Interactable).get_value(),
+		"rudder": (_node("Pilot/Rudder") as Interactable).get_value(),
+		"depth": controller.depth,
+		"tank": controller.tank_fraction,
+		"sub_db": Acoustics.sub_db(),
+		"ambient_db": Acoustics.ambient_db(),
+		"apex_state": (_game.get_node("World/Apex") as ApexMonster).state(),
+		"apex_pos": (_game.get_node("World/Apex") as ApexMonster).position,
+	}
+	for p: Node in _game.players.get_children():
+		v["player_" + str(p.name)] = (p as Player).position
+	return v
+
+
+## Whether any value in [param now] has moved past its tolerance from [param ref]. Keys missing from either side count as changed.
+static func values_changed(ref: Dictionary, now: Dictionary) -> bool:
+	if ref.size() != now.size():
+		return true
+	for key: String in now:
+		if not ref.has(key):
+			return true
+		var tol: float = float(SETTLE_TOL.get("player" if key.begins_with("player_") else key, 0.0))
+		var a: Variant = ref[key]
+		var b: Variant = now[key]
+		if a is Vector3:
+			if (a as Vector3).distance_to(b as Vector3) > tol:
+				return true
+		elif a is float:
+			if absf((a as float) - (b as float)) > tol:
+				return true
+		elif a != b:
+			return true
+	return false
+
+
+## Whether to report: the values have been stable for the window, or the hold has reached the bound.
+static func settle_due(held: float, stable: float) -> bool:
+	return stable >= SETTLE_WINDOW or held >= SETTLE_MAX
 
 
 func _crew1() -> Player:
@@ -142,10 +222,13 @@ func _watch_collapse() -> void:
 ## ago each connected peer last reported its voice. True once REPORT_AT has
 ## passed and every report is fresher than VOICE_FRESH, or once REPORT_GRACE
 ## more has run out either way.
-static func report_due(t: float, voice_ages: Array[float]) -> bool:
-	if t < REPORT_AT:
+## [param joined_at] is the host time the last peer joined: each client's scenario clock starts when it
+## connects, so the host waits REPORT_AT after that, or it snapshots clients still mid-scenario (#1302).
+static func report_due(t: float, voice_ages: Array[float], joined_at: float = 0.0) -> bool:
+	var at: float = REPORT_AT + joined_at
+	if t < at:
 		return false
-	if t >= REPORT_AT + REPORT_GRACE:
+	if t >= at + REPORT_GRACE:
 		return true
 	for age: float in voice_ages:
 		if age >= VOICE_FRESH:
@@ -188,7 +271,6 @@ static func _vec(v: Vector3) -> Array:
 @rpc("authority", "call_local", "reliable")
 func _rpc_report() -> void:
 	_done.append("report")
-	_report()
 
 
 func _report() -> void:

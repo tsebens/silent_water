@@ -1,18 +1,23 @@
-ok   needs a flat pad 32 x 28 m (x -16..16, z -10..18), front toward -z
+ok   needs a flat pad 32 x 32 m (x -16..16, z -10..22), front toward -z
 ok   service point drone_battery sits on drone_home
 ok   service point drone_battery: 1.0 m above where the diver hangs (band 0.6-1.8)
 ok   service point drone_battery is within drone_home's height
 ok   service point drone_battery: 1.5 m of clear water in front
-ok   service point diver_lock sits on lock
-ok   service point diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
-ok   service point diver_lock is within lock's height
-ok   service point diver_lock: 1.5 m of clear water in front
-ok   cable power_in starts at chamber
-ok   sub hovers at [0, -16] with its keel at y = 2.0 m over open seabed
-ok   approach from (0, -80) to (0, -16), 8 m wide at the sub's height, is clear
+ok   service point cube_diver_lock sits on cube_lock
+ok   service point cube_diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point cube_diver_lock is within cube_lock's height
+ok   service point cube_diver_lock: 1.5 m of clear water in front
+ok   cable cube_link starts at plinth
+ok   cable cube_link ends at cube_chamber
+ok   cable cube_link: 1 m
+ok   cable power_in starts at cube_chamber
+ok   the connector at [0, 14.6] is on cube_dock_saddle
+ok   the sub's belly port is over the connector
+ok   resting on cube_dock_saddle, the sub's keel is at y = 3.9 m with nothing else under its hull
+ok   approach from (0, 80) to (0, 14.6), 8 m wide at the sub's height, is clear, then the sub settles 2 m onto the dock
 
 # swims
-drone_battery (swap_battery): 18 m swim from the sub's lock-out
-diver_lock (enter_dry): 28 m swim from the sub's lock-out
+drone_battery (swap_battery): 13 m swim from the sub's lock-out
+cube_diver_lock (enter_dry): 4 m swim from the sub's lock-out
 
 0 problem(s)

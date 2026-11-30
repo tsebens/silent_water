@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/organics/sea_pen/sea_pen.tscn" id="1_model"]
+[ext_resource type="Script" path="res://src/creature/seaweed_sway.gd" id="2_sway"]
+[ext_resource type="Resource" path="res://src/creature/sea_pen_sway_tuning.tres" id="3_tuning"]
+
+[node name="SeaPen" instance=ExtResource("1_model")]
+
+[node name="SeaweedSway" type="Node" parent="."]
+script = ExtResource("2_sway")
+tuning = ExtResource("3_tuning")

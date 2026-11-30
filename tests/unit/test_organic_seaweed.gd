@@ -68,3 +68,85 @@ func test_triangle_count_in_budget() -> void:
 		tris += (idx.size() if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	expect(tris > 0 and tris <= 8000, "triangles within budget: %d" % tris)
 	a.queue_free()
+
+
+const PLANTS: int = 6
+const PLANT_BONES: int = 4
+## The static clump's bounds (m), before the rig: the rest pose must keep them.
+const STATIC_HEIGHT: float = 0.4966
+
+
+func _skeleton(s: Node3D) -> Skeleton3D:
+	return s.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+
+
+func test_has_named_bones_and_a_skinned_mesh() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	expect(sk != null, "a Skeleton3D")
+	expect(sk.get_bone_count() == 1 + PLANTS * PLANT_BONES, "root plus 4 bones per stipe: %d" % sk.get_bone_count())
+	expect(sk.find_bone("root") >= 0, "bone root")
+	for k: int in range(PLANTS):
+		for i: int in range(PLANT_BONES):
+			var b: int = sk.find_bone("s%d_%d" % [k, i])
+			expect(b >= 0, "bone s%d_%d" % [k, i])
+			var parent: int = sk.find_bone("root") if i == 0 else sk.find_bone("s%d_%d" % [k, i - 1])
+			expect(sk.get_bone_parent(b) == parent, "s%d_%d parent" % [k, i])
+	var skinned: int = 0
+	for m: MeshInstance3D in _meshes(s):
+		if m.skin != null:
+			skinned += 1
+	expect(skinned >= 1, "a skinned mesh")
+	s.queue_free()
+
+
+func test_rest_bounds_match_the_static_model() -> void:
+	var s: Node3D = _make()
+	var m: MeshInstance3D = _meshes(s)[0]
+	var b: AABB = s.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
+	expect_near(b.end.y, STATIC_HEIGHT, 0.003, "height at rest")
+	expect_near(b.position.y, 0.0, 0.001, "base on Y=0")
+	s.queue_free()
+
+
+func test_fronds_are_weighted_to_their_stipe_chain() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	var mesh: Mesh = _meshes(s)[0].mesh
+	var frond: int = -1
+	for i: int in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name == "seaweed_frond":
+			frond = i
+	expect(frond >= 0, "a frond surface")
+	var arrays: Array = mesh.surface_get_arrays(frond)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES] as PackedInt32Array
+	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS] as PackedFloat32Array
+	var tip_bound: int = 0
+	for v: int in verts.size():
+		if verts[v].y > 0.45:
+			for j: int in range(4):
+				if weights[v * 4 + j] > 0.5:
+					var bn: String = sk.get_bone_name(bones[v * 4 + j])
+					expect(bn.begins_with("s") and bn.ends_with("_3"), "a frond tip follows its chain's last bone: %s" % bn)
+					tip_bound += 1
+	expect(tip_bound > 0, "frond tips found")
+	s.queue_free()
+
+
+func test_bending_a_stipe_moves_its_tip_and_leaves_the_holdfast() -> void:
+	var s: Node3D = _make()
+	var sk: Skeleton3D = _skeleton(s)
+	var names: Array[String] = ["root"]
+	for k: int in range(PLANTS):
+		names.append("s%d_3" % k)
+	var before: Dictionary = {}
+	for n: String in names:
+		before[n] = sk.get_bone_global_pose(sk.find_bone(n)).origin
+	sk.set_bone_pose_rotation(sk.find_bone("s0_0"), Quaternion(Vector3.BACK, deg_to_rad(40.0)))
+	var tip: Vector3 = sk.get_bone_global_pose(sk.find_bone("s0_3")).origin
+	expect((tip - (before["s0_3"] as Vector3)).length() > 0.03, "stipe 0's tip moved: %s" % (tip - (before["s0_3"] as Vector3)))
+	for n: String in names.slice(0, 1) + names.slice(2):
+		var moved: float = (sk.get_bone_global_pose(sk.find_bone(n)).origin - (before[n] as Vector3)).length()
+		expect_near(moved, 0.0, 0.0001, "%s stayed" % n)
+	s.queue_free()

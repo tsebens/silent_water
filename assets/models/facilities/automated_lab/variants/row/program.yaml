@@ -1,0 +1,35 @@
+# Automated lab, module-arrangement variant 'row' (#927, exploration): a row of six on one face.
+# A long, low armoured bench, the six bays in a row along its front under a ledge, like the sub's science bay.
+# Science modules at true size (the sub's chassis: a 0.34 x 0.28 m face plate, bay about 0.35 m, #529); the
+# diver figure is 1.8 m tall, for scale. Local frame: metres, y up from the seabed, the front toward -z.
+
+site:
+  pad_margin_m: 2.0
+  sub: {length_m: 10.0, width_m: 3.8, height_m: 3.0, tower_m: 1.5}
+
+clearances:
+  service_height_m: [0.4, 2.0]
+
+elements:
+  - {id: plinth, role: plinth, box: [-1.9, 1.9, -1.0, 0.9], height: 0.3}
+  - {id: pod, role: node, box: [-1.5, 1.5, -0.45, 0.45], base_y: 0.3, height: 1.05}
+  - {id: ledge, role: node, box: [-1.6, 1.6, -0.75, 0.45], base_y: 1.35, height: 0.12}
+  - {id: spine, role: node, box: [-1.5, 1.5, 0.05, 0.45], base_y: 1.47, height: 0.45}
+  - {id: mast, role: mast, cylinder: {at: [-1.25, 0.25], radius: 0.05}, base_y: 1.92, height: 0.7}
+  - {id: beacon, role: beacon, cylinder: {at: [-1.25, 0.25], radius: 0.09}, base_y: 2.62, height: 0.12}
+  - {id: intake, role: intake, cylinder: {at: [1.25, 0.25], radius: 0.08}, base_y: 1.92, height: 0.55}
+  - {id: module_1, role: module, cylinder: {at: [-1.125, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: module_2, role: module, cylinder: {at: [-0.675, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: module_3, role: module, cylinder: {at: [-0.225, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: module_4, role: module, cylinder: {at: [0.225, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: module_5, role: module, cylinder: {at: [0.675, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: module_6, role: module, cylinder: {at: [1.125, -0.45], radius: 0.17}, base_y: 0.9, height: 0.28}
+  - {id: diver, role: diver, cylinder: {at: [2.2, -1.2], radius: 0.22}, height: 1.8}
+
+cables:
+  - {id: network_in, from: pod, to: offsite, gauge_m: 0.15, path: [[0, 0.45], [3, 8], [10, 25]]}
+
+sub_hover: {at: [0, -14], heading: x}
+
+cameras:
+  - {id: three_quarter, pos: [-3.0, 1.9, -4.0], look: [0, 1.0, -0.3], lens: 28, hide: [sub]}

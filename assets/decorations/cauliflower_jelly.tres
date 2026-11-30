@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/cauliflower_jelly_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"cauliflower_jelly"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"reef"])
+depth_min = 0.0
+depth_max = 50.0
+density = 0.0003
+clustering = 0.4
+scale_range = Vector2(0.8, 1.3)
+random_yaw = true
+collides = false
+creature_count = 3
+roam_radius = 12.0

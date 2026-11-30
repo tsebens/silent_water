@@ -13,3 +13,64 @@ vec3 absorb(float depth_m) {
 	vec3 a = (exp(-K_ABSORB_RGB * max(depth_m, 0.0)) - tail) / (vec3(1.0) - tail);
 	return depth_m >= zero_depth ? vec3(0.0) : clamp(a, vec3(0.0), vec3(1.0));
 }
+
+// The world's y row of the sub pose, so a point in render space gets its world height: y_world = dot(xyz, p) + w.
+global uniform vec4 world_depth_row;
+// World height of the drawn waterline, and the water's own colour at the surface (before absorb(camera depth)).
+global uniform float water_surface_y;
+global uniform vec3 water_scatter_base;
+
+// Length (m) of the line of sight from cam_r to frag_r (render space) that is below the drawn waterline and outside the
+// hull box. Mirrors WaterPath.water_length; water_path.gdshader does the same in world space. Transparent surfaces
+// drawn after the water pass use this to attenuate themselves (view_transmit).
+float view_water_length(vec3 cam_r, vec3 frag_r, vec3 hull_center, vec3 hull_half) {
+	float total = distance(cam_r, frag_r);
+	float y0 = dot(world_depth_row.xyz, cam_r) + world_depth_row.w - water_surface_y;
+	float y1 = dot(world_depth_row.xyz, frag_r) + world_depth_row.w - water_surface_y;
+	float wa = 0.0;
+	float wb = 0.0;
+	if (y0 < 0.0 && y1 < 0.0) {
+		wb = 1.0;
+	} else if (y0 < 0.0 != y1 < 0.0) {
+		float tc = y0 / (y0 - y1);
+		if (y0 < 0.0) {
+			wb = tc;
+		} else {
+			wa = tc;
+			wb = 1.0;
+		}
+	}
+	vec3 o = cam_r - hull_center;
+	vec3 d = frag_r - cam_r;
+	float ba = 0.0;
+	float bb = 1.0;
+	for (int i = 0; i < 3; i++) {
+		if (abs(d[i]) < 0.000001) {
+			if (abs(o[i]) >= hull_half[i]) {
+				bb = -1.0;
+			}
+		} else {
+			float t1 = (-hull_half[i] - o[i]) / d[i];
+			float t2 = (hull_half[i] - o[i]) / d[i];
+			ba = max(ba, min(t1, t2));
+			bb = min(bb, max(t1, t2));
+		}
+	}
+	float overlap = bb > ba ? max(0.0, min(wb, bb) - max(wa, ba)) : 0.0;
+	return total * max((wb - wa) - overlap, 0.0);
+}
+
+// Per-channel transmission over the water between the camera and a fragment.
+vec3 view_transmit(vec3 cam_r, vec3 frag_r, vec3 hull_center, vec3 hull_half) {
+	return exp(-K_VIEW_RGB * view_water_length(cam_r, frag_r, hull_center, hull_half));
+}
+
+// Depth (m) of the camera below the world's zero height (0 above it).
+float camera_depth(vec3 cam_r) {
+	return max(-(dot(world_depth_row.xyz, cam_r) + world_depth_row.w), 0.0);
+}
+
+// The water's own colour seen from the camera: the surface preset's water, absorbed down to the camera's depth.
+vec3 view_scatter(vec3 cam_r) {
+	return water_scatter_base * absorb(camera_depth(cam_r));
+}

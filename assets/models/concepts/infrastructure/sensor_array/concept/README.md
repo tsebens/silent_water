@@ -12,7 +12,7 @@ beacon mast, six sensor posts fanned in front of it, armoured cables on the seab
 | `sensor_array_post_detail.png` | A diver at a post: the pod hatch at working height | v4, a paint-over of `post_diver` |
 
 Each is painted over the greybox built from the site layout (`assets/models/facilities/sensor_array/`:
-`program.yaml`, checked and drawn by `tools/facility_plan/site.py`, greyboxed by `tools/facility_plan/blockout.py`;
+`program.yaml`, checked and drawn by `cadkit site`, greyboxed by `tools/facility_plan/blockout.py`;
 the greybox renders are in its `renders/blockout/`) and keeps its camera.
 
 Lesson: in wide shots, where the site is small in frame, the image model invents structures (giant posts, extra

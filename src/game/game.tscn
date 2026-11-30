@@ -20,9 +20,12 @@
 [ext_resource type="Script" path="res://src/sub/cabin_lights.gd" id="17"]
 [ext_resource type="Script" path="res://src/debug/dev_overlay.gd" id="18"]
 [ext_resource type="Script" path="res://src/map/map_model.gd" id="19"]
+[ext_resource type="Script" path="res://src/map/network_picture.gd" id="netpic"]
+[ext_resource type="Script" path="res://src/map/network_commands.gd" id="netcmd"]
 [ext_resource type="PackedScene" path="res://src/sub/interior.tscn" id="4"]
 [ext_resource type="Script" path="res://src/sub/cabin_switch.gd" id="cabin_switch"]
-[ext_resource type="PackedScene" path="res://src/site/canyon_site.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://src/terrain/terrain_site.tscn" id="5"]
+[ext_resource type="Script" path="res://src/network/network_site.gd" id="netsite"]
 [ext_resource type="Shader" path="res://src/world/sky.gdshader" id="sky_shader_res"]
 
 [sub_resource type="SceneReplicationConfig" id="sub_repl"]
@@ -130,12 +133,12 @@ director = NodePath("../../../../../DiveDirector")
 
 [node name="Site" parent="World" instance=ExtResource("5")]
 
+[node name="NetworkSite" type="Node3D" parent="World"]
+script = ExtResource("netsite")
+
 [node name="Apex" parent="World" instance=ExtResource("9")]
-territory = AABB(-56, -226, -450, 112, 196, 500)
-spawn_position = Vector3(0, -190, -400)
 
 [node name="ScanTarget" type="Node3D" parent="World"]
-position = Vector3(36, -140, -250)
 script = ExtResource("13")
 
 [node name="MarineSnow" type="MeshInstance3D" parent="World"]
@@ -216,6 +219,12 @@ stealth_switch = NodePath("../Interior/Stations/Pilot/Anchors/CabinColourSwitch"
 
 [node name="MapModel" type="Node" parent="."]
 script = ExtResource("19")
+
+[node name="NetworkPicture" type="Node" parent="."]
+script = ExtResource("netpic")
+
+[node name="NetworkCommands" type="Node" parent="."]
+script = ExtResource("netcmd")
 
 [node name="Reticle" type="CanvasLayer" parent="." node_paths=PackedStringArray("game")]
 script = ExtResource("16")

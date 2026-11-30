@@ -33,7 +33,7 @@ const OUTLINE_SEGMENTS: int = 48
 ## World metres per display metre (zoom). Bigger shows more.
 @export var meters_per_unit: float = 240.0
 @export var min_meters_per_unit: float = 80.0
-@export var max_meters_per_unit: float = 1000.0
+@export var max_meters_per_unit: float = 2000.0
 @export var clip_rx: float = 0.48
 @export var clip_rz: float = 0.48
 ## Height of the display: the relief's full height, or the volume's.
@@ -44,8 +44,15 @@ const OUTLINE_SEGMENTS: int = 48
 @export var relief_depth_m: float = 230.0
 ## World Y that sits on the base of the relief.
 @export var relief_floor_y: float = -230.0
-## Contour lines per relief height.
-@export var contour_count: int = 10
+## World metres between major contour lines (full weight).
+@export var contour_major_m: float = 25.0
+## World metres between minor contour lines (half weight, fade when crowded).
+@export var contour_minor_m: float = 5.0
+## Draw a uniform field of points on the relief, so flat ground reads as a surface.
+@export var stipple: bool = false
+## Distance between stipple points in world metres (thinned where they would crowd on screen).
+@export var stipple_spacing_m: float = 20.0
+@export_range(0.0, 1.0) var stipple_strength: float = 0.8
 ## Outline is a D (flat edge at the back, -Z) rather than a full disc/ellipse.
 @export var d_shaped: bool = false
 ## Normalised Z (of [member clip_rz]) of the D's flat edge.
@@ -69,6 +76,8 @@ const OUTLINE_SEGMENTS: int = 48
 @export var panel_alpha: float = 0.12
 ## Scale of markers (display metres).
 @export var marker_size: float = 0.03
+## Draw the seabed network (traces, junction cubes, site glyphs) on the relief; see [NetworkBaseLayer].
+@export var show_network: bool = true
 ## Draw the fading sonar-mark blobs ([member MapModel.marks]).
 @export var show_marks: bool = false
 ## Blob radius for sonar marks (display metres).
@@ -83,6 +92,11 @@ var _content: Node3D
 var _markers: Node3D
 var _pins_root: Node3D
 var _marks_root: Node3D
+var _network_layer: NetworkBaseLayer
+var _contacts_layer: NetworkContactsLayer
+var _readout_label: Label3D
+var _card_label: Label3D
+var _picture: NetworkPicture
 var _materials: Array[ShaderMaterial] = []
 var _terrain_built: bool = false
 var _sub_arrow: MeshInstance3D
@@ -118,6 +132,15 @@ func _ready() -> void:
 	_markers.add_child(_marks_root)
 	if relief:
 		_build_base()
+	if show_network:
+		_network_layer = NetworkBaseLayer.new()
+		_network_layer.name = "NetworkBaseLayer"
+		_network_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
+		add_child(_network_layer)
+		_contacts_layer = NetworkContactsLayer.new()
+		_contacts_layer.name = "NetworkContactsLayer"
+		_contacts_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
+		add_child(_contacts_layer)
 	if back_panel:
 		_build_back_panel()
 	_sub_arrow = _marker(_arrow_mesh(), readout_color().lightened(0.5), 0.5)
@@ -218,6 +241,24 @@ func _build_back_panel() -> void:
 	surface.name = "Surface"
 	surface.position = Vector3(0, panel_height * 0.5, back_z)
 	panel.add_child(surface)
+	_readout_label = Label3D.new()
+	_readout_label.name = "NetworkReadout"
+	_readout_label.pixel_size = 0.0008
+	_readout_label.font_size = 48
+	_readout_label.modulate = readout_color()
+	_readout_label.shaded = false
+	_readout_label.text = ""
+	_readout_label.position = Vector3(0, panel_height * 0.85, 0)
+	surface.add_child(_readout_label)
+	_card_label = Label3D.new()
+	_card_label.name = "CommandCard"
+	_card_label.pixel_size = 0.0006
+	_card_label.font_size = 40
+	_card_label.modulate = readout_color()
+	_card_label.shaded = false
+	_card_label.text = ""
+	_card_label.position = Vector3(0, panel_height * 0.45, 0)
+	surface.add_child(_card_label)
 
 
 ## World metres represented by one display metre, clamped to the zoom range.
@@ -266,8 +307,64 @@ func _process(_delta: float) -> void:
 		_content.transform = Transform3D(b.scaled(Vector3(s, vs, s)), Vector3(0, -relief_floor_y * vs, 0) - (b * flat) * s)
 	else:
 		_content.transform = Transform3D(b.scaled(Vector3.ONE * s), Vector3(0, height * 0.5, 0) - (b * center) * s)
+	_sync_network()
 	_update_clip()
 	_update_markers(sub_pos)
+
+
+## The network layer, or null when [member show_network] is off.
+func network_layer() -> NetworkBaseLayer:
+	return _network_layer
+
+
+## Builds the layer from the dive's network record (rebuilt when a new seed replaces it) and positions it.
+func _sync_network() -> void:
+	if _network_layer == null:
+		return
+	var net: NetworkSystem = get_tree().get_first_node_in_group(NetworkSystem.GROUP) as NetworkSystem
+	var rec: NetworkRecord = net.network_record() if net != null else null
+	if rec != _network_layer.record():
+		_network_layer.build(rec, _content)
+	var pic: NetworkPicture = get_tree().get_first_node_in_group(NetworkPicture.GROUP) as NetworkPicture
+	if pic != null and net != null:
+		_network_layer.bind_overlay(pic, net)
+	_network_layer.update_positions(to_display)
+	_sync_contacts()
+
+
+## The contacts layer, or null when [member show_network] is off.
+func contacts_layer() -> NetworkContactsLayer:
+	return _contacts_layer
+
+
+## The back panel's network readout label, or null (no panel).
+func readout_label() -> Label3D:
+	return _readout_label
+
+
+## The back panel's command card label, or null (no panel).
+func command_card_label() -> Label3D:
+	return _card_label
+
+
+## Shows [param text] on the command card (empty clears it).
+func set_command_card_text(text: String) -> void:
+	if _card_label != null and _card_label.text != text:
+		_card_label.text = text
+
+
+## Binds the contacts layer to the dive's [NetworkPicture], positions it and refreshes the readout.
+func _sync_contacts() -> void:
+	if _contacts_layer == null:
+		return
+	if _picture == null:
+		_picture = get_tree().get_first_node_in_group(NetworkPicture.GROUP) as NetworkPicture
+		if _picture != null:
+			_contacts_layer.bind(_picture)
+	_contacts_layer.refresh()
+	_contacts_layer.update_positions(to_display)
+	if _readout_label != null:
+		_readout_label.text = _contacts_layer.readout()
 
 
 func _update_markers(sub_pos: Vector3) -> void:
@@ -395,7 +492,7 @@ func _build_terrain() -> void:
 func _copy_meshes(node: Node, xform: Transform3D, mat: ShaderMaterial) -> void:
 	for child: Node in node.get_children():
 		var n3: Node3D = child as Node3D
-		if n3 == null or n3.name == &"Terrain":
+		if n3 == null or n3.name == &"Terrain" or n3 is TerrainTile:
 			continue  # The full-detail surface; maps use map_meshes().
 		var t: Transform3D = xform * n3.transform
 		var mi: MeshInstance3D = n3 as MeshInstance3D
@@ -447,8 +544,15 @@ func _marker(mesh: Mesh, c: Color, a: float) -> MeshInstance3D:
 func _terrain_material() -> ShaderMaterial:
 	if not relief:
 		return _holo_material(readout_color(), 0.025, 0.03)
-	var m: ShaderMaterial = _holo_material(readout_color(), 0.0, height / float(maxi(contour_count, 1)))
+	var vs: float = _vertical_scale()
+	var m: ShaderMaterial = _holo_material(readout_color(), 0.0, maxf(contour_major_m, 0.0) * vs)
+	m.set_shader_parameter(&"contour_minor", maxf(contour_minor_m, 0.0) * vs)
+	# Lines fall on round world heights, not on multiples of the floor-relative height.
+	m.set_shader_parameter(&"contour_offset", relief_floor_y * vs)
 	m.set_shader_parameter(&"contour_strength", 0.9)
+	m.set_shader_parameter(&"stipple_on", stipple)
+	m.set_shader_parameter(&"stipple_spacing", stipple_spacing_m)
+	m.set_shader_parameter(&"stipple_strength", stipple_strength)
 	m.set_shader_parameter(&"edge_boost", 0.0)
 	return m
 
@@ -458,7 +562,7 @@ func _holo_material(c: Color, a: float, contour: float) -> ShaderMaterial:
 	m.shader = _shader
 	m.set_shader_parameter(&"holo_color", c)
 	m.set_shader_parameter(&"alpha", a)
-	m.set_shader_parameter(&"contour_spacing", contour)
+	m.set_shader_parameter(&"contour_major", contour)
 	m.set_shader_parameter(&"top_fade", 0.0 if relief else 1.0)
 	_materials.append(m)
 	return m

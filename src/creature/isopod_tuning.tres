@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CrabTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/creature/crab_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+leg_slots = 7
+leg_segments = 3
+carapace_bone = &"body"
+claw_parts = PackedStringArray()
+eye_sides = PackedStringArray()
+travel_forward = true
+walk_frequency_min = 0.5
+walk_frequency_max = 1.4
+stride = 0.03
+lift = 0.01
+bob = 0.001
+idle_sway = 0.0008
+idle_yaw_deg = 1.0
+idle_frequency = 0.05
+finger_frequency = PackedFloat32Array(0.1, 0.1)

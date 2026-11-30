@@ -128,3 +128,14 @@ func test_floor_back_and_top() -> void:
 	expect_near(aabb.position.y, 0.0, 0.001, "floor at Y=0")
 	expect(aabb.position.z >= -0.001, "nothing behind Z=0")
 	st.queue_free()
+
+
+func test_table_holo_zooms_out_to_fit_the_whole_map() -> void:
+	var interior: Node3D = (load("res://src/sub/interior.tscn") as PackedScene).instantiate() as Node3D
+	var holo: HoloMap = interior.get_node("Stations/Maps/MapTable/TableHolo") as HoloMap
+	var preset: MapPreset = MapPreset.new()
+	var extent_m: float = 2.0 * holo.clip_rx * holo.max_meters_per_unit
+	expect(extent_m >= maxf(preset.width_m, preset.length_m), "widest zoom shows %s m, the map is %s x %s m" % [extent_m, preset.width_m, preset.length_m])
+	expect(holo.meters_per_unit <= holo.max_meters_per_unit, "the default zoom is inside the range")
+	expect(holo.stipple, "the map table draws the stipple")
+	interior.free()

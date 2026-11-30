@@ -1,0 +1,81 @@
+slug: seagrass
+group: organics
+kind: organic
+summary: 'Seagrass patch, 40 cm tall in a 60 cm patch: a dense tuft of long thin ribbon blades (inner upright, outer
+  arcing outward) on a thin sand pad. Rigged: a root bone and 18 three-bone chains. Smooth-shaded; no script.'
+tags:
+- organic
+- seagrass
+- flora
+- rigged
+- blades
+scene: res://assets/models/organics/seagrass/seagrass.tscn
+footprint_mm:
+- 595.0
+- 560.2
+stand_out_mm: 400.0
+mount: sand pad on Y=0, centred on X/Z at the origin; blades stand up, front toward +Z; rigged, no behaviour
+triangles: 5236
+bones:
+- root
+- s0_0
+- s0_1
+- s0_2
+- s1_0
+- s1_1
+- s1_2
+- s2_0
+- s2_1
+- s2_2
+- s3_0
+- s3_1
+- s3_2
+- s4_0
+- s4_1
+- s4_2
+- s5_0
+- s5_1
+- s5_2
+- s6_0
+- s6_1
+- s6_2
+- s7_0
+- s7_1
+- s7_2
+- s8_0
+- s8_1
+- s8_2
+- s9_0
+- s9_1
+- s9_2
+- s10_0
+- s10_1
+- s10_2
+- s11_0
+- s11_1
+- s11_2
+- s12_0
+- s12_1
+- s12_2
+- s13_0
+- s13_1
+- s13_2
+- s14_0
+- s14_1
+- s14_2
+- s15_0
+- s15_1
+- s15_2
+- s16_0
+- s16_1
+- s16_2
+- s17_0
+- s17_1
+- s17_2
+built_by: tools/cadkit/scenes/seagrass.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- seagrass.glb
+- seagrass.tscn

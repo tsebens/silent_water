@@ -1,0 +1,47 @@
+slug: hub_junction
+group: facilities
+kind: facility
+summary: 'Major hub junction site: the largest ribbed concrete vault (10 x 6 m) half-sunk in the seabed with a breaker
+  hatch (six line lamps, the dead one red) and a readout_housing on its front, seven hub cable_gland instances,
+  a marker mast on the roof with its strobe, 21 route_marker instances (amber live, red past trunk_5''s break),
+  seven heavy-gauge armoured cable runs (trunk_5 cut), the cube_link conduit and the shared dry_cube on its plinth
+  in front, where the sub docks on the roof saddle. Static; anchors only.'
+tags:
+- facility
+- hub junction
+- junction
+- unmanned
+- site
+- vault
+- breaker
+- readout
+- route marker
+- dry cube
+scene: res://assets/models/facilities/hub_junction/hub_junction.tscn
+behaviour:
+  script: null
+anchors:
+- beacon
+- breaker_bay
+- readout
+- sub_dock
+- sub_hover
+footprint_mm:
+- 165000.0
+- 91000.0
+mount: 'the program''s site frame: seabed at Y=0, front toward -z; the vault is half-sunk (base at -1 m)'
+uses:
+- cable_gland
+- marker_mast
+- readout_housing
+- route_marker
+- dry_cube
+triangles: 5940
+built_by: tools/cadkit/scenes/hub_junction.py
+files:
+- component.yaml
+- hub_junction.tscn
+- hub_junction_cables.glb
+- hub_junction_exterior.glb
+- review/.gdignore
+- review/cameras.json

@@ -1,0 +1,94 @@
+class_name TerrainMaterial
+extends ShaderMaterial
+## The sea floor's material (#1173): `terrain.gdshader` blends five layers per pixel from the tile meshes' weights
+## ([TerrainLayerWeights]). Colours come from the palette by swatch name ([constant SWATCHES]); detail and normal
+## textures from `res://assets/terrain/` (greyscale, never colour). The biome tint is a neutral parameter.
+
+const SHADER: Shader = preload("res://src/terrain/terrain.gdshader")
+const TEXTURE_DIR: String = "res://assets/terrain/"
+## Layer file stems, in [TerrainLayerWeights] order.
+const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff"]
+const TEXTURE_STEMS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
+## Swatch of each layer, in [TerrainLayerWeights] order.
+const SWATCHES: Array[StringName] = [&"floor_mud", &"floor_sand", &"floor_gravel", &"floor_rock", &"floor_cliff_rock"]
+
+## Defaults of the steep-projection, macro and detail-distance parameters (#1175); see terrain.gdshader.
+## Surface-normal up component below which side projection takes over from top-down, and the width of the blend.
+const DEFAULT_STEEP_THRESHOLD: float = 0.75
+const DEFAULT_STEEP_BLEND: float = 0.12
+## View distance (m) beyond which detail and normal textures are skipped, and the fade width (m).
+const DEFAULT_DETAIL_DISTANCE_M: float = 60.0
+const DEFAULT_DETAIL_FADE_M: float = 25.0
+## Repeat (m) of the second, larger macro noise, and how strongly it varies the brightness.
+const DEFAULT_MACRO_LARGE_M: float = 400.0
+const DEFAULT_MACRO_STRENGTH: float = 0.3
+## Stochastic tiling of the detail and normal textures (#1701): on by default, the variant span of the macro noise, and
+## how much of a full turn the variants rotate.
+const DEFAULT_STOCHASTIC_TILING: bool = true
+const DEFAULT_TILING_VARIANTS: float = 8.0
+const DEFAULT_TILING_ROTATION: float = 1.0
+## Second detail scale and mid-scale variation (#1702): the second scale's repeat as a ratio of the first (never whole),
+## its weight, and the mid-scale variation's size (m) and strength.
+const DEFAULT_DETAIL_SECOND_RATIO: float = 4.3
+const DEFAULT_DETAIL_SECOND_MIX: float = 0.5
+const DEFAULT_MID_SCALE_M: float = 18.0
+const DEFAULT_MID_STRENGTH: float = 0.12
+
+## Multiplies the whole floor; white is neutral.
+@export var biome_tint: Color = Color.WHITE:
+	set(v):
+		biome_tint = v
+		set_shader_parameter(&"biome_tint", Vector3(v.r, v.g, v.b))
+@export_range(0.0, 1.0) var roughness: float = 0.95:
+	set(v):
+		roughness = v
+		set_shader_parameter(&"roughness", v)
+## Steepness threshold: ground whose normal's up component is below this is projected from the side.
+@export_range(0.0, 1.0) var steep_threshold: float = DEFAULT_STEEP_THRESHOLD:
+	set(v):
+		steep_threshold = v
+		set_shader_parameter(&"steep_threshold", v)
+## View distance beyond which the floor is its layer colours only.
+@export var detail_distance_m: float = DEFAULT_DETAIL_DISTANCE_M:
+	set(v):
+		detail_distance_m = v
+		set_shader_parameter(&"detail_distance_m", v)
+## Stochastic tiling on: each texture read blends two hashed offsets and rotations. Off is a plain read.
+@export var stochastic_tiling: bool = DEFAULT_STOCHASTIC_TILING:
+	set(v):
+		stochastic_tiling = v
+		set_shader_parameter(&"stochastic_tiling", v)
+
+
+func _init() -> void:
+	shader = SHADER
+	var pal: Palette = Palette.main()
+	if pal != null and not pal.changed.is_connected(apply):
+		pal.changed.connect(apply)
+	for i: int in LAYERS.size():
+		set_shader_parameter(StringName("detail_" + LAYERS[i]), load("%s%s_detail.png" % [TEXTURE_DIR, TEXTURE_STEMS[i]]))
+		set_shader_parameter(StringName("normal_" + LAYERS[i]), load("%s%s_normal.png" % [TEXTURE_DIR, TEXTURE_STEMS[i]]))
+	set_shader_parameter(&"macro_variation", load(TEXTURE_DIR + "macro_variation.png"))
+	apply()
+
+
+## Re-reads the palette. Called on creation and whenever the palette changes.
+func apply() -> void:
+	var pal: Palette = Palette.main()
+	if pal == null:
+		return
+	for i: int in LAYERS.size():
+		var c: Color = pal.color(SWATCHES[i])
+		set_shader_parameter(StringName("tint_" + LAYERS[i]), Vector3(c.r, c.g, c.b))
+	set_shader_parameter(&"biome_tint", Vector3(biome_tint.r, biome_tint.g, biome_tint.b))
+	set_shader_parameter(&"roughness", roughness)
+	set_shader_parameter(&"steep_threshold", steep_threshold)
+	set_shader_parameter(&"detail_distance_m", detail_distance_m)
+	set_shader_parameter(&"stochastic_tiling", stochastic_tiling)
+
+
+## The material a [TerrainSite] puts on its tiles.
+static func make(roughness_value: float = 0.95) -> TerrainMaterial:
+	var m: TerrainMaterial = TerrainMaterial.new()
+	m.roughness = roughness_value
+	return m

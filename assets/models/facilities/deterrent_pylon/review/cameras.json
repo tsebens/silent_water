@@ -1,0 +1,107 @@
+[
+ {
+  "name": "approach",
+  "pos": [
+   18,
+   5,
+   -62
+  ],
+  "look_at": [
+   0,
+   7,
+   0
+  ],
+  "fov": 41.1,
+  "light": "sea"
+ },
+ {
+  "name": "three_quarter",
+  "pos": [
+   -26,
+   10,
+   -30
+  ],
+  "look_at": [
+   0,
+   7,
+   0
+  ],
+  "fov": 43.8,
+  "light": "sea"
+ },
+ {
+  "name": "from_below",
+  "pos": [
+   7,
+   1.2,
+   -10
+  ],
+  "look_at": [
+   0,
+   11,
+   0
+  ],
+  "fov": 58.7,
+  "light": "sea"
+ },
+ {
+  "name": "diver_service",
+  "pos": [
+   4,
+   3.4,
+   -8
+  ],
+  "look_at": [
+   0,
+   3.2,
+   -1.6
+  ],
+  "fov": 50.2,
+  "light": "sea"
+ },
+ {
+  "name": "overview",
+  "pos": [
+   0,
+   36,
+   -36
+  ],
+  "look_at": [
+   0,
+   4,
+   -4
+  ],
+  "fov": 41.1,
+  "light": "sea"
+ },
+ {
+  "name": "silhouette_100m",
+  "pos": [
+   0.0,
+   4.0,
+   -100.0
+  ],
+  "look_at": [
+   0.0,
+   9.0,
+   0.0
+  ],
+  "fov": 24.0,
+  "light": "sea"
+ },
+ {
+  "name": "lamps_close",
+  "pos": [
+   0.0,
+   11.3,
+   -9.0
+  ],
+  "look_at": [
+   0.0,
+   11.5,
+   0.0
+  ],
+  "fov": 40.0,
+  "light": "sea"
+ }
+]

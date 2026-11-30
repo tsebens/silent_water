@@ -1,4 +1,4 @@
-"""seaweed: a static faceted seaweed clump (organics, M20 experiment). No script, no behaviour.
+"""seaweed: a faceted seaweed clump (organics, M20 experiment), rigged. No script, no behaviour.
 
 Brief (#776, #785): about 0.50 m tall, standing on the floor at Y=0, fronds leaning toward +X. An umber chamfered
 holdfast disc, 6 tapered hexagonal stipes bent in a plane each, 6 strap-like dark olive fronds with ruffled edges
@@ -10,13 +10,19 @@ toward +X, so its bounds straddle the origin rather than centre on it. Modelled 
 
 Parametric: STIPES lists (azimuth, base offset, base tilt, end tilt, length) per plant. Every length is scaled by one
 factor so the tallest tip lands on HEIGHT.
+
+Rig: a `root` bone at the holdfast (fixed to the floor) and, per plant k, a chain `s<k>_0`..`s<k>_3` laid from the stipe's
+base up through its frond to the frond tip, hung from the root. The stipe and its frond are weighted along that chain;
+each bladder is bound rigidly to the bone of its own stipe nearest it. The mesh at rest is the unrigged clump's.
 """
 import math
 
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, prism, tessellate
+from cadkit.solids import Solid, at, expect, bbox_mm, export_solids_glb, prism, tessellate, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -24,6 +30,9 @@ SLUG, GROUP = "seaweed", "organics"
 USES: list[str] = []
 
 HEIGHT = 500.0
+STATIC_TRIANGLES = 1708                                # the unrigged clump, unchanged by the rig
+STIPE_BONES = 4                                        # bones per plant, base to frond tip
+MAX_BIND_MM = 150.0                                    # about one bone length: a chain spans a stipe and its 300 mm frond in 4 bones
 HOLD_SIDES, HOLD_R, HOLD_H, HOLD_CHAMFER = 10, 30.0, 9.0, 4.0
 STIPE_SIDES, STIPE_R0, STIPE_R1 = 6, 4.6, 2.0          # hexagonal, to the corners, tapering from base to top
 STIPE_STEPS, FROND_STEPS = 6, 16
@@ -150,21 +159,60 @@ def fit() -> float:
     return (lo + hi) / 2
 
 
-def solids() -> tuple[list[Solid], dict]:
+def bone_names(k: int) -> list[str]:
+    return [f"s{k}_{i}" for i in range(STIPE_BONES)]
+
+
+def yup(p: np.ndarray) -> tuple[float, float, float]:
+    """A point in the Z-up modelling frame, in the Y-up frame of the solids (what `up` does to shapes)."""
+    return (float(p[0]), float(p[2]), float(-p[1]))
+
+
+def skeleton(plant_list) -> Skeleton:
+    """`root` in the holdfast, then STIPE_BONES bones per plant along its stipe and frond, hung from the root."""
+    bones = [Bone("root", (0.0, HOLD_H / 2, 0.0), (0.0, HOLD_H, 0.0))]
+    for k, (az, tw, sp, st, fp, ft, bl) in enumerate(plant_list):
+        bones += lay_chain(f"s{k}_", [yup(p) for p in sp + fp[1:]], STIPE_BONES, "root")
+    return Skeleton(bones)
+
+
+def nearest_bone(skel: Skeleton, names: list[str], p: tuple[float, float, float]) -> str:
+    """The bone among `names` whose head-to-tail segment is nearest the point (mm)."""
+    def dist(n: str) -> float:
+        b = skel.bone(n)
+        a, t, q = np.array(b.head), np.array(b.tail), np.array(p)
+        u = float(np.clip((q - a) @ (t - a) / max((t - a) @ (t - a), 1e-12), 0.0, 1.0))
+        return float(np.linalg.norm(q - (a + u * (t - a))))
+    return min(names, key=dist)
+
+
+def solids() -> tuple[list[Solid], Skeleton, list[Solid], dict]:
     scale = fit()
     holdfast = prism(HOLD_SIDES, HOLD_R, HOLD_H, chamfer_top=HOLD_CHAMFER, rotation_deg=180.0 / HOLD_SIDES)
+    plant_list = plants(scale)
+    skel = skeleton(plant_list)
     stipes, fronds, bladders = [], [], []
-    for az, tw, sp, st, fp, ft, bl in plants(scale):
+    stipe_parts, frond_parts, bladder_parts = [], [], []
+    for k, (az, tw, sp, st, fp, ft, bl) in enumerate(plant_list):
+        chain = Chain(bone_names(k))
         stipes.append(stipe(sp, st))
+        stipe_parts.append((up(stipes[-1]), chain))
         fronds.append(frond(fp, ft, az, tw))
+        frond_parts.append((up(fronds[-1]), chain))
         for f in bl:
             i = min(int(f * STIPE_STEPS), STIPE_STEPS - 1)
             p = sp[i] + (sp[i + 1] - sp[i]) * (f * STIPE_STEPS - i)
             w, nrm = frame(st[i], az, 0.0)
-            bladders.append(bladder(p + nrm * (BLADDER_R + 2.0)))
+            centre = p + nrm * (BLADDER_R + 2.0)
+            bladders.append(bladder(centre))
+            bladder_parts.append((up(bladders[-1]), Rigid(nearest_bone(skel, bone_names(k), yup(centre)))))
     stipe_all = bd.Compound([holdfast] + stipes)
-    parts = [Solid(up(stipe_all), "seaweed_stipe"), Solid(up(bd.Compound(fronds)), "seaweed_frond"),
-             Solid(up(bd.Compound(bladders)), "seaweed_bladder")]
+    bound = ([Solid(up(holdfast), "seaweed_stipe", Rigid("root"))]
+             + [Solid(sh, "seaweed_stipe", b) for sh, b in stipe_parts]
+             + [Solid(sh, "seaweed_frond", b) for sh, b in frond_parts]
+             + [Solid(sh, "seaweed_bladder", b) for sh, b in bladder_parts])
+    static = ([Solid(up(holdfast), "seaweed_stipe")] + [Solid(sh, "seaweed_stipe") for sh, _ in stipe_parts]
+              + [Solid(sh, "seaweed_frond") for sh, _ in frond_parts] + [Solid(sh, "seaweed_bladder") for sh, _ in bladder_parts])
 
     whole = up(bd.Compound([stipe_all, bd.Compound(fronds), bd.Compound(bladders)]))
     lo, hi = bbox_mm(whole)
@@ -183,15 +231,36 @@ def solids() -> tuple[list[Solid], dict]:
     expect(BLADDER_RANGE[0] <= len(bladders) <= BLADDER_RANGE[1], f"{len(bladders)} bladders; the brief says 3-6")
     for s in fronds + stipes + bladders:
         expect(s.is_valid and s.volume > 0.0, "every frond, stipe and bladder is a valid solid")
-    return parts, {"fronds": len(fronds), "stipes": len(stipes), "bladders": len(bladders), "bbox": (lo, hi),
-                   "upper_x": float(upper[:, 0].mean())}
+
+    n = len(plant_list)
+    expect(abs(len(skel.bones) - 25) <= 3, f"{len(skel.bones)} bones; the rig calls for about 25")
+    expect(len(skel.bones) == 1 + n * STIPE_BONES, f"{len(skel.bones)} bones is not a root plus {STIPE_BONES} per stipe of {n}")
+    expect(all(len([b for b in skel.names() if b.startswith(f"s{k}_")]) == STIPE_BONES for k in range(n)),
+           f"about {STIPE_BONES} bones per stipe: {skel.names()}")
+    root = skel.bone("root")
+    expect(root.parent is None and root.head[1] <= HOLD_H and abs(root.head[0]) < 1.0 and abs(root.head[2]) < 1.0,
+           f"the root bone sits in the holdfast, not at {root.head}")
+    expect(all(skel.bone(f"s{k}_0").parent == "root" and all(skel.bone(f"s{k}_{i}").parent == f"s{k}_{i - 1}"
+                                                           for i in range(1, STIPE_BONES)) for k in range(n)),
+           "each stipe's chain hangs from the root")
+    expect(all(b.bind == Chain(bone_names(k)) for k in range(n) for b in (bound[1 + k], bound[1 + n + k])),
+           "every stipe and frond is bound to the chain of its own stipe")
+    bl_bones = [b.bind.bone for b in bound[1 + 2 * n:]]
+    k_of = [k for k, pl in enumerate(plant_list) for _ in pl[6]]
+    expect(all(bn in bone_names(k) for bn, k in zip(bl_bones, k_of)), f"every bladder is bound to a bone of its own stipe: {bl_bones}")
+    return bound, skel, static, {"fronds": len(fronds), "stipes": len(stipes), "bladders": len(bladders), "bbox": (lo, hi),
+                                 "upper_x": float(upper[:, 0].mean())}
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts, info = solids()
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "Seaweed")
+    bound, skel, static, info = solids()
+    expect_bone_count(skel, SLUG)
+    rep = export_solids_glb(bound, d / f"{SLUG}.glb", "Seaweed", skeleton=skel)
     tris = rep["triangles"]
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
+    expect(tris == STATIC_TRIANGLES, f"{tris} triangles; the static clump has {STATIC_TRIANGLES}")
     expect(tris <= 8000, f"{tris} triangles; the arc allows 8000")
     s = Scene("Seaweed")
     s.node("Body", instance=rep["glb"])
@@ -201,14 +270,14 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "organic",
         "summary": f"Seaweed clump, 50 cm tall, leaning toward +X: an umber holdfast disc, {info['stipes']} tapered stipes, "
-                   f"{info['fronds']} strap-like dark olive ruffled fronds and {info['bladders']} faceted bladders. Static; no script.",
-        "tags": ["organic", "seaweed", "kelp", "flora", "static", "fronds"],
+                   f"{info['fronds']} strap-like dark olive ruffled fronds and {info['bladders']} faceted bladders. Rigged: a root bone and a 4-bone chain per stipe. No script.",
+        "tags": ["organic", "seaweed", "kelp", "flora", "rigged", "fronds"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(hi[0] - lo[0], 1), round(hi[2] - lo[2], 1)],
         "stand_out_mm": round(hi[1], 1),
-        "mount": "holdfast on Y=0, centred on X/Z at the origin; fronds lean toward +X; static, no behaviour",
+        "mount": "holdfast on Y=0, centred on X/Z at the origin; fronds lean toward +X; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 

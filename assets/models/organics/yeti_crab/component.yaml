@@ -1,0 +1,64 @@
+slug: yeti_crab
+group: organics
+kind: organic
+summary: 'Yeti crab, 15 cm long: a smooth white eyeless carapace, a curled abdomen with a tail fan, three walking
+  legs a side, and two long bristled arms (short tapered spines) ending in claws, toward +Z. Smooth-shaded where
+  organic. Rigged: a carapace root (body, abdomen, tail), a 4-bone chain per leg (leg<R|L><0-2>_<0-3>, front to
+  back), per arm two arm bones, a palm and a moving finger (claw<R|L>_arm0, _arm1, _palm, _finger; the bristles
+  follow their arm bone) and no eye bones. No script.'
+tags:
+- organic
+- crab
+- yeti_crab
+- creature
+- rigged
+- bristles
+- claws
+scene: res://assets/models/organics/yeti_crab/yeti_crab.tscn
+footprint_mm:
+- 98.7
+- 150.0
+stand_out_mm: 42.7
+mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
+triangles: 5236
+bones:
+- carapace
+- legR0_0
+- legR0_1
+- legR0_2
+- legR0_3
+- legR1_0
+- legR1_1
+- legR1_2
+- legR1_3
+- legR2_0
+- legR2_1
+- legR2_2
+- legR2_3
+- clawR_arm0
+- clawR_arm1
+- clawR_palm
+- clawR_finger
+- legL0_0
+- legL0_1
+- legL0_2
+- legL0_3
+- legL1_0
+- legL1_1
+- legL1_2
+- legL1_3
+- legL2_0
+- legL2_1
+- legL2_2
+- legL2_3
+- clawL_arm0
+- clawL_arm1
+- clawL_palm
+- clawL_finger
+built_by: tools/cadkit/scenes/yeti_crab.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- yeti_crab.glb
+- yeti_crab.tscn

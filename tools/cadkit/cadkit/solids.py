@@ -47,6 +47,8 @@ class Solid:
     shape: bd.Shape          # mm, in the GLB's frame
     role: str                # a palette role: a file in assets/palette/roles/
     bind: object = None      # a cadkit.skeleton Rigid or Chain, for a scene with a skeleton
+    shading: str = "flat"    # "flat", or "smooth": welded vertices share an averaged normal within `crease_deg`
+    crease_deg: float = 40.0 # smooth only: faces meeting at a sharper angle keep separate normals at that vertex
 
 
 def srgb_to_linear(rgb: tuple[float, float, float]) -> tuple[float, ...]:
@@ -61,27 +63,87 @@ def expect_in_front(solids: list["Solid"], what: str) -> None:
         expect(z0 >= -0.01, f"{what}: a {s.role} solid reaches {z0:.1f} mm behind the mount face")
 
 
-def surfaces(solids: list[Solid], tol_mm: float = 0.2, ang: float = 0.5) -> list[tuple[str, np.ndarray, np.ndarray]]:
-    """One flat-shaded surface per role, in order of first use: (role, positions in metres (n, 3), face normals (n, 3)),
-    three vertices per triangle."""
+def smooth_normals(pos: np.ndarray, crease_deg: float = 40.0) -> np.ndarray:
+    """Per-corner normals for one solid's triangles (pos: (3k, 3), three corners per triangle). Corners at the same
+    position (welded to 1e-4 mm) get the area-weighted average normal of the incident faces whose own normal lies
+    within `crease_deg` of the corner's face; faces meeting at a sharper angle stay hard there."""
+    tri = pos.astype(np.float64).reshape(-1, 3, 3)
+    raw = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])   # length is twice the area
+    length = np.linalg.norm(raw, axis=1, keepdims=True)
+    face = raw / np.maximum(length, 1e-30)
+    _, group = np.unique(np.round(pos.astype(np.float64) * 1e7).astype(np.int64), axis=0, return_inverse=True)
+    group = group.reshape(-1)
+    corner_face = np.repeat(np.arange(len(tri)), 3)
+    cos_min = np.cos(np.radians(crease_deg))
+    out = np.repeat(face, 3, axis=0)
+    order = np.argsort(group, kind="stable")
+    bounds = np.flatnonzero(np.diff(group[order])) + 1
+    for members in np.split(order, bounds):
+        if len(members) < 2:
+            continue
+        fid = corner_face[members]
+        fn, w = face[fid], raw[fid]
+        near = fn @ fn.T >= cos_min - 1e-9                         # [i, j]: face j counts at corner i
+        avg = near.astype(float) @ w
+        norm = np.linalg.norm(avg, axis=1, keepdims=True)
+        ok = (norm[:, 0] > 1e-30) & (length[fid, 0] > 1e-30)
+        out[members[ok]] = avg[ok] / norm[ok]
+        sliver = length[fid, 0] <= 1e-30                           # a zero-area face has no normal: borrow its neighbours'
+        total = w.sum(axis=0)
+        if sliver.any() and np.linalg.norm(total) > 1e-30:
+            out[members[sliver]] = total / np.linalg.norm(total)
+    return out.astype(np.float32)
+
+
+def _solid_corners(s: Solid, tol_mm: float, ang: float, smooth_tol_mm: float | None,
+                   smooth_ang: float | None) -> tuple[np.ndarray, np.ndarray]:
+    """One solid's triangle corners (3k, 3) in metres and their normals: flat per face, or smooth."""
+    if s.shading not in ("flat", "smooth"):
+        raise ValueError(f"shading {s.shading!r} is not 'flat' or 'smooth'")
+    smooth = s.shading == "smooth"
+    v, t = tessellate(s.shape, smooth_tol_mm if smooth and smooth_tol_mm is not None else tol_mm,
+                      smooth_ang if smooth and smooth_ang is not None else ang)
+    pos = v[t].reshape(-1, 3)
+    if smooth:
+        return pos.astype(np.float32), smooth_normals(pos.astype(np.float32), s.crease_deg)
+    return pos, None
+
+
+def _flat_normals(pos: np.ndarray) -> np.ndarray:
+    tri = pos.reshape(-1, 3, 3)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    return np.repeat(n, 3, axis=0).astype(np.float32)
+
+
+def _merge_normals(chunks: list[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndarray, np.ndarray]:
+    """Per-role merge of (positions, normals or None for flat): flat chunks are computed as they always were."""
+    pos = np.concatenate([c[0] for c in chunks]).astype(np.float32)
+    if all(c[1] is None for c in chunks):
+        return pos, _flat_normals(pos)
+    return pos, np.concatenate([_flat_normals(c[0].astype(np.float32)) if c[1] is None else c[1] for c in chunks])
+
+
+def surfaces(solids: list[Solid], tol_mm: float = 0.2, ang: float = 0.5, smooth_tol_mm: float | None = None,
+             smooth_ang: float | None = None) -> list[tuple[str, np.ndarray, np.ndarray]]:
+    """One surface per role, in order of first use: (role, positions in metres (n, 3), normals (n, 3)), three vertices
+    per triangle. Normals are the face normals, except in a solid with `shading="smooth"` (see `smooth_normals`), which
+    may be tessellated more coarsely with `smooth_tol_mm` / `smooth_ang`."""
     known = library.roles()
     by_role: dict[str, list[np.ndarray]] = {}
     for s in solids:
         if s.role not in known:
             raise ValueError(f"role {s.role!r} is not a palette role: {sorted(known)}")
-        v, t = tessellate(s.shape, tol_mm, ang)
-        by_role.setdefault(s.role, []).append(v[t].reshape(-1, 3))
+        by_role.setdefault(s.role, []).append(_solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang))
     out = []
     for role, chunks in by_role.items():
-        pos = np.concatenate(chunks).astype(np.float32)
-        tri = pos.reshape(-1, 3, 3)
-        n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        out.append((role, pos, np.repeat(n, 3, axis=0).astype(np.float32)))
+        pos, nrm = _merge_normals(chunks)
+        out.append((role, pos, nrm))
     return out
 
 
-def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float = 0.5) -> list[tuple]:
+def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float = 0.5,
+                     smooth_tol_mm: float | None = None, smooth_ang: float | None = None) -> list[tuple]:
     """`surfaces`, with each vertex's skin kept through the per-role merge:
     (role, positions, normals, joints (n, 4) uint16, weights (n, 4) float32). Every solid must be bound."""
     known = library.roles()
@@ -91,18 +153,13 @@ def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float 
             raise ValueError(f"role {s.role!r} is not a palette role: {sorted(known)}")
         if s.bind is None:
             raise ValueError(f"a {s.role} solid has no bone binding, but the scene has a skeleton")
-        v, t = tessellate(s.shape, tol_mm, ang)
-        pos = v[t].reshape(-1, 3)
+        pos, nrm = _solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang)
         j, w = skel.weights(s.bind, pos * 1000.0)
-        by_role.setdefault(s.role, []).append((pos, j, w))
+        by_role.setdefault(s.role, []).append((pos, nrm, j, w))
     out = []
     for role, chunks in by_role.items():
-        pos = np.concatenate([c[0] for c in chunks]).astype(np.float32)
-        tri = pos.reshape(-1, 3, 3)
-        n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-        n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
-        out.append((role, pos, np.repeat(n, 3, axis=0).astype(np.float32),
-                    np.concatenate([c[1] for c in chunks]), np.concatenate([c[2] for c in chunks])))
+        pos, nrm = _merge_normals([(c[0], c[1]) for c in chunks])
+        out.append((role, pos, nrm, np.concatenate([c[2] for c in chunks]), np.concatenate([c[3] for c in chunks])))
     return out
 
 
@@ -239,6 +296,7 @@ def read_skinned(path: Path) -> dict:
             raise ValueError(f"{path}: a primitive has no JOINTS_0/WEIGHTS_0")
         out.append({"role": doc["materials"][p["material"]]["name"],
                     "pos": _accessor(doc, blob, at_["POSITION"]).astype(float),
+                    "normals": _accessor(doc, blob, at_["NORMAL"]).astype(float) if "NORMAL" in at_ else None,
                     "joints": _accessor(doc, blob, at_["JOINTS_0"]),
                     "weights": _accessor(doc, blob, at_["WEIGHTS_0"]),
                     "indices": _accessor(doc, blob, p["indices"])})
@@ -246,10 +304,11 @@ def read_skinned(path: Path) -> dict:
 
 
 def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: float = 0.2, ang: float = 0.5,
-                      skeleton=None) -> dict:
+                      skeleton=None, smooth_tol_mm: float | None = None, smooth_ang: float | None = None) -> dict:
     """Write a GLB of the solids (one node, one surface per role) and its Godot .import. Returns triangles and bbox.
     With a skeleton the solids must be bound and the GLB is skinned; the report then also lists the bone names."""
-    surfs = surfaces(solids, tol_mm, ang) if skeleton is None else skinned_surfaces(solids, skeleton, tol_mm, ang)
+    surfs = (surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang) if skeleton is None
+             else skinned_surfaces(solids, skeleton, tol_mm, ang, smooth_tol_mm, smooth_ang))
     path.parent.mkdir(parents=True, exist_ok=True)
     write_glb(path, node_name, surfs, skeleton)
     res = library.res(path)

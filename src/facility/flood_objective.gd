@@ -7,7 +7,10 @@ extends RefCounted
 signal zone_done(zone: StringName)
 signal completed
 
-const WORK: FloodWork = preload("res://src/facility/flood_work.tres")
+const CATALOGUE_PATH: String = "res://src/dive/presets/site_catalogue.tres"
+const COSTS_PATH: String = "res://src/dive/presets/work_costs.tres"
+## Kind of work (a key of the [WorkCostTable]) this objective completes.
+const KIND: StringName = &"recover_flooding"
 
 var recovery: FloodRecovery
 ## Zone id -> true for each zone that must be recovered.
@@ -31,9 +34,23 @@ static func create(r: FloodRecovery, path_zones: Array = []) -> FloodObjective:
 	return o
 
 
-## Budget points this work item costs the dive.
+## Budget points this work item costs the dive: the cost table's price for the flood work that the site catalogue
+## offers. [constant WorkCostTable.UNKNOWN] if no site type offers it.
 func points() -> int:
-	return WORK.points
+	var cat: SiteCatalogue = load(CATALOGUE_PATH) as SiteCatalogue
+	if cat == null or not _catalogue_offers(cat):
+		push_warning("FloodObjective: no site type offers '%s' work" % KIND)
+		return WorkCostTable.UNKNOWN
+	return (load(COSTS_PATH) as WorkCostTable).cost_for(KIND)
+
+
+## True if some site type in [param cat] has a work option of [constant KIND] gated on the flooded flag.
+static func _catalogue_offers(cat: SiteCatalogue) -> bool:
+	for t: SiteType in cat.types:
+		for o: WorkOption in t.work_options:
+			if o.kind == KIND and o.state_flag == &"flooded":
+				return true
+	return false
 
 
 func recovered_count() -> int:

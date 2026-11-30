@@ -1,15 +1,16 @@
 slug: sea_star
 group: organics
-kind: element
+kind: organic
 summary: 'Sea star: a static faceted creature about 25 cm across, domed disc, five tapered arms with curled tips,
-  tubercles on the ochre top and a ridged umber underside. Lies on the floor, one arm toward +Z. No script.'
+  tubercles on the ochre top and a ridged umber underside. Lies on the floor, one arm toward +Z. Rigged: a root
+  bone and a 4-bone chain per arm. No script.'
 tags:
 - sea star
 - starfish
 - organic
 - creature
 - seabed
-- static
+- rigged
 scene: res://assets/models/organics/sea_star/sea_star.tscn
 footprint_mm:
 - 247
@@ -17,6 +18,28 @@ footprint_mm:
 stand_out_mm: 32
 mount: lies on the floor at Y=0, centred on X/Z, one arm toward +Z
 triangles: 768
+bones:
+- root
+- arm0_0
+- arm0_1
+- arm0_2
+- arm0_3
+- arm1_0
+- arm1_1
+- arm1_2
+- arm1_3
+- arm2_0
+- arm2_1
+- arm2_2
+- arm2_3
+- arm3_0
+- arm3_1
+- arm3_2
+- arm3_3
+- arm4_0
+- arm4_1
+- arm4_2
+- arm4_3
 built_by: tools/cadkit/scenes/sea_star.py
 files:
 - component.yaml

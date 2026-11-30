@@ -48,6 +48,13 @@ func test_due_once_grace_runs_out_even_if_stale() -> void:
 	expect(Autotest.report_due(AT + GRACE + 5.0, never))
 
 
+func test_report_waits_for_late_joiner_clock() -> void:
+	var fresh: Array[float] = [0.0]
+	expect(not Autotest.report_due(AT + 3.0, fresh, 4.0), "a client that joined at 4 s is only 3 s into its scenario")
+	expect(Autotest.report_due(AT + 4.0, fresh, 4.0))
+	expect(Autotest.report_due(AT + 4.0 + GRACE, [INF], 4.0))
+
+
 func test_acoustics_voice_age() -> void:
 	var me: int = Acoustics.multiplayer.get_unique_id()
 	expect_eq(Acoustics.voice_age(me), INF, "never reported")
@@ -67,3 +74,47 @@ func test_tour_covers_every_placed_station_and_stands_clear_of_it() -> void:
 		expect(SubLayout.inside_hull(p.x, p.y + 1.0, p.z), "%s stand point %s is inside the hull" % [id, p])
 		expect(p.distance_to(SubLayout.position(id)) <= Autotest.TOUR_REACH, "%s stand point is within reach" % id)
 	expect(Autotest.TOUR_START + Autotest.TOUR_STEP * float(Autotest.TOUR.size()) < Autotest.REPORT_AT, "the tour ends before the report")
+
+
+func test_settle_holds_while_changing_and_releases_when_stable() -> void:
+	expect(not Autotest.settle_due(0.5, 0.0), "values still moving")
+	expect(not Autotest.settle_due(1.0, Autotest.SETTLE_WINDOW - 0.01), "stable for less than the window")
+	expect(Autotest.settle_due(1.0, Autotest.SETTLE_WINDOW), "stable for the window")
+
+
+func test_settle_releases_at_the_bound_even_if_never_stable() -> void:
+	expect(not Autotest.settle_due(Autotest.SETTLE_MAX - 0.01, 0.0))
+	expect(Autotest.settle_due(Autotest.SETTLE_MAX, 0.0), "a real divergence must still be reported")
+	expect(Autotest.SETTLE_WINDOW < Autotest.SETTLE_MAX)
+
+
+func test_values_changed_uses_tolerances() -> void:
+	var a: Dictionary = {"depth": 10.0, "player_1": Vector3.ZERO, "apex_state": 1}
+	var same: Dictionary = {"depth": 10.01, "player_1": Vector3(0.01, 0, 0), "apex_state": 1}
+	expect(not Autotest.values_changed(a, same), "within the settle tolerance")
+	expect(Autotest.values_changed(a, {"depth": 10.5, "player_1": Vector3.ZERO, "apex_state": 1}), "depth moved")
+	expect(Autotest.values_changed(a, {"depth": 10.0, "player_1": Vector3(1, 0, 0), "apex_state": 1}), "player moved")
+	expect(Autotest.values_changed(a, {"depth": 10.0, "player_1": Vector3.ZERO, "apex_state": 2}), "state changed")
+	expect(Autotest.values_changed(a, {"depth": 10.0}), "a key vanished")
+
+
+func test_settle_sequence() -> void:
+	# Simulates frames: the value moves for a while, then holds still.
+	var ref: Dictionary = {"sub_db": 80.0}
+	var held: float = 0.0
+	var stable: float = 0.0
+	var dt: float = 0.1
+	var released_at: float = -1.0
+	for i: int in 40:
+		var now: Dictionary = {"sub_db": 80.0 + (float(i) if i < 5 else 5.0)}
+		held += dt
+		if Autotest.values_changed(ref, now):
+			ref = now
+			stable = 0.0
+		else:
+			stable += dt
+		if Autotest.settle_due(held, stable):
+			released_at = held
+			break
+	expect(released_at > 0.5, "held while sub_db was still moving")
+	expect(released_at < Autotest.SETTLE_MAX, "released once stable, before the bound")

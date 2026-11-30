@@ -4,14 +4,17 @@
 # Each run:
 #   0. exit if PIPELINE_PAUSED=true
 #   1. mirror board Status=Ready onto the `ready` label (so Tristan can promote from the board), unless the arc has open blockers
+#   1b. recover stranded arcs: an open arc with `arc` but no state label (a transient API error between a remove and an
+#      add left it so) goes back to `blocked`, once; stranded again, it gets `needs-human`. Unblock then promotes it
 #   2. unblock: `blocked` arcs whose blockers are all closed become `ready`
 #   2b. recover: a `claimed` arc whose build run died (no live run, no open arc PR, past the grace period) goes back to
 #      `ready` once; orphaned again, it gets `needs-human`
-#      An arc in its look gate (`look-review`, `look-approved`, `look-changes`) is never an orphan: it waits on
-#      Tristan, or on a run that a label started, not the dispatcher's build
-#   3. claim: drop a stray `ready` from arcs already claimed/in-review; while in-flight arcs < WORKER_CAP, claim the oldest `ready` arc whose
-#      Touches: do not overlap an in-flight arc, and start a development run. An arc waiting on Tristan's look review
-#      (`look-review`) does not count toward WORKER_CAP, but its Touches: still block overlapping arcs
+#   2c. recover stalled reviews: an `in-review` arc whose PR carries no pipeline label (ci-green, changes-requested,
+#      needs-human) and whose latest CI run was cancelled/failed (or never appeared) more than STALL_MINUTES ago has
+#      that run re-run once; already retried (or no run to retry), the PR gets a comment and `needs-human`
+#   3. claim: drop a stray `ready` from arcs already claimed/in-review; while in-flight arcs < WORKER_CAP, claim the `ready` arc of highest effective Priority (oldest first among equals) whose
+#      Touches: do not overlap an in-flight arc, and start a development run
+#      Priority (board field, read only) orders claims: highest set value of own/concept/milestone (Standard if none), lifted through blockers
 #   3b. close approved concepts whose arcs are all closed (backstop for the review agent)
 #   3c. close milestones (`M<n> · …`) whose sub-issues are all closed, once the last one has been closed for
 #      MILESTONE_QUIET_HOURS (a milestone still receiving arcs is not closed between two of them)
@@ -35,6 +38,7 @@ STALE_MINUTES="${STALE_MINUTES:-30}"
 ORPHAN_GRACE_MINUTES="${ORPHAN_GRACE_MINUTES:-15}"
 DEVELOPMENT_WORKFLOW="${DEVELOPMENT_WORKFLOW:-role-development.yml}"
 MILESTONE_QUIET_HOURS="${MILESTONE_QUIET_HOURS:-24}"
+STALL_MINUTES="${STALL_MINUTES:-45}"
 DRY_RUN="${DRY_RUN:-false}"
 
 # Shared-but-safe prefixes. Arcs routinely add a new test file or docs page, so naming the whole directory in
@@ -49,6 +53,29 @@ if [ "${PIPELINE_PAUSED:-false}" = "true" ]; then
 fi
 
 log() { echo "$*"; }
+
+# Every `gh` call in this script goes through this wrapper: an HTTP 5xx is retried (GH_RETRY_ATTEMPTS tries in all,
+# default 3, sleeping GH_RETRY_SLEEP seconds times the attempt number, default 2) for reads and writes alike. Any
+# other failure, and a 5xx that outlasts the retries, returns gh's own exit status with its output, so callers still
+# fail loudly. Tests that stub `gh` replace this function.
+gh() {
+  local attempt=1 max="${GH_RETRY_ATTEMPTS:-3}" out err rc
+  out=$(mktemp); err=$(mktemp)
+  while :; do
+    rc=0
+    command gh "$@" >"$out" 2>"$err" || rc=$?
+    if [ "$rc" -ne 0 ] && [ "$attempt" -lt "$max" ] && grep -qE 'HTTP 5[0-9][0-9]' "$err"; then
+      echo "    gh $1: $(grep -m1 -oE 'HTTP 5[0-9][0-9]' "$err"), retrying (attempt $attempt of $max)" >&2
+      sleep $(( ${GH_RETRY_SLEEP:-2} * attempt ))
+      attempt=$((attempt + 1))
+      continue
+    fi
+    break
+  done
+  cat "$out"; cat "$err" >&2
+  rm -f "$out" "$err"
+  return "$rc"
+}
 act() { if [ "$DRY_RUN" = "true" ]; then log "    (dry) $*"; else "$@"; fi; }
 
 # ---------------------------------------------------------------------------
@@ -70,26 +97,12 @@ arc_has() { # number label
   echo "$ARCS" | jq -e --argjson n "$1" --arg l "$2" '.[] | select(.number == $n) | .labels | index($l) != null' >/dev/null 2>&1
 }
 
-# The look gate (docs/asset_process.md, 6.5): a `look-gate` arc stops for Tristan before its PR.
-LOOK_LABELS=("look-review" "look-approved" "look-changes")
-
-in_look_phase() { # number -> 0 if the arc is between its build and its PR, in the look gate
-  local l
-  for l in "${LOOK_LABELS[@]}"; do arc_has "$1" "$l" && return 0; done
-  return 1
-}
-
-# In-flight arcs that count toward WORKER_CAP: claimed or in-review, minus those waiting on Tristan's look review
-# (no job is running for them). $1 = newline-separated in-flight numbers.
-counting_toward_cap() {
-  local n
-  for n in $1; do arc_has "$n" look-review || echo "$n"; done
-}
-
 arc_body() { echo "$ARCS" | jq -r --argjson n "$1" '.[] | select(.number == $n) | .body'; }
 
 add_label()    { log "    #$1 +$2"; act gh issue edit "$1" -R "$REPO" --add-label "$2" >/dev/null; }
 remove_label() { log "    #$1 -$2"; act gh issue edit "$1" -R "$REPO" --remove-label "$2" >/dev/null; }
+# Swap one state label for another in a single edit, so a failure between the two can never strand the issue.
+swap_label()   { log "    #$1 -$2 +$3"; act gh issue edit "$1" -R "$REPO" --remove-label "$2" --add-label "$3" >/dev/null; }
 comment()      { act gh issue comment "$1" -R "$REPO" --body "$2" >/dev/null; }
 
 issue_is_closed() { # number -> 0 if closed. A failed lookup (deleted, inaccessible) counts as still open.
@@ -210,7 +223,6 @@ recover_orphans() {
   now=$(date -u +%s)
   for n in $(arcs_with claimed); do
     arc_has "$n" needs-human && continue
-    if in_look_phase "$n"; then log "  #$n claimed, in its look gate; not an orphan"; continue; fi
     if grep -qx "$n" <<<"$1"; then log "  #$n claimed, has an open PR; fine"; continue; fi
     info=$(claim_info "$n")
     if [ -z "$info" ]; then log "  #$n claimed with no dispatcher claim comment; cannot date it, leaving alone"; continue; fi
@@ -226,11 +238,93 @@ recover_orphans() {
       act gh issue edit "$n" -R "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
       log "    #$n +needs-human"
     else
-      remove_label "$n" claimed
-      add_label "$n" ready
+      swap_label "$n" claimed ready
       log "    #$n comment: orphan notice naming run ${run_id}"
       comment "$n" "Dispatcher: the development run for this arc (${run_id}) is dead and no PR exists; returning it to \`ready\` for another attempt. A second orphaning escalates to \`needs-human\`.
 $ORPHAN_MARKER"
+    fi
+  done
+}
+
+# ---------------------------------------------------------------------------
+# Stalled reviews: an `in-review` arc whose PR sits with no pipeline label and a dead CI run.
+# ---------------------------------------------------------------------------
+
+STALL_MARKER="<!-- dispatcher:ci-stalled -->"
+PIPELINE_PR_LABELS=("ci-green" "changes-requested" "needs-human")
+
+# $1 = JSON [{number, arc, sha, labels, updated_at}] of open arc PRs, $2 = now (epoch s). Adds no labels but
+# needs-human on the PR; a re-run is `gh run rerun --failed` and happens only for a run on its first attempt.
+recover_stalled_reviews() {
+  local row pr arc sha updated run rid status concl attempt ref l skip age what limit=$((STALL_MINUTES * 60))
+  while IFS= read -r row; do
+    [ -z "$row" ] && continue
+    pr=$(jq -r .number <<<"$row"); arc=$(jq -r .arc <<<"$row"); sha=$(jq -r .sha <<<"$row")
+    updated=$(jq -r .updated_at <<<"$row")
+    arc_has "$arc" in-review || continue
+    arc_has "$arc" needs-human && continue
+    skip=false
+    for l in "${PIPELINE_PR_LABELS[@]}"; do jq -e --arg l "$l" '.labels | index($l) != null' <<<"$row" >/dev/null && skip=true; done
+    [ "$skip" = true ] && continue
+    run=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
+      --jq '[.workflow_runs[] | select(.name == "CI" and .event == "pull_request")] | sort_by(.created_at) | last // empty
+            | "\(.id) \(.status) \(.conclusion // "-") \(.run_attempt) \(.updated_at)"' 2>/dev/null) \
+      || { log "  PR #$pr: CI run lookup failed; leaving alone"; continue; }
+    if [ -n "$run" ]; then
+      read -r rid status concl attempt ref <<<"$run"
+      [ "$status" = "completed" ] || continue                    # queued or running: not stalled
+      case "$concl" in cancelled|failure|timed_out) ;; *) continue ;; esac
+    else
+      rid=""; concl="-"; attempt=0; ref="$updated"
+    fi
+    age=$(( $2 - $(date -u -d "$ref" +%s) ))
+    if [ "$age" -lt "$limit" ]; then continue; fi
+    if [ -n "$rid" ] && [ "$attempt" = "1" ]; then
+      log "  PR #$pr (arc #$arc) has no pipeline label and CI run $rid ${concl} ${age}s ago; re-running it once"
+      act gh run rerun "$rid" --repo "$REPO" --failed >/dev/null || log "    re-run of $rid failed; continuing"
+    else
+      if [ -n "$rid" ]; then what="run $rid ($concl, attempt $attempt) was already re-run once without result"; else what="has produced no run"; fi
+      log "  PR #$pr (arc #$arc) is stalled again (${rid:-no run}, attempt $attempt); escalating"
+      act gh pr comment "$pr" --repo "$REPO" --body "Dispatcher: this PR has had no pipeline label for more than ${STALL_MINUTES} minutes and its CI ${what}, so it needs a human.
+$STALL_MARKER" >/dev/null
+      act gh pr edit "$pr" --repo "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
+    fi
+  done < <(jq -c '.[]' <<<"$1")
+}
+
+# ---------------------------------------------------------------------------
+# Stranded arcs: open, `arc`, and none of the state labels.
+# ---------------------------------------------------------------------------
+
+STRANDED_MARKER="<!-- dispatcher:stranded-reverted -->"
+STATE_LABELS=("blocked" "ready" "claimed" "in-review")
+
+arc_stranded() { # number -> 0 if the arc carries no state label and is not parked (needs-human)
+  local l
+  arc_has "$1" needs-human && return 1
+  for l in "${STATE_LABELS[@]}"; do arc_has "$1" "$l" && return 1; done
+  return 0
+}
+
+arc_stranded_before() { # number
+  gh api --paginate "repos/$REPO/issues/$1/comments?per_page=100" --jq '.[].body' 2>/dev/null | grep -qF "$STRANDED_MARKER"
+}
+
+# Never writes `ready` or `claimed`: the arc goes back to `blocked` and Unblock, right after, decides.
+recover_stranded() {
+  local n
+  for n in $(echo "$ARCS" | jq -r '.[].number'); do
+    arc_stranded "$n" || continue
+    log "  #$n is stranded: open arc with no state label"
+    if arc_stranded_before "$n"; then
+      log "  #$n was already recovered once; escalating"
+      comment "$n" "Dispatcher: this arc lost its state label again (it was already put back on \`blocked\` once), so it needs a human."
+      act gh issue edit "$n" -R "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
+      log "    #$n +needs-human"
+    else
+      add_label "$n" blocked
+      comment "$n" "Dispatcher: this open arc carried none of \`blocked\`, \`ready\`, \`claimed\` or \`in-review\` (a label swap was probably interrupted); putting it back on \`blocked\`. Unblock promotes it if its blockers are closed. A second stranding escalates to \`needs-human\`.
+$STRANDED_MARKER"
     fi
   done
 }
@@ -253,6 +347,7 @@ load_board() {
             nodes {
               id
               status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+              priority: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
               content { ... on Issue { number state repository { nameWithOwner } } }
             }
           }
@@ -264,7 +359,7 @@ load_board() {
     PROJECT_ITEMS=$(echo "$page" | jq -c --argjson acc "$PROJECT_ITEMS" --arg repo "$REPO" '
       $acc + [.data.user.projectV2.items.nodes[]
               | select(.content.repository.nameWithOwner == $repo)
-              | {item_id: .id, number: .content.number, state: .content.state, status: (.status.name // "")}]')
+              | {item_id: .id, number: .content.number, state: .content.state, status: (.status.name // ""), priority: (.priority.name // "")}]')
     if [ "$(echo "$page" | jq -r '.data.user.projectV2.items.pageInfo.hasNextPage')" != "true" ]; then break; fi
     after=$(echo "$page" | jq -r '.data.user.projectV2.items.pageInfo.endCursor')
   done
@@ -373,6 +468,89 @@ close_finished_milestones() { # same arguments as closable_milestones
 }
 
 # ---------------------------------------------------------------------------
+# Priority (board field "Priority", id 446599904 on project #1). READ ONLY: the dispatcher never writes it.
+# Tristan sets it. It only reorders claims; it never makes a blocked arc ready.
+# Effective priority of an arc = highest of the values actually SET on it, its `Concept:` issue and its parent
+# milestone (unset values do not take part; if none is set it is Standard). Why: a Low on a concept or milestone must
+# reach arcs that plan review creates unset. Then lifted by any open arc it blocks, directly or through a chain of blockers.
+# ---------------------------------------------------------------------------
+
+PRIORITY_NAMES=("Low" "Standard" "Important" "Critical")   # index = rank
+DEFAULT_PRIORITY_RANK=1
+
+priority_rank() { # board option name (may be empty) -> rank 0..3; unset or unknown counts as Standard
+  local i
+  for i in "${!PRIORITY_NAMES[@]}"; do [ "${PRIORITY_NAMES[$i]}" = "$1" ] && { echo "$i"; return; }; done
+  echo "$DEFAULT_PRIORITY_RANK"
+}
+
+board_priority_of() { # number -> board priority option name, or empty. Reads the PROJECT_ITEMS snapshot.
+  echo "${PROJECT_ITEMS:-[]}" | jq -r --argjson n "$1" '[.[] | select(.number == $n) | .priority // ""] | first // ""'
+}
+
+# The milestone (parent issue) of an issue, or nothing. A failed read counts as no parent.
+parent_of() { # number
+  gh api "repos/$REPO/issues/$1/parent" --jq .number 2>/dev/null || true
+}
+
+# Fill PRIO_RANK[n] and PRIO_SRC[n] for every open arc in ARCS. Own/concept/milestone first, then lift: an arc
+# takes the priority of any open arc it blocks (fixpoint, so chains of any length lift). A lift is logged only
+# by the claim step's line; a chain that waits on an open non-arc issue is logged once per run.
+compute_priorities() {
+  declare -gA PRIO_RANK=() PRIO_SRC=()
+  local -A blk=()
+  local n c m r nums changed a b best
+  nums=$(echo "$ARCS" | jq -r '.[].number')
+  for n in $nums; do
+    PRIO_RANK[$n]=$DEFAULT_PRIORITY_RANK; PRIO_SRC[$n]="default"
+    local have=0
+    if [ -n "$(board_priority_of "$n")" ]; then PRIO_RANK[$n]=$(priority_rank "$(board_priority_of "$n")"); PRIO_SRC[$n]="own"; have=1; fi
+    c=$(concept_of_body "$(arc_body "$n")")
+    if [ -n "$c" ] && [ -n "$(board_priority_of "$c")" ]; then
+      r=$(priority_rank "$(board_priority_of "$c")")
+      if [ "$have" = 0 ] || [ "$r" -gt "${PRIO_RANK[$n]}" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="concept #$c"; have=1; fi
+    fi
+    m=$(parent_of "$n")
+    if [ -n "$m" ] && [ -n "$(board_priority_of "$m")" ]; then
+      r=$(priority_rank "$(board_priority_of "$m")")
+      if [ "$have" = 0 ] || [ "$r" -gt "${PRIO_RANK[$n]}" ]; then PRIO_RANK[$n]=$r; PRIO_SRC[$n]="milestone #$m"; have=1; fi
+    fi
+    blk[$n]=$(blockers_of "$n" | tr '\n' ' ')
+  done
+  changed=1
+  while [ "$changed" = 1 ]; do
+    changed=0
+    for a in $nums; do
+      for b in ${blk[$a]}; do
+        [ -n "${PRIO_RANK[$b]+x}" ] || continue            # not an open arc
+        if [ "${PRIO_RANK[$a]}" -gt "${PRIO_RANK[$b]}" ]; then
+          PRIO_RANK[$b]=${PRIO_RANK[$a]}; PRIO_SRC[$b]="blocking #$a"; changed=1
+        fi
+      done
+    done
+  done
+  for a in $nums; do
+    [ "${PRIO_RANK[$a]}" -gt "$DEFAULT_PRIORITY_RANK" ] || continue
+    for b in ${blk[$a]}; do
+      [ -n "${PRIO_RANK[$b]+x}" ] && continue
+      issue_is_closed "$b" && continue
+      log "  #$a (${PRIORITY_NAMES[${PRIO_RANK[$a]}]}) waits on non-arc #$b"
+    done
+  done
+}
+
+# Ready arc numbers in claim order: effective priority, highest first; then oldest first. Needs compute_priorities.
+claim_order() {
+  local n
+  for n in $(arcs_with ready); do echo "${PRIO_RANK[$n]:-$DEFAULT_PRIORITY_RANK} $n"; done | sort -s -k1,1nr | cut -d' ' -f2
+}
+
+priority_label() { # number -> "Critical, from concept #5"
+  local n=$1
+  echo "${PRIORITY_NAMES[${PRIO_RANK[$n]:-$DEFAULT_PRIORITY_RANK}]}, ${PRIO_SRC[$n]:+from }${PRIO_SRC[$n]:-default}" | sed 's/, from own/, own/; s/, from default/, default/'
+}
+
+# ---------------------------------------------------------------------------
 # Run.
 # ---------------------------------------------------------------------------
 
@@ -415,8 +593,7 @@ mirror_board_ready() {
       continue
     fi
     log "  #$n is Ready on the board; promoting"
-    arc_has "$n" blocked && remove_label "$n" blocked
-    add_label "$n" ready
+    if arc_has "$n" blocked; then swap_label "$n" blocked ready; else add_label "$n" ready; fi
   done
 }
 
@@ -429,8 +606,7 @@ unblock_arcs() {
     if escalate_if_malformed "$n" "$open"; then continue; fi
     if [ -z "$open" ]; then
       log "  #$n: all blockers closed"
-      remove_label "$n" blocked
-      add_label "$n" ready
+      swap_label "$n" blocked ready
       set_board_status "$n" "Ready"
     else
       log "  #$n: waiting on ${open% }"
@@ -452,7 +628,7 @@ ensure_on_board() { # number
     mutation($project: ID!, $content: ID!) {
       addProjectV2ItemById(input: {projectId: $project, contentId: $content}) { item { id } }
     }' --jq '.data.addProjectV2ItemById.item.id') || return 1
-  PROJECT_ITEMS=$(echo "$PROJECT_ITEMS" | jq -c --arg id "$item" --argjson n "$1" '. + [{item_id: $id, number: $n, state: "OPEN", status: ""}]')
+  PROJECT_ITEMS=$(echo "$PROJECT_ITEMS" | jq -c --arg id "$item" --argjson n "$1" '. + [{item_id: $id, number: $n, state: "OPEN", status: "", priority: ""}]')
 }
 
 project() { # number wanted-status
@@ -469,7 +645,6 @@ project_arc_labels() {
     arc_has "$n" needs-human && continue
     if arc_has "$n" in-review; then
       if pr_has "$n" changes-requested; then project "$n" "In progress"; else project "$n" "In review"; fi
-    elif arc_has "$n" claimed && arc_has "$n" look-review; then project "$n" "In review"
     elif arc_has "$n" claimed; then project "$n" "In progress"
     elif arc_has "$n" ready;   then project "$n" "Ready"
     elif arc_has "$n" blocked; then project "$n" "Backlog"
@@ -498,6 +673,67 @@ arc_timeline() { # number -> normalised timeline JSON, "[]" if the read fails
     2>/dev/null | jq -s 'add // []' 2>/dev/null || echo "[]"
 }
 
+arc_title() { # number -> title from the ARCS snapshot ("" if unknown)
+  echo "$ARCS" | jq -r --argjson n "$1" '.[] | select(.number == $n) | .title // ""' 2>/dev/null | head -n 1
+}
+
+# Start one development run for an arc. Prints the run URL (best effort) on success.
+# The arc title is passed only to name the run in the Actions list (role-development.yml, run-name).
+start_development() { # arc number
+  gh workflow run "$DEVELOPMENT_WORKFLOW" -R "$REPO" --ref "$DEFAULT_BRANCH" -f "arc=$1" -f "title=$(arc_title "$1")" || return 1
+  sleep 5
+  gh run list -R "$REPO" --workflow "$DEVELOPMENT_WORKFLOW" --event workflow_dispatch --limit 1 \
+    --json url --jq '.[0].url // empty' 2>/dev/null || true
+}
+
+# In-flight arcs that are parked on a person: `needs-human` on the arc, or on its open arc PR ($2: JSON array of
+# {arc, labels}). A parked arc waits on Tristan, not on a worker, so it holds no worker slot. It still holds its
+# `Touches:`: its branch is unmerged work on that slice of dev.
+parked_arcs() { # "in-flight numbers" prs-json -> parked numbers
+  local n
+  for n in $1; do
+    if arc_has "$n" needs-human || \
+       jq -e --argjson n "$n" 'any(.[]; .arc == $n and (.labels | index("needs-human")))' >/dev/null 2>&1 <<<"${2:-[]}"; then
+      echo "$n"
+    fi
+  done
+}
+
+# Claims ready arcs in priority order (then oldest first). Uses and updates in_flight_count and in_flight_touches.
+# Priority only reorders: cap, blockers, overlap and needs-human are checked exactly as before.
+claim_ready_arcs() {
+  local n open t run_url plabel
+  for n in $(claim_order); do
+    drop_stray_ready "$n" && continue
+    [ "$in_flight_count" -lt "$WORKER_CAP" ] || continue
+    arc_has "$n" needs-human && continue
+    open=$(open_blockers_of "$n" | tr '\n' ' ')
+    if escalate_if_malformed "$n" "$open"; then continue; fi
+    if [ -n "$open" ]; then log "  #$n is ready but has open blockers (${open% }); not claiming"; continue; fi
+    t=$(touches_of "$n")
+    if [ -z "$t" ]; then log "  #$n has no Touches: line; treating as touching everything"; t="."; fi
+    # "." means "touches everything": it blocks, and is blocked by, every other arc.
+    if [ -n "$(echo "$in_flight_touches" | grep -v '^$')" ] && \
+       { [ "$t" = "." ] || grep -qx '\.' <<<"$in_flight_touches" || paths_overlap "$t" "$in_flight_touches"; }; then
+      log "  #$n overlaps an in-flight arc; skipping"
+      continue
+    fi
+    plabel=$(priority_label "$n")
+    log "  claiming #$n ($plabel)"
+    swap_label "$n" ready claimed
+    if [ "$DRY_RUN" = "true" ]; then
+      run_url="(dry run)"
+    elif ! run_url=$(start_development "$n"); then
+      log "  could not start a development run for #$n; reverting to ready"
+      swap_label "$n" claimed ready
+      continue
+    fi
+    comment "$n" "Dispatcher: claimed (priority: $plabel) and started a development run${run_url:+: $run_url}"
+    in_flight_count=$((in_flight_count + 1))
+    in_flight_touches="$in_flight_touches"$'\n'"$t"
+  done
+}
+
 # Tests source this file with DISPATCH_LIB_ONLY=1 to get the functions without running.
 if [ "${DISPATCH_LIB_ONLY:-}" = "1" ]; then return 0; fi
 
@@ -507,6 +743,10 @@ load_board
 
 log "1. Mirror board Ready -> label ready"
 mirror_board_ready
+load_arcs
+
+log "1b. Recover stranded arcs"
+recover_stranded
 load_arcs
 
 log "2. Unblock"
@@ -519,57 +759,29 @@ OPEN_ARC_PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
 recover_orphans "$OPEN_ARC_PRS"
 load_arcs
 
+log "2c. Recover stalled reviews"
+STALL_PRS=$(gh api --paginate "repos/$REPO/pulls?state=open&base=dev&per_page=100" \
+  --jq '[.[] | select(.head.ref | test("^arc/[0-9]+-")) | {number, arc: (.head.ref | capture("^arc/(?<n>[0-9]+)-").n | tonumber),
+        sha: .head.sha, labels: [.labels[].name], updated_at}]' | jq -s 'add // []')
+recover_stalled_reviews "$STALL_PRS" "$(date -u +%s)"
+
 log "3. Claim"
 in_flight=$( { arcs_with claimed; arcs_with in-review; } | sort -un)
-in_flight_count=$(counting_toward_cap "$in_flight" | grep -c . || true)
+parked=$(parked_arcs "$in_flight" "$STALL_PRS")
+in_flight_count=$(( $(echo "$in_flight" | grep -c . || true) - $(echo "$parked" | grep -c . || true) ))
 in_flight_touches=""
 for n in $in_flight; do
   t=$(touches_of "$n")
   if [ -z "$t" ]; then log "  #$n is in flight with no Touches: line; treating as touching everything"; t="."; fi
   in_flight_touches="$in_flight_touches"$'\n'"$t"
 done
-log "  in flight: $in_flight_count/$WORKER_CAP ($(echo "$in_flight" | tr '\n' ' '); look-review arcs hold Touches: but no slot)"
+log "  in flight: $in_flight_count/$WORKER_CAP ($(echo "$in_flight" | tr '\n' ' '))"
+[ -z "$parked" ] || log "  parked on needs-human, holding no slot (Touches still held): $(echo "$parked" | tr '\n' ' ')"
 
 DEFAULT_BRANCH=$(gh api "repos/$REPO" --jq .default_branch 2>/dev/null || echo dev)
 
-# Start one development run for an arc. Prints the run URL (best effort) on success.
-start_development() { # arc number
-  gh workflow run "$DEVELOPMENT_WORKFLOW" -R "$REPO" --ref "$DEFAULT_BRANCH" -f "arc=$1" || return 1
-  sleep 5
-  gh run list -R "$REPO" --workflow "$DEVELOPMENT_WORKFLOW" --event workflow_dispatch --limit 1 \
-    --json url --jq '.[0].url // empty' 2>/dev/null || true
-}
-
-for n in $(arcs_with ready); do
-  drop_stray_ready "$n" && continue
-  [ "$in_flight_count" -lt "$WORKER_CAP" ] || continue
-  arc_has "$n" needs-human && continue
-  open=$(open_blockers_of "$n" | tr '\n' ' ')
-  if escalate_if_malformed "$n" "$open"; then continue; fi
-  if [ -n "$open" ]; then log "  #$n is ready but has open blockers (${open% }); not claiming"; continue; fi
-  t=$(touches_of "$n")
-  if [ -z "$t" ]; then log "  #$n has no Touches: line; treating as touching everything"; t="."; fi
-  # "." means "touches everything": it blocks, and is blocked by, every other arc.
-  if [ -n "$(echo "$in_flight_touches" | grep -v '^$')" ] && \
-     { [ "$t" = "." ] || grep -qx '\.' <<<"$in_flight_touches" || paths_overlap "$t" "$in_flight_touches"; }; then
-    log "  #$n overlaps an in-flight arc; skipping"
-    continue
-  fi
-  log "  claiming #$n"
-  remove_label "$n" ready
-  add_label "$n" claimed
-  if [ "$DRY_RUN" = "true" ]; then
-    run_url="(dry run)"
-  elif ! run_url=$(start_development "$n"); then
-    log "  could not start a development run for #$n; reverting to ready"
-    remove_label "$n" claimed
-    add_label "$n" ready
-    continue
-  fi
-  comment "$n" "Dispatcher: claimed and started a development run${run_url:+: $run_url}"
-  in_flight_count=$((in_flight_count + 1))
-  in_flight_touches="$in_flight_touches"$'\n'"$t"
-done
+compute_priorities
+claim_ready_arcs
 
 log "3b. Close concepts whose arcs are all closed"
 OPEN_CONCEPTS=$(gh api --paginate "repos/$REPO/issues?state=open&labels=concept&per_page=100" \
@@ -606,7 +818,7 @@ CLOSED=$(gh api --paginate "repos/$REPO/issues?state=closed&since=$since&per_pag
   | jq -s 'add // []')
 for n in $(echo "$CLOSED" | jq -r '.[].number'); do
   project "$n" "Done"
-  for l in ready claimed in-review blocked look-review look-approved look-changes; do
+  for l in ready claimed in-review blocked; do
     if echo "$CLOSED" | jq -e --argjson n "$n" --arg l "$l" '.[] | select(.number == $n) | .labels | index($l) != null' >/dev/null; then
       remove_label "$n" "$l"
     fi

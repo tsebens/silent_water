@@ -1,0 +1,26 @@
+# Review brief for the trunk junction site (concept #1263, build #1293). The program is authoritative; the images are compared on compare_on only.
+summary: Low half-sunk concrete vault with a breaker hatch and a readout on its front, five glands, a marker mast with an amber strobe, route markers along the lines (dead red past out_3's break), and the shared access cube on its plinth in front, cabled to the vault, with the sub docked on its roof.
+concept:
+  images:
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_trunk_docked.png
+      role: primary
+      view: a trunk junction, the sub docked on its access cube
+      camera: docked
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_hatch_gap.png
+      role: context
+      view: a diver at the breaker hatch and readout, between the vault and the cube
+      camera: diver_hatch
+    - path: assets/models/concepts/infrastructure/junction/concept/junction_primary.png
+      role: context
+      view: low along a dead line, red markers past the break, the vault and amber markers beyond
+      camera: along_line
+  compare_on:
+    - overall massing: a low half-sunk vault, the glands and armoured cables, the marker mast and strobe
+    - the breaker hatch and the readout beside it, at a diver's working height
+    - route markers along each line, amber on live lines and dim red on the dead one past its break
+    - the access cube in front of the vault, cabled to it, the sub resting on its roof
+  ignore:
+    - lighting mood, fog, sea life
+    - the sub's detail
+    - the diver, surroundings, terrain beyond the pad
+    - in junction_primary.png, the absence of the access cube (it predates the dock)

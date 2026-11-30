@@ -1,0 +1,81 @@
+slug: giant_isopod
+group: organics
+kind: organic
+summary: 'Giant isopod: a rigged 30 cm armoured crustacean in pale lilac-grey, with overlapping dorsal plates, two
+  large triangular eyes, two antennae, seven leg pairs and a fan tail. A body root bone, a 3-bone chain per leg
+  (leg<R|L><0-6>_<0-2>, front to back), per antenna (antenna<R|L>_<0-2>) and an eye bone each (eyeR, eyeL). Front
+  toward +Z, feet on Y=0, centred on X/Z. No script.'
+tags:
+- giant isopod
+- isopod
+- crustacean
+- organic
+- seabed
+- deep sea
+- rigged
+scene: res://assets/models/organics/giant_isopod/giant_isopod.tscn
+footprint_mm:
+- 135
+- 300
+stand_out_mm: 89
+mount: stands on the floor at Y=0, centred on X/Z, front toward +Z; rigged, no behaviour
+triangles: 3290
+bones:
+- body
+- legR0_0
+- legR0_1
+- legR0_2
+- legR1_0
+- legR1_1
+- legR1_2
+- legR2_0
+- legR2_1
+- legR2_2
+- legR3_0
+- legR3_1
+- legR3_2
+- legR4_0
+- legR4_1
+- legR4_2
+- legR5_0
+- legR5_1
+- legR5_2
+- legR6_0
+- legR6_1
+- legR6_2
+- antennaR_0
+- antennaR_1
+- antennaR_2
+- eyeR
+- legL0_0
+- legL0_1
+- legL0_2
+- legL1_0
+- legL1_1
+- legL1_2
+- legL2_0
+- legL2_1
+- legL2_2
+- legL3_0
+- legL3_1
+- legL3_2
+- legL4_0
+- legL4_1
+- legL4_2
+- legL5_0
+- legL5_1
+- legL5_2
+- legL6_0
+- legL6_1
+- legL6_2
+- antennaL_0
+- antennaL_1
+- antennaL_2
+- eyeL
+built_by: tools/cadkit/scenes/giant_isopod.py
+files:
+- component.yaml
+- giant_isopod.glb
+- giant_isopod.tscn
+- review/.gdignore
+- review/cameras.json

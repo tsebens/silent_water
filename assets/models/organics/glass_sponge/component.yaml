@@ -1,0 +1,29 @@
+slug: glass_sponge
+group: organics
+kind: organic
+summary: 'Glass sponge: a static, rigid 50 cm lattice vase of thin ribs and rings, widest at about 40% of its height,
+  narrowing to a flared open rim with a lattice lip and a tuft of fine fibres at the base; white above, pale blue-grey
+  below, smooth-shaded. Sits on the floor at Y=0, centred on X/Z, front toward +Z. No script.'
+tags:
+- glass sponge
+- sponge
+- lattice
+- vase
+- organic
+- seabed
+- rigid
+- deep
+scene: res://assets/models/organics/glass_sponge/glass_sponge.tscn
+footprint_mm:
+- 226
+- 257
+stand_out_mm: 499
+mount: sits on the floor at Y=0, centred on X/Z, front toward +Z
+triangles: 7188
+built_by: tools/cadkit/scenes/glass_sponge.py
+files:
+- component.yaml
+- glass_sponge.glb
+- glass_sponge.tscn
+- review/.gdignore
+- review/cameras.json

@@ -48,16 +48,31 @@ func test_one_of_each_and_no_old_pods() -> void:
 		expect(_pilot().get_node_or_null(gone) == null, "%s is gone" % gone)
 	for path: String in ["Seat", "Throttle", "Rudder", "Planes", "Strip"]:
 		expect(_pilot().get_node_or_null(path) != null, "%s resolves" % path)
-	expect_eq(_count(_pilot(), &"Gauge"), 2, "two dials: the speed gauge and the noise repeater")
+	expect_eq(_count(_pilot(), &"Gauge"), 1, "one analogue dial: the noise repeater")
+	expect_eq(_count(_pilot(), &"DigitalGauge"), 1, "and the digital speed gauge")
 
 
 func test_speed_gauge_scale_is_the_models_top_speed() -> void:
-	var g: Gauge = _pilot().get_node("Anchors/SpeedGauge") as Gauge
+	var g: DigitalGauge = _pilot().get_node("Anchors/SpeedGauge/Screen") as DigitalGauge
 	await runner.get_tree().process_frame
 	await runner.get_tree().process_frame
 	var top: float = ctl.model.top_forward_speed()
-	expect_near(g.max_value, top, 0.001, "max is top speed")
-	expect_near(g.min_value, -top, 0.001, "min is minus top speed")
+	var lim: Vector2 = g.value.limits(g.scale_reading)
+	expect_near(lim.y, top, 0.001, "max is top speed")
+	expect_near(lim.x, -top, 0.001, "min is minus top speed")
+
+
+func test_full_throttle_ends_the_line_and_the_hand_follows_speed() -> void:
+	var g: DigitalGauge = _pilot().get_node("Anchors/SpeedGauge/Screen") as DigitalGauge
+	await runner.get_tree().process_frame
+	await runner.get_tree().process_frame
+	var top: float = ctl.model.top_forward_speed()
+	expect_near(g.angle2_for(1.0), g.value2.sweep_deg * 0.5, 0.001, "full throttle puts the line at the end of its sweep")
+	expect_near(g.angle2_for(-1.0), -g.value2.sweep_deg * 0.5, 0.001, "full astern puts it at the other end")
+	expect_near(g.angle2_for(0.0), 0.0, 0.001, "idle is at the top")
+	expect_near(g.angle_for(0.0), 0.0, 0.001, "stopped: the hand is at the top")
+	expect_near(g.angle_for(top), g.value.sweep_deg * 0.5, 0.001, "top speed: the hand is at the end of its sweep")
+	expect(g.angle_for(top * 0.5) > 0.0 and g.angle_for(top * 0.5) < g.angle_for(top), "the hand moves with speed")
 
 
 func test_bilge_lamp_lights_over_threshold() -> void:
@@ -213,3 +228,54 @@ func test_every_driver_export_is_bound_after_start() -> void:
 			var target: Node = d.get(p) as Node
 			if target != null:
 				expect(target.is_inside_tree() and not str(target.get_path()).contains("Strip"), "%s.%s is live and off the old strip" % [d.name, p])
+
+
+func test_pilot_holo_framing_follows_sub_closer_and_narrower() -> void:
+	var pilot: HoloMap = game.get_node("Interior/Stations/Maps/PilotHolo") as HoloMap
+	var table: HoloMap = game.get_node("Interior/Stations/Maps/MapTable/TableHolo") as HoloMap
+	await runner.get_tree().process_frame
+	expect(pilot.follow_sub, "pilot hologram follows the sub")
+	expect(pilot.meters_per_unit >= pilot.min_meters_per_unit and pilot.meters_per_unit <= pilot.max_meters_per_unit, "scale inside its own zoom exports")
+	expect(pilot.max_meters_per_unit < table.max_meters_per_unit, "pilot zoom range stays closer than the table's")
+	var pilot_scope: float = pilot.meters_per_unit * pilot.clip_rx
+	var table_scope: float = table.meters_per_unit * table.clip_rx
+	expect(pilot_scope < table_scope, "pilot scope (%s m) narrower than the table's (%s m)" % [pilot_scope, table_scope])
+	var sub_pos: Vector3 = game.sub_frame.sub_transform.origin
+	var d: Vector3 = pilot.to_display(sub_pos)
+	expect(Vector2(d.x, d.z).length() < 0.001, "sub sits at the centre of the pilot hologram")
+	expect(not pilot.back_panel and pilot.command_card_label() == null, "no command card on the pilot hologram")
+	var script: Script = pilot.get_script() as Script
+	var names: Array[String] = []
+	for m: Dictionary in script.get_script_method_list():
+		names.append(str(m["name"]))
+	for banned: String in ["_input", "_unhandled_input", "_gui_input"]:
+		expect(not names.has(banned), "HoloMap has no %s path" % banned)
+
+
+func test_connecting_changes_pilot_and_table_markers_together() -> void:
+	var pilot: HoloMap = game.get_node("Interior/Stations/Maps/PilotHolo") as HoloMap
+	var table: HoloMap = game.get_node("Interior/Stations/Maps/MapTable/TableHolo") as HoloMap
+	var rec: NetworkRecord = NetworkRecord.new()
+	var j: NetworkJunction = NetworkJunction.new()
+	j.id = 1
+	rec.junctions.append(j)
+	var net: NetworkSystem = NetworkSystem.new()
+	net.setup(rec)
+	net.attach_site(100, 1)
+	var pic: NetworkPicture = game.get_node("NetworkPicture") as NetworkPicture
+	pic.bind(net)
+	pic.publish_contact(100, 1, Vector3(5, -50, 5))
+	table._process(0.0)
+	pilot._process(0.0)
+	var before_t: int = table.contacts_layer().markers().size()
+	var before_p: int = pilot.contacts_layer().markers().size()
+	expect_eq(before_t, before_p, "same markers before connecting")
+	net.request_connect(1)
+	pic.publish_contact(100, 1, Vector3(9, -50, 5))
+	table._process(0.0)
+	pilot._process(0.0)
+	var after_t: int = table.contacts_layer().markers().size()
+	var after_p: int = pilot.contacts_layer().markers().size()
+	expect(after_t != before_t or table.readout_label().text == "NETWORK · LIVE", "connecting changes the table's picture")
+	expect_eq(after_p, after_t, "pilot markers change together with the table's")
+	net.free()

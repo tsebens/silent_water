@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/atolla_jelly_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"atolla_jelly"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"reef", &"hard_ground", &"mud_flat", &"sediment_plain", &"vent_field"])
+depth_min = 150.0
+depth_max = 250.0
+density = 0.00004
+clustering = 0.15
+scale_range = Vector2(0.9, 1.1)
+random_yaw = true
+collides = false
+creature_count = 3
+roam_radius = 12.0

@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/creature/crab_walker.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/crab/crab.tscn" id="2"]
+
+[node name="CrabWalker" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Crab" parent="." instance=ExtResource("2")]

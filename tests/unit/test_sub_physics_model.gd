@@ -23,22 +23,24 @@ func test_neutral_near_half_tank() -> void:
 func test_full_tank_sinks_empty_tank_rises() -> void:
 	m.tank_water_t = m.tank_capacity_t
 	_run(30.0)
-	expect(m.velocity.y < -3.0, "full tank sink rate %f" % m.velocity.y)
-	expect(m.velocity.y > -5.5, "sink rate should be capped by drag, got %f" % m.velocity.y)
+	expect(m.velocity.y < -1.5, "full tank sink rate %f" % m.velocity.y)
+	expect(m.velocity.y > -2.6, "sink rate should be capped by drag, got %f" % m.velocity.y)
 	before_each()
 	m.tank_water_t = 0.0
 	m.position = Vector3(0, -250, 0)
 	_run(30.0)
-	expect(m.velocity.y > 3.0, "empty tank rise rate %f" % m.velocity.y)
+	expect(m.velocity.y > 1.5, "empty tank rise rate %f" % m.velocity.y)
 
 
-func test_straight_drop_reaches_250m_in_about_60s() -> void:
+func test_straight_drop_reaches_250m_in_about_two_minutes() -> void:
 	m.position = Vector3.ZERO
 	m.tank_water_t = m.tank_capacity_t
-	_run(60.0)
-	print("[drop] y after 60 s: %.1f, vy %.2f" % [m.position.y, m.velocity.y])
-	expect(m.position.y < -250.0, "full tank passes 250 m in 60 s (y=%f)" % m.position.y)
-	expect(m.position.y > -330.0, "but not absurdly fast (y=%f)" % m.position.y)
+	var t: float = 0.0
+	while t < 240.0 and m.position.y > -250.0:
+		m.step(DT, 0.0, 0.0, 0.0, 0.0, 0.0)
+		t += DT
+	print("[drop] reached 250 m after %.1f s, vy %.2f" % [t, m.velocity.y])
+	expect(t > 105.0 and t < 150.0, "full tank passes 250 m in about two minutes (%f s)" % t)
 	expect_near(m.angles.x, 0.0, 0.01, "no nose-over on a straight drop")
 	expect_near(m.forward_speed(), 0.0, 0.05, "no forward speed gained")
 
@@ -47,11 +49,11 @@ func test_full_blow_from_250m_surfaces_in_comparable_time() -> void:
 	m.position = Vector3(0, -250, 0)
 	m.tank_water_t = m.tank_capacity_t
 	var t: float = 0.0
-	while t < 120.0 and not m.is_surfaced():
+	while t < 240.0 and not m.is_surfaced():
 		m.step(DT, 0.0, 0.0, 0.0, 0.0, 1.0)
 		t += DT
 	print("[rise] surfaced after %.1f s" % t)
-	expect(t > 30.0 and t < 90.0, "full blow from 250 m surfaces in about a minute (%f s)" % t)
+	expect(t > 90.0 and t < 160.0, "full blow from 250 m surfaces in about two minutes (%f s)" % t)
 	_run(30.0, 0.0, 0.0, 0.0, 0.0, 1.0)
 	expect(m.position.y <= 0.0, "never flies out of the water (y=%f)" % m.position.y)
 	expect(m.position.y > -3.0, "settles riding at the surface (y=%f)" % m.position.y)
@@ -71,15 +73,15 @@ func test_heavier_payload_slows_climb() -> void:
 	expect(m.velocity.y < light - 0.1, "salvage weight should slow the climb (%f vs %f)" % [m.velocity.y, light])
 
 
-func test_full_ahead_top_speed_about_3() -> void:
+func test_full_ahead_top_speed_about_4_5() -> void:
 	_run(120.0, 1.0)
-	expect_near(m.forward_speed(), 3.0, 0.2, "top speed")
+	expect_near(m.forward_speed(), 4.5, 0.2, "top speed")
 
 
 func test_vertical_drag_retune_leaves_forward_drag_alone() -> void:
-	expect_near(m.drag.z, 0.0333, 0.00001, "drag.z unchanged")
+	expect_near(m.drag.z, 0.0222, 0.00001, "drag.z as retuned in #1330")
 	expect_near(m.drag.x, 0.5, 0.00001, "sideways drag unchanged")
-	expect_near(m.top_forward_speed(), 3.0, 0.05, "terminal forward speed")
+	expect_near(m.top_forward_speed(), 4.5, 0.05, "terminal forward speed")
 
 
 func test_engine_spools_slowly() -> void:
@@ -91,7 +93,7 @@ func test_engine_spools_slowly() -> void:
 
 func test_astern_is_slower() -> void:
 	_run(120.0, -1.0)
-	expect(m.forward_speed() < -1.5 and m.forward_speed() > -2.6, "astern speed %f" % m.forward_speed())
+	expect(m.forward_speed() < -2.8 and m.forward_speed() > -3.5, "astern speed %f" % m.forward_speed())
 
 
 func test_thrusters_turn_in_place() -> void:
@@ -180,12 +182,12 @@ func test_responsive_speed_up_and_slow_down() -> void:
 	while m.forward_speed() < 2.5 and t < 120.0:
 		m.step(DT, 1.0, 0, 0, 0, 0)
 		t += DT
-	expect(t < 20.0, "reaches 2.5 m/s in %f s" % t)
+	expect(t < 13.5, "reaches 2.5 m/s in %f s" % t)
 	_run(40.0, 1.0)
 	_run(10.0, 0.0)
 	# Quadratic drag: v = v0 / (1 + k v0 t). With k doubled, ~1.5 m/s after 10 s
-	# (it was ~2.0). Throttling astern brakes harder still.
-	expect(m.forward_speed() < 1.8, "coasts down quickly (%f m/s after 10 s)" % m.forward_speed())
+	# (it was ~2.0; ~2.4 m/s at the 4.5 m/s top speed of #1330, drag.z being lower). Throttling astern brakes harder still.
+	expect(m.forward_speed() < 2.6, "coasts down quickly (%f m/s after 10 s)" % m.forward_speed())
 
 
 func test_throttle_dead_zone_mapping() -> void:
@@ -268,3 +270,52 @@ func test_blow_empties_full_tank_in_capacity_over_rate() -> void:
 	expect_near(m.tank_water_t, 0.0, 0.001, "tank empty after capacity / blow rate")
 	expect_near(air_before - m.air_t, m.tank_capacity_t, 0.001, "air spent equals tank capacity")
 	expect_near(t, 7.1, 0.5, "full blow time about 7 s")
+
+
+func _time_to_speed(thrust: float, drag_z: float, target: float) -> float:
+	var x: SubPhysicsModel = SubPhysicsModel.new()
+	x.position = Vector3(0, -50, 0)
+	x.thrust_accel = thrust
+	x.drag.z = drag_z
+	var t: float = 0.0
+	while x.forward_speed() < target and t < 240.0:
+		x.step(DT, 1.0, 0, 0, 0, 0)
+		t += DT
+	return t
+
+
+func test_time_to_speed_about_two_thirds_of_before() -> void:
+	# Time to a given speed (2.0 m/s): about two thirds of before.
+	var before: float = _time_to_speed(0.3, 0.0333, 2.0)
+	var now: float = _time_to_speed(m.thrust_accel, m.drag.z, 2.0)
+	expect_near(now / before, 0.667, 0.08, "time to speed %f s vs %f s" % [now, before])
+
+
+func _steady_yaw_rate(rudder_auth: float, thruster: float) -> float:
+	var x: SubPhysicsModel = SubPhysicsModel.new()
+	x.position = Vector3(0, -50, 0)
+	x.rudder_authority = rudder_auth
+	x.thruster_yaw_accel = thruster
+	for i: int in range(int(40.0 / DT)):
+		x.step(DT, 0.0, 1.0, 0, 0, 0)
+	return absf(x.angular_velocity.y)
+
+
+func test_steady_yaw_rate_doubled() -> void:
+	var now: float = _steady_yaw_rate(m.rudder_authority, m.thruster_yaw_accel)
+	var before: float = _steady_yaw_rate(0.02, 0.09)
+	expect_near(now / before, 2.0, 0.05, "thruster yaw rate doubled")
+	expect_near(m.rudder_authority, 0.04, 0.00001, "rudder authority")
+	expect_near(m.thruster_yaw_accel, 0.18, 0.00001, "thruster yaw accel")
+
+
+func test_pitch_clamps_at_60_degrees() -> void:
+	expect_near(m.max_pitch, deg_to_rad(60.0), 0.0001)
+	m.angles.x = 1.0
+	m.angular_velocity.x = 5.0
+	m.step(DT, 0, 0, 0, 0, 0)
+	expect_near(m.angles.x, deg_to_rad(60.0), 0.0001, "clamped at +60")
+	m.angles.x = -1.0
+	m.angular_velocity.x = -5.0
+	m.step(DT, 0, 0, 0, 0, 0)
+	expect_near(m.angles.x, -deg_to_rad(60.0), 0.0001, "clamped at -60")

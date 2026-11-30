@@ -1,0 +1,8 @@
+[gd_resource type="Resource" script_class="DepthBands" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/depth_bands.gd" id="1_bands"]
+
+[resource]
+script = ExtResource("1_bands")
+names = Array[StringName]([&"sunlit", &"twilight", &"dim", &"dark"])
+boundaries_m = Array[float]([30.0, 100.0, 300.0])

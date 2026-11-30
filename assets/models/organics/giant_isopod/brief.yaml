@@ -1,0 +1,11 @@
+# Concept brief for the giant isopod (concept #1252, arc #1530): a static smooth-shaded crustacean, no behaviour yet.
+asset: giant_isopod
+summary: >
+  A giant isopod about 30 cm long, centred on the origin, Y up, head toward +Z. Overlapping curved dorsal plates, two
+  large triangular eyes, two antennae, seven leg pairs and a fan tail, in pale lilac-grey.
+concept:
+  images:
+    - {path: assets/models/organics/giant_isopod/concept/giant_isopod_concept.png, role: primary, camera: concept_primary, view: three-quarter and side views}
+  compare_on: [silhouette and proportions, plate overlap, eye shape, leg count]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 0.30, triangle_budget: 8000}

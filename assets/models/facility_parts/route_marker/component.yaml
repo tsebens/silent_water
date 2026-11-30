@@ -1,0 +1,38 @@
+slug: route_marker
+group: facility_parts
+kind: element
+summary: 'Route marker: a 1.3 m concrete post (octagonal foot, radius 0.25 m) with a lamp on top. Two scenes: route_marker_amber
+  (live line, palette role infra_lamp_amber, swatch light_infra_amber) and route_marker_red (dead line, infra_lamp_red,
+  light_infra_red). The lamp is its own node, `Lamp`, so the marker relight can recolour it. Static; no script;
+  made to be instanced about 21 times.'
+tags:
+- marker
+- post
+- lamp
+- route
+- facility
+- static
+- amber
+- red
+scene: res://assets/models/facility_parts/route_marker/route_marker_amber.tscn
+variants:
+  amber: res://assets/models/facility_parts/route_marker/route_marker_amber.tscn
+  red: res://assets/models/facility_parts/route_marker/route_marker_red.tscn
+footprint_mm:
+- 500.0
+- 500.0
+stand_out_mm: 0.0
+mount: floor at Y=0, post axis through the origin
+anchor: Lamp (node) on top of the post
+uses: []
+triangles: 164
+built_by: tools/cadkit/scenes/route_marker.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- route_marker_amber.tscn
+- route_marker_body.glb
+- route_marker_lamp_amber.glb
+- route_marker_lamp_red.glb
+- route_marker_red.tscn

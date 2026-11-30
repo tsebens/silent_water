@@ -1,0 +1,34 @@
+slug: sea_cucumber
+group: organics
+kind: organic
+summary: 'Sea cucumber: a 30 cm soft rust-brown sausage-shaped body, smooth-shaded, with rows of blunt warts along
+  the back and flanks and a ring of short ochre tentacles round a dark mouth at the +Z end. Lies on the floor at
+  Y=0, centred on X/Z. Rigged: a six-bone spine, tail to head. No script.'
+tags:
+- sea cucumber
+- holothurian
+- organic
+- creature
+- seabed
+- rigged
+scene: res://assets/models/organics/sea_cucumber/sea_cucumber.tscn
+footprint_mm:
+- 92
+- 285
+stand_out_mm: 80
+mount: lies on the floor at Y=0, centred on X/Z, tentacles toward +Z
+triangles: 3442
+bones:
+- spine0
+- spine1
+- spine2
+- spine3
+- spine4
+- spine5
+built_by: tools/cadkit/scenes/sea_cucumber.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sea_cucumber.glb
+- sea_cucumber.tscn

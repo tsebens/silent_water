@@ -1,10 +1,10 @@
 # Air depot, draft 1 (#927). An unmanned site where a visiting sub docks under a collar and takes on O2, ballast air and
-# battery charge (design doc, "Facilities" → "Unmanned infrastructure"). A tank yard (three tall gas bottles on a
+# battery charge (design doc, "Facilities" → "Unmanned infrastructure"). A tank yard (two tall gas bottles on a
 # plinth, a valve house with the reserve gauges, a charging unit fed from the network) and, in front of it, a docking
 # gantry: an arm on two pairs of legs with the collar in its underside, so the sub slides in beneath it and mates its
 # dorsal hatch. Up through the collar, a small dry transfer chamber with the supply locker (scrubbers, a decoy or two).
 # A gas main runs overhead from the tanks to the arm. Reserves: about three times the sub's capacity.
-# tools/facility_plan/site.py checks and draws it; tools/facility_plan/blockout.py greyboxes it.
+# `cadkit site` checks and draws it; tools/facility_plan/blockout.py greyboxes it.
 #
 # Local frame: metres, centred on the tank yard's front, y up from the seabed (y = 0); the front, where the gantry
 # stands and the sub comes in, is toward -z.
@@ -21,9 +21,8 @@ clearances:
 
 elements:
   - {id: yard_plinth,  role: plinth,    box: [-12, 12, 0, 14], height: 1.0}
-  - {id: tank_w,       role: tank,      cylinder: {at: [-8, 9], radius: 2.4}, base_y: 1.0, height: 5.0}
-  - {id: tank_c,       role: tank,      cylinder: {at: [0, 9], radius: 2.4}, base_y: 1.0, height: 5.0}
-  - {id: tank_e,       role: tank,      cylinder: {at: [8, 9], radius: 2.4}, base_y: 1.0, height: 5.0}
+  - {id: tank_w,       role: tank,      cylinder: {at: [-6.5, 9], radius: 2.2}, base_y: 1.0, height: 7.5}
+  - {id: tank_e,       role: tank,      cylinder: {at: [6.5, 9], radius: 2.2}, base_y: 1.0, height: 7.5}
   - {id: valve_house,  role: node,      box: [-4, 4, 2, 5.5], base_y: 1.0, height: 3.5,
      notes: The valves and the reserve gauges. Reserves are about three times the sub's capacity.}
   - {id: charger,      role: cable_bay, box: [6, 10, 2, 5], base_y: 1.0, height: 2.5,
@@ -47,9 +46,9 @@ cables:
      notes: Power from the network, toward the nearest junction. A dead depot may mean a cut here.}
 
 service_points:
-  - {id: gauges,      element: valve_house, at: [-1.5, 2], y: 2.4, stand_y: 1.0, faces: south, tags: [objective_read_reserves],
+  - {id: gauges,      element: valve_house, at: [0, 2], y: 2.7, stand_y: 1.0, faces: south, tags: [objective_read_reserves],
      notes: The reserve gauges, one per gas and one for charge.}
-  - {id: valve_panel, element: valve_house, at: [1.5, 2], y: 2.2, stand_y: 1.0, faces: south, tags: [objective_fill_valves],
+  - {id: valve_panel, element: valve_house, at: [0, 2], y: 2.0, stand_y: 1.0, faces: south, tags: [objective_fill_valves],
      notes: The fill valves for O2 and ballast air and the charge switch, turned by hand by a diver while the sub is docked (Tristan). Nothing flows until they are opened.}
   - {id: power_cell,  element: charger, at: [8, 2], y: 2.0, stand_y: 1.0, faces: south, tags: [objective_power_cell],
      notes: For a depot run on a sealed cell rather than the network.}

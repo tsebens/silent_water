@@ -1,0 +1,11 @@
+# Brief for the hermit crab (concept #1226, scene arc #1438). Only the part the review sheets read is kept here.
+asset: hermit_crab
+concept:
+  images:
+    - {path: assets/models/organics/hermit_crab/concept/hermit_crab_concept.png, role: primary, camera: concept_front, view: three-quarter front}
+  compare_on:
+    - overall silhouette (a large pale spiral shell on the back, a small rust body, one larger claw, legs splayed)
+    - eyes on stalks poking out of the shell opening
+    - colour blocking (pale shell, rust-red body and limbs, dark eyes)
+  ignore:
+    - the second (rear three-quarter) view, outlines, lighting, background

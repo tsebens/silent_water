@@ -1,7 +1,7 @@
 class_name GeneratorLink
 extends Node
-## Ties a [SwitchLever] to the generator. Throwing the switch (held by the local
-## player) asks [PowerSystem] to start or stop it; when the generator's running
+## Ties a [SwitchLever] to the generator. Any change of the switch's value that
+## this link did not make itself (a player's click) asks [PowerSystem] to start or stop it; when the generator's running
 ## state changes by itself (a trip or heat shutdown, a finished start) the switch
 ## is moved to match, without sending a request.
 
@@ -57,8 +57,8 @@ func _follow(force: bool) -> void:
 
 
 func _on_switch_changed(_value: float) -> void:
-	# Only a throw by the player holding the switch is a request.
-	if _syncing or power == null or switch_lever == null or not switch_lever.is_held_locally():
+	# Any change not made by our own follow is the player's request.
+	if _syncing or power == null or switch_lever == null:
 		return
 	if not power.has_method(&"request_generator"):
 		return

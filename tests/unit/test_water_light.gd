@@ -52,3 +52,12 @@ func _vec_const(src: String, name: String) -> Vector3:
 	if m == null:
 		return Vector3.INF
 	return Vector3(m.get_string(1).to_float(), m.get_string(2).to_float(), m.get_string(3).to_float())
+
+
+func test_underside_uses_camera_depth_absorb() -> void:
+	expect(WaterLight.absorb(0.0).is_equal_approx(Vector3.ONE), "about 1 at depth 0")
+	expect(WaterLight.absorb(200.0) == Vector3.ZERO and WaterLight.absorb(300.0) == Vector3.ZERO, "0 at and below 200 m")
+	var surf: String = FileAccess.get_file_as_string("res://src/world/ocean_surface.gdshader")
+	expect(surf.contains("c *= absorb(camera_depth(cam_r))"), "surface underside multiplied by absorb(camera depth)")
+	var path: String = FileAccess.get_file_as_string("res://src/world/water_path.gdshader")
+	expect(path.contains("col *= absorb(cam_depth)"), "sky pixels multiplied by absorb(camera depth)")

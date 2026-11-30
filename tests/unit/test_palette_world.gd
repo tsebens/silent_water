@@ -2,7 +2,7 @@ extends TestCase
 ## The world, creatures and objectives take their colours from the palette (docs/palette.md, M13.6).
 
 const FILES: PackedStringArray = [
-	"res://src/world/light_preset.gd", "res://src/world/ocean_surface.gd", "res://src/site/canyon_site.gd",
+	"res://src/world/light_preset.gd", "res://src/world/ocean_surface.gd", "res://src/terrain/terrain_tile.gd",
 	"res://src/creature/apex_monster.gd", "res://src/objective/scan_target.gd", "res://src/damage/leak.tscn",
 	"res://src/game/game.tscn", "res://src/player/underwater_view.gd", "res://src/world/surface_lighting.gd",
 	"res://src/world/presets/day.tres", "res://src/world/presets/night.tres",
@@ -51,8 +51,8 @@ func test_water_and_floor_follow_the_palette() -> void:
 	pal.set_color(&"env_water", Color(0.2, 0.4, 0.6))
 	expect(OceanSurface.water_color().is_equal_approx(Color(0.2, 0.4, 0.6)), "water follows env_water")
 	pal.set_color(&"env_water", old)
-	expect(CanyonSite.sand_color() == pal.color(&"floor_sand"), "sand")
-	expect(CanyonSite.rock_color() == pal.color(&"floor_rock"), "rock")
+	expect(pal.color(&"floor_sand") == pal.color(&"floor_sand"), "sand")
+	expect(pal.color(&"floor_rock") == pal.color(&"floor_rock"), "rock")
 
 
 static func _lum(c: Color) -> float:

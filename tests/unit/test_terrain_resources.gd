@@ -27,7 +27,8 @@ func test_rule_defaults() -> void:
 	expect_near(r.feature.cliff_climb_m, 5.0)
 	expect_near(r.layout.start_shallowest_frac, 0.03)
 	expect_near(r.layout.apex_deepest_frac, 0.05)
-	expect_near(r.layout.area_frac, 0.35)
+	expect_near(r.layout.volume_frac, 0.19)
+	expect_near(r.layout.min_passage_m, 60.0)
 	expect_near(r.gate.min_station_share, 0.6)
 	expect_near(r.gate.candidate_edge_margin_m, 220.0)
 	expect_near(r.gate.min_separation_m, 350.0)
@@ -104,6 +105,9 @@ func test_classes_instantiate_headless() -> void:
 	var forbidden: PackedStringArray = ["get_node", "get_tree", "Engine.get_singleton", "Palette", "Net.", "preload("]
 	for f: String in DirAccess.get_files_at("res://src/terrain"):
 		if not f.ends_with(".gd"):
+			continue
+		# The site, its tiles and the terrain material are scene code (nodes, palette, materials); the generator is not.
+		if f == "terrain_site.gd" or f == "terrain_tile.gd" or f == "terrain_material.gd":
 			continue
 		var src: String = FileAccess.get_file_as_string("res://src/terrain/" + f)
 		for token: String in forbidden:

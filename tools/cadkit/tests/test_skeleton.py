@@ -5,8 +5,8 @@ import numpy as np
 import pytest
 
 from cadkit import library
-from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain, limit_influences, skin_positions
-from cadkit.solids import Solid, at, box, export_solids_glb, read_glb, surfaces, write_glb
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, Weighted, lay_chain, limit_influences, skin_positions
+from cadkit.solids import Solid, at, box, prism, export_solids_glb, read_glb, surfaces, write_glb
 
 
 @pytest.fixture
@@ -59,6 +59,13 @@ def test_rigid_binding_is_one_bone_fully():
     sk = spine()
     j, w = sk.weights(Rigid("spine2"), np.zeros((5, 3)))
     assert (j[:, 0] == 2).all() and (w[:, 0] == 1).all() and (w[:, 1:] == 0).all()
+
+
+def test_weighted_binding_is_a_fixed_normalised_blend():
+    sk = spine()
+    j, w = sk.weights(Weighted({"spine1": 1.0, "spine3": 3.0}), np.zeros((4, 3)))
+    got = {int(a): float(b) for a, b in zip(j[0], w[0]) if b > 0}
+    assert got == pytest.approx({1: 0.25, 3: 0.75}) and (j == j[0]).all() and (w == w[0]).all()
 
 
 def test_at_most_four_influences_normalised():
@@ -155,3 +162,32 @@ def test_without_a_skeleton_the_glb_is_unchanged(staging):
     assert "skins" not in doc and doc["nodes"] == [{"name": "T", "mesh": 0}]
     assert "JOINTS_0" not in doc["meshes"][0]["primitives"][0]["attributes"]
     assert "bones" not in read_glb(a)
+
+
+def test_a_smooth_skinned_solid_keeps_skin_per_vertex_through_the_glb(staging):
+    from cadkit.solids import read_skinned, skinned_surfaces
+    sk = spine()
+    solids = [Solid(prism(16, 5, 8), "control_interface", Rigid("spine0"), shading="smooth"),
+              Solid(at(prism(16, 5, 8), x=100), "control_interface", Rigid("spine3"), shading="smooth")]
+    (role, pos, nrm, j, w), = skinned_surfaces(solids, sk)
+    half = len(pos) // 2
+    assert set(j[:half, 0]) == {0} and set(j[half:, 0]) == {3} and np.allclose(w[:, 0], 1.0)
+    assert len({tuple(n.round(3)) for n in nrm}) > 10        # smooth normals, not one per face
+    path = staging / "s.glb"
+    export_solids_glb(solids, path, "S", skeleton=sk)
+    back = read_skinned(path)["surfaces"][0]
+    assert np.array_equal(back["joints"][:, 0], j[:, 0]) and np.allclose(back["weights"], w)
+    assert np.allclose(back["normals"], nrm, atol=1e-6)
+
+
+def test_the_posed_render_turns_smooth_normals_with_the_bone(staging):
+    from cadkit import render
+    sk = spine()
+    solids = [Solid(prism(16, 5, 8), "control_interface", Rigid("spine3"), shading="smooth")]
+    path = staging / "s.glb"
+    export_solids_glb([Solid(at(prism(16, 5, 8), x=100), "control_interface", Rigid("spine3"), shading="smooth")],
+                      path, "S", skeleton=sk)
+    (_, _, rest), = render.posed_surfaces(path, {})
+    (_, _, posed), = render.posed_surfaces(path, {"spine3": (0, 0, 90)})
+    assert np.allclose(posed[:, 0], -rest[:, 1], atol=1e-4) and np.allclose(posed[:, 1], rest[:, 0], atol=1e-4)
+    assert len({tuple(n.round(3)) for n in posed}) > 10

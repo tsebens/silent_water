@@ -4,12 +4,13 @@
     cadkit check                           build everything in a staging folder; write nothing
     cadkit build                           the same, then write the result if every scene passed (all or nothing)
     cadkit verify                          the same, then report generated files that are stale or hand-edited
-    cadkit render <slug> [--out DIR] [--cameras FILE] [--pose BONE=RX,RY,RZ ...]
+    cadkit render <slug> [--out DIR] [--cameras FILE] [--pose BONE=RX,RY,RZ[,SCALE] ...]
                                            PNGs of a scene (default out: build/renders/<slug>/); --pose renders the
                                            scene's skinned mesh alone with those bones rotated (degrees)
-    cadkit sheet <slug> [--pose BONE=RX,RY,RZ ...]
+    cadkit sheet <slug> [--pose BONE=RX,RY,RZ[,SCALE] ...]
                                            render afresh, then write review sheets in <scene>/review/; --pose adds a posed view
     cadkit plan <program.yaml> [out_dir]   check a facility floorplan program, write its plan images and report.txt
+    cadkit site <program.yaml> [out_dir]   check an exterior site program, write its plan, elevation, layout.json and report.txt
     cadkit palette [--sheets] [--out DIR]  swatches with their values and roles with their swatches; --sheets renders
                                            the swatch sheets (default out: docs/images/palette/)
 
@@ -44,6 +45,9 @@ def main(argv: list[str] | None = None) -> int:
     pl = sub.add_parser("plan")
     pl.add_argument("program", type=Path)
     pl.add_argument("out", nargs="?", type=Path)
+    st = sub.add_parser("site")
+    st.add_argument("program", type=Path)
+    st.add_argument("out", nargs="?", type=Path)
     pp = sub.add_parser("palette")
     pp.add_argument("--sheets", action="store_true")
     pp.add_argument("--out", type=Path)
@@ -59,6 +63,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "plan":
         from cadkit import facility
         failed, lines, out = facility.run(args.program, args.out)
+        print(json.dumps({"ok": not failed, "out": str(out), "failures": failed, "problems": len(failed)}, indent=1))
+        return 1 if failed else 0
+    if args.cmd == "site":
+        from cadkit import site
+        failed, lines, out = site.run(args.program, args.out)
         print(json.dumps({"ok": not failed, "out": str(out), "failures": failed, "problems": len(failed)}, indent=1))
         return 1 if failed else 0
     if args.cmd == "palette":
