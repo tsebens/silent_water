@@ -14,11 +14,15 @@ const CANDIDATES: StringName = &"candidates"
 const CONTOURS: StringName = &"contours"
 const PLACEMENTS: StringName = &"placements"
 const MARKERS: StringName = &"markers"
+const LANDFORM: StringName = &"landform"
+const BIOME: StringName = &"biome"
+## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
+const DECORATIONS: StringName = &"decorations"
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
-const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, TERRITORY, &"cliff", &"vent", &"cave", &"chasm",
-		CANDIDATES, CONTOURS, PLACEMENTS, MARKERS]
+const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave",
+		&"chasm", CANDIDATES, CONTOURS, PLACEMENTS, MARKERS, DECORATIONS]
 ## Layers drawn into the texture (the rest are line geometry).
-const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", CANDIDATES, CONTOURS]
+const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", CANDIDATES, CONTOURS]
 
 ## Distance at and beyond which a feature heat map fades to nothing (m).
 const HEAT_RANGE_M: float = 300.0
@@ -27,6 +31,12 @@ const ROCK_BELOW_M: float = 0.5
 ## Contour spacing (m).
 const CONTOUR_SPACING_M: float = 25.0
 const OVERLAY_ALPHA: float = 0.55
+## Palette swatch per landform class, indexed by [LandformClasses] id.
+const LANDFORM_SWATCHES: Array[StringName] = [&"floor_sand", &"sub_orange", &"light_warn", &"life_peach", &"life_coral",
+		&"floor_rock_light", &"light_readout", &"flora_sage", &"env_teal", &"life_violet"]
+## Swatches the biomes take in turn, by slot in the biome map.
+const BIOME_SWATCHES: Array[StringName] = [&"floor_silt", &"life_magenta", &"floor_sand", &"light_alarm",
+		&"floor_rock_light", &"flora_deep", &"life_jade", &"life_violet"]
 
 var enabled: Dictionary = {DEPTH: true}
 
@@ -86,6 +96,16 @@ func cell_colors(layer: StringName, out: TerrainOutput, candidate_mask: PackedBy
 				var sand: Color = Palette.main().color(&"floor_sand")
 				for q: int in n:
 					cols[q] = Color(rock if out.sediment.data[q] < ROCK_BELOW_M else sand, OVERLAY_ALPHA)
+		LANDFORM:
+			var lf: PackedByteArray = out.landform_classes
+			for q: int in mini(n, lf.size()):
+				cols[q] = Color(Palette.main().color(LANDFORM_SWATCHES[mini(lf[q], LANDFORM_SWATCHES.size() - 1)]), OVERLAY_ALPHA)
+		BIOME:
+			var bm: BiomeMap.Result = out.biome_map
+			if bm != null and not bm.ids.is_empty():
+				for j: int in mini(bm.nz, out.height.nz):
+					for i: int in mini(bm.nx, out.height.nx):
+						cols[out.height.index(i, j)] = Color(Palette.main().color(biome_swatch(bm.dominant_slot(i, j))), OVERLAY_ALPHA)
 		TERRITORY:
 			var c: Color = Palette.main().color(&"light_ok")
 			for q: int in mini(n, out.territory.size()):
@@ -109,6 +129,24 @@ func cell_colors(layer: StringName, out: TerrainOutput, candidate_mask: PackedBy
 				for q: int in n:
 					cols[q] = heat_color(field.data[q])
 	return cols
+
+
+## Swatch name for the biome in a slot of the biome map.
+static func biome_swatch(slot: int) -> StringName:
+	return BIOME_SWATCHES[slot % BIOME_SWATCHES.size()]
+
+
+## Legend rows for a layer: `label` and `color` per class or biome (empty for layers without a legend). The biome
+## rows are those of the output's biome map.
+func legend(layer: StringName, out: TerrainOutput = null) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if layer == LANDFORM:
+		for k: int in LandformClasses.COUNT:
+			rows.append({"label": String(LandformClasses.NAMES[k]), "color": Palette.main().color(LANDFORM_SWATCHES[k])})
+	elif layer == BIOME and out != null and out.biome_map != null:
+		for s: int in out.biome_map.ids.size():
+			rows.append({"label": String(out.biome_map.ids[s]).replace("_", " "), "color": Palette.main().color(biome_swatch(s))})
+	return rows
 
 
 ## Heat-map colour for a distance: opaque and hot at 0 m, fading to nothing at [constant HEAT_RANGE_M]; infinite
