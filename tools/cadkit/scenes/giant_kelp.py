@@ -1,4 +1,4 @@
-"""giant_kelp: a static giant kelp plant (organics, M26). Concept #1219, scene arc #1281, docs/asset_process.md section 11.
+"""giant_kelp: a rigged giant kelp plant (organics, M26). Concept #1219, scene arc #1281, rig arc #1282, docs/asset_process.md section 11.
 
 Brief: a root-like holdfast with its base on Y=0, 7 straight rope-like stipes rising close together, wrinkled blades on
 small bladders along them, and a drooping canopy of long blades at the top. Smooth-shaded; olive and golden-brown.
@@ -9,6 +9,11 @@ blade counts do not, which keeps every variant inside the 8,000 triangle budget.
 Frame: the holdfast centred on X/Z at the origin, base on Y=0; the plant stands straight up. Modelled Z-up (mm) and
 turned into Y-up at the end. Roles: seaweed_stipe (holdfast, existing), kelp_olive (stipes, canopy), kelp_gold
 (lower blades, bladders, canopy): both new, on new swatches of the same names.
+
+Rig: a `root` bone in the holdfast and, per stipe k, a chain `s<k>_0`..`s<k>_4` laid up the stipe and hung from the root
+(36 bones). Each stipe is skinned along its chain; the holdfast and its roots follow `root`; every lower blade and bladder
+is bound rigidly to the bone of its own stipe nearest its attachment, and each canopy to the top bone of the stipe it
+hangs from, so a stipe's blades and canopy are shared by its chain. The mesh at rest is the static plant's.
 """
 import json
 import math
@@ -16,7 +21,9 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, prism
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, prism, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -28,6 +35,8 @@ DEFAULT = "default"
 BUDGET = 8000
 TOL = 0.01                                    # the stated height, +/- 1 %
 STIPES = 7
+STIPE_BONES = 5                               # bones per stipe, base to top
+MAX_BIND = 0.45                               # far-binding limit, fraction of H: a canopy blade (0.3 H long, arching and drooping) hangs from the top bone
 STIPE_STEPS = 12
 STIPE_SIDES = 6
 CREASE = 70.0                                 # smooth across hexagon and bladder facets, keep blade edges hard
@@ -129,24 +138,25 @@ def stipe_line(k: int, H: float, stipe_h: float):
 
 
 def plant(H: float, vs: float = 1.0):
-    """The parts at height parameter H, as (shape, role) with the Z-up frame, before the final shift to Y=0."""
+    """The parts at height parameter H, as (shape, role, bind) in the Z-up frame, before the final shift to Y=0, and the
+    stipe centrelines. `bind` is ("root",), ("chain", k), ("near", k, point) or ("top", k)."""
     hold_h = 0.004 * H
     # the stipes are 0.9 of the height, the canopy arches the last 0.10
     top_target = H
     stipe_h = 0.76 * H * vs
     parts: list[tuple[bd.Shape, str]] = []
-    parts.append((prism(8, 0.016 * H, hold_h * 2.2, chamfer_top=0.003 * H, rotation_deg=22.5), "seaweed_stipe"))
+    parts.append((prism(8, 0.016 * H, hold_h * 2.2, chamfer_top=0.003 * H, rotation_deg=22.5), "seaweed_stipe", ("root",)))
     # root-like holdfast: ROOTS tapered ropes leaving the mound outward and down
     for i in range(ROOTS):
         az = 360.0 / ROOTS * i + 12.0 * (i % 2)
         rl = (0.030 + 0.012 * (i % 3)) * H
         base = vec(0.006 * H * math.cos(math.radians(az)), 0.006 * H * math.sin(math.radians(az)), 0.005 * H)
         pts, tans = centreline(base, az, [75.0, 105.0, 140.0], rl, 6)
-        parts.append((tube(pts, tans, 0.0030 * H, 0.0008 * H, sides=5), "seaweed_stipe"))
+        parts.append((tube(pts, tans, 0.0030 * H, 0.0008 * H, sides=5), "seaweed_stipe", ("root",)))
     stipes = [stipe_line(k, H, stipe_h) for k in range(STIPES)]
     r0, r1 = 0.0050 * H, 0.0030 * H
-    for pts, tans in stipes:
-        parts.append((tube(pts, tans, r0, r1), "kelp_olive"))
+    for k, (pts, tans) in enumerate(stipes):
+        parts.append((tube(pts, tans, r0, r1), "kelp_olive", ("chain", k)))
     # blades and bladders along the stipes
     for j, (k, f, az, lf, tw, bl) in enumerate(LOWER):
         pts, tans = stipes[k]
@@ -156,10 +166,10 @@ def plant(H: float, vs: float = 1.0):
         length = lf * H * 1.8
         bp, bt = centreline(p, az, [25.0, 50.0, 72.0], length, BLADE_STEPS)
         w = length / 4.2
-        parts.append((blade(bp, bt, az, tw, w, max(w * 0.07, 0.0012 * H)), "kelp_gold" if j % 3 else "kelp_olive"))
+        parts.append((blade(bp, bt, az, tw, w, max(w * 0.07, 0.0012 * H)), "kelp_gold" if j % 3 else "kelp_olive", ("near", k, p)))
         if bl:
-            parts.append((bladder(p + vec(math.cos(math.radians(az)), math.sin(math.radians(az)), 0) * BLADDER_R * H * 1.4
-                                  + vec(0, 0, BLADDER_R * H * 0.8), BLADDER_R * H), "kelp_gold"))
+            bc = p + vec(math.cos(math.radians(az)), math.sin(math.radians(az)), 0) * BLADDER_R * H * 1.4 + vec(0, 0, BLADDER_R * H * 0.8)
+            parts.append((bladder(bc, BLADDER_R * H), "kelp_gold", ("near", k, bc)))
     # the canopy: long blades from the stipe tops, arching out and drooping
     for j in range(CANOPY_N):
         k = j % STIPES
@@ -170,25 +180,64 @@ def plant(H: float, vs: float = 1.0):
         cp, ct = centreline(pts[-1], az, [t0, 30.0 + 10.0 * (j % 3), 85.0, 150.0 + 12.0 * ((j * 5) % 3)], length, CANOPY_STEPS)
         w = length / 3.4
         parts.append((blade(cp, ct, az, 40.0 + 50.0 * (j % 3), w, max(w * 0.06, 0.0012 * H), ruffle=0.3),
-                      "kelp_olive" if j % 2 else "kelp_gold"))
-    return parts
+                      "kelp_olive" if j % 2 else "kelp_gold", ("top", k)))
+    return parts, stipes
 
 
 def extent(parts) -> tuple[float, float]:
-    boxes = [bbox_mm(up(s)) for s, _ in parts]
+    boxes = [bbox_mm(up(s)) for s, *_ in parts]
     return min(b[0][1] for b in boxes), max(b[1][1] for b in boxes)
 
 
-def solids(name: str) -> list[Solid]:
-    """The plant at its height. The stipe length is fitted (three passes) so the highest point lands on the stated height."""
+def yup(p: np.ndarray, lift: float) -> tuple[float, float, float]:
+    """A Z-up modelling point in the final frame of the solids (`up`, then the shift of `lift` mm up)."""
+    return (float(p[0]), float(p[2]) + lift, float(-p[1]))
+
+
+def bone_names(k: int) -> list[str]:
+    return [f"s{k}_{i}" for i in range(STIPE_BONES)]
+
+
+def nearest_bone(skel: Skeleton, names: list[str], p: tuple[float, float, float]) -> str:
+    """The bone among `names` whose head-to-tail segment is nearest the point (mm)."""
+    def dist(n: str) -> float:
+        b = skel.bone(n)
+        a, t, q = np.array(b.head), np.array(b.tail), np.array(p)
+        u = float(np.clip((q - a) @ (t - a) / max((t - a) @ (t - a), 1e-12), 0.0, 1.0))
+        return float(np.linalg.norm(q - (a + u * (t - a))))
+    return min(names, key=dist)
+
+
+def solids(name: str) -> tuple[list[Solid], list[Solid], Skeleton]:
+    """The plant at its height, bound to its skeleton, and the same parts unbound. The stipe length is fitted (three
+    passes) so the highest point lands on the stated height."""
     H = HEIGHTS[name]
     vs = 1.0
     for _ in range(3):  # a fixed number of passes: an early exit could flip on platform float noise and change the mesh
-        lo, top = extent(plant(H, vs))
+        lo, top = extent(plant(H, vs)[0])
         vs = round(vs * (1.0 + (H - (top - lo)) / (0.9 * H)), 4)
-    parts = plant(H, vs)
+    parts, stipes = plant(H, vs)
     lo, _top = extent(parts)
-    return [Solid(up(s).moved(bd.Location((0, -lo, 0))), role, shading="smooth", crease_deg=CREASE) for s, role in parts]
+    lift = -lo
+    hold_h = 0.004 * H
+    bones = [Bone("root", (0.0, 0.2 * hold_h, 0.0), (0.0, 1.6 * hold_h, 0.0))]
+    for k, (pts, _tans) in enumerate(stipes):
+        bones += lay_chain(f"s{k}_", [yup(p, lift) for p in pts], STIPE_BONES, "root")
+    skel = Skeleton(bones)
+    bound, static = [], []
+    for shape, role, b in parts:
+        if b[0] == "root":
+            bind = Rigid("root")
+        elif b[0] == "chain":
+            bind = Chain(bone_names(b[1]))
+        elif b[0] == "top":
+            bind = Rigid(f"s{b[1]}_{STIPE_BONES - 1}")
+        else:
+            bind = Rigid(nearest_bone(skel, bone_names(b[1]), yup(b[2], lift)))
+        sh = up(shape).moved(bd.Location((0, lift, 0)))
+        bound.append(Solid(sh, role, bind, shading="smooth", crease_deg=CREASE))
+        static.append(Solid(sh, role, shading="smooth", crease_deg=CREASE))
+    return bound, static, skel
 
 
 def checks(name: str, sol: list[Solid], tris: int) -> None:
@@ -214,15 +263,23 @@ def build() -> dict:
     d = out_dir(GROUP, SLUG)
     tris_max = 0
     for name in HEIGHTS:
-        sol = solids(name)
+        sol, static, skel = solids(name)
         sn = scene_name(name)
-        rep = export_solids_glb(sol, d / f"{sn}.glb", "GiantKelp")
+        expect_bone_count(skel, f"{SLUG} {name}")
+        expect(len(skel.bones) == 1 + STIPES * STIPE_BONES, f"{name}: {len(skel.bones)} bones is not a root plus {STIPE_BONES} per stipe")
+        expect(all(skel.bone(f"s{k}_0").parent == "root" and all(skel.bone(f"s{k}_{i}").parent == f"s{k}_{i - 1}"
+                                                               for i in range(1, STIPE_BONES)) for k in range(STIPES)),
+               f"{name}: each stipe's chain hangs from the root")
+        rep = export_solids_glb(sol, d / f"{sn}.glb", "GiantKelp", skeleton=skel)
+        static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+        check_skinned_glb(d / f"{sn}.glb", f"{SLUG} {name}", max_bind_mm=MAX_BIND * HEIGHTS[name], static_mm=static_pos)
         checks(name, sol, rep["triangles"])
         tris_max = max(tris_max, rep["triangles"])
         s = Scene("GiantKelp")
         s.node("Body", instance=rep["glb"])
         s.write(d / f"{sn}.tscn")
         if name == DEFAULT:
+            names = skel.names()
             hi = [max(bbox_mm(x.shape)[1][i] for x in sol) for i in range(3)]
             lo = [min(bbox_mm(x.shape)[0][i] for x in sol) for i in range(3)]
     _cameras(d)
@@ -230,15 +287,15 @@ def build() -> dict:
         "kind": "organic",
         "summary": "Giant kelp, 14 m tall by default (variants 8 m and 20 m): a root-like holdfast on the floor, 7 straight "
                    "rope-like olive stipes, wrinkled golden-brown blades on small bladders along them and a drooping canopy "
-                   "at the top. Static, smooth-shaded; no script.",
-        "tags": ["organic", "kelp", "giant_kelp", "flora", "static", "stipes", "canopy"],
+                   "at the top. Rigged: a root bone and a 5-bone chain per stipe. Smooth-shaded; no script.",
+        "tags": ["organic", "kelp", "giant_kelp", "flora", "rigged", "stipes", "canopy"],
         "scene": res(d / f"{SLUG}.tscn"),
         "variants": {n: res(d / f"{scene_name(n)}.tscn") for n in HEIGHTS},
         "footprint_mm": [round(hi[0] - lo[0], 1), round(hi[2] - lo[2], 1)],
         "stand_out_mm": round(hi[1], 1),
-        "mount": "holdfast on Y=0, centred on X/Z at the origin; stands straight up; variants by height",
+        "mount": "holdfast on Y=0, centred on X/Z at the origin; stands straight up; variants by height; rigged, no behaviour",
         "triangles": tris_max,
-    })
+    }, bones=names)
     return {"slug": SLUG, "triangles": tris_max}
 
 
