@@ -1,0 +1,23 @@
+slug: shark
+group: organics
+kind: organic
+summary: 'Smooth-shaded grey reef shark, about 1.8 m: torpedo body with grey back and pale belly, tall swept first
+  dorsal, long pectorals, crescent tail with a longer upper lobe and a dark trailing edge. Static; no script.'
+tags:
+- shark
+- fish
+- creature
+- organic
+- reef
+- predator
+scene: res://assets/models/organics/shark/shark.tscn
+footprint_mm:
+- 700
+- 1800.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 2588
+built_by: tools/cadkit/scenes/shark.py
+files:
+- component.yaml
+- shark.glb
+- shark.tscn

@@ -149,6 +149,19 @@ def posed_scene(slug: str, pose: dict[str, tuple[float, float, float]]) -> str:
     return _wrap_glb(f"{slug}_posed", f"res://build/wrap/{slug}_posed.glb")
 
 
+def shot_command(group: str, scene: str, out: Path, cams: Path | None, top: bool = False) -> list[str]:
+    """The Godot command (before any xvfb wrapper) that renders `scene` into `out`. `facilities` scenes get `--seabed`:
+    a seabed patch, the neutral sea key and an extra `sea_only` camera (tests/scene_shot.gd). Other groups render as before."""
+    cmd = [godot(), "--path", str(library.REPO), "--rendering-driver", "vulkan", SHOT_SCENE, "--", scene, str(out)]
+    if cams is not None and cams.is_file():
+        cmd.append(str(cams))
+    elif top:
+        cmd.append("--top")                   # a posed render also gets a top-down view
+    if group == "facilities":
+        cmd.append("--seabed")
+    return cmd
+
+
 def render(slug: str, out: Path | None = None, cameras: Path | None = None,
            pose: dict[str, tuple[float, float, float]] | None = None) -> list[Path]:
     """Render the scene from its review cameras (`review/cameras.json`), or from automatic ones. Returns the PNGs.
@@ -167,11 +180,7 @@ def render(slug: str, out: Path | None = None, cameras: Path | None = None,
     out.mkdir(parents=True)
     cams = cameras or scene_dir(slug) / "review" / "cameras.json"
     subprocess.run([godot(), "--headless", "--path", str(library.REPO), "--import"], capture_output=True, timeout=900)
-    cmd = [godot(), "--path", str(library.REPO), "--rendering-driver", "vulkan", SHOT_SCENE, "--", entry["scene"], str(out)]
-    if cams.is_file():
-        cmd.append(str(cams))
-    elif pose:
-        cmd.append("--top")                   # a posed render also gets a top-down view
+    cmd = shot_command(entry.get("group", ""), entry["scene"], out, cams, top=bool(pose))
     if not os.environ.get("DISPLAY"):
         if not shutil.which("xvfb-run"):
             raise RuntimeError("no display and no xvfb-run: install xvfb and mesa-vulkan-drivers")
