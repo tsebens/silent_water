@@ -1,0 +1,528 @@
+{
+ "seed": 0,
+ "files": [
+  "vent_active_00.glb",
+  "vent_active_01.glb",
+  "vent_active_02.glb",
+  "vent_active_03.glb",
+  "vent_active_04.glb",
+  "vent_active_05.glb",
+  "vent_active_06.glb",
+  "vent_active_07.glb",
+  "vent_dead_00.glb",
+  "vent_dead_01.glb",
+  "vent_dead_02.glb",
+  "vent_dead_03.glb",
+  "vent_dead_04.glb",
+  "vent_dead_05.glb",
+  "vent_mound_00.glb",
+  "vent_mound_01.glb",
+  "vent_mound_02.glb",
+  "vent_mound_03.glb",
+  "vent_mound_04.glb",
+  "vent_mound_05.glb",
+  "review/shapes.png"
+ ],
+ "entries": [
+  {
+   "kind": "active",
+   "variant": 0,
+   "seed": 0,
+   "file": "vent_active_00.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 6128,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "active",
+   "variant": 1,
+   "seed": 0,
+   "file": "vent_active_01.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 6552,
+   "collision_pieces": 13
+  },
+  {
+   "kind": "active",
+   "variant": 2,
+   "seed": 0,
+   "file": "vent_active_02.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 7706,
+   "collision_pieces": 16
+  },
+  {
+   "kind": "active",
+   "variant": 3,
+   "seed": 0,
+   "file": "vent_active_03.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 6900,
+   "collision_pieces": 13
+  },
+  {
+   "kind": "active",
+   "variant": 4,
+   "seed": 0,
+   "file": "vent_active_04.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 8344,
+   "collision_pieces": 10
+  },
+  {
+   "kind": "active",
+   "variant": 5,
+   "seed": 0,
+   "file": "vent_active_05.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 10148,
+   "collision_pieces": 16
+  },
+  {
+   "kind": "active",
+   "variant": 6,
+   "seed": 0,
+   "file": "vent_active_06.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 7106,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "active",
+   "variant": 7,
+   "seed": 0,
+   "file": "vent_active_07.glb",
+   "parameters": {
+    "name": "active",
+    "kind_id": 11,
+    "size_min": 2.0,
+    "size_max": 15.0,
+    "budget": 12000,
+    "spires": [
+     2,
+     5
+    ],
+    "spurs": [
+     2,
+     4
+    ],
+    "broken": false,
+    "variants": 8
+   },
+   "triangles": 8850,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "dead",
+   "variant": 0,
+   "seed": 0,
+   "file": "vent_dead_00.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 1816,
+   "collision_pieces": 4
+  },
+  {
+   "kind": "dead",
+   "variant": 1,
+   "seed": 0,
+   "file": "vent_dead_01.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 2644,
+   "collision_pieces": 4
+  },
+  {
+   "kind": "dead",
+   "variant": 2,
+   "seed": 0,
+   "file": "vent_dead_02.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 2816,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "dead",
+   "variant": 3,
+   "seed": 0,
+   "file": "vent_dead_03.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 3644,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "dead",
+   "variant": 4,
+   "seed": 0,
+   "file": "vent_dead_04.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 1936,
+   "collision_pieces": 4
+  },
+  {
+   "kind": "dead",
+   "variant": 5,
+   "seed": 0,
+   "file": "vent_dead_05.glb",
+   "parameters": {
+    "name": "dead",
+    "kind_id": 12,
+    "size_min": 1.0,
+    "size_max": 6.0,
+    "budget": 5500,
+    "spires": [
+     1,
+     2
+    ],
+    "spurs": [
+     0,
+     1
+    ],
+    "broken": true,
+    "variants": 6
+   },
+   "triangles": 3884,
+   "collision_pieces": 7
+  },
+  {
+   "kind": "mound",
+   "variant": 0,
+   "seed": 0,
+   "file": "vent_mound_00.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 816,
+   "collision_pieces": 1
+  },
+  {
+   "kind": "mound",
+   "variant": 1,
+   "seed": 0,
+   "file": "vent_mound_01.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 952,
+   "collision_pieces": 1
+  },
+  {
+   "kind": "mound",
+   "variant": 2,
+   "seed": 0,
+   "file": "vent_mound_02.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 1156,
+   "collision_pieces": 1
+  },
+  {
+   "kind": "mound",
+   "variant": 3,
+   "seed": 0,
+   "file": "vent_mound_03.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 1428,
+   "collision_pieces": 1
+  },
+  {
+   "kind": "mound",
+   "variant": 4,
+   "seed": 0,
+   "file": "vent_mound_04.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 1734,
+   "collision_pieces": 1
+  },
+  {
+   "kind": "mound",
+   "variant": 5,
+   "seed": 0,
+   "file": "vent_mound_05.glb",
+   "parameters": {
+    "name": "mound",
+    "kind_id": 13,
+    "size_min": 3.0,
+    "size_max": 10.0,
+    "budget": 3000,
+    "spires": [
+     0,
+     0
+    ],
+    "spurs": [
+     0,
+     0
+    ],
+    "broken": false,
+    "variants": 6
+   },
+   "triangles": 1904,
+   "collision_pieces": 1
+  }
+ ]
+}
