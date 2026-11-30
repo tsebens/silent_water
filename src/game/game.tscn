@@ -23,6 +23,7 @@
 [ext_resource type="PackedScene" path="res://src/sub/interior.tscn" id="4"]
 [ext_resource type="Script" path="res://src/sub/cabin_switch.gd" id="cabin_switch"]
 [ext_resource type="PackedScene" path="res://src/terrain/terrain_site.tscn" id="5"]
+[ext_resource type="Script" path="res://src/network/network_site.gd" id="netsite"]
 [ext_resource type="Shader" path="res://src/world/sky.gdshader" id="sky_shader_res"]
 
 [sub_resource type="SceneReplicationConfig" id="sub_repl"]
@@ -129,6 +130,9 @@ director = NodePath("../../../../../DiveDirector")
 [node name="World" type="Node3D" parent="."]
 
 [node name="Site" parent="World" instance=ExtResource("5")]
+
+[node name="NetworkSite" type="Node3D" parent="World"]
+script = ExtResource("netsite")
 
 [node name="Apex" parent="World" instance=ExtResource("9")]
 

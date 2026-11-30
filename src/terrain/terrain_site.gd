@@ -25,6 +25,9 @@ extends Node3D
 signal detail_complete
 ## The tiles around the start are finished; the dive may begin.
 signal start_ready
+## A detail tile has just replaced its macro ground; [param area] is its world (x, z) rectangle. Things seated on the
+## ground (cables, markers) re-seat themselves.
+signal detail_tile_applied(area: Rect2)
 
 var output: TerrainOutput = null
 var tiles: Array[TerrainTile] = []
@@ -35,6 +38,7 @@ var _detail_tiles: Dictionary = {}
 var _preset: MapPreset = null
 var _detail_done: bool = false
 var _map_mesh: ArrayMesh = null
+var _macro_rock: PackedFloat32Array = PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -126,6 +130,7 @@ func _on_detail_tile(tx: int, tz: int, tile: TerrainDetailTile.Tile) -> void:
 	var t: TerrainTile = _detail_tiles.get(Vector2i(tx, tz)) as TerrainTile
 	if t != null:
 		t.set_detail(tile)
+		detail_tile_applied.emit(t.rect)
 
 
 func _check_done() -> void:
@@ -142,6 +147,7 @@ func clear() -> void:
 	_detail_tiles.clear()
 	_preset = null
 	_map_mesh = null
+	_macro_rock = PackedFloat32Array()
 	for t: TerrainTile in tiles:
 		remove_child(t)
 		t.free()
@@ -182,13 +188,61 @@ func collision_tile_count() -> int:
 
 ## Ground height (world y) at (x, z): bilinear on the 2 m tile where it has finished, else on the macro grid.
 func height_at(x: float, z: float) -> float:
-	if _preset != null and not _detail_tiles.is_empty():
-		var span: float = _preset.tile_cells * _preset.detail_cell_m
-		var o: Vector2 = TerrainDetailTile.tile_origin(_preset, 0, 0)
-		var t: TerrainTile = _detail_tiles.get(Vector2i(floori((x - o.x) / span), floori((z - o.y) / span))) as TerrainTile
-		if t != null and t.detail:
-			return t.sampled_height(x, z)
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null and t.detail:
+		return t.sampled_height(x, z)
 	return output.height.sample(x, z)
+
+
+## The surface at (x, z) as Vector2(rock weight 0..1, sediment thickness m): bilinear on the finished 2 m tile, else
+## from the macro grids (rock from slope and sediment, as the detail pass derives it).
+func surface_at(x: float, z: float) -> Vector2:
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null and t.detail:
+		return t.sampled_surface(x, z)
+	var g: TerrainGrid = output.height
+	var fx: float = clampf((x - g.x_of(0)) / g.cell_m, 0.0, g.nx - 1.0)
+	var fz: float = clampf((z - g.z_of(0)) / g.cell_m, 0.0, g.nz - 1.0)
+	var i0: int = mini(int(floor(fx)), g.nx - 2)
+	var j0: int = mini(int(floor(fz)), g.nz - 2)
+	var u: float = fx - i0
+	var v: float = fz - j0
+	if _macro_rock.is_empty():
+		_build_macro_rock()
+	var k: int = j0 * g.nx + i0
+	var r: float = lerpf(lerpf(_macro_rock[k], _macro_rock[k + 1], u), lerpf(_macro_rock[k + g.nx], _macro_rock[k + g.nx + 1], u), v)
+	var sd: float = 0.0
+	var sg: TerrainGrid = output.sediment
+	if sg != null:
+		sd = maxf(lerpf(lerpf(sg.data[k], sg.data[k + 1], u), lerpf(sg.data[k + g.nx], sg.data[k + g.nx + 1], u), v), 0.0)
+	return Vector2(r, sd)
+
+
+func _build_macro_rock() -> void:
+	var g: TerrainGrid = output.height
+	var d: DetailRules = TerrainRules.new().detail
+	_macro_rock.resize(g.nx * g.nz)
+	for j: int in range(g.nz):
+		for i: int in range(g.nx):
+			var im: int = maxi(i - 1, 0)
+			var ip: int = mini(i + 1, g.nx - 1)
+			var jm: int = maxi(j - 1, 0)
+			var jp: int = mini(j + 1, g.nz - 1)
+			var gx: float = (g.get_cell(ip, j) - g.get_cell(im, j)) / ((ip - im) * g.cell_m)
+			var gz: float = (g.get_cell(i, jp) - g.get_cell(i, jm)) / ((jp - jm) * g.cell_m)
+			var s: float = rad_to_deg(atan(sqrt(gx * gx + gz * gz)))
+			var sed: float = 0.0
+			if output.sediment != null:
+				sed = maxf(output.sediment.data[j * g.nx + i], 0.0)
+			_macro_rock[j * g.nx + i] = smoothstep(d.rock_slope_lo_deg, d.rock_slope_hi_deg, s) * (1.0 - smoothstep(1.0, 4.0, sed))
+
+
+func _detail_tile_at(x: float, z: float) -> TerrainTile:
+	if _preset == null or _detail_tiles.is_empty():
+		return null
+	var span: float = _preset.tile_cells * _preset.detail_cell_m
+	var o: Vector2 = TerrainDetailTile.tile_origin(_preset, 0, 0)
+	return _detail_tiles.get(Vector2i(floori((x - o.x) / span), floori((z - o.y) / span))) as TerrainTile
 
 
 ## World position of the start point, on the ground.
