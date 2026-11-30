@@ -45,3 +45,47 @@ func test_the_shader_has_no_colour_literals_and_states_its_cost() -> void:
 	var code: String = TerrainMaterial.SHADER.code
 	expect(code.contains("Per-pixel cost"), "cost in the header")
 	expect(not code.contains("vec3(0.2)") or code.contains("source_color"), "defaults are only placeholders")
+
+
+func test_steep_and_detail_distance_parameters_exist_with_documented_defaults() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	var uniforms: Dictionary = {}
+	for u: Dictionary in m.shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	for n: StringName in [&"steep_threshold", &"steep_blend", &"detail_distance_m", &"detail_fade_m", &"macro_large_m", &"macro_strength"]:
+		expect(uniforms.has(n), "shader has %s (so it compiles)" % n)
+	expect_eq(m.get_shader_parameter(&"steep_threshold"), TerrainMaterial.DEFAULT_STEEP_THRESHOLD)
+	expect_eq(m.get_shader_parameter(&"detail_distance_m"), TerrainMaterial.DEFAULT_DETAIL_DISTANCE_M)
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("uniform float steep_threshold : hint_range(0.0, 1.0) = %.2f;" % TerrainMaterial.DEFAULT_STEEP_THRESHOLD), "shader default matches the constant")
+	expect(code.contains("detail_distance_m = %.1f;" % TerrainMaterial.DEFAULT_DETAIL_DISTANCE_M), "detail distance default matches")
+	expect(code.contains("macro_large_m = %.1f;" % TerrainMaterial.DEFAULT_MACRO_LARGE_M), "large macro default matches")
+
+
+func test_the_steep_parameters_are_settable() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	m.steep_threshold = 0.5
+	m.detail_distance_m = 30.0
+	expect_eq(m.get_shader_parameter(&"steep_threshold"), 0.5)
+	expect_eq(m.get_shader_parameter(&"detail_distance_m"), 30.0)
+
+
+func test_the_header_states_triplanar_only_on_steep_fragments() -> void:
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("triplanar only on steep fragments"), "cost note")
+	expect(code.contains("Beyond the detail distance"), "far fallback documented")
+
+
+func test_the_terrain_review_sheets_are_committed() -> void:
+	for kind: String in TerrainShot.KINDS:
+		for v: String in ["before", "after"]:
+			var path: String = "res://docs/shots/1175/%s_%s.png" % [kind, v]
+			expect(FileAccess.file_exists(path), "%s exists" % path)
+
+
+func test_the_terrain_shot_arguments() -> void:
+	var a: Dictionary = TerrainShot.parse_args(PackedStringArray(["terrain_cliff", "--out", "x.png", "--before", "o.gdshader"]))
+	expect_eq(a["errors"].size(), 0)
+	expect_eq(a["kind"], "cliff")
+	expect(TerrainShot.parse_args(PackedStringArray(["terrain_moon"]))["errors"].size() > 0, "unknown kind")
+	expect(TerrainShot.parse_args(PackedStringArray([]))["errors"].size() > 0, "kind required")
