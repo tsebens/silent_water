@@ -1,5 +1,5 @@
 """Tube worms (organics): a ~1.2 m cluster of tall white banded tubes of different heights, each topped with a bright red
-feathery plume. Concept #1253: assets/models/organics/tube_worms/concept/. Rigid: no skeleton, script or behaviour.
+feathery plume. Concept #1253: assets/models/organics/tube_worms/concept/. Rigged (M27.34): no script or behaviour.
 Frame (organics, asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z.
 
 Each tube is an open smooth-shaded shell leaning gently outward from the middle of the cluster, cut into bands along its
@@ -7,6 +7,10 @@ length that alternate between two pale roles; a dark-free hollow rim dips into t
 pointed blades splaying out of the mouth, longer on the tall tubes. Shorter tubes round the edge, tallest in the middle.
 Roles: tubes `fish_white`, bands and mouth `creature_bone`, plumes `squid_fin` (all existing; no new swatch; the plume is
 a coral red, the reddest world role there is).
+
+Rig: a `root` bone at the foot of the cluster and, per tube k (fourteen), a chain `s<k>_0`..`s<k>_2` laid up the tube's
+centreline and on past its mouth into the plume, hung from the root (43 bones). Each tube's bands and rim are skinned
+along its own chain; its plume is bound rigidly to the tip bone. The mesh at rest is the static cluster's.
 """
 import json
 import math
@@ -14,7 +18,9 @@ import math
 import build123d as bd
 import numpy as np
 
-from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb
+from cadkit.solids import Solid, expect, bbox_mm, export_solids_glb, surfaces
+from cadkit.skeleton import Bone, Chain, Rigid, Skeleton, lay_chain
+from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 from cadkit.library import out_dir, res, write_entry, note
 from cadkit.tscn import Scene
 
@@ -26,6 +32,7 @@ TUBE, BAND, PLUME = "fish_white", "creature_bone", "squid_fin"
 SIDES, SEGS = 10, 11             # tube section and rings along its length
 BLADES = 7                       # plume blades per tube
 LEAF_U, LEAF_V = 4, 4
+TUBE_BONES = 3                   # bones per tube chain, base first
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -95,7 +102,11 @@ TUBES = [
 ]
 
 
-def tube(x: float, z: float, h: float, r: float, k: int) -> list[Solid]:
+def bone_names(k: int) -> list[str]:
+    return [f"s{k}_{i}" for i in range(TUBE_BONES)]
+
+
+def tube(x: float, z: float, h: float, r: float, k: int, rig: bool) -> tuple[list[Solid], list[Bone]]:
     base = np.array([x, 0.0, z])
     out_xz = np.array([x, 0.0, z])
     n = np.linalg.norm(out_xz)
@@ -125,11 +136,17 @@ def tube(x: float, z: float, h: float, r: float, k: int) -> list[Solid]:
         runs.append((i, i + step, flip))
         i += step
         flip = 1 - flip
+    plen = 120.0 + 0.2 * h
+    names = bone_names(k)
+    tube_bind = Chain(names) if rig else None
+    plume_bind = Rigid(names[-1]) if rig else None
+    line = [c.copy() for c in centres] + [top + d * plen * 0.9]
+    bones = lay_chain(f"s{k}_", line, TUBE_BONES, "root")
     parts: list[Solid] = []
     for a, b, f in runs:
         tris: list = []
         strip(rings[a:b + 1], centres[a:b + 1], tris)
-        parts.append(Solid(bd.Compound(faces(tris)), BAND if f else TUBE, shading="smooth"))
+        parts.append(Solid(bd.Compound(faces(tris)), BAND if f else TUBE, tube_bind, shading="smooth"))
     # rim and hollow mouth: the wall turns inward and dips, closed at the bottom of the hollow
     rim: list = []
     inner_r = r * 0.62
@@ -148,10 +165,9 @@ def tube(x: float, z: float, h: float, r: float, k: int) -> list[Solid]:
     # the inner wall faces the axis: flip those (wound away from a point on the axis, so reverse)
     inner = [(t[0], t[2], t[1]) if all(np.linalg.norm(np.cross(p - top, d)) < inner_r + 1 for p in t) and (t[0] @ d) < top @ d
              else t for t in rim]
-    parts.append(Solid(bd.Compound(faces(inner)), BAND, shading="smooth"))
+    parts.append(Solid(bd.Compound(faces(inner)), BAND, tube_bind, shading="smooth"))
     # plume: a fan of blades out of the mouth, taller tubes carry longer plumes
     plume: list = []
-    plen = 120.0 + 0.2 * h
     for b in range(BLADES):
         ang = 2 * math.pi * b / BLADES + k * 0.7
         splay = 0.28 + 0.12 * (b % 3)
@@ -160,27 +176,38 @@ def tube(x: float, z: float, h: float, r: float, k: int) -> list[Solid]:
         wide = unit(np.cross(bd_, np.cross(radial, bd_))) if True else radial
         wide = unit(np.cross(bd_, d)) if abs(np.dot(bd_, d)) < 0.999 else u
         blade(top - d * 20.0, bd_, wide, plen * (0.8 + 0.2 * ((b * 5 + k) % 4) / 3.0), 26.0, 5.0, plume)
-    parts.append(Solid(bd.Compound(faces(plume)), PLUME, shading="smooth"))
-    return parts
+    parts.append(Solid(bd.Compound(faces(plume)), PLUME, plume_bind, shading="smooth"))
+    return parts, bones
 
 
-def solids() -> list[Solid]:
+def solids(rig: bool = True) -> tuple[list[Solid], Skeleton]:
     parts: list[Solid] = []
+    bones = [Bone("root", (0.0, 0.0, 0.0), (0.0, 30.0, 0.0))]
     for k, (x, z, h, r) in enumerate(TUBES):
-        parts += tube(float(x), float(z), float(h), float(r), k)
-    return parts
+        p, b = tube(float(x), float(z), float(h), float(r), k, rig)
+        parts += p
+        bones += b
+    return parts, Skeleton(bones)
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    parts = solids()
+    parts, skel = solids()
+    static, _ = solids(rig=False)
+    expect_bone_count(skel, SLUG)
+    expect(len(skel.bones) == 1 + len(TUBES) * TUBE_BONES, f"{len(skel.bones)} bones is not a root plus {TUBE_BONES} per tube")
+    expect(all(skel.bone(f"s{k}_0").parent == "root" and all(skel.bone(f"s{k}_{i}").parent == f"s{k}_{i - 1}"
+                                                           for i in range(1, TUBE_BONES)) for k in range(len(TUBES))),
+           "each tube's chain hangs from the root")
     lo, hi = bbox_mm(bd.Compound([s.shape for s in parts]))
     expect(abs(lo[1]) < 1.0, f"base on Y=0, lowest point {lo[1]:.2f} mm")
     expect(1100.0 < hi[1] < 1300.0, f"cluster about 1.2 m tall: {hi[1]:.0f} mm")
     w, dp = hi[0] - lo[0], hi[2] - lo[2]
     expect(450.0 < w < 1100.0 and 450.0 < dp < 1100.0, f"a cluster, not a single tube: {w:.0f} x {dp:.0f} mm")
     expect(abs((hi[0] + lo[0]) / 2) < 60.0 and abs((hi[2] + lo[2]) / 2) < 60.0, "centred on X and Z")
-    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "TubeWorms")
+    rep = export_solids_glb(parts, d / f"{SLUG}.glb", "TubeWorms", skeleton=skel)
+    static_pos = np.concatenate([sf[1] for sf in surfaces(static)]) * 1000.0
+    check_skinned_glb(d / f"{SLUG}.glb", SLUG, max_bind_mm=450.0, static_mm=static_pos)
     tris = rep["triangles"]
     expect(tris <= MAX_TRIANGLES, f"{tris} triangles; the organics budget is {MAX_TRIANGLES}")
     s = Scene("TubeWorms")
@@ -189,15 +216,15 @@ def build() -> dict:
     _cameras(d)
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "Tube worms: a static, rigid 1.2 m cluster of tall white banded tubes of different heights, each topped "
-                   "with a bright red feathery plume, smooth-shaded. Base on Y=0, centred on X/Z, front toward +Z. No script.",
-        "tags": ["tube worms", "tubeworm", "vent", "organic", "seabed", "rigid", "cold seep"],
+        "summary": "Tube worms: a rigged 1.2 m cluster of tall white banded tubes of different heights, each topped "
+                   "with a bright red feathery plume, smooth-shaded. A root bone and a 3-bone chain per tube (plume on the tip bone). Base on Y=0, centred on X/Z, front toward +Z. No script.",
+        "tags": ["tube worms", "tubeworm", "vent", "organic", "seabed", "rigged", "cold seep"],
         "scene": res(d / f"{SLUG}.tscn"),
         "footprint_mm": [round(w), round(dp)],
         "stand_out_mm": round(hi[1]),
-        "mount": "sits on the floor at Y=0, centred on X/Z",
+        "mount": "sits on the floor at Y=0, centred on X/Z; rigged, no behaviour",
         "triangles": tris,
-    })
+    }, bones=skel.names())
     return {"slug": SLUG, "triangles": tris}
 
 
