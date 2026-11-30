@@ -1,6 +1,8 @@
 extends Node
 ## Headless test entry point:
 ##   godot --headless --path . res://tests/test_runner.tscn [-- --only <name>]
+##       [--shard <i> --shards <n>]   run only shard i (0-based) of n; src check runs in shard 0
+##       [--list-shards <n>]          print each shard's files, fail unless they cover the set exactly
 ## 1. Loads every script under res://src to catch parse errors.
 ## 2. Runs every `test_*.gd` under res://tests/unit.
 ## Exits with code 1 on any failure.
@@ -10,8 +12,13 @@ const UNIT_DIR: String = "res://tests/unit"
 
 
 func _ready() -> void:
+	var list_n: int = _int_arg("--list-shards", 0)
+	if list_n > 0:
+		get_tree().quit(_list_shards(list_n))
+		return
 	var failures: int = 0
-	failures += _check_scripts(SRC_DIR)
+	if _shard_index() == 0:
+		failures += _check_scripts(SRC_DIR)
 	failures += await _run_unit_tests(UNIT_DIR)
 	if failures == 0:
 		print("ALL TESTS PASSED")
@@ -33,9 +40,11 @@ func _check_scripts(dir: String) -> int:
 func _run_unit_tests(dir: String) -> int:
 	var failures: int = 0
 	var passed: int = 0
-	for path: String in _find_files(dir, ".gd"):
-		if not path.get_file().begins_with("test_"):
-			continue
+	var timings: Array[Dictionary] = []
+	var files: PackedStringArray = TestShards.find_test_files(dir)
+	files = TestShards.files_for_shard(files, _shard_index(), _shard_count())
+	for path: String in files:
+		var file_start: int = Time.get_ticks_msec()
 		var only: String = _only_filter()
 		if only != "" and not path.get_file().contains(only):
 			continue
@@ -65,8 +74,54 @@ func _run_unit_tests(dir: String) -> int:
 				for i: int in range(before, case._failures.size()):
 					printerr("FAIL " + case._failures[i])
 				failures += 1
+		timings.append({"file": path.get_file(), "ms": Time.get_ticks_msec() - file_start})
 	print("%d test(s) passed" % passed)
+	_print_timings(timings)
 	return failures
+
+
+func _print_timings(timings: Array[Dictionary]) -> void:
+	if timings.is_empty():
+		return
+	for t: Dictionary in timings:
+		print("TIME %6d ms  %s" % [t["ms"], t["file"]])
+	var sorted: Array[Dictionary] = timings.duplicate()
+	sorted.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["ms"] > b["ms"])
+	print("Ten slowest test files:")
+	for i: int in range(mini(10, sorted.size())):
+		print("  %6d ms  %s" % [sorted[i]["ms"], sorted[i]["file"]])
+
+
+## Prints each shard's files; returns 1 unless the shards cover the set exactly.
+func _list_shards(n: int) -> int:
+	var files: PackedStringArray = TestShards.find_test_files(UNIT_DIR)
+	for s: int in range(n):
+		var part: PackedStringArray = TestShards.files_for_shard(files, s, n)
+		print("shard %d/%d (%d files):" % [s, n, part.size()])
+		for f: String in part:
+			print("  " + f)
+	var err: String = TestShards.coverage_error(files, n)
+	if err != "":
+		printerr("SHARD COVERAGE FAIL: " + err)
+		return 1
+	print("SHARD COVERAGE OK: %d files in %d shards" % [files.size(), n])
+	return 0
+
+
+func _int_arg(flag: String, default: int) -> int:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	var i: int = args.find(flag)
+	if i != -1 and i + 1 < args.size() and args[i + 1].is_valid_int():
+		return args[i + 1].to_int()
+	return default
+
+
+func _shard_index() -> int:
+	return _int_arg("--shard", 0)
+
+
+func _shard_count() -> int:
+	return maxi(1, _int_arg("--shards", 1))
 
 
 ## `-- --only <substring>` runs just the matching test files.
