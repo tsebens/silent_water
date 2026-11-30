@@ -2,7 +2,7 @@ extends TestCase
 ## World roles absorb the sun by the depth of the surface they light; interior roles don't (#875, docs/palette.md).
 ## The static functions in WorldRoleMaterial mirror world_role.gdshader, which is what is checked here.
 
-const WORLD_PREFIXES: PackedStringArray = ["fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_"]
+const WORLD_PREFIXES: PackedStringArray = ["fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_", "seagrass_"]
 const SUN: Vector3 = Vector3(1.2, 1.2, 1.2)
 
 
@@ -125,7 +125,7 @@ func test_terrain_and_apex_use_world_roles() -> void:
 	runner.add_child(site)
 	site.build(DiveTerrain.output(), 64)
 	var terrain: TerrainTile = site.tiles[0]
-	expect(terrain.material_override is WorldRoleMaterial, "terrain is a world role")
+	expect(terrain.material_override is TerrainMaterial, "terrain is the terrain material")
 	site.queue_free()
 
 

@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -96,6 +96,9 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_rock` | Sea floor: rock |
 | `floor_rock_light` | Sea floor: weathered rock |
 | `floor_rock_black` | Sea floor: dark rock |
+| `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
+| `floor_gravel` | Sea floor layer: gravel and scree |
+| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
 | `life_violet` | Organic life: bright, cool, near neon |
 | `life_magenta` | Organic life |
 | `life_coral` | Organic life |
@@ -203,6 +206,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
+| `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
 **Life**
 

@@ -1,0 +1,25 @@
+slug: seagrass
+group: organics
+kind: organic
+summary: 'Seagrass patch, 40 cm tall in a 60 cm patch: a dense tuft of long thin ribbon blades (inner upright, outer
+  arcing outward) on a thin sand pad. Static, smooth-shaded; no script.'
+tags:
+- organic
+- seagrass
+- flora
+- rigid
+- blades
+scene: res://assets/models/organics/seagrass/seagrass.tscn
+footprint_mm:
+- 595.0
+- 560.2
+stand_out_mm: 400.0
+mount: sand pad on Y=0, centred on X/Z at the origin; blades stand up, front toward +Z; no behaviour
+triangles: 5236
+built_by: tools/cadkit/scenes/seagrass.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- seagrass.glb
+- seagrass.tscn

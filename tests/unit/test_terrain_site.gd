@@ -41,7 +41,7 @@ func test_tiles_cover_grid_and_use_world_material() -> void:
 	var s: TerrainSite = _site(out)
 	expect_eq(s.tiles.size(), 4 * 5)
 	var t: TerrainTile = s.tiles[0]
-	expect(t.material_override is WorldRoleMaterial, "terrain on the world role material")
+	expect(t.material_override is TerrainMaterial, "terrain on the terrain material")
 	expect_eq(t.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size(), 17 * 17)
 	s.free()
 

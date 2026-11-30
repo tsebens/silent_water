@@ -1,7 +1,7 @@
 class_name TerrainSite
 extends Node3D
 ## The dive site built from a generator [TerrainOutput] with macro data only. The 10 m height grid is cut into fixed
-## tiles ([member tile_cells] cells a side), each its own [TerrainTile] mesh on the world role material (#879).
+## tiles ([member tile_cells] cells a side), each its own [TerrainTile] mesh on the [TerrainMaterial] (#879, #1173).
 ##
 ## - Culling: a tile is visible only while its rectangle is within [member fog_distance] + [member fog_margin] of the
 ##   viewer; past that the fog has swallowed it.
@@ -34,7 +34,7 @@ signal detail_tile_applied(area: Rect2)
 var output: TerrainOutput = null
 var tiles: Array[TerrainTile] = []
 
-var _material: WorldRoleMaterial = null
+var _material: TerrainMaterial = null
 var _scheduler: TerrainTileScheduler = null
 var _detail_tiles: Dictionary = {}
 var _preset: MapPreset = null
@@ -70,8 +70,7 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 		tile_cells = p_tile_cells
 	if out == null or out.height == null:
 		return
-	_material = WorldRoleMaterial.make(&"", roughness)
-	_material.vertex_color = true
+	_material = TerrainMaterial.make(roughness)
 	var g: TerrainGrid = out.height
 	for j0: int in range(0, g.nz - 1, tile_cells):
 		for i0: int in range(0, g.nx - 1, tile_cells):
