@@ -45,6 +45,7 @@ func _run_unit_tests(dir: String) -> int:
 	files = TestShards.files_for_shard(files, _shard_index(), _shard_count())
 	for path: String in files:
 		var file_start: int = Time.get_ticks_msec()
+		var children_before: Array[Node] = get_children()
 		var only: String = _only_filter()
 		if only != "" and not path.get_file().contains(only):
 			continue
@@ -74,6 +75,11 @@ func _run_unit_tests(dir: String) -> int:
 				for i: int in range(before, case._failures.size()):
 					printerr("FAIL " + case._failures[i])
 				failures += 1
+		# A file's leftovers (fake sources, scenes) must not outlive it: sharding changes which file runs next,
+		# and a leaked node in a shared group (e.g. sub_readouts) would answer a later file's lookups.
+		for child: Node in get_children():
+			if not children_before.has(child):
+				child.free()
 		timings.append({"file": path.get_file(), "ms": Time.get_ticks_msec() - file_start})
 	print("%d test(s) passed" % passed)
 	_print_timings(timings)

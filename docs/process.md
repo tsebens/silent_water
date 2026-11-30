@@ -102,6 +102,29 @@ Runs on every PR into `dev` whose current head just passed CI. Fetches the head 
 
 CI itself sends a red arc PR to rework (a `## CI failed` comment with the run URL, then `changes-requested`), so the review agent only ever sees green PRs.
 
+### CI
+
+`ci.yml` runs independent jobs in parallel, so a PR run takes minutes rather than the sum of its checks (target about 5; each job has its own `timeout-minutes`, and the run stays inside 30):
+
+| Job | Runs |
+| --- | --- |
+| `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
+| `dispatcher-tests` | `test_dispatch.sh` and `test_ci_verdict.sh` |
+| `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
+| `cadkit` | cadkit tests and `cadkit verify`; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
+| `terrain-textures` | `tools/terrain_textures` tests |
+| `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests |
+| `shard-coverage` | `PARTS=import,coverage`: the shard lists cover every test file exactly once, for shard counts 1 to 6 |
+| `godot-integration` | `PARTS=import,net,autotest,small`: net smoke test, three-instance autotest, style bible, asset sizes, export presets |
+| `verdict` | Needs every job above, `if: always()` |
+| `world-shot`, `docker-cleanup`, `windows-paths` | Independent, and not part of the verdict |
+
+`tools/check.sh` with no `PARTS` still runs everything, which is what a developer runs locally.
+
+**The verdict rule** (`.github/scripts/ci_verdict.sh`, tested by `test_ci_verdict.sh`): a needed job passes only with result `success`. `failure`, `cancelled` (which is how a timeout appears), any unknown result and `skipped` are failures; the single exception is `skipped` for the path-gated `cadkit` job. On a pass the verdict adds `ci-green`. On a failure it posts `## CI failed` naming each failed job and, on an `arc/*` PR, adds `changes-requested`. Because `verdict` runs even when a job was cancelled, a PR run ends in exactly one verdict and is never left unlabelled. Pushes to `dev` and `main`, and fork PRs, get the pass/fail result without labels.
+
+**Token boundary.** Only `clear-green` and `verdict` hold the PAT, and neither runs PR code: `verdict` checks out the PR's **base** commit, so the script it runs with the PAT is the trusted copy, not the PR's. A PR that changes `ci_verdict.sh` is tested by `dispatcher-tests` but only takes effect once merged. (On the PR that introduced the script, the base has none, and `verdict` fails closed without labelling.) The PR-code jobs have read-only `contents` and no secrets.
+
 ### Audit agent
 
 Read-only on the pipeline. Gathers every workflow run since the last audit (conclusions, durations, failed-job logs, transcript artifacts), the label timelines and role comments on issues and PRs updated in the window, and the dispatcher's logs, then works a fixed checklist: duplicate arc numbers, double claims, inconsistent labels, stuck PRs, re-fire loops, skipped-run storms, rework and escalation causes, concurrency cancellations and near-timeouts, recurring plan-review and review findings, CI failure causes, PAT-bearing jobs on PR-controlled refs, and cost per role. It reads its own previous reports for trends and to avoid re-filing. Output: one comment per audit on the standing **"Pipeline health"** issue (first line `<!-- audit: <ISO> -->`, which is the next run's watermark), and for each actionable finding an **unlabelled** `Concept:` issue assigned to Tristan with the evidence. Applying `concept` is Tristan's acceptance; the auditor never applies pipeline labels, edits files, renumbers or closes anything, and uses `needs-human` only for a PAT-bearing job on PR code, a runaway, or budget burning with nothing merging.
@@ -152,8 +175,8 @@ Every workflow fires on a label being **added**; a label already present fires n
 | `ready` | arc | Queued for the dispatcher | Dispatcher, Tristan | Dispatcher (claim; also drops a stray `ready` from a claimed/in-review arc) |
 | `claimed` | arc | A development build has it | Dispatcher | Development agent |
 | `in-review` | arc | Has an open PR | Development agent | Dispatcher, when the arc closes |
-| `ci-green` | PR | CI passed on the current head | CI workflow, with the PAT (starts review) | CI workflow, on the next push |
-| `changes-requested` | PR | Rework needed | Review agent, or CI on a red arc PR (starts rework on arc PRs) | Development agent (rework), before its push; review agent on a later accept |
+| `ci-green` | PR | CI passed on the current head: every job of the run succeeded | CI `verdict` job, with the PAT (starts review) | CI `clear-green` job at the start of the next PR run |
+| `changes-requested` | PR | Rework needed | Review agent, or CI `verdict` job on a red arc PR (starts rework on arc PRs) | Development agent (rework), before its push; review agent on a later accept |
 | `rework:1` `rework:2` `rework:3` | PR | Review rounds so far | Review agent | never (replaced) |
 | `approved` | PR | Review passed | Review agent | never |
 | `needs-human` | any | Pipeline stopped here; Tristan decides (notifies him) | Any agent, with Tristan assigned | Tristan |
@@ -242,10 +265,10 @@ Every job also requires `vars.PIPELINE_PAUSED != 'true'`, has a `concurrency` gr
 
 Notes:
 
-- **Workflow source.** `issues`, `schedule` and `workflow_dispatch` workflows run from the default branch (`dev`). `pull_request_target` runs the base branch's workflow (also `dev`) and checks out the base branch; the role fetches the PR head as content. `pull_request` (CI only) runs the PR's own merge commit, which is fine for CI because it holds no secrets beyond the label step and no instructions.
-- **Token choice.** Events made with a workflow's own `GITHUB_TOKEN` do not start other workflows. Every label an agent applies, and the `ci-green`/`changes-requested` labels CI applies, go through the PAT, so the chain continues.
+- **Workflow source.** `issues`, `schedule` and `workflow_dispatch` workflows run from the default branch (`dev`). `pull_request_target` runs the base branch's workflow (also `dev`) and checks out the base branch; the role fetches the PR head as content. `pull_request` (CI only) runs the PR's own merge commit, which is fine for CI because the jobs that run PR code hold no secrets; the PAT sits only in the clear and verdict jobs, which run no PR code (see CI).
+- **Token choice.** Events made with a workflow's own `GITHUB_TOKEN` do not start other workflows. Every label an agent applies, and the `ci-green`/`changes-requested` labels CI's verdict job applies, go through the PAT, so the chain continues.
 - **`claude-role`** runs `claude -p` with `--permission-mode acceptEdits`, an explicit `--allowedTools` list, `--strict-mcp-config` (no project MCP servers), the role README + role file as appended system prompt, and the run context as the user message. It fails the job on an empty token or an error result, and uploads the full transcript as an artifact.
-- **Fork PRs** never run role jobs (same-repo head condition); CI skips its label steps for them.
+- **Fork PRs** never run role jobs (same-repo head condition); CI's clear and verdict jobs apply no labels for them.
 
 ## Notifying Tristan
 
