@@ -1,5 +1,6 @@
 extends TestCase
-## GeneratorLink: the switch sends start/stop; the generator's state moves the switch.
+## GeneratorLink: any change of the switch not made by the link sends start/stop (no hold needed); the generator's
+## state moves the switch without a request.
 
 
 class StubPower:
@@ -40,6 +41,27 @@ func test_switch_sends_start_and_stop() -> void:
 	sw.drive_to(sw.min_value)
 	sw.end_interaction()
 	expect_eq((a[2] as StubPower).log, [true, false])
+	_free(a)
+
+
+func test_unheld_change_sends_request() -> void:
+	var a: Array = _make()
+	var sw: SwitchLever = a[1]
+	expect(not sw.is_held_locally(), "the switch is not held")
+	sw._set_local(sw.max_value)
+	sw._set_local(sw.min_value)
+	expect_eq((a[2] as StubPower).log, [true, false])
+	_free(a)
+
+
+func test_follow_sends_nothing_even_when_unheld() -> void:
+	var a: Array = _make()
+	var p: StubPower = a[2]
+	p.running = true
+	(a[0] as GeneratorLink)._process(0.0)
+	p.running = false
+	(a[0] as GeneratorLink)._process(0.0)
+	expect_eq(p.log.size(), 0)
 	_free(a)
 
 
