@@ -1,0 +1,11 @@
+# Concept brief for the clownfish (concept #1222, arc #1283): a static smooth-shaded fish, no behaviour yet.
+asset: clownfish
+summary: >
+  A clownfish about 10 cm nose to tail, centred on the origin, Y up, nose toward +Z. Small rounded orange body, three
+  white bands edged in black (head, mid-body, tail root), rounded fins with a white rim and black edge, a dark round eye.
+concept:
+  images:
+    - {path: assets/models/organics/clownfish/concept/clownfish_concept.png, role: primary, camera: concept_primary, view: three-quarter on the left, left side with nose left on the right}
+  compare_on: [silhouette and proportions, band placement, black edging, fin shapes]
+  ignore: [lighting mood, background]
+constraints: {kind: organic, length_m: 0.10, triangle_budget: 8000}
