@@ -10,7 +10,9 @@ One height field per family yields every map, so they line up:
     <family>/<family>_roughness.png   greyscale, 0 = glossy, 1 = rough
     <family>/<family>_mask.png        greyscale pattern mask (1 on the feature: scale body, pore, plate; 0 in the seams)
 
-Families: scales, smooth_skin, shell. Textures are greyscale (the normal map aside): colour comes from the palette.
+Families: scales, smooth_skin, shell, gelatinous, porous, fibrous, spotted_glow, spiny.
+Scales and fibrous are authored with their direction along the texture's +V axis (down the image) so the orientation
+arc can rotate them. Textures are greyscale (the normal map aside): colour comes from the palette.
 Every map tiles seamlessly: all noise is periodic on the texture size. Deterministic: the same seed gives the same
 bytes (numpy's PCG64 stream plus plain float arithmetic; no FFT, no threads).
 """
@@ -23,10 +25,13 @@ import numpy as np
 from PIL import Image
 
 DEFAULT_SEED = 1
-FAMILIES = ("scales", "smooth_skin", "shell")
-SIZES = {"scales": 256, "smooth_skin": 256, "shell": 512}
+FAMILIES = ("scales", "smooth_skin", "shell", "gelatinous", "porous", "fibrous", "spotted_glow", "spiny")
+DIRECTIONAL = ("fibrous",)  # direction along +V; scales too, but its plates are not a stripe pattern
+SIZES = {"scales": 256, "smooth_skin": 256, "shell": 512, "gelatinous": 256, "porous": 256, "fibrous": 256,
+         "spotted_glow": 256, "spiny": 256}
 # Normal strength: how steep the relief reads (see normal_from_height).
-NORMAL_STRENGTH = {"scales": 6.0, "smooth_skin": 2.5, "shell": 5.0}
+NORMAL_STRENGTH = {"scales": 6.0, "smooth_skin": 2.5, "shell": 5.0, "gelatinous": 1.0, "porous": 5.0, "fibrous": 3.0,
+                   "spotted_glow": 0.8, "spiny": 5.0}
 KINDS = ("detail", "normal", "roughness", "mask")
 
 
@@ -36,20 +41,25 @@ def _smooth(t: np.ndarray) -> np.ndarray:
     return t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 
 
-def value_noise(rng: np.random.Generator, size: int, cells: int) -> np.ndarray:
-    """Periodic value noise on a cells x cells lattice, sampled at size x size. Range 0..1."""
-    lattice = rng.random((cells, cells))
-    coord = np.arange(size) * (cells / size)
-    i0 = np.floor(coord).astype(int)
-    f = _smooth(coord - i0)
-    i0 %= cells
-    i1 = (i0 + 1) % cells
-    a = lattice[np.ix_(i0, i0)]
-    b = lattice[np.ix_(i0, i1)]
-    c = lattice[np.ix_(i1, i0)]
-    d = lattice[np.ix_(i1, i1)]
-    fy = f[:, None]
-    fx = f[None, :]
+def value_noise(rng: np.random.Generator, size: int, cells: int, cells_y: int | None = None) -> np.ndarray:
+    """Periodic value noise on a lattice of `cells` columns by `cells_y` rows (default square), sampled at size x size.
+    Range 0..1. Fewer rows than columns stretches the features along V (down the image)."""
+    cy = cells if cells_y is None else cells_y
+    lattice = rng.random((cy, cells))
+    coord_x = np.arange(size) * (cells / size)
+    coord_y = np.arange(size) * (cy / size)
+    x0 = np.floor(coord_x).astype(int)
+    y0 = np.floor(coord_y).astype(int)
+    fx = _smooth(coord_x - x0)[None, :]
+    fy = _smooth(coord_y - y0)[:, None]
+    x0 %= cells
+    y0 %= cy
+    x1 = (x0 + 1) % cells
+    y1 = (y0 + 1) % cy
+    a = lattice[np.ix_(y0, x0)]
+    b = lattice[np.ix_(y0, x1)]
+    c = lattice[np.ix_(y1, x0)]
+    d = lattice[np.ix_(y1, x1)]
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
 
 
@@ -178,7 +188,75 @@ def _shell(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np
     return h, mask, np.clip(rough, 0, 1)
 
 
-_BUILDERS = {"scales": _scales, "smooth_skin": _smooth_skin, "shell": _shell}
+def _gelatinous(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Gelatinous: very low relief, soft streaks radiating from a few centres, faint veins, and a spot/streak mask."""
+    n = 3
+    ys, xs = np.mgrid[0:s, 0:s] * (n / s)
+    d1, _ = cellular(rng, s, n)
+    # angle to the nearest centre is not periodic-safe on its own; streaks come from a warped sine of the distance
+    warp = fbm(rng, s, 4, 3)
+    streak = 0.5 + 0.5 * np.sin(2 * np.pi * (3.0 * d1 + 2.0 * warp))
+    vein = ridge(fbm(rng, s, 5, 3), 1.0) ** 3
+    soft = fbm(rng, s, 3, 3, 0.45)
+    h = norm01(0.55 * soft + 0.25 * streak * (1.0 - np.clip(d1, 0, 1) * 0.5) + 0.2 * vein)
+    mask = _smooth(norm01(0.6 * streak + 0.4 * (1.0 - np.clip(d1 / 0.6, 0, 1))))
+    rough = 0.05 + 0.5 * (1.0 - soft) + 0.2 * vein
+    return h, mask, np.clip(rough, 0, 1)
+
+
+def _porous(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Porous: sunken pores and corallite cups on raised polyp rims, with a dappled mask."""
+    d1, d2 = cellular(rng, s, 22)
+    cup = np.clip(1.0 - d1 / 0.3, 0.0, 1.0)            # the pore itself
+    rim = np.clip(1.0 - np.abs(d1 - 0.34) / 0.12, 0.0, 1.0)  # raised ring round it
+    web = np.clip((d2 - d1) * 4.0, 0.0, 1.0)           # skeleton between polyps
+    dapple = fbm(rng, s, 6, 3)
+    h = norm01(0.45 * web + 0.35 * rim + 0.15 * dapple + 0.1 * fbm(rng, s, 64, 2) - 0.55 * cup ** 1.5)
+    mask = _smooth(np.clip((dapple - 0.3) * 3.0, 0, 1)) * (0.35 + 0.65 * np.clip(rim + cup * 0.5, 0, 1))
+    rough = 0.45 + 0.3 * web + 0.2 * (1.0 - cup)
+    return h, mask, np.clip(rough, 0, 1)
+
+
+def _fibrous(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Fibrous: veins and striations running along +V (down the image), a slow ruffle, and lighter veins as the mask."""
+    wob = fbm(rng, s, 4, 3)
+    # stretched lattices: many columns, few rows, so every feature is a long strand along V
+    fine = value_noise(rng, s, 64, 4) * 0.6 + value_noise(rng, s, 32, 3) * 0.4
+    strand = ridge(value_noise(rng, s, 24, 2) * 0.8 + 0.2 * value_noise(rng, s, 48, 4), 1.0) ** 2
+    ruffle = 0.5 + 0.5 * np.sin(2 * np.pi * (4.0 * np.arange(s)[None, :] / s + 0.6 * wob))
+    h = norm01(0.4 * fine + 0.35 * strand + 0.15 * ruffle + 0.1 * value_noise(rng, s, 96, 8))
+    mask = _smooth(np.clip((strand - 0.35) * 2.2, 0.0, 1.0))
+    rough = 0.4 + 0.25 * (1.0 - fine) + 0.2 * mask
+    return h, mask, np.clip(rough, 0, 1)
+
+
+def _spotted_glow(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Spotted glow: photophore dots as the mask, almost no relief (a faint dome under each dot)."""
+    d1, _ = cellular(rng, s, 14)
+    on = value_noise(rng, s, 7) > 0.4  # photophores only on part of the cells
+    dot = np.clip((0.2 - d1) / 0.06, 0.0, 1.0) * on
+    soft = fbm(rng, s, 4, 3, 0.45)
+    h = norm01(0.7 * soft + 0.3 * _smooth(np.clip(dot, 0, 1)))
+    mask = dot
+    rough = 0.35 + 0.3 * (1.0 - soft) - 0.2 * dot
+    return h, mask, np.clip(rough, 0, 1)
+
+
+def _spiny(rng: np.random.Generator, s: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Spiny and nodular: tubercles of varied size over a bumpy base; the mask is the lightened tips."""
+    d1, _ = cellular(rng, s, 16)
+    size = value_noise(rng, s, 16)  # lattice-aligned variation in tubercle size
+    radius = 0.28 + 0.2 * size
+    cone = np.clip(1.0 - d1 / radius, 0.0, 1.0)
+    bump = fbm(rng, s, 8, 3)
+    h = norm01(0.75 * cone ** 0.8 + 0.25 * bump)
+    mask = _smooth(np.clip((cone - 0.55) * 3.0, 0.0, 1.0))
+    rough = 0.45 + 0.3 * (1.0 - cone) - 0.15 * mask
+    return h, mask, np.clip(rough, 0, 1)
+
+
+_BUILDERS = {"scales": _scales, "smooth_skin": _smooth_skin, "shell": _shell, "gelatinous": _gelatinous,
+             "porous": _porous, "fibrous": _fibrous, "spotted_glow": _spotted_glow, "spiny": _spiny}
 
 
 def family_fields(family: str, seed: int = DEFAULT_SEED) -> dict[str, np.ndarray]:
