@@ -1,0 +1,23 @@
+slug: sea_turtle
+group: organics
+kind: organic
+summary: 'Smooth-shaded green sea turtle, about 1 m long: oval domed olive-brown shell with scute ribs, pale underside,
+  long paddle front flippers, shorter rear flippers, blunt head. Static, no script.'
+tags:
+- sea turtle
+- turtle
+- reptile
+- creature
+- organic
+- reef
+scene: res://assets/models/organics/sea_turtle/sea_turtle.tscn
+footprint_mm:
+- 1000.0
+- 1000.0
+mount: centred on the origin, Y up, front toward +Z
+triangles: 3852
+built_by: tools/cadkit/scenes/sea_turtle.py
+files:
+- component.yaml
+- sea_turtle.glb
+- sea_turtle.tscn
