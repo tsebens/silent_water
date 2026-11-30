@@ -18,6 +18,7 @@ const NIGHT: LightPreset = preload("res://src/world/presets/night.tres")
 
 var preset: LightPreset = DAY
 var _sun: DirectionalLight3D
+var _depth_row: Vector4 = Vector4(0.0, 1.0, 0.0, 0.0)
 
 
 ## The preset's ambient light (colour times energy), what a world material adds before its absorption.
@@ -77,7 +78,8 @@ func _process(_delta: float) -> void:
 	if sub_frame != null:
 		var b: Basis = sub_frame.render_transform().basis
 		var o: Vector3 = sub_frame.render_transform().origin
-		push_pose(Vector4(b.x.y, b.y.y, b.z.y, o.y))
+		_depth_row = Vector4(b.x.y, b.y.y, b.z.y, o.y)
+		push_pose(_depth_row)
 	_apply()
 
 
@@ -98,11 +100,26 @@ func _apply() -> void:
 		return
 	var env: Environment = environment_node.environment
 	# The water is the post pass's job (water_path.gd); the environment fog is only a faint air haze.
-	env.fog_density = preset.air_fog_density
+	env.fog_density = fog_density_at(preset, _camera_depth())
 	env.fog_light_color = preset.sky_color
 	env.fog_sky_affect = 0.0
 	# The cabin's own dim ambient; the world's comes from the world materials.
 	env.ambient_light_color = Palette.main().color(&"env_teal")
+
+
+## The environment fog density for a camera `camera_depth_m` below the waterline: the preset's air haze above it, none
+## below, where the water pass does all the fogging (haze toward the sky colour would lift the view up to the surface).
+static func fog_density_at(p: LightPreset, camera_depth_m: float) -> float:
+	return 0.0 if camera_depth_m > 0.0 else p.air_fog_density
+
+
+## Depth (m) of the viewport's camera below the world's zero height (the sub pose row), 0 when unknown.
+func _camera_depth() -> float:
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or sub_frame == null:
+		return 0.0
+	var row: Vector4 = _depth_row
+	return -(row.x * cam.global_position.x + row.y * cam.global_position.y + row.z * cam.global_position.z + row.w)
 
 
 func _apply_surface_colors() -> void:

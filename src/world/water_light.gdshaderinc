@@ -65,8 +65,12 @@ vec3 view_transmit(vec3 cam_r, vec3 frag_r, vec3 hull_center, vec3 hull_half) {
 	return exp(-K_VIEW_RGB * view_water_length(cam_r, frag_r, hull_center, hull_half));
 }
 
+// Depth (m) of the camera below the world's zero height (0 above it).
+float camera_depth(vec3 cam_r) {
+	return max(-(dot(world_depth_row.xyz, cam_r) + world_depth_row.w), 0.0);
+}
+
 // The water's own colour seen from the camera: the surface preset's water, absorbed down to the camera's depth.
 vec3 view_scatter(vec3 cam_r) {
-	float cam_depth = max(-(dot(world_depth_row.xyz, cam_r) + world_depth_row.w), 0.0);
-	return water_scatter_base * absorb(cam_depth);
+	return water_scatter_base * absorb(camera_depth(cam_r));
 }
