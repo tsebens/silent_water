@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="SpawnerDef" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/terrain/decoration/spawner_def.gd" id="1_def"]
+[ext_resource type="PackedScene" path="res://src/creature/anglerfish_spawner.tscn" id="2_scene"]
+
+[resource]
+script = ExtResource("1_def")
+id = &"anglerfish"
+kind = 2
+scene = ExtResource("2_scene")
+biomes = Array[StringName]([&"mud_flat", &"sediment_plain", &"hard_ground", &"vent_field"])
+habitat = 1
+bands = Array[StringName]([&"dark"])
+density = 0.0005
+clustering = 0.5
+scale_range = Vector2(1.5, 2.5)
+random_yaw = true
+collides = false
+creature_count = 2
+roam_radius = 6.0
