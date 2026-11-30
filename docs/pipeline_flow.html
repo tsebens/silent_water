@@ -194,6 +194,7 @@ ul.guard li { margin-bottom: 6px; }
   <li><b>Mirror the board.</b> An arc dragged to Ready gets the <code>ready</code> label, but only if none of its blockers is open.</li>
   <li><b>Unblock.</b> A <code>blocked</code> arc whose <code>Blocked by:</code> issues and native dependencies are all closed becomes <code>ready</code>. A missing or malformed blocker line stops the arc with <code>needs-human</code>.</li>
   <li><b>Recover orphans.</b> A <code>claimed</code> arc whose build run died goes back to <code>ready</code> once; a second time it gets <code>needs-human</code>.</li>
+  <li><b>Recover stalled reviews.</b> An <code>in-review</code> arc whose PR has no pipeline label and whose latest CI run was cancelled or failed (or never appeared) for over 45 minutes has that run re-run once; stalled again, the PR gets <code>needs-human</code>.</li>
   <li><b>Claim.</b> While in-flight arcs are below <code>WORKER_CAP</code>, take the oldest <code>ready</code> arc whose <code>Touches:</code> overlap nothing in flight, mark it <code>claimed</code> and start a development run.</li>
   <li><b>Close finished concepts</b>, and finished milestones once their last sub-issue has been closed for 24 hours.</li>
   <li><b>Project labels onto the board.</b> It is the only writer of board Status: blocked → Backlog, ready → Ready, claimed → In progress, in-review → In review, closed → Done.</li>
