@@ -60,3 +60,18 @@ func test_scatter_is_black_at_200_m() -> void:
 	for p: LightPreset in [SurfaceLighting.DAY, SurfaceLighting.NIGHT]:
 		var c: Color = WaterPath.scatter_color(p, 200.0)
 		expect(c.r == 0.0 and c.g == 0.0 and c.b == 0.0, "%s water is black at 200 m" % p.preset_name)
+
+
+func test_sky_seen_dims_with_camera_depth() -> void:
+	var sky: Color = Color(0.3, 0.6, 0.75)
+	expect(WaterPath.sky_seen(sky, 0.0) == sky, "unchanged at the surface")
+	expect(WaterPath.sky_seen(sky, -5.0) == sky, "unchanged above the waterline")
+	expect(_luma(WaterPath.sky_seen(sky, 10.0)) > _luma(WaterPath.sky_seen(sky, 50.0)), "darker with depth")
+	for d: float in [100.0, 200.0, 300.0]:
+		var l: float = _luma(WaterPath.sky_seen(sky, d))
+		expect(l < 0.1, "dark looking up from %.0f m (%f)" % [d, l])
+	expect(_luma(WaterPath.sky_seen(sky, 200.0)) == 0.0, "black at 200 m")
+
+
+func _luma(c: Color) -> float:
+	return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b

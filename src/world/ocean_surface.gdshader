@@ -135,8 +135,10 @@ void fragment() {
 		float patch_glow = pow(max(dot(normalize(out_dir), sun), 0.0), 8.0) * 0.5 * sun_strength;
 		vec3 transmitted = sky_color.rgb * (0.6 + patch_glow) + sun_color.rgb * disc;
 		vec3 c = mix(under_color.rgb * tint.rgb, transmitted, clamp(transmission, 0.0, 1.0)) * (0.85 + 0.3 * crest);
-		// The surface is at depth 0 (absorb = 1), so only the view path acts on it. Drawn after the water pass.
+		// The light through the surface is the sky's, absorbed along the sun path down to the camera's depth
+		// (mirrors WaterPath.underside_color). Then the view path acts on it. Drawn after the water pass.
 		vec3 cam_r = INV_VIEW_MATRIX[3].xyz;
+		c *= absorb(camera_depth(cam_r));
 		vec3 t = view_transmit(cam_r, rpos, hull_centre, hull_size * 0.5);
 		ALBEDO = c * t + view_scatter(cam_r) * (vec3(1.0) - t);
 		ALPHA = clamp(alpha, 0.0, 1.0);
