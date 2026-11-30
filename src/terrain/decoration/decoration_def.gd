@@ -27,6 +27,9 @@ enum Kind { ABIOTIC_PROP, BIOTIC_PROP, SPAWNER }
 ## 0 spreads evenly; 1 gathers into tight groups.
 @export_range(0.0, 1.0) var clustering: float = 0.0
 @export var scale_range: Vector2 = Vector2.ONE
+## Size distribution within [member scale_range]: the uniform draw is raised to this power, so values above 1 make most
+## instances small and few large (median at 0.5^power of the range). 0 (or 1) keeps the uniform draw.
+@export_range(0.0, 8.0) var scale_power: float = 0.0
 ## Random tilt away from the surface normal, degrees (props).
 @export var tilt_max_deg: float = 0.0
 @export var random_yaw: bool = true
@@ -49,6 +52,12 @@ func scene_at(i: int) -> PackedScene:
 	if i == 0:
 		return scene
 	return variants[i - 1] if i >= 1 and i <= variants.size() else null
+
+
+## The scale for a uniform draw [param u] in [0, 1], through [member scale_power].
+func scale_for(u: float) -> float:
+	var t: float = u if scale_power <= 0.0 else pow(u, scale_power)
+	return lerpf(scale_range.x, scale_range.y, t)
 
 
 func is_biotic() -> bool:
