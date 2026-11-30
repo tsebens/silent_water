@@ -34,7 +34,7 @@ max_relief_m = 9.0
 [sub_resource type="Resource" id="Resource_0jyku"]
 script = ExtResource("2_uke8s")
 id = &"station_d"
-depth_band = Vector2(-520, -340)
+depth_band = Vector2(-410, -270)
 
 [sub_resource type="Resource" id="Resource_mj1mr"]
 script = ExtResource("3_u68d2")
@@ -44,13 +44,13 @@ weight = 0.5
 [sub_resource type="Resource" id="Resource_sgeb5"]
 script = ExtResource("2_uke8s")
 id = &"station_e"
-depth_band = Vector2(-520, -340)
+depth_band = Vector2(-410, -270)
 attractors = Array[ExtResource("3_u68d2")]([SubResource("Resource_mj1mr")])
 
 [sub_resource type="Resource" id="Resource_cwbqm"]
 script = ExtResource("2_uke8s")
 id = &"station_f"
-depth_band = Vector2(-520, -340)
+depth_band = Vector2(-410, -270)
 
 [sub_resource type="Resource" id="Resource_xikfx"]
 script = ExtResource("2_uke8s")
@@ -68,7 +68,7 @@ weight = 1.0
 [sub_resource type="Resource" id="Resource_l64ay"]
 script = ExtResource("2_uke8s")
 id = &"station_h"
-depth_band = Vector2(-650, -500)
+depth_band = Vector2(-520, -405)
 footprint_m = 30.0
 max_relief_m = 25.0
 attractors = Array[ExtResource("3_u68d2")]([SubResource("Resource_qfu8n")])
