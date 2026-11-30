@@ -1,0 +1,22 @@
+slug: clownfish
+group: organics
+kind: organic
+summary: 'Smooth-shaded clownfish, about 10 cm: rounded orange body, three white bands edged in black, rounded dorsal,
+  tail, pectoral and pelvic fins with a white rim and black edge. Static; no script.'
+tags:
+- clownfish
+- fish
+- creature
+- organic
+- reef
+scene: res://assets/models/organics/clownfish/clownfish.tscn
+footprint_mm:
+- 60
+- 100.0
+mount: centred on the origin, Y up, nose toward +Z
+triangles: 4140
+built_by: tools/cadkit/scenes/clownfish.py
+files:
+- clownfish.glb
+- clownfish.tscn
+- component.yaml
