@@ -129,7 +129,7 @@ func test_instruments_resolve_with_their_behaviours() -> void:
 	var st: Node3D = _make()
 	expect(_anchor(st, "Multidisplay").get_node_or_null("Screen") is MultiDisplay, "the multidisplay's screen resolves")
 	expect(_anchor(st, "Navball") is Navball, "the navball is a Navball")
-	expect(_anchor(st, "SpeedGauge") is Gauge, "the speed gauge is a Gauge")
+	expect(_anchor(st, "SpeedGauge").get_node_or_null("Screen") is DigitalGauge, "the speed gauge is a digital gauge")
 	expect(_anchor(st, "NoiseRepeater") is Gauge, "the noise repeater is a Gauge")
 	st.queue_free()
 
@@ -152,9 +152,16 @@ func test_toggles_and_lamps_resolve() -> void:
 
 func test_speed_gauge_scale_follows_the_physics_model() -> void:
 	var st: Node3D = _make()
-	var g: Gauge = _anchor(st, "SpeedGauge") as Gauge
-	expect(g.scale_readout == &"top_speed", "the speed scale comes from top_speed")
-	expect(g.readout == &"speed" and g.readout_b == &"engine_output", "speed and throttle needles")
+	var g: DigitalGauge = _anchor(st, "SpeedGauge").get_node("Screen") as DigitalGauge
+	expect_eq(g.version, 3, "version 3: two bands")
+	expect(g.value.readout == &"speed" and g.value.scale_readout == &"top_speed", "the hand shows speed, scaled by top_speed")
+	expect(g.value2.readout == &"engine_output", "the outer line shows the throttle")
+	expect(g.value2.scale_readout == &"", "the throttle has fixed limits")
+	expect_near(g.value2.min_value, -1.0, 0.0001, "throttle from -1")
+	expect_near(g.value2.max_value, 1.0, 0.0001, "throttle to +1")
+	expect_near(g.value.sweep_center_deg, 0.0, 0.0001, "speed zero at the top")
+	expect_near(g.value2.sweep_center_deg, 0.0, 0.0001, "throttle zero at the top")
+	expect_near(g.value2.angle_for(1.0), g.value2.sweep_deg * 0.5, 0.001, "full throttle is the end of the sweep")
 	st.queue_free()
 
 

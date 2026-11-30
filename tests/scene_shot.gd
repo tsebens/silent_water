@@ -25,6 +25,7 @@ const SEABED_NODE: String = "SeabedPatch"
 const KEY_WARM: Color = Color(1.0, 0.94, 0.84)
 
 var _seabed: MeshInstance3D
+var _samples: SampleSource
 
 
 func _ready() -> void:
@@ -60,6 +61,9 @@ func _ready() -> void:
 		_set_light(String(spec.get("light", "white")), float(spec.get("reach", SEA_REACH)))
 		if _seabed != null:
 			_seabed.visible = String(spec.get("light", "white")) == "sea_key"
+		if spec.has("values") and _samples != null:
+			for k: String in (spec["values"] as Dictionary):
+				_samples.vals[k] = float(spec["values"][k])
 		if bool(spec.get("on", false)) and scene.has_method("host_set_value"):
 			scene.call("host_set_value", scene.get("max_value"))
 		if bool(spec.get("cap_open", false)) and scene.has_method("_set_cap_local"):
@@ -262,5 +266,6 @@ func _sample_source(scene_path: String) -> void:
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(f)) as Dictionary
 	var src: SampleSource = SampleSource.new()
 	src.vals = d.get("values", {})
+	_samples = src
 	src.add_to_group(StringName(d.get("group", "")))
 	add_child(src)

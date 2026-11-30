@@ -5,9 +5,7 @@ extends MeshInstance3D
 ## tiles agree along a seam. Collision is built on request and freed again; it exists only near a focus point.
 
 const LAYER_EXTERIOR: int = 1 << 3
-const SAND: StringName = &"floor_sand"
-const ROCK: StringName = &"floor_rock"
-## CUSTOM0 holds the layer weights as four unorm bytes (mud, sand, gravel, rock; cliff rock is the rest).
+## The tile bakes no colour: the terrain material tints the layers. CUSTOM0 holds the layer weights as four unorm bytes (mud, sand, gravel, rock; cliff rock is the rest).
 const CUSTOM_FLAGS: int = Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
 
 ## Cell range this tile covers, inclusive (i0..i1, j0..j1).
@@ -124,15 +122,10 @@ func sampled_surface(x: float, z: float) -> Vector2:
 func _build_sampled_mesh() -> ArrayMesh:
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
-	var colors: PackedColorArray = PackedColorArray()
 	verts.resize(_n * _n)
 	normals.resize(_n * _n)
-	colors.resize(_n * _n)
 	var layers: PackedFloat32Array = PackedFloat32Array()
 	layers.resize(_n * _n * TerrainLayerWeights.COUNT)
-	var pal: Palette = Palette.main()
-	var sand: Color = pal.color(SAND)
-	var rock: Color = pal.color(ROCK)
 	for j: int in range(_n):
 		for i: int in range(_n):
 			var k: int = j * _n + i
@@ -153,10 +146,6 @@ func _build_sampled_mesh() -> ArrayMesh:
 			layers[k * TerrainLayerWeights.COUNT + 2] = lw[2]
 			layers[k * TerrainLayerWeights.COUNT + 3] = lw[3]
 			layers[k * TerrainLayerWeights.COUNT + 4] = lw[4]
-			# The colour is still sand to rock; rock here is rock plus cliff rock.
-			var col: Color = sand.lerp(rock, clampf(lw[TerrainLayerWeights.ROCK] + lw[TerrainLayerWeights.CLIFF], 0.0, 1.0))
-			col.a = 1.0
-			colors[k] = col
 	var indices: PackedInt32Array = PackedInt32Array()
 	indices.resize((_n - 1) * (_n - 1) * 6)
 	var o: int = 0
@@ -175,7 +164,6 @@ func _build_sampled_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_CUSTOM0] = TerrainLayerWeights.pack_all(layers, _n * _n)
 	var m: ArrayMesh = ArrayMesh.new()
@@ -237,15 +225,10 @@ func _build_mesh() -> ArrayMesh:
 	var rows: int = j1 - j0 + 1
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
-	var colors: PackedColorArray = PackedColorArray()
 	verts.resize(cols * rows)
 	normals.resize(cols * rows)
-	colors.resize(cols * rows)
 	var layers: PackedFloat32Array = PackedFloat32Array()
 	layers.resize(cols * rows * TerrainLayerWeights.COUNT)
-	var pal: Palette = Palette.main()
-	var sand: Color = pal.color(SAND)
-	var rock: Color = pal.color(ROCK)
 	var cell: float = _grid.cell_m
 	for r: int in range(rows):
 		for c: int in range(cols):
@@ -264,9 +247,6 @@ func _build_mesh() -> ArrayMesh:
 			var lw: PackedFloat32Array = TerrainLayerWeights.from_normal_y(n.y)
 			for q: int in range(TerrainLayerWeights.COUNT):
 				layers[k * TerrainLayerWeights.COUNT + q] = lw[q]
-			var col: Color = sand.lerp(rock, lw[TerrainLayerWeights.ROCK] + lw[TerrainLayerWeights.CLIFF])
-			col.a = 1.0
-			colors[k] = col
 	var indices: PackedInt32Array = PackedInt32Array()
 	indices.resize((cols - 1) * (rows - 1) * 6)
 	var o: int = 0
@@ -287,7 +267,6 @@ func _build_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_CUSTOM0] = TerrainLayerWeights.pack_all(layers, cols * rows)
 	var m: ArrayMesh = ArrayMesh.new()

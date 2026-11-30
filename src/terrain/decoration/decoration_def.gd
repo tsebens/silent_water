@@ -28,6 +28,10 @@ enum Kind { ABIOTIC_PROP, BIOTIC_PROP, SPAWNER }
 @export var tilt_max_deg: float = 0.0
 @export var random_yaw: bool = true
 @export var collides: bool = false
+## Props: how far the instance sinks into the ground along its up axis, metres at scale 1 (grows with the instance's scale).
+@export var burial_depth: float = 0.0
+## Props: true stands the instance on the surface normal (then tilts it); false keeps it upright on world up.
+@export var align_to_normal: bool = true
 
 
 func is_biotic() -> bool:
