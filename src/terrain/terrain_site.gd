@@ -55,6 +55,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
+	for t: TerrainTile in _pending.keys():
+		_finish_decoration(t, false)
 	if _scheduler != null:
 		_scheduler.drain()
 
