@@ -114,6 +114,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
 | `cadkit` | cadkit tests (the tree-sync test runs `cadkit verify`'s check once); gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
+| `organic-textures` | `tools/organic_textures` tests |
 | `interior-textures` | `tools/interior_textures` tests |
 | `rockgen` | `tools/rockgen` tests |
 | `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests |

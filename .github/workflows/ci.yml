@@ -93,6 +93,18 @@ jobs:
         working-directory: tools/terrain_textures
         run: uv run pytest -q
 
+  organic-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Organic texture generator tests
+        working-directory: tools/organic_textures
+        run: uv run pytest -q
+
   interior-textures:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -191,7 +203,7 @@ jobs:
   # script that runs with the PAT is never the PR's own copy.
   verdict:
     if: always()
-    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, interior-textures, rockgen, unit, shard-coverage, godot-integration]
+    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, organic-textures, interior-textures, rockgen, unit, shard-coverage, godot-integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
