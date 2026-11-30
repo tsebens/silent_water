@@ -1,0 +1,39 @@
+slug: readout_housing
+group: facility_parts
+kind: element
+summary: 'Readout housing: a recessed dark display plate in a heavy bezel, for the junction readout beside the breaker
+  hatch. Two named sizes, one scene each: readout_housing_field (face 0.45 x 0.3 m) and readout_housing_standard
+  (face 0.5 x 0.35 m). The `readout` Marker3D is the face centre, 2 mm proud of the face, where JunctionReadout''s
+  Label3D sits. Static; no script; instance the matching size unscaled.'
+tags:
+- readout
+- display
+- bezel
+- junction
+- facility
+- static
+- field
+- standard
+scene: res://assets/models/facility_parts/readout_housing/readout_housing_standard.tscn
+variants:
+  field: res://assets/models/facility_parts/readout_housing/readout_housing_field.tscn
+  standard: res://assets/models/facility_parts/readout_housing/readout_housing_standard.tscn
+footprint_mm:
+- 626.0
+- 476.0
+stand_out_mm: 0.0
+mount: face centre at the origin, bezel outer plane at Z=0 facing +Z, housing behind it (to Z=-0.07 m)
+anchor: readout (Marker3D) on the face centre, 2 mm proud of the face (Z=-0.022 m)
+uses: []
+triangles: 72
+built_by: tools/cadkit/scenes/readout_housing.py
+files:
+- component.yaml
+- readout_housing_field.tscn
+- readout_housing_field_bezel.glb
+- readout_housing_field_face.glb
+- readout_housing_standard.tscn
+- readout_housing_standard_bezel.glb
+- readout_housing_standard_face.glb
+- review/.gdignore
+- review/cameras.json
