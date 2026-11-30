@@ -190,7 +190,7 @@ Every workflow fires on a label being **added**; a label already present fires n
 
 The board's **Priority** field (id 446599904 on project #1: Critical > Important > Standard > Low) orders claims. The dispatcher only reads it, never writes it; only Tristan, or an interactive session on his say-so, sets it. It reorders the queue and nothing else: the worker cap, overlap check, `needs-human` handling and blocker checks are unchanged, and a blocked arc never becomes ready because of its Priority.
 
-- **Effective priority** of an arc is the highest of its own Priority, its `Concept:` issue's Priority and its parent milestone's Priority. **Unset counts as Standard.** A lower value on an arc than on its concept therefore has no effect: the highest wins.
+- **Effective priority** of an arc is the highest of the values actually set on the arc, its `Concept:` issue and its parent milestone. Unset values do not take part; if none of the three is set, the arc is Standard (source `default`). A lower value on an arc than on its concept therefore has no effect: the highest set value wins. Why: a Low on a concept or milestone must reach arcs that plan review creates unset.
 - **Lifted through blockers.** An open arc that blocks a higher-priority arc, directly or through a chain of `Blocked by:` lines and native dependencies, takes that priority, so the work that unblocks urgent work is claimed first.
 - **Waits on a non-arc.** When a chain above Standard waits on an open issue that is not an arc, the run logs `#n (Critical) waits on non-arc #m`, once per run.
 - **Ties** fall back to age, oldest first.
