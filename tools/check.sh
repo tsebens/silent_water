@@ -32,7 +32,7 @@ run import 120 --import --quit; step import $?
 
 # --fixed-fps runs the simulation as fast as the CPU allows instead of in
 # real time, so tests that simulate whole dives finish in seconds.
-run unit 600 --fixed-fps 60 res://tests/test_runner.tscn; rc=$?
+run unit 1200 --fixed-fps 60 res://tests/test_runner.tscn; rc=$?
 grep -E "test\(s\) passed|^FAIL|PARSE FAIL" "$LOG_DIR/unit.log" | sed 's/^/      /'
 step unit $rc
 

@@ -75,3 +75,14 @@ func test_client_steps_progress_but_never_transitions() -> void:
 	client._rpc_snapshot(host.snapshot())
 	client.step(host.flood_time + 1.0)
 	expect_eq(client.state, S.FLOODING)
+
+
+func test_mated_replicates_to_joiner() -> void:
+	var host: LockoutTrunk = _make()
+	host.set_mated(true)
+	var late: LockoutTrunk = _make(true)
+	_same(host, late, "late")
+	expect(late.mated)
+	host.set_mated(false)
+	_same(host, late, "unmated")
+	expect(not late.mated)

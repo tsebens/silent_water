@@ -1,0 +1,44 @@
+slug: deterrent_pylon
+group: facilities
+kind: facility
+summary: 'Deterrent pylon (#927), an unmanned site: buttressed plinth, ribbed 12 m column with three fins (n, w,
+  e; the front toward -z is clear), a collar with 16 separate amber lamps (Lamp00..Lamp15 under LampRing), the emitter
+  drum of transducers, the receiver mast, and two framed service hatches with lamp bars on the south face. Static:
+  no script. Anchors: CellBay, ArmPanel, Emitter, LampRing, NetworkControl.'
+tags:
+- facility
+- unmanned
+- infrastructure
+- deterrent pylon
+- emitter
+- lamp ring
+- service hatch
+- static
+scene: res://assets/models/facilities/deterrent_pylon/deterrent_pylon.tscn
+program: assets/models/facilities/deterrent_pylon/program.yaml
+mount: 'site frame: seabed at Y=0, column on the origin, the front (hatches, approach) toward -Z; needs the flat
+  pad `cadkit site` reports'
+footprint_mm:
+- 9000.0
+- 9000.0
+height_mm: 18000.0
+anchors:
+  CellBay: the cell bay's service point
+  ArmPanel: the arming panel's service point
+  Emitter: the centre of the emitter drum
+  LampRing: the ring's centre; its children are Lamp00..Lamp15
+  NetworkControl: the column's centre
+uses: []
+triangles: 2284
+triangle_budget: 60000
+triangles_by_part:
+  structure: 1388
+  lamp (x16): 56
+built_by: tools/cadkit/scenes/deterrent_pylon.py
+files:
+- component.yaml
+- deterrent_pylon.glb
+- deterrent_pylon.tscn
+- deterrent_pylon_lamp.glb
+- review/.gdignore
+- review/cameras.json

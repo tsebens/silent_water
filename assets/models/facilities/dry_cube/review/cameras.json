@@ -16,6 +16,37 @@
   "reach": 40
  },
  {
+  "name": "outside_roof",
+  "pos": [
+   -5.0,
+   6.0,
+   -5.5
+  ],
+  "look_at": [
+   0.0,
+   3.2,
+   0.0
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 40
+ },
+ {
+  "name": "inside_ladder",
+  "pos": [
+   -0.5,
+   1.6,
+   -0.9
+  ],
+  "look_at": [
+   0.0,
+   2.2,
+   0.3
+  ],
+  "fov": 80.0,
+  "light": "white"
+ },
+ {
   "name": "outside_lock",
   "pos": [
    9.0,

@@ -1,0 +1,82 @@
+[
+ {
+  "name": "approach",
+  "pos": [
+   0,
+   5,
+   -62
+  ],
+  "look_at": [
+   0,
+   2,
+   -4
+  ],
+  "fov": 43.8,
+  "light": "sea",
+  "reach": 120
+ },
+ {
+  "name": "three_quarter",
+  "pos": [
+   -42,
+   16,
+   -48
+  ],
+  "look_at": [
+   0,
+   1.5,
+   -6
+  ],
+  "fov": 41.1,
+  "light": "sea",
+  "reach": 120
+ },
+ {
+  "name": "node_diver",
+  "pos": [
+   9,
+   2.6,
+   -9
+  ],
+  "look_at": [
+   0,
+   2.4,
+   -1
+  ],
+  "fov": 50.2,
+  "light": "sea",
+  "reach": 60
+ },
+ {
+  "name": "post_diver",
+  "pos": [
+   -12,
+   2.2,
+   -21
+  ],
+  "look_at": [
+   -18,
+   2.0,
+   -14
+  ],
+  "fov": 54.2,
+  "light": "sea",
+  "reach": 60
+ },
+ {
+  "name": "overview",
+  "pos": [
+   0,
+   46,
+   -44
+  ],
+  "look_at": [
+   0,
+   0,
+   -6
+  ],
+  "fov": 41.1,
+  "light": "sea",
+  "reach": 120
+ }
+]
