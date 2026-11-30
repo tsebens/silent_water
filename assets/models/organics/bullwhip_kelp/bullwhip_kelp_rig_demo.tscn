@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/models/organics/bullwhip_kelp/bullwhip_kelp_rig_demo.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_stage.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_camera.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/bullwhip_kelp/bullwhip_kelp.tscn" id="4"]
+[ext_resource type="Script" path="res://src/creature/seaweed_sway.gd" id="5"]
+[ext_resource type="Resource" path="res://src/creature/bullwhip_kelp_sway_tuning.tres" id="6"]
+
+[node name="BullwhipKelpRigDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DemoStage" parent="." instance=ExtResource("2")]
+
+[node name="DemoCamera" parent="." instance=ExtResource("3")]
+framing_size = 12.0
+focus_point = Vector3(1, 5, 0)
+
+[node name="BullwhipKelp" parent="." instance=ExtResource("4")]
+
+[node name="SeaweedSway" type="Node" parent="BullwhipKelp"]
+script = ExtResource("5")
+tuning = ExtResource("6")
