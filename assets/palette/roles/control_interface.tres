@@ -1,9 +1,24 @@
-[gd_resource type="StandardMaterial3D" script_class="RoleMaterial" format=3]
+[gd_resource type="ShaderMaterial" script_class="TexturedRoleMaterial" format=3]
 
-[ext_resource type="Script" path="res://src/palette/role_material.gd" id="1_ogsua"]
+[ext_resource type="Script" path="res://src/palette/textured_role_material.gd" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_detail.png" id="2_d"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_normal.png" id="3_n"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_roughness.png" id="4_r"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_worn_detail.png" id="5_wd"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_worn_normal.png" id="6_wn"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/orange_paint_worn_roughness.png" id="7_wr"]
 
 [resource]
 resource_name = "control_interface"
-roughness = 0.7
-script = ExtResource("1_ogsua")
+script = ExtResource("1_tex")
 swatch = &"sub_orange"
+roughness = 0.7
+metallic = 0.0
+grain_scale = 0.5
+wear = 0.4
+detail = ExtResource("2_d")
+normal = ExtResource("3_n")
+roughness_map = ExtResource("4_r")
+worn_detail = ExtResource("5_wd")
+worn_normal = ExtResource("6_wn")
+worn_roughness_map = ExtResource("7_wr")

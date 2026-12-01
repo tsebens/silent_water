@@ -3,7 +3,8 @@ extends TestCase
 ## updates it, the shader and textures carry no colour, and untextured roles stay plain RoleMaterials.
 
 const SHADER_FILE: String = "res://src/palette/textured_role.gdshader"
-const TEXTURED: Array[String] = ["hull_metal", "interior_panel"]
+const TEXTURED: Array[String] = ["hull_metal", "interior_panel", "deck", "interior_dark", "upholstery", "trim_black",
+		"control_interface"]
 
 
 func test_swatch_colour_reaches_the_shader_and_follows_the_palette() -> void:
@@ -54,13 +55,22 @@ func test_glow_and_opacity_work_as_in_role_material() -> void:
 	expect_near(a.a, 0.5, 0.0001, "albedo carries the opacity")
 
 
-func test_untextured_role_is_unchanged() -> void:
-	for role: String in ["deck", "interior_dark", "upholstery", "button", "trim_black"]:
+func test_textured_roles_return_the_textured_material_and_others_the_plain_one() -> void:
+	expect(TEXTURED.size() == 7, "seven textured roles")
+	for role: String in TEXTURED:
+		expect(RoleMaterial.lookup(role) is TexturedRoleMaterial, "%s is a TexturedRoleMaterial" % role)
+	for role: String in ["button", "lever", "label_plate"]:
 		var m: Material = RoleMaterial.lookup(role)
 		expect(m is RoleMaterial and not (m is TexturedRoleMaterial), "%s is still a plain RoleMaterial" % role)
-	var deck: RoleMaterial = RoleMaterial.lookup("deck") as RoleMaterial
-	expect(deck.albedo_texture == null and deck.albedo_color.is_equal_approx(Palette.main().color(deck.swatch)), "deck albedo is its swatch")
-	expect_near(deck.roughness, 0.8, 0.0001, "deck finish is as it was")
+	var btn: RoleMaterial = RoleMaterial.lookup("button") as RoleMaterial
+	expect(btn.albedo_texture == null and btn.albedo_color.is_equal_approx(Palette.main().color(btn.swatch)), "button albedo is its swatch")
+
+
+func test_control_frames_are_the_most_worn() -> void:
+	var control: float = (RoleMaterial.lookup("control_interface") as TexturedRoleMaterial).wear
+	for role: String in TEXTURED:
+		if role != "control_interface":
+			expect(control > (RoleMaterial.lookup(role) as TexturedRoleMaterial).wear, "control_interface is more worn than %s" % role)
 
 
 func test_the_information_cyan_stays_off_textured_roles() -> void:
