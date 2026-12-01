@@ -6,4 +6,4 @@
 resource_name = "squid_skin"
 script = ExtResource("1_squid_skin")
 roughness = 0.6
-swatch = &"life_peach"
+swatch = &"squid_rose"
