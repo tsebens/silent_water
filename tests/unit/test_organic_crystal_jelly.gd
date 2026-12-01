@@ -43,7 +43,7 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	for role: String in ["crystal_bell", "crystal_fine", "crystal_light"]:
+	for role: String in ["crystal_bell", "crystal_fine", "light_crystal"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
 
@@ -138,9 +138,9 @@ func test_moving_a_tentacle_bone_moves_the_tentacles() -> void:
 	a.queue_free()
 
 
-const FAMILY: Dictionary = {"crystal_bell": "gelatinous", "crystal_fine": "gelatinous", "crystal_light": "spotted_glow"}
+const FAMILY: Dictionary = {"crystal_bell": "gelatinous", "crystal_fine": "gelatinous", "light_crystal": "spotted_glow"}
 ## Translucency, glow and double-sidedness the roles' predecessors had: [opacity, glow, double_sided] (M28.17).
-const KEPT: Dictionary = {"crystal_bell": [0.12, &"", false], "crystal_fine": [1.0, &"", false], "crystal_light": [1.0, &"light_ok", false]}
+const KEPT: Dictionary = {"crystal_bell": [0.12, &"", false], "crystal_fine": [1.0, &"", false], "light_crystal": [1.0, &"light_ok", false]}
 
 
 func test_every_role_has_its_family_surface() -> void:

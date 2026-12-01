@@ -4,7 +4,7 @@
 [ext_resource type="Resource" path="res://assets/organic_textures/surfaces/spotted_glow.tres" id="2_surf"]
 
 [resource]
-resource_name = "crystal_light"
+resource_name = "light_crystal"
 script = ExtResource("1_role")
 roughness = 0.5
 swatch = &"organic_black"
