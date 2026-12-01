@@ -15,7 +15,8 @@ extends Node
 ##   uses distance, so Crew2 is moved next to it first).
 ##   Crew1 then tours every placed station (TOUR) from 3.2 s, one per TOUR_STEP seconds: it stands in the aisle beside
 ##   each one, logs `AUTOTEST_VISIT <id>` and lists it under `visits` in its report (#581).
-##   Crew1 collapses at COLLAPSE_AT (host forces its CO2 past 7%) and is rescued at RESCUE_AT; each instance reports whether it saw both.
+##   Crew1 collapses at COLLAPSE_AT, or COLLAPSE_AFTER_JOIN after the last client joins if later (host forces its CO2 past 7%), and is rescued
+##   once every client has said it saw the collapse (at least RESCUE_AT-COLLAPSE_AT later, at most RESCUE_MAX_HOLD); each instance reports whether it saw both (#1932).
 ##   At 10.0 after the last peer joined (a client's own clock starts on joining; engine fully spooled, so noise is steady) the host tells every
 ##   instance to report at once; clients then quit, and the host quits once
 ##   they are gone. The host holds the report for up to REPORT_GRACE while any
@@ -43,6 +44,13 @@ const TOUR_REACH: float = 1.6
 const COLLAPSE_AT: float = 7.9
 const RESCUE_AT: float = 8.7
 const COLLAPSE_CO2_PPM: float = 90000.0
+## Clients a full run has (tools/check.sh starts 3 instances). On a loaded machine a client can join after the fixed collapse
+## time, so the host collapses Crew1 only once they are all in, COLLAPSE_AFTER_JOIN after the last one (#1932).
+const EXPECTED_PEERS: int = 2
+const COLLAPSE_AFTER_JOIN: float = 1.0
+## The host holds the collapse until every client has said it saw it (the state arrives in unreliable snapshots, so a stalled
+## client can miss a fixed short window), but no longer than this after the collapse (s), so a real failure still shows.
+const RESCUE_MAX_HOLD: float = 3.0
 ## How long the compared values must sit unchanged before an instance reports (s). A few sync intervals.
 const SETTLE_WINDOW: float = 0.3
 ## Longest an instance holds its report waiting for that (s).
@@ -67,6 +75,10 @@ var _stable: float = 0.0
 var _ref: Dictionary = {}
 ## Host time the most recent peer joined (s).
 var _last_join: float = 0.0
+## Host: peers that have said they saw Crew1 collapse.
+var _seen_collapse: Dictionary = {}
+var _told_collapse: bool = false
+var _collapsed_at: float = -1.0
 
 
 func setup(game: Game, player_name: String) -> void:
@@ -117,8 +129,12 @@ func _physics_process(delta: float) -> void:
 				var r: float = 120.0
 				flood.drag(Vector2(-sin(a), cos(a)) * r * TAU * 1.5 * delta)
 			_once("release", 3.0, func() -> void: flood.end_interaction())
-			_once("collapse", COLLAPSE_AT, func() -> void: _force_crew1_co2(COLLAPSE_CO2_PPM))
-			_once("rescue", RESCUE_AT, func() -> void: _force_crew1_co2(-1.0))
+			if collapse_due(_t, multiplayer.get_peers().size(), _last_join):
+				_once("collapse", 0.0, func() -> void:
+					_collapsed_at = _t
+					_force_crew1_co2(COLLAPSE_CO2_PPM))
+			if _collapsed_at >= 0.0 and rescue_due(_t, _collapsed_at, multiplayer.get_peers(), _seen_collapse):
+				_once("rescue", 0.0, func() -> void: _force_crew1_co2(-1.0))
 			if me != null:
 				for i: int in TOUR.size():
 					var id: StringName = TOUR[i]
@@ -214,6 +230,9 @@ func _watch_collapse() -> void:
 		return
 	if p.is_down() and p.down_blend > 0.5:
 		_saw_collapse = true
+		if not _told_collapse and not Net.is_host():
+			_told_collapse = true
+			_rpc_saw_collapse.rpc_id(1)
 	elif _saw_collapse and not p.is_down():
 		_saw_rescue = true
 
@@ -254,6 +273,29 @@ func _visit(me: Player, id: StringName) -> void:
 	if me.position.distance_to(SubLayout.position(id)) <= TOUR_REACH:
 		_visits.append(String(id))
 		print("AUTOTEST_VISIT " + String(id))
+
+
+## Whether the host should collapse Crew1 now: COLLAPSE_AT has passed and every expected client joined at least COLLAPSE_AFTER_JOIN ago.
+static func collapse_due(t: float, peer_count: int, joined_at: float) -> bool:
+	return t >= COLLAPSE_AT and peer_count >= EXPECTED_PEERS and t >= joined_at + COLLAPSE_AFTER_JOIN
+
+
+## Whether the host may stand Crew1 up: RESCUE_AT has passed (counted from [param collapsed_at] as well) and every connected peer
+## has seen the collapse, or [constant RESCUE_MAX_HOLD] has run out.
+static func rescue_due(t: float, collapsed_at: float, peers: PackedInt32Array, seen: Dictionary) -> bool:
+	if t < collapsed_at + (RESCUE_AT - COLLAPSE_AT):
+		return false
+	if t >= collapsed_at + RESCUE_MAX_HOLD:
+		return true
+	for peer: int in peers:
+		if not seen.has(peer):
+			return false
+	return true
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_saw_collapse() -> void:
+	_seen_collapse[multiplayer.get_remote_sender_id()] = true
 
 
 static func _count_host_events() -> int:
