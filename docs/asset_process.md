@@ -42,6 +42,7 @@ Frames (metres in Godot, millimetres in CAD): X right, Y up, Z out of the mount 
 | `furniture` | Seats and the like | On the floor at Y=0; an occupant faces -Z |
 | `stations` | Floor-standing, with an operator's position | Floor at Y=0, back on Z=0, operator at +Z facing -Z |
 | `organics` | Creatures and other organic forms (M20 experiment) | Centred on the origin, Y up, nose toward +Z; no mount face or floor, no mount checks |
+| `equipment` | Worn gear and tools (suits, handheld equipment), in `assets/models/equipment/<slug>/` | Feet on Y=0, centred, front toward +Z; no mount face, no mount checks |
 | `facility_parts` | Pieces of a facility (rooms, corridors, bulkheads) | Floor frame at Y=0, centred on X, outer face toward +Z, 0.5 m grid; no mount checks |
 | `facilities` | A facility structure placed on the seabed ledge | Site frame: ground at Y=0, X along the ledge, chasm toward -Z; no mount checks |
 
@@ -118,7 +119,7 @@ Refinements:
 - **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split.**
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
-12,000; organics 8,000 (the creature class); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
+12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
 records it as `triangle_budget` in its catalogue entry (the life_support station: 24,000; the navball: 10,000, #467), and that replaces the group's.
 
 ## 4. When a part needs to differ: three tiers
@@ -389,7 +390,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
 
-A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `facility_parts`, `facilities`), `USES`
+A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `equipment`, `facility_parts`, `facilities`), `USES`
 and `build()`. There is no list of scenes: adding a scene adds files and edits none. The helpers are in
 `cadkit.solids` (shapes, `expect`, GLB export), `cadkit.tscn` (the scene writer) and `cadkit.library` (paths, entries,
 the panel module). Read an existing script of the same kind before writing one:
@@ -474,6 +475,37 @@ The game's tests need only Godot: the GLBs are committed.
   files the next station's arcs.
 - **Before filing, plan review checks the milestone's sub-issue count.** At 100 it is full: plan review escalates
   with the arcs **not yet created**, rather than creating arcs it cannot attach.
+
+### 8.1 Wear (spike, #1686)
+
+Wear is where a surface would be worn through to polished metal (`docs/palette.md`, concept #1678). `cadkit/wear.py`
+computes it as a weight per vertex; nothing is tagged and no GLB is regenerated yet.
+
+- **The wear rule.** The weight is the larger of two terms. *Convex edges:* a mesh edge between two faces that meet at
+  30 degrees or more, bulging outwards, weighs 1 and falls linearly to 0 at `BAND_MM` = 8 mm from it; concave edges
+  weigh 0. *Wear sources:* every surface within `SOURCE_RADIUS_MM` = 60 mm of a source's bounding box weighs from 1
+  (on it) down to 0 (at the radius). A face centre away from both stays under `LOW` = 0.1.
+- **The `wear_source` tag.** `Solid(shape, role, wear_source=True)` marks a solid that hands touch (a handle, lever,
+  switch, seat edge, hatch rim). The tag does nothing in a scene that has not opted in.
+- **Opting in.** `export_solids_glb(..., wear=True)` subdivides the triangles so the band stays narrow on a large face
+  (an edge longer than the band that crosses a gradient is split at its midpoint, the same on both sides of a shared
+  edge) and writes the weight to `COLOR_0` alpha (white colour). Skinned scenes cannot opt in. A scene that does not opt
+  in builds byte-identical GLBs. No generated GLB used `COLOR_0` before this (the only GLBs that do, the rocks under
+  `assets/decorations/rocks/`, are not cadkit output).
+- **Path chosen: B (shader-side edge term).** Baking the edge band (path A) costs far too many triangles: with the
+  band at 8 mm, a plain 100 mm box goes from 12 to about 19,500 triangles, and on ten sampled kit scenes, forced to opt
+  in, the count rose from 1.1x (`indicator_lamp`, 124 to 138) to 27x to 800x (`digital_gauge` 568 to 15,264;
+  `guarded_toggle` 456 to 49,776; `bat_toggle` 404 to 65,355; `gauge` 320 to 72,890; `hand_pump` 272 to 222,978),
+  against a kit budget of 1,500. Even an ideal band strip (two rows of cells along every convex edge) is about 100x on
+  a small box. So wear on edges is derived in the role shader from the mesh and a build script owes nothing for it
+  beyond sound chamfers (no zero-width faces, no needlessly hidden edges). A scene's GLB stays as it is.
+- **What a build script owes for wear.** Tag each solid that hands touch with `wear_source=True`. Nothing else: no
+  weights, no extra geometry. The tag is inert until a later arc decides how source proximity is delivered; baking it
+  costs about 10x to 20x triangles on a plain box (a 400 x 300 x 10 mm panel with a 20 mm handle: 12 to 210), so it
+  needs its own look at coarser steps before any scene opts in.
+- **Tagged scenes (#1687).** `wear_source=True` is set on the hand-touched solids of the interior controls (levers, grips,
+  buttons, toggle bats and guards, rocker pads, knob heads, pump handle, trackball, keypad) and on the seat pans, armrests,
+  pedals and switch panels. No scene opts in, so every GLB is byte-identical to before.
 
 ## 9. Known limits of the alpha
 
@@ -588,6 +620,19 @@ issues.
 7. **Decoration entry:** as section 12 requires (a prop entry, or a spawner for mobile creatures).
 8. **Pull request**, reviewed and merged as usual. The review agent checks the asset rules and that nothing is plainly
    broken; it does not hold the look to the concept art.
+
+### 11.1 Rest-pose coordinates (M28.1, #1743)
+
+So a surface texture can stick to a creature while it moves, every GLB in the `organics` group (skinned or static) carries each vertex's
+**rest-pose position in metres, in the asset's own frame**, as texture coordinates: `TEXCOORD_0` = (x, y) and `TEXCOORD_1` = (z, 0)
+(both `VEC2`, float). They are fixed per vertex, so skinning does not move them. A material samples its pattern from them
+(triplanar, blended by the rest-pose normal) instead of from `VERTEX`, because Godot applies the skeleton before a material's `vertex()`
+runs, so object-space `VERTEX` slides with the pose.
+
+- `export_solids_glb` writes them when the GLB sits under an `organics/` folder (`write_glb(..., rest_coords=True)`). Every other group is written
+  byte-identical to before.
+- `read_glb` returns them as `rest_coords` (n, 3, metres) and `read_skinned` as `rest_coords` per surface; `check_skinned_glb`
+  fails an organic whose coordinates differ from its rest positions (or are missing), and any file that has them.
 
 **For the organizer and plan review:** prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
 decoration entry may share arcs where they fit one job.

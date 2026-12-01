@@ -72,7 +72,7 @@ def solids() -> tuple[list[Solid], list[Solid], dict]:
     top = hinge_z + math.sin(math.radians(half)) * (STRIP_Y + strip_w / 2) + (strip_z + strip_h) * math.cos(math.radians(half))
     stand_out = max(hinge_z + drop, top, PLATE_T_MM + BEZEL_D)
     body = [Solid(bezel, "control_interface")]
-    pad_s = [Solid(pad, "trim_black")]
+    pad_s = [Solid(pad, "trim_black", wear_source=True)]
     expect_in_front(body, SLUG)
     expect_in_front([Solid(at(_pose(pad, half), z=hinge_z), "trim_black")], SLUG)
     expect_in_front([Solid(at(_pose(pad, -half), z=hinge_z), "trim_black")], SLUG)

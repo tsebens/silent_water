@@ -76,7 +76,7 @@ def solids():
     expect((loop & at(box(BAY_W, BAY_H_Y, 20.0), z=PLATE_T_MM)).volume < 1e-6, "loop clear of the bay")
     expect((loop & frame).volume < 1e-6, "loop clear of the frame")
     body = [Solid(frame, "interior_dark")]
-    paddle = [Solid(pad, "control_grey")]
+    paddle = [Solid(pad, "control_grey", wear_source=True)]
     lens = [Solid(loop, "indicator_ok")]
     expect_in_front(body + lens + [Solid(_tilted(pad, -half), "control_grey"), Solid(_tilted(pad, half), "control_grey")], SLUG)
     return body, paddle, lens, stand
