@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -65,6 +65,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_white` | `fish_white` | A clownfish's white bands |
 | `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
 | `fish_yellow` | `tang_yellow` | An angelfish's yellow body and fins |
+
+**Reef fish roles (M28.11, #1767).** The angelfish, blue tang, clownfish and herring each have their own `<asset>_<part>` roles on the shared swatches above, so their patterns tune per asset; the `fish_*` roles stay for the other fish. Body roles use the scales family (tailward, -Z, tiling 0.035 to 0.05 m): `herring_body`, `angelfish_body`, `angelfish_band`, `blue_tang_body`, `blue_tang_marking` (`organic_black`), `clownfish_body`, `clownfish_band_white`, `clownfish_band_edge` (`organic_black`). `herring_body` is silver with a `fish_slate` gradient mask from belly to back (countershading); the herring's back and flank are one role. Fins and eyes are plain: `*_fin`, `*_fin_blue`, `*_fin_yellow`, `*_fin_white/black/orange`, `angelfish_eye`, `herring_eye`.
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
