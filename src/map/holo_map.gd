@@ -84,6 +84,13 @@ const OUTLINE_SEGMENTS: int = 48
 ## Blob radius for sonar marks (display metres).
 @export var mark_blob_size: float = 0.035
 
+## Bind to the DISPLAYS power circuit. A suit display runs from the suit and turns this off.
+@export var uses_display_power: bool = true
+
+## When valid, returns the world point to centre on (a [Vector3]); takes precedence over
+## [member follow_sub] and [member focus]. Unset (the default) leaves both unchanged.
+var follow_world: Callable = Callable()
+
 ## World position at the centre of the display when not following the sub.
 var focus: Vector3 = Vector3(0, -110, -200)
 
@@ -115,7 +122,8 @@ func set_powered(on: bool) -> void:
 
 
 func _ready() -> void:
-	PowerSink.bind(self, PowerSystem.Circuit.DISPLAYS, set_powered)
+	if uses_display_power:
+		PowerSink.bind(self, PowerSystem.Circuit.DISPLAYS, set_powered)
 	if game == null:
 		var n: Node = get_parent()
 		while n != null and not (n is Game):
@@ -331,7 +339,7 @@ func _process(_delta: float) -> void:
 			_rebuild_marks()
 			_rebuild_pins()
 	var sub_pos: Vector3 = game.sub_frame.sub_transform.origin
-	var center: Vector3 = sub_pos if follow_sub else focus
+	var center: Vector3 = view_center(sub_pos)
 	var s: float = 1.0 / meters_per_unit
 	var b: Basis = display_basis()
 	if relief:
@@ -345,6 +353,13 @@ func _process(_delta: float) -> void:
 	_sync_network()
 	_update_clip()
 	_update_markers(sub_pos)
+
+
+## World point at the centre of the display this frame.
+func view_center(sub_pos: Vector3) -> Vector3:
+	if follow_world.is_valid():
+		return follow_world.call() as Vector3
+	return sub_pos if follow_sub else focus
 
 
 ## The network layer, or null when [member show_network] is off.

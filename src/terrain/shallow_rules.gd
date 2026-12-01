@@ -13,10 +13,10 @@ extends Resource
 ## Height range below the target-percentile height over which the lift fades to the identity (m). Ground deeper
 ## than that is untouched.
 @export var fade_m: float = 60.0
-## Bounds the next arc gates on: the remap's derivative (slope factor) must stay inside them.
-@export var max_slope_factor: float = 1.5
+## Bounds the gate holds the remap to: derivative (slope factor) must stay inside them.
+@export var max_slope_factor: float = 2.0
 @export var min_slope_factor: float = 0.3
-## Bounds the next arc gates on: the largest shallow patch must hold this share of the shallow area, and its
+## The largest shallow patch must hold this share of the shallow area, and its
 ## area-to-perimeter ratio (m) must be at least [member min_patch_thickness_m].
 @export_range(0.0, 1.0) var min_patch_share: float = 0.5
 @export var min_patch_thickness_m: float = 25.0
