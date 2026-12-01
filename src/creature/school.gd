@@ -90,7 +90,11 @@ func step_once() -> void:
 	_prev_vel = state.velocities.duplicate()
 	_prev_headings = _headings.duplicate()
 	_prev_banks = _banks.duplicate()
-	SchoolSim.step(state, _sim_tuning, dt)
+	var hull: SubObstacle = SubObstacle.find(get_tree()) if _sim_tuning.avoidance != null and is_inside_tree() else null
+	var sub_xf: Transform3D = Transform3D.IDENTITY
+	if hull != null:
+		sub_xf = global_transform.affine_inverse() * hull.sub_transform()
+	SchoolSim.step(state, _sim_tuning, dt, hull, sub_xf)
 	for i: int in range(state.count()):
 		var sw: SwimTuning = fish[i].tuning if i < fish.size() else null
 		var r: Dictionary = fish_motion(sw, _sim_tuning, _headings[i], _banks[i], _prev_vel[i], state.velocities[i], dt)
