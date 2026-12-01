@@ -49,7 +49,7 @@ YL = 14.0                              # the upper lip's underside
 ZB = 150.0                             # the underside flattens to the lip from here forward
 SLANT = 0.45                           # the upper face's backward lean per mm of height above the lip
 TEETH_UP, TEETH_LO = 14, 13
-STATIC_TRIANGLES = 3936                # the unrigged anglerfish, unchanged by the rig
+STATIC_TRIANGLES = 3994                # the unrigged anglerfish, unchanged by the rig
 MAX_BIND_MM = 110.0
 SPINE_BONES = 4
 JAW_PIVOT = (0.0, -18.0, 135.0)        # the corner of the mouth, in the modelling frame
@@ -75,7 +75,7 @@ def floor_y(z: float) -> float:
 
 def hull(points) -> bd.Solid:
     """A convex polyhedron from a point set: one triangular face per hull facet."""
-    pts = np.asarray(points, float)
+    pts = np.round(np.asarray(points, float), 5)      # quantised so the hull is the same on every machine
     h = ConvexHull(pts)
     faces = []
     for tri, eq in zip(h.simplices, h.equations):

@@ -17,7 +17,7 @@ size_m:
 - 0.2
 frame: centred on the origin, Y up, mouth toward +Z
 mount: 'none: free-standing, centred on the origin (no mount face)'
-triangles: 3936
+triangles: 3994
 teeth: 27
 bones:
 - head
