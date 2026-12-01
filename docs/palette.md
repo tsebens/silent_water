@@ -152,6 +152,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `hull_metal` | `infra_metal` | The sub's bare metal, inside and out |
 | `interior_panel` | `sub_grey` | Painted interior panels, console bodies, seats |
 | `interior_dark` | `sub_grey_dark` | Dark panels, recesses, control base plates |
+| `deck` | `sub_grey_dark` | Deck floors and the cockpit step |
+| `upholstery` | `sub_grey` | Seat cushions and backs |
 | `trim_black` | `sub_black` | Trim, bezels, bolts, rings, fixings |
 | `control_interface` | `sub_orange` | Interaction: frames around controls, guards, lockers, anything a player can use |
 | `lever` | `sub_yellow` | Large levers |

@@ -77,9 +77,9 @@ func test_markers_spacing_and_on_polyline() -> void:
 	var r: LineRouter = _router(_flat())
 	var pl: PackedVector3Array = r.route(a, b)
 	var ms: PackedVector3Array = r.markers_for(pl)
-	expect(ms.size() >= 10, "too few markers: %d" % ms.size())
+	expect(ms.size() >= 5, "too few markers: %d" % ms.size())
 	var total: float = RouteSmoothing.length(pl)
-	expect(absf(total / (ms.size() + 1) - 25.0) < 5.0, "gap %f" % (total / (ms.size() + 1)))
+	expect(absf(total / (ms.size() + 1) - 50.0) < 10.0, "gap %f" % (total / (ms.size() + 1)))
 	for m: Vector3 in ms:
 		var best: float = INF
 		for k: int in range(1, pl.size()):

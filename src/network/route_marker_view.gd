@@ -7,13 +7,18 @@ extends Node3D
 @export var line_id: int = 0
 ## Node with `graph` and the `breaker_changed` / `line_spliced` signals. Unset: the network group's first node.
 @export var system: Node
-@export var marker_radius: float = 0.08
+## Height the 1.3 m kit post is scaled to.
+@export var post_height_m: float = 1.0
 @export var lamp_energy: float = 1.5
 
 var relight: MarkerRelight = MarkerRelight.new()
-var _marks: Array[MeshInstance3D] = []
+var _marks: Array[Node3D] = []
 var _live: bool = false
 var _line: NetworkLine
+
+
+const SCENE: PackedScene = preload("res://assets/models/facility_parts/route_marker/route_marker_amber.tscn")
+const KIT_HEIGHT_M: float = 1.3
 
 
 static func marker_swatch(live: bool) -> StringName:
@@ -42,16 +47,13 @@ func bind(graph: NetworkGraph, tuning: NetworkRuntimeTuning, line: NetworkLine =
 		line = graph.line(line_id)
 	_line = line
 	_graph = graph
-	for m: MeshInstance3D in _marks:
+	for m: Node3D in _marks:
 		m.queue_free()
 	_marks.clear()
 	var n: int = 0 if line == null else line.markers.size()
 	for i: int in n:
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		var mesh: SphereMesh = SphereMesh.new()
-		mesh.radius = marker_radius
-		mesh.height = marker_radius * 2.0
-		mi.mesh = mesh
+		var mi: Node3D = SCENE.instantiate() as Node3D
+		mi.scale = Vector3.ONE * (post_height_m / KIT_HEIGHT_M)
 		mi.position = line.markers[i]
 		add_child(mi)
 		_marks.append(mi)
@@ -100,7 +102,11 @@ func _paint(i: int, lit: bool) -> void:
 	mat.emission_enabled = true
 	mat.emission = c
 	mat.emission_energy_multiplier = lamp_energy if lit else lamp_energy * 0.4
-	_marks[i].material_override = mat
+	var lamp: Node = _marks[i].get_node_or_null(^"Lamp")
+	if lamp == null:
+		return
+	for mi: Node in lamp.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
 
 
 func marker_count() -> int:
