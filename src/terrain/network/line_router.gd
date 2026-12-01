@@ -8,14 +8,22 @@ const _NEIGHBOURS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1),
 	Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1),
 ]
-## A straight shortcut replaces a stretch of path when it costs at most this much of it.
-const SHORTCUT_SLACK: float = 1.02
+## A straight shortcut replaces a stretch of path when it costs at most this much of it. No slack: on generated
+## maps any more let a straight run cross detail relief the macro grid cannot see (measured, #1885).
+const SHORTCUT_SLACK: float = 1.0
+
+## A route may be at most this much longer than the route with no height-change cost.
+const MAX_DETOUR: float = 1.25
+## Multiples of the tuned height-change cost tried for each route.
+const COST_SCALES: Array[float] = [1.0, 2.0, 4.0, 8.0]
 
 var _heights: TerrainGrid
 ## Metres to the nearest chasm / cliff per cell (0 on its footprint); null when the terrain has none.
 var _chasm: TerrainGrid
 var _cliff: TerrainGrid
 var _tuning: NetworkTuning
+## The height-change cost in force for the search being run.
+var _hcc: float = 0.0
 
 
 func _init(heights: TerrainGrid, chasm: TerrainGrid, cliff: TerrainGrid, tuning: NetworkTuning) -> void:
@@ -23,11 +31,46 @@ func _init(heights: TerrainGrid, chasm: TerrainGrid, cliff: TerrainGrid, tuning:
 	_chasm = chasm
 	_cliff = cliff
 	_tuning = tuning
+	_hcc = tuning.height_change_cost
 
 
 ## Route from world (x, z) [param from] to [param to]: a polyline of world points (x, height, z), at most half
 ## a cell between points, running exactly from one endpoint to the other.
 func route(from: Vector2, to: Vector2) -> PackedVector3Array:
+	return route_stages(from, to)[&"polyline"] as PackedVector3Array
+
+
+## The stages of [method route], for measuring: &"raw" (cell path), &"taut" (after shortcut), &"smooth" (after
+## chaikin), all plan views as PackedVector2Array, and &"polyline" (the draped result, PackedVector3Array).
+func route_stages(from: Vector2, to: Vector2) -> Dictionary:
+	var want: float = _tuning.height_change_cost
+	var best: Dictionary = _stages(from, to, 0.0)
+	if want > 0.0:
+		var ref_len: float = RouteSmoothing.length(best[&"polyline"])
+		var best_climb: float = _climb_per_m(best[&"polyline"])
+		# The grid sees only part of the climb, so a stiffer cost is also tried; the least climb that stays within
+		# the detour bound wins, and the route with no height-change cost is the fallback.
+		for scale: float in COST_SCALES:
+			var cand: Dictionary = _stages(from, to, want * scale)
+			var pl: PackedVector3Array = cand[&"polyline"]
+			var climb: float = _climb_per_m(pl)
+			if RouteSmoothing.length(pl) <= ref_len * MAX_DETOUR and climb < best_climb:
+				best = cand
+				best_climb = climb
+	_hcc = want
+	return best
+
+
+## Climb per metre of route, as the grid shows it.
+func _climb_per_m(pl: PackedVector3Array) -> float:
+	var climb: float = 0.0
+	for k: int in range(1, pl.size()):
+		climb += absf(pl[k].y - pl[k - 1].y)
+	return climb / maxf(RouteSmoothing.length(pl), 0.001)
+
+
+func _stages(from: Vector2, to: Vector2, cost: float) -> Dictionary:
+	_hcc = cost
 	var a: Vector2i = _heights.world_to_cell(from.x, from.y)
 	var b: Vector2i = _heights.world_to_cell(to.x, to.y)
 	var cells: PackedInt32Array = _search(_heights.index(a.x, a.y), _heights.index(b.x, b.y))
@@ -44,7 +87,12 @@ func route(from: Vector2, to: Vector2) -> PackedVector3Array:
 	pts[pts.size() - 1] = to
 	var taut: PackedVector2Array = RouteSmoothing.shortcut(pts, cum, _segment_cost, SHORTCUT_SLACK)
 	var smooth: PackedVector2Array = RouteSmoothing.chaikin(taut, 2)
-	return RouteSmoothing.drape(smooth, _heights, _heights.cell_m * 0.5)
+	return {
+		&"raw": pts,
+		&"taut": taut,
+		&"smooth": smooth,
+		&"polyline": RouteSmoothing.drape(smooth, _heights, _heights.cell_m * 0.5),
+	}
 
 
 ## Route markers for a polyline from [method route], at the tuned spacing.
@@ -61,7 +109,7 @@ func _step_cost(from_idx: int, to_idx: int) -> float:
 	var bz: int = to_idx / _heights.nx
 	var d: float = _heights.cell_m * (1.0 if ax == bx or az == bz else 1.41421356)
 	var climb: float = absf(_heights.data[to_idx] - _heights.data[from_idx])
-	return d + (_tuning.slope_cost + _tuning.height_change_cost) * climb + _penalty(to_idx) * d / _heights.cell_m
+	return d + (_tuning.slope_cost + _hcc) * climb + _penalty(to_idx) * d / _heights.cell_m
 
 
 func _penalty(idx: int) -> float:
@@ -85,7 +133,7 @@ func _segment_cost(a: Vector2, b: Vector2) -> float:
 		var p: Vector2 = a.lerp(b, float(k) / n)
 		var h: float = _heights.sample(p.x, p.y)
 		var cell: Vector2i = _heights.world_to_cell(p.x, p.y)
-		total += s + (_tuning.slope_cost + _tuning.height_change_cost) * absf(h - prev) + _penalty(_heights.index(cell.x, cell.y)) * s / _heights.cell_m
+		total += s + (_tuning.slope_cost + _hcc) * absf(h - prev) + _penalty(_heights.index(cell.x, cell.y)) * s / _heights.cell_m
 		prev = h
 	return total
 

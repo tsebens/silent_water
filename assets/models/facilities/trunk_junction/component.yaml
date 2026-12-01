@@ -3,9 +3,8 @@ group: facilities
 kind: facility
 summary: 'Trunk junction site: a ribbed concrete vault half-sunk in the seabed with a breaker hatch (four line lamps,
   the dead one red) and a readout_housing on its front, five cable_gland instances, a marker mast with its strobe,
-  15 route_marker instances (amber live, red past out_3''s break), armoured cable runs (out_3 cut), the cube_link
-  conduit and the shared dry_cube on its plinth in front, where the sub docks on the roof saddle. Static; anchors
-  only.'
+  the cube_link conduit and the shared dry_cube on its plinth in front, where the sub docks on the roof saddle.
+  Static; anchors only.'
 tags:
 - facility
 - trunk junction
@@ -15,7 +14,6 @@ tags:
 - vault
 - breaker
 - readout
-- route marker
 - dry cube
 scene: res://assets/models/facilities/trunk_junction/trunk_junction.tscn
 behaviour:
@@ -26,6 +24,7 @@ anchors:
 - readout
 - sub_dock
 - sub_hover
+- vault
 footprint_mm:
 - 157000.0
 - 160000.0
@@ -34,14 +33,12 @@ uses:
 - cable_gland
 - marker_mast
 - readout_housing
-- route_marker
 - dry_cube
-triangles: 4228
+triangles: 1612
 built_by: tools/cadkit/scenes/trunk_junction.py
 files:
 - component.yaml
 - review/.gdignore
 - review/cameras.json
 - trunk_junction.tscn
-- trunk_junction_cables.glb
 - trunk_junction_exterior.glb

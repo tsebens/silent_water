@@ -119,3 +119,13 @@ func test_decorations_toggle_adds_and_frees_the_decorated_tile() -> void:
 	scene.set_decorations(true)
 	expect(scene.decor_tile != null, "toggling on adds it again")
 	scene.free()
+
+
+func test_preview_starts_in_orbit_and_tab_swaps() -> void:
+	var scene: TerrainLabPreviewScene = TerrainLabPreviewScene.new()
+	expect(scene.orbit_mode, "starts in orbit mode")
+	scene.toggle_camera_mode()
+	expect(not scene.orbit_mode, "tab flies")
+	scene.toggle_camera_mode()
+	expect(scene.orbit_mode, "tab orbits")
+	scene.free()

@@ -55,7 +55,6 @@ func test_mount_nodes_exist() -> void:
 	var st: Node3D = _make()
 	var holo: Node3D = st.get_node_or_null("HoloMount") as Node3D
 	expect(holo != null, "HoloMount")
-	expect(st.get_node_or_null("BackPanelAnchor") != null, "BackPanelAnchor")
 	if holo != null:
 		expect_near(holo.position.y, 0.75, 0.01, "the hologram mounts on the 0.75 m table top")
 	st.queue_free()

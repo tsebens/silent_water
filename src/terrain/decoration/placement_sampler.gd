@@ -10,7 +10,7 @@ extends RefCounted
 ## with the local biome weight to thin the points out where the biome fades.
 
 ## Most children in one cluster, reached at clustering 1.
-const MAX_CLUSTER: int = 8
+const MAX_CLUSTER: int = 12
 ## Upper bound on lattice cells visited per call, a guard against absurd rects or densities.
 const MAX_CELLS: int = 40000
 
@@ -41,7 +41,7 @@ static func points(seed_value: int, key: int, density: float, clustering: float,
 		return out
 	var k: int = cluster_size(clustering)
 	var s: float = sqrt(k * 100.0 / density)
-	var radius: float = 0.0 if k == 1 else s * lerpf(0.45, 0.2, clampf(clustering, 0.0, 1.0))
+	var radius: float = 0.0 if k == 1 else s * lerpf(0.45, 0.12, clampf(clustering, 0.0, 1.0))
 	var x0: int = int(floor((rect.position.x - radius) / s)) - 1
 	var x1: int = int(floor((rect.end.x + radius) / s)) + 1
 	var z0: int = int(floor((rect.position.y - radius) / s)) - 1

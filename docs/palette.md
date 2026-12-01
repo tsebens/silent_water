@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -65,6 +65,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_white` | `fish_white` | A clownfish's white bands |
 | `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
 | `fish_yellow` | `tang_yellow` | An angelfish's yellow body and fins |
+
+**Reef fish roles (M28.11, #1767).** The angelfish, blue tang, clownfish and herring each have their own `<asset>_<part>` roles on the shared swatches above, so their patterns tune per asset; the `fish_*` roles stay for the other fish. Body roles use the scales family (tailward, -Z, tiling 0.035 to 0.05 m): `herring_body`, `angelfish_body`, `angelfish_band`, `blue_tang_body`, `blue_tang_marking` (`organic_black`), `clownfish_body`, `clownfish_band_white`, `clownfish_band_edge` (`organic_black`). `herring_body` is silver with a `fish_slate` gradient mask from belly to back (countershading); the herring's back and flank are one role. Fins and eyes are plain: `*_fin`, `*_fin_blue`, `*_fin_yellow`, `*_fin_white/black/orange`, `angelfish_eye`, `herring_eye`.
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -152,6 +154,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `hull_metal` | `infra_metal` | The sub's bare metal, inside and out |
 | `interior_panel` | `sub_grey` | Painted interior panels, console bodies, seats |
 | `interior_dark` | `sub_grey_dark` | Dark panels, recesses, control base plates |
+| `deck` | `sub_grey_dark` | Deck floors and the cockpit step |
+| `upholstery` | `sub_grey` | Seat cushions and backs |
 | `trim_black` | `sub_black` | Trim, bezels, bolts, rings, fixings |
 | `control_interface` | `sub_orange` | Interaction: frames around controls, guards, lockers, anything a player can use |
 | `lever` | `sub_yellow` | Large levers |
@@ -229,6 +233,12 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).
+
+### Textured roles
+
+A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_material.gd`, a `ShaderMaterial`) takes its colour from a swatch like any [interior role](#roles) and adds the greyscale detail, normal and roughness maps from `assets/interior_textures/` (made by `tools/interior_textures`). `textured_role.gdshader` projects them triplanar in **world** space at the role's `grain_scale` (metres per repeat), so meshes need no UVs. `wear` (0..1, per role) blends every map toward the worn variant (polished, smoother, shinier); it is the fallback for meshes without a baked wear weight. Glow, opacity and palette changes behave as in `RoleMaterial`; the colour never lives in the shader or the textures, and the information cyan stays reserved. Cost: 18 texture samples per fragment at most (3 planes x 3 maps x base and worn).
+
+`RoleMaterial.lookup(role)` and the post-import script return the textured material for such a role, so code that reads a role's swatch asks `lookup(role).get(&"swatch")` and does not cast to `RoleMaterial`. Seven roles are textured: `hull_metal` (`hull_plate`), `interior_panel` (`matte_panel`), `deck` (`tread_plate`), `interior_dark` (`dark_paint`), `upholstery` (`vinyl`), `trim_black` (`powder_coat`) and `control_interface` (`orange_paint`). Wear is uniform per role, highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
 
 ## Swatch sheets
 

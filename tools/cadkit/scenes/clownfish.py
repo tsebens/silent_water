@@ -7,7 +7,7 @@ head, eyes and fins are rigid. The look and triangle count at rest are those of 
 
 Brief: about 10 cm nose to tail, centred on the origin, Y up, nose toward +Z. A small rounded orange body, three white
 bands edged in black (behind the eye, mid-body, tail root) and rounded fins (dorsal, tail, pectoral, pelvic) each with a
-white rim and a black edge inside it. Palette roles only: `fish_orange`, `fish_white` (new roles on existing swatches)
+white rim and a black edge inside it. Palette roles only: `clownfish_*` roles (scales family on the body, shared swatches)
 and `trim_black`. All solids are smooth-shaded.
 
 Bands are thin lofts of the body's own sections, pushed out a little: black (a touch wider than the white) under white,
@@ -46,7 +46,17 @@ FIN_T = 1.4
 TAIL_PTS = [(6, -22), (11, -30), (15, -40), (13.5, -48), (7, -51), (-7, -51), (-13.5, -48), (-15, -40), (-11, -30), (-6, -22)]
 DORSAL_PTS = [(16, 24), (25, 19), (30, 12), (31, 4), (29, -3), (27, -10), (24, -16), (16, -21), (12, -12), (12, 10)]
 PECT_PTS = [(-3, 24), (-8, 22), (-14, 16), (-15, 9), (-11, 8), (-6, 13)]
-PELVIC_PTS = [(-15, 20), (-25, 14), (-28, 6), (-24, 5), (-17, 10), (-14, 12)]
+PELVIC_OLD_PTS = [(-15, 20), (-25, 14), (-28, 6), (-24, 5), (-17, 10), (-14, 12)]
+PELVIC_AREA, PELVIC_SHIFT_Z = 0.6, -25.0         # outline area kept (about the root), and the move back (25% of body length)
+
+
+def _pelvic_pts() -> list[tuple[float, float]]:
+    k = math.sqrt(PELVIC_AREA)
+    ry, rz = PELVIC_OLD_PTS[0]
+    return [(ry + (y - ry) * k, rz + (z - rz) * k + PELVIC_SHIFT_Z) for y, z in PELVIC_OLD_PTS]
+
+
+PELVIC_PTS = _pelvic_pts()
 
 
 def _lerp_section(z: float) -> tuple[float, float]:
@@ -96,7 +106,7 @@ def _fin_layers(pts: list[tuple[float, float]]) -> list[tuple[bd.Shape, str]]:
     cy = sum(p[0] for p in pts) / len(pts)
     cz = sum(p[1] for p in pts) / len(pts)
     out = []
-    for scale, role, thick in ((1.0, "fish_white", FIN_T), (0.93, "trim_black", FIN_T + 0.5), (0.85, "fish_orange", FIN_T + 1.0)):
+    for scale, role, thick in ((1.0, "clownfish_fin_white", FIN_T), (0.93, "clownfish_fin_black", FIN_T + 0.5), (0.85, "clownfish_fin_orange", FIN_T + 1.0)):
         out.append((_plate([(cy + (y - cy) * scale, cz + (z - cz) * scale) for y, z in pts], thick), role))
     return out
 
@@ -133,10 +143,10 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
-    parts: list = [(bd.Solid.make_loft([_ring(*s[:1], *s[1:]) for s in SECTIONS], ruled=True), "fish_orange", along)]
+    parts: list = [(bd.Solid.make_loft([_ring(*s[:1], *s[1:]) for s in SECTIONS], ruled=True), "clownfish_body", along)]
     for z0, z1 in BANDS:
-        parts.append((_band(z0 - BLACK_EDGE_MM, z1 + BLACK_EDGE_MM, BLACK_PUSH), "trim_black", along))
-        parts.append((_band(z0, z1, WHITE_PUSH), "fish_white", along))
+        parts.append((_band(z0 - BLACK_EDGE_MM, z1 + BLACK_EDGE_MM, BLACK_PUSH), "clownfish_band_edge", along))
+        parts.append((_band(z0, z1, WHITE_PUSH), "clownfish_band_white", along))
     parts += [(p, r, tail_chain) for p, r in _fin_layers(TAIL_PTS)]
     parts += [(p, r, Rigid("dorsal")) for p, r in _fin_layers(DORSAL_PTS)]
     for name, pts, rx, lean in (("pectoral", PECT_PTS, 8.0, 12.0), ("pelvic", PELVIC_PTS, 4.0, 25.0)):
@@ -158,10 +168,24 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(length > hi[1] - lo[1] and length > hi[0] - lo[0], "the longest side is Z, nose to tail")
     body = bbox_mm(parts[0][0])
     expect(body[1][2] > 0 > body[0][2] and body[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
-    expect(sum(1 for _, r, _ in parts if r == "fish_white") >= 3 + 1, "three white bands and white fin rims")
+    expect(sum(1 for _, r, _ in parts if r in ("clownfish_band_white", "clownfish_fin_white")) >= 3 + 1, "three white bands and white fin rims")
     skel = _skeleton(*d)
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail fin's end")
+    def area(pts: list[tuple[float, float]]) -> float:
+        return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+
+    expect(abs(area(PELVIC_PTS) / area(PELVIC_OLD_PTS) - 0.6) < 0.03, "the pelvic outline is about 60% of its old area")
+    expect(abs(PELVIC_PTS[0][1] - PELVIC_OLD_PTS[0][1] - PELVIC_SHIFT_Z) < 1e-6 and abs(PELVIC_SHIFT_Z) / LENGTH == 0.25,
+           "the pelvic root is 25% of body length further back")
+    bh, bw = _lerp_section(PELVIC_PTS[0][1])
+    expect((4.0 / bw) ** 2 + (PELVIC_PTS[0][0] / bh) ** 2 < 0.9, "the pelvic root sits inside the body's silhouette")
+    expect(min(q[1] for q in PELVIC_PTS) >= TAIL_ROOT_Z - 1.0, "the pelvic fin stays forward of the tail root")
+    for tag in "lr":
+        pb = skel.bone(f"pelvic_{tag}")
+        hb = skel.bone(pb.parent)
+        expect(hb.name.startswith("spine") and hb.tail[2] <= pb.head[2] <= hb.head[2],
+               f"pelvic_{tag} is parented to the spine bone containing its root z")
     expect(skel.bone("dorsal").parent not in ("spine0", "tail"), "the dorsal fin roots on the mid-body spine")
     return ([Solid(p, r, b, shading="smooth") for p, r, b in parts], skel, [Solid(p, r, shading="smooth") for p, r, _ in parts])
 

@@ -3,9 +3,13 @@ extends Node
 ## Renders a review shot of the game scene from a named viewpoint at a chosen depth (needs a display server; see
 ## tools/shot.sh, which wraps this). Single player, no networking, no input; it quits on its own.
 ##   godot --path . res://tests/world_shot.tscn -- <camera> [--depth <m>] [--light day|night] [--out <png>]
-##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures]
+##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures] [--lamps on|off] [--seed <n>] [--banks]
 ## Cameras: the program's cameras by id (assets/models/vehicles/sub_interior/program.yaml, via layout.json),
 ## `pilot_eye` (seated at the helm, level) and `outside_<dir>` (dir: bow, stern, port, starboard, top, bottom).
+## `bank_top` and `bank_edge` are world cameras on the shallowest bank of the terrain (use with `--banks` and a seed
+## that has banks, e.g. `--seed 11`): 3 m over the bank's highest ground looking down its slope, and 3 m over the
+## ground where it falls below BANK_EDGE_DEPTH_M looking back up. They ignore --depth (the sub sits 30 m behind).
+## `--banks` keeps the shallow banks that the dive map leaves out (DiveTerrain.with_banks); `--seed` picks the terrain.
 ## Depth is metres below the physical surface (0). `--sheet` tiles one shot per depth, with captions, into --out.
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
@@ -14,17 +18,25 @@ const DEFAULT_FRAMES: int = 20
 const OUTSIDE_DISTANCE_M: float = 9.0
 const CAPTION_HEIGHT: int = 56
 const QUIT_GRACE_S: float = 5.0
+const BANK_CAMERAS: Array[String] = ["bank_top", "bank_edge"]
+const BANK_EYE_M: float = 3.0
+const BANK_EDGE_DEPTH_M: float = 50.0
+const BANK_LOOK_M: float = 40.0
+const BANK_SUB_BEHIND_M: float = 30.0
 
 var _game: Game
 var _cam: Camera3D
 var _depth: float = 0.0
+var _bank_sub: Vector3 = Vector3.ZERO
+var _bank_look: Vector3 = Vector3.ZERO
+var _banked: bool = false
 
 
 ## Parsed command line. `errors` is empty when the arguments are usable.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {
-		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "out": "",
-		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "errors": [] as Array[String],
+		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "lamps": "", "out": "",
+		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "banks": false, "seed": -1, "errors": [] as Array[String],
 	}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
@@ -50,6 +62,11 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					errors.append("--light must be day or night, got '%s'" % val)
 				else:
 					out["light"] = val
+			"--lamps":
+				if val != "on" and val != "off":
+					errors.append("--lamps must be on or off, got '%s'" % val)
+				else:
+					out["lamps"] = val
 			"--out":
 				out["out"] = val
 			"--size":
@@ -68,6 +85,15 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 				if took_next:
 					i -= 1
 				out["no_creatures"] = true
+			"--banks":
+				if took_next:
+					i -= 1
+				out["banks"] = true
+			"--seed":
+				if not val.is_valid_int():
+					errors.append("--seed needs an integer, got '%s'" % val)
+				else:
+					out["seed"] = int(val)
 			"--sheet":
 				var depths: Array[float] = []
 				for d: String in val.split(",", false):
@@ -103,6 +129,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 ## Viewpoint for a camera name, in the interior frame: {pos: Vector3, look: Vector3, fov: float (vertical, degrees)}.
 ## Empty when the name is not known.
 static func camera_spec(id: String) -> Dictionary:
+	if id in BANK_CAMERAS:
+		return {"bank": id.trim_prefix("bank_"), "fov": 60.0}
 	if id.begins_with("outside_"):
 		return _outside_spec(id.trim_prefix("outside_"))
 	var cams: Array = _layout_cameras()
@@ -128,9 +156,49 @@ static func camera_names() -> PackedStringArray:
 	for c: Dictionary in _layout_cameras():
 		out.append(String(c["id"]))
 	out.append("pilot_eye")
+	out.append_array(PackedStringArray(BANK_CAMERAS))
 	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom", "up"]:
 		out.append("outside_" + d)
 	return out
+
+
+## World-space view of the shallowest bank in [param out]: {pos, look, found}. `top` stands over the highest ground and
+## looks down the steepest descent; `edge` stands where that descent first drops below BANK_EDGE_DEPTH_M and looks
+## back up it. `found` is false when the map has no ground shallower than the edge depth.
+static func bank_view(out: TerrainOutput, which: String) -> Dictionary:
+	var h: TerrainGrid = out.height
+	var top: Vector2i = Vector2i.ZERO
+	var best: float = -INF
+	for j: int in range(h.nz):
+		for i: int in range(h.nx):
+			if h.get_cell(i, j) > best:
+				best = h.get_cell(i, j)
+				top = Vector2i(i, j)
+	var path: Array[Vector2i] = [top]
+	var cur: Vector2i = top
+	while h.get_cell(cur.x, cur.y) > -BANK_EDGE_DEPTH_M:
+		var next: Vector2i = cur
+		var low: float = h.get_cell(cur.x, cur.y)
+		for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			var n: Vector2i = cur + d
+			if h.in_bounds(n.x, n.y) and h.get_cell(n.x, n.y) < low:
+				low = h.get_cell(n.x, n.y)
+				next = n
+		if next == cur or path.has(next):
+			break
+		cur = next
+		path.append(cur)
+	var tw: Vector2 = h.cell_to_world(top.x, top.y)
+	var ew: Vector2 = h.cell_to_world(cur.x, cur.y)
+	var found: bool = best > -BANK_EDGE_DEPTH_M and cur != top
+	var down: Vector2 = (ew - tw).normalized() if found else Vector2(0.0, 1.0)
+	var at: Vector2 = tw if which == "top" else ew
+	var dir: Vector2 = down if which == "top" else -down
+	var ground: float = h.sample(at.x, at.y)
+	var pos: Vector3 = Vector3(at.x, ground + BANK_EYE_M, at.y)
+	var ahead: Vector2 = at + dir * BANK_LOOK_M
+	var look: Vector3 = Vector3(ahead.x, h.sample(ahead.x, ahead.y) + BANK_EYE_M, ahead.y)
+	return {"pos": pos, "look": look, "found": found}
 
 
 static func _outside_spec(dir: String) -> Dictionary:
@@ -187,17 +255,38 @@ func _ready() -> void:
 	get_window().size = size
 	DevSettings.night = String(cfg["light"]) == "night"
 	DevSettings.no_creatures = bool(cfg["no_creatures"])
+	DiveTerrain.with_banks = bool(cfg["banks"])
 	_game = GAME_SCENE.instantiate() as Game
 	add_child(_game)
 	_game.start_session()
 	(_game.get_node("World/Apex") as ApexMonster).set_active(false)
+	_apply_lamps(String(cfg["lamps"]))
 	_cam = Camera3D.new()
 	_game.add_child(_cam)
 	_run(cfg)
 
 
+## Force the sub's external lamp (the headlight) on or off; "" leaves it to the pilot switches. The switch node is
+## stopped so it does not overwrite the choice every frame.
+func _apply_lamps(mode: String) -> void:
+	if mode == "":
+		return
+	var light: Light3D = _game.get_node_or_null("Interior/Lights/Headlight") as Light3D
+	if light == null:
+		printerr("[shot] no headlight found for --lamps")
+		return
+	for n: Node in _game.find_children("*", "HeadlightSwitch", true, false):
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	light.visible = mode == "on"
+
+
 func _run(cfg: Dictionary) -> void:
 	var spec: Dictionary = camera_spec(String(cfg["camera"]))
+	if spec.has("bank"):
+		if not _place_bank_camera(String(spec["bank"])):
+			get_tree().quit(1)
+			return
+		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
 	var pos: Vector3 = spec["pos"]
 	_cam.fov = float(spec["fov"])
 	_cam.near = 0.02
@@ -230,10 +319,36 @@ func _run(cfg: Dictionary) -> void:
 	get_tree().quit(0 if err == OK else 1)
 
 
+## Puts the sub BANK_SUB_BEHIND_M behind a world camera on the bank and sets `_bank_world`/`_bank_look`; false if the
+## terrain has no bank (the log says to pass --banks and a seed that has one).
+func _place_bank_camera(which: String) -> bool:
+	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
+	if out == null:
+		printerr("[shot] no terrain for seed %d (try --banks --seed 11)" % _game.site_seed)
+		return false
+	var v: Dictionary = bank_view(out, which)
+	if not bool(v["found"]):
+		printerr("[shot] seed %d has no bank (pass --banks and a seed with banks, e.g. --seed 11)" % _game.site_seed)
+		return false
+	var pos: Vector3 = v["pos"]
+	var look: Vector3 = v["look"]
+	var back: Vector3 = (pos - look)
+	back.y = 0.0
+	back = back.normalized()
+	_bank_sub = pos + back * BANK_SUB_BEHIND_M
+	_banked = true
+	# The camera is in the interior frame: the world point less the sub's position (the sub is held level).
+	_cam.position = pos - _bank_sub
+	_bank_look = look - _bank_sub
+	_depth = -_bank_sub.y
+	print("[shot] bank %s at x=%.0f z=%.0f, ground %.0f m" % [which, pos.x, pos.z, pos.y - BANK_EYE_M])
+	return true
+
+
 ## Hold the sub at the depth with neutral ballast: the physics model would otherwise drift between frames.
 func _pin() -> void:
 	var c: SubController = _game.get_node("SubController") as SubController
-	c.model.position = Vector3(0.0, -_depth, 0.0)
+	c.model.position = _bank_sub if _banked else Vector3(0.0, -_depth, 0.0)
 	c.model.velocity = Vector3.ZERO
 	c.model.tank_water_t = c.model.tank_capacity_t * 0.5
 	_cam.current = true

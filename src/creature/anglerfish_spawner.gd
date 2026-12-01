@@ -14,10 +14,14 @@ const MAX_FREQ: float = 0.45
 const ANIM_SPEED: float = 0.25
 
 var fish: Array[AnglerfishSwimmer] = []
+## How these fish react to the sub. Flee by default; switch the tuning per spawner.
+@export var avoidance: AvoidanceTuning = preload("res://src/creature/avoidance_flee_tuning.tres")
+
 var roam_radius: float = 4.0
 var _freq: PackedVector3Array = PackedVector3Array()
 var _phase: PackedVector3Array = PackedVector3Array()
 var _time: float = 0.0
+var _avoid: SpawnerAvoidance = SpawnerAvoidance.new(null, 0)
 
 
 ## Builds the fish for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
@@ -25,6 +29,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 	for f: AnglerfishSwimmer in fish:
 		f.free()
 	fish.clear()
+	_avoid = SpawnerAvoidance.new(avoidance, maxi(def.creature_count, 0))
 	_freq.clear()
 	_phase.clear()
 	roam_radius = maxf(def.roam_radius, 0.5)
@@ -37,7 +42,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 		f.name = "Anglerfish_%d" % i
 		fish.append(f)
 		add_child(f)
-		_place(i, 0.0)
+		_place(i, 0.0, 0.0, null)
 		f.set_speed(ANIM_SPEED)
 
 
@@ -57,21 +62,26 @@ func position_at(i: int, t: float) -> Vector3:
 		h * sin(p.z + w.z * t))
 
 
-func _place(i: int, t: float) -> void:
+func _place(i: int, t: float, dt: float, hull: SubObstacle) -> void:
 	var p: Vector3 = position_at(i, t)
-	var ahead: Vector3 = position_at(i, t + 0.5)
+	var r: Dictionary = _avoid.apply(i, p, self, hull, dt)
+	var shown: Vector3 = r["position"] as Vector3
+	var ahead: Vector3 = position_at(i, t + 0.5) + (shown - p)
 	var f: AnglerfishSwimmer = fish[i]
-	f.position = p
-	var d: Vector3 = ahead - p
+	f.position = shown
+	f.set_speed(ANIM_SPEED * (r["speed"] as float))
+	var d: Vector3 = ahead - shown
 	if d.length_squared() > 0.000001:
-		f.look_at_from_position(p, p + d, Vector3.UP, true)
+		f.look_at_from_position(shown, shown + d, Vector3.UP, true)
+		f.position = shown  # look_at_from_position moves in world space; keep the spawner-local place
 
 
 ## Advances every fish by [param delta] seconds.
 func step(delta: float) -> void:
 	_time += delta
+	var hull: SubObstacle = _avoid.hull_for(self)
 	for i: int in range(fish.size()):
-		_place(i, _time)
+		_place(i, _time, delta, hull)
 
 
 func _process(delta: float) -> void:

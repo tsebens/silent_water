@@ -161,6 +161,10 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
 		return _stopped(out, &"shallow", shallow.reasons, ms, computed)
+	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
+	out.log.append_array(bank.log)
+	if not bank.ok:
+		return _stopped(out, &"shallow", bank.reasons, ms, computed)
 	var surface: TerrainGrid = shallow.height
 
 	# Features.

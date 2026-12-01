@@ -18,7 +18,11 @@ const OBJECTIVE_STATION: StringName = &"station_b"
 
 ## Whether [method output] runs the network stage. On for a played game; tests that build many games switch it off.
 static var with_network: bool = true
-static var _cache: Dictionary = {}  # key: seed * 2 + with_network
+## Whether [method dive_rules] keeps the shallow banks (the default rules). Off for a played dive; the world-shot
+## tool turns it on (`--banks`) to photograph a bank. Set it before the first [method output] call.
+static var with_banks: bool = false
+static var _cache: Dictionary = {}  # key: see _key
+static var _jobs: Dictionary = {}  # running jobs, same key
 
 
 static func preset() -> MapPreset:
@@ -29,7 +33,11 @@ static func preset() -> MapPreset:
 ## tuned to ground no higher than 60 m below the surface; banks rise to 5 m and would block them.
 static func dive_rules() -> TerrainRules:
 	var rules: TerrainRules = TerrainRules.new()
+	if with_banks:
+		return rules
 	rules.landform.bank_count = Vector2i(0, 0)
+	# With no banks the remap lifts the whole shallow share from nothing, which steepens it past the bank bound.
+	rules.shallow.max_slope_factor = 3.0
 	return rules
 
 
@@ -38,11 +46,38 @@ static func stations() -> StationList:
 
 
 ## The generator output for [param seed_value]; cached. Null if the run stopped before the territory stage.
+## Blocks while it generates; [method begin_output] does the same on a worker.
 static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
-	var key: int = seed_value * 2 + (1 if with_network else 0)
+	var key: int = _key(seed_value)
 	if _cache.has(key):
 		return _cache[key] as TerrainOutput
 	var out: TerrainOutput = TerrainGenerator.generate(preset(), stations(), dive_rules(), seed_value, null, with_network)
+	return _finish(key, seed_value, out)
+
+
+## The same output on a worker: an already-done job on a cache hit, the running job if one is under way for this
+## seed, otherwise a new one. Poll it; the output is cached when it finishes.
+static func begin_output(seed_value: int = DEFAULT_SEED) -> TerrainJob:
+	var key: int = _key(seed_value)
+	if _cache.has(key):
+		return TerrainJob.completed(_cache[key] as TerrainOutput)
+	var running: TerrainJob = _jobs.get(key) as TerrainJob
+	if running != null:
+		return running
+	var job: TerrainJob = TerrainJob.start(preset(), stations(), dive_rules(), seed_value, null, with_network)
+	job.on_done = func(out: TerrainOutput) -> void:
+		_jobs.erase(key)
+		_finish(key, seed_value, out)
+	_jobs[key] = job
+	return job
+
+
+static func _key(seed_value: int) -> int:
+	return (seed_value * 2 + (1 if with_network else 0)) * 2 + (1 if with_banks else 0)
+
+
+## Log, trim and cache a finished run. Null if it stopped before the territory stage.
+static func _finish(key: int, seed_value: int, out: TerrainOutput) -> TerrainOutput:
 	StartupTimings.mark("terrain_generate")
 	for stage: Variant in out.timings_ms:
 		StartupTimings.detail("terrain " + str(stage), float(out.timings_ms[stage]))

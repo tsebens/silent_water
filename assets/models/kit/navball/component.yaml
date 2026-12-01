@@ -44,7 +44,7 @@ limits:
 triangle_budget: 10000
 uses:
 - multidisplay
-triangles: 8784
+triangles: 9170
 built_by: tools/cadkit/scenes/navball.py
 files:
 - component.yaml

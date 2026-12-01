@@ -117,6 +117,7 @@ func _process(_delta: float) -> void:
 		_poll_startup()
 	if site == null or site.output == null:
 		return
+	GroundCreatureGuard.set_hull(sub_frame.sub_transform)
 	var view: Vector3 = sub_frame.sub_transform.origin
 	var focus: Array[Vector3] = [view]
 	var apex: ApexMonster = get_node_or_null("World/Apex") as ApexMonster

@@ -25,7 +25,7 @@ def solids() -> tuple[list[Solid], list[Solid], list[Solid], dict]:
     for bx, by in scene_module("control_base").bolt_positions(*BASE):
         expect(((bx) ** 2 + (LAMP_Y - by) ** 2) ** 0.5 > lamp_out + 3.5, f"lamp clear of bolt {bx},{by}")
     body = [Solid(collar, "interior_dark")] + [Solid(p, "control_interface") for p in posts]
-    batl, capl = [Solid(bat, "control_grey")], [Solid(cap, "control_interface")]
+    batl, capl = [Solid(bat, "control_grey", wear_source=True)], [Solid(cap, "control_interface", wear_source=True)]
     expect_in_front(body + [Solid(g.bat_pose(bat, 0.0), "control_grey"), Solid(g.cap_pose(cap, 0.0), "control_interface"),
                             Solid(g.cap_pose(cap, g.CAP_OPEN_DEG), "control_interface")], SLUG)
     return body, batl, capl, stand

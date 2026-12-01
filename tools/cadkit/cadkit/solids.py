@@ -18,15 +18,19 @@ import struct
 
 import build123d as bd
 import numpy as np
+from OCP.BRepMesh import BRepMesh_IncrementalMesh
 from OCP.BRepTools import BRepTools
 
-from cadkit import library
+from cadkit import library, wear as wear_stage
 
 IMPORT_SCRIPT = "res://assets/import/vertex_color_import.gd"
 
 
 def tessellate(shape: bd.Shape, tol_mm: float = 0.2, ang: float = 0.5) -> tuple[np.ndarray, np.ndarray]:
-    BRepTools.Clean_s(shape.wrapped)  # drop any cached finer triangulation
+    # Reproducible: drop whatever triangulation the shape (or a face it shares with an earlier scene) carries, then
+    # mesh it here, serially, so the result depends on this shape and these tolerances only.
+    BRepTools.Clean_s(shape.wrapped)
+    BRepMesh_IncrementalMesh(shape.wrapped, tol_mm, True, ang, False)  # as build123d meshes: relative=True, parallel off
     verts, tris = shape.tessellate(tolerance=tol_mm, angular_tolerance=ang)
     return np.array([[v.X, v.Y, v.Z] for v in verts]) / 1000.0, np.array(tris, dtype=np.int64)
 
@@ -49,6 +53,7 @@ class Solid:
     bind: object = None      # a cadkit.skeleton Rigid or Chain, for a scene with a skeleton
     shading: str = "flat"    # "flat", or "smooth": welded vertices share an averaged normal within `crease_deg`
     crease_deg: float = 40.0 # smooth only: faces meeting at a sharper angle keep separate normals at that vertex
+    wear_source: bool = False  # a control or handle that hands touch: wear rises around it (cadkit.wear), in scenes that opt in
 
 
 def srgb_to_linear(rgb: tuple[float, float, float]) -> tuple[float, ...]:
@@ -96,17 +101,22 @@ def smooth_normals(pos: np.ndarray, crease_deg: float = 40.0) -> np.ndarray:
 
 
 def _solid_corners(s: Solid, tol_mm: float, ang: float, smooth_tol_mm: float | None,
-                   smooth_ang: float | None) -> tuple[np.ndarray, np.ndarray]:
-    """One solid's triangle corners (3k, 3) in metres and their normals: flat per face, or smooth."""
+                   smooth_ang: float | None, wear_sources: list | None = None) -> tuple:
+    """One solid's triangle corners (3k, 3) in metres, their normals (flat per face, or smooth) and their wear weight.
+    The weight is None unless `wear_sources` is a list (possibly empty): then the corners are the wear stage's
+    edge-band subdivision of the solid's triangles (cadkit.wear)."""
     if s.shading not in ("flat", "smooth"):
         raise ValueError(f"shading {s.shading!r} is not 'flat' or 'smooth'")
     smooth = s.shading == "smooth"
     v, t = tessellate(s.shape, smooth_tol_mm if smooth and smooth_tol_mm is not None else tol_mm,
                       smooth_ang if smooth and smooth_ang is not None else ang)
     pos = v[t].reshape(-1, 3)
+    w = None
+    if wear_sources is not None:
+        pos, w = wear_stage.apply(pos, wear_sources)
     if smooth:
-        return pos.astype(np.float32), smooth_normals(pos.astype(np.float32), s.crease_deg)
-    return pos, None
+        return pos.astype(np.float32), smooth_normals(pos.astype(np.float32), s.crease_deg), w
+    return pos, None, w
 
 
 def _flat_normals(pos: np.ndarray) -> np.ndarray:
@@ -125,20 +135,24 @@ def _merge_normals(chunks: list[tuple[np.ndarray, np.ndarray]]) -> tuple[np.ndar
 
 
 def surfaces(solids: list[Solid], tol_mm: float = 0.2, ang: float = 0.5, smooth_tol_mm: float | None = None,
-             smooth_ang: float | None = None) -> list[tuple[str, np.ndarray, np.ndarray]]:
+             smooth_ang: float | None = None, wear: bool = False) -> list[tuple]:
     """One surface per role, in order of first use: (role, positions in metres (n, 3), normals (n, 3)), three vertices
     per triangle. Normals are the face normals, except in a solid with `shading="smooth"` (see `smooth_normals`), which
-    may be tessellated more coarsely with `smooth_tol_mm` / `smooth_ang`."""
+    may be tessellated more coarsely with `smooth_tol_mm` / `smooth_ang`.
+
+    With `wear=True` (a scene that opts in) each surface also carries a fourth element, the wear weight per vertex
+    (cadkit.wear), and the triangles are subdivided along edges where it varies."""
     known = library.roles()
-    by_role: dict[str, list[np.ndarray]] = {}
+    sources = wear_stage.sources_mm([s.shape for s in solids if s.wear_source]) if wear else None
+    by_role: dict[str, list] = {}
     for s in solids:
         if s.role not in known:
             raise ValueError(f"role {s.role!r} is not a palette role: {sorted(known)}")
-        by_role.setdefault(s.role, []).append(_solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang))
+        by_role.setdefault(s.role, []).append(_solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang, sources))
     out = []
     for role, chunks in by_role.items():
-        pos, nrm = _merge_normals(chunks)
-        out.append((role, pos, nrm))
+        pos, nrm = _merge_normals([(c[0], c[1]) for c in chunks])
+        out.append((role, pos, nrm, np.concatenate([c[2] for c in chunks])) if wear else (role, pos, nrm))
     return out
 
 
@@ -153,7 +167,7 @@ def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float 
             raise ValueError(f"role {s.role!r} is not a palette role: {sorted(known)}")
         if s.bind is None:
             raise ValueError(f"a {s.role} solid has no bone binding, but the scene has a skeleton")
-        pos, nrm = _solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang)
+        pos, nrm, _ = _solid_corners(s, tol_mm, ang, smooth_tol_mm, smooth_ang)
         j, w = skel.weights(s.bind, pos * 1000.0)
         by_role.setdefault(s.role, []).append((pos, nrm, j, w))
     out = []
@@ -163,10 +177,12 @@ def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float 
     return out
 
 
-def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None) -> None:
+def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None, rest_coords: bool = False) -> None:
     """A GLB with one node and one mesh holding a primitive per surface, its material named by the role.
     With a skeleton, surfaces are `skinned_surfaces` tuples and the file also holds joint nodes in their hierarchy and a
-    skin the mesh node points at (joints, inverse bind matrices; JOINTS_0 and WEIGHTS_0 on each primitive)."""
+    skin the mesh node points at (joints, inverse bind matrices; JOINTS_0 and WEIGHTS_0 on each primitive).
+    `rest_coords=True` (organics) adds each vertex's rest-pose position in metres as TEXCOORD_0 = (x, y) and
+    TEXCOORD_1 = (z, 0), so a surface texture can stick to the body while the skeleton moves it."""
     blob, views, accessors, prims, materials = bytearray(), [], [], [], []
 
     def add(data: bytes, target: int | None) -> int:
@@ -189,11 +205,33 @@ def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None) -> None
         accessors.append({"bufferView": add(nrm.tobytes(), 34962), "componentType": 5126, "count": count, "type": "VEC3"})
         accessors.append({"bufferView": add(idx.tobytes(), 34963), "componentType": 5125 if big else 5123,
                           "count": count, "type": "SCALAR"})
+        uv_acc = []
+        if rest_coords:
+            p32 = np.ascontiguousarray(pos, dtype=np.float32)
+            uv0 = np.ascontiguousarray(p32[:, :2])
+            uv1 = np.zeros((count, 2), dtype=np.float32)
+            uv1[:, 0] = p32[:, 2]
+            for uv in (uv0, uv1):
+                uv_acc.append(len(accessors))
+                accessors.append({"bufferView": add(uv.tobytes(), 34962), "componentType": 5126, "count": count,
+                                  "type": "VEC2"})
+        if skel is None and len(surf) > 3:     # wear weight: COLOR_0, white, with the weight as alpha
+            col = np.ones((count, 4), dtype=np.float32)
+            col[:, 3] = surf[3]
+            prims_color = len(accessors)
+            accessors.append({"bufferView": add(col.tobytes(), 34962), "componentType": 5126, "count": count,
+                              "type": "VEC4"})
+        else:
+            prims_color = None
         rgb = srgb_to_linear(library.role_preview(role))
         materials.append({"name": role, "pbrMetallicRoughness": {
             "baseColorFactor": [round(c, 6) for c in rgb] + [1.0], "metallicFactor": 0.0, "roughnessFactor": 0.8}})
         prims.append({"attributes": {"POSITION": a_pos, "NORMAL": a_pos + 1}, "indices": a_pos + 2,
                       "material": len(materials) - 1})
+        if prims_color is not None:
+            prims[-1]["attributes"]["COLOR_0"] = prims_color
+        for k, a in enumerate(uv_acc):
+            prims[-1]["attributes"][f"TEXCOORD_{k}"] = a
         if skel is not None:
             prims[-1]["attributes"]["JOINTS_0"] = len(accessors)
             accessors.append({"bufferView": add(np.ascontiguousarray(surf[3], dtype=np.uint16).tobytes(), 34962),
@@ -239,7 +277,8 @@ def read_glb(path: Path) -> dict:
     data = Path(path).read_bytes()
     jlen = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + jlen])
-    surf, lo, hi = {}, [], []
+    surf, lo, hi, coords = {}, [], [], []
+    blob = data[20 + jlen + 8:]
     for mesh in doc["meshes"]:
         for p in mesh["primitives"]:
             name = doc["materials"][p["material"]]["name"] if "material" in p else ""
@@ -248,7 +287,13 @@ def read_glb(path: Path) -> dict:
             acc = doc["accessors"][p["attributes"]["POSITION"]]
             lo.append(acc["min"])
             hi.append(acc["max"])
+            at_ = p["attributes"]
+            if "TEXCOORD_0" in at_ and "TEXCOORD_1" in at_:
+                c0, c1 = _accessor(doc, blob, at_["TEXCOORD_0"]), _accessor(doc, blob, at_["TEXCOORD_1"])
+                coords.append(np.column_stack([c0[:, 0], c0[:, 1], c1[:, 0]]).astype(float))
     out = {"bounds": [np.min(lo, axis=0).tolist(), np.max(hi, axis=0).tolist()], "surfaces": surf}
+    if coords:
+        out["rest_coords"] = np.concatenate(coords)     # (n, 3) metres: TEXCOORD_0 = (x, y), TEXCOORD_1.x = z
     if doc.get("skins"):
         skin = doc["skins"][0]
         nodes = doc["nodes"]
@@ -263,7 +308,7 @@ def read_glb(path: Path) -> dict:
 def _accessor(doc: dict, blob: bytes, idx: int) -> np.ndarray:
     acc = doc["accessors"][idx]
     view = doc["bufferViews"][acc["bufferView"]]
-    width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
     dtype = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[acc["componentType"]]
     a = np.frombuffer(blob, dtype, acc["count"] * width, view.get("byteOffset", 0) + acc.get("byteOffset", 0))
     return a.reshape(acc["count"], width) if width > 1 else a
@@ -299,18 +344,26 @@ def read_skinned(path: Path) -> dict:
                     "normals": _accessor(doc, blob, at_["NORMAL"]).astype(float) if "NORMAL" in at_ else None,
                     "joints": _accessor(doc, blob, at_["JOINTS_0"]),
                     "weights": _accessor(doc, blob, at_["WEIGHTS_0"]),
-                    "indices": _accessor(doc, blob, p["indices"])})
+                    "indices": _accessor(doc, blob, p["indices"]),
+                    "rest_coords": (np.column_stack([_accessor(doc, blob, at_["TEXCOORD_0"]),
+                                                     _accessor(doc, blob, at_["TEXCOORD_1"])[:, 0]]).astype(float)
+                                    if "TEXCOORD_0" in at_ and "TEXCOORD_1" in at_ else None)})
     return {"surfaces": out, "bones": bones}
 
 
 def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: float = 0.2, ang: float = 0.5,
-                      skeleton=None, smooth_tol_mm: float | None = None, smooth_ang: float | None = None) -> dict:
+                      skeleton=None, smooth_tol_mm: float | None = None, smooth_ang: float | None = None,
+                      wear: bool = False) -> dict:
     """Write a GLB of the solids (one node, one surface per role) and its Godot .import. Returns triangles and bbox.
-    With a skeleton the solids must be bound and the GLB is skinned; the report then also lists the bone names."""
-    surfs = (surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang) if skeleton is None
+    With a skeleton the solids must be bound and the GLB is skinned; the report then also lists the bone names.
+    Scenes under the organics group also get rest-pose coordinates (see `write_glb`).
+    `wear=True` opts the scene in to wear (cadkit.wear): COLOR_0 alpha holds the weight. Not for skinned scenes."""
+    if wear and skeleton is not None:
+        raise ValueError("wear is not supported for a skinned scene")
+    surfs = (surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang, wear) if skeleton is None
              else skinned_surfaces(solids, skeleton, tol_mm, ang, smooth_tol_mm, smooth_ang))
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_glb(path, node_name, surfs, skeleton)
+    write_glb(path, node_name, surfs, skeleton, rest_coords=path.parent.parent.name == "organics")
     res = library.res(path)
     library.note(path)
     imp = Path(str(path) + ".import")

@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
+
+[resource]
+resource_name = "angelfish_eye"
+script = ExtResource("1_wrm")
+metallic = 0.25
+roughness = 0.6
+swatch = &"fish_white"

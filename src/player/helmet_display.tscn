@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/player/helmet_display.gd" id="1"]
+[ext_resource type="Script" path="res://src/player/helmet_map.gd" id="2"]
 
 [node name="HelmetDisplay" type="Node3D"]
 visible = false
@@ -16,3 +17,7 @@ render_priority = 20
 outline_render_priority = 19
 text = "O2"
 font_size = 48
+
+[node name="Map" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.9, 0.43, 0, -0.43, 0.9, 0.07, -0.085, -0.25)
+script = ExtResource("2")

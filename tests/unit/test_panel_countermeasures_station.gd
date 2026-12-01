@@ -287,15 +287,15 @@ func test_grab_boxes_are_apart() -> void:
 ## takes the red light. Contrast ratio (L1 + 0.05) / (L2 + 0.05) at least 3:1.
 func test_lamps_and_screen_read_under_the_red_cabin_light() -> void:
 	var pal: Palette = Palette.main()
-	var body_role: RoleMaterial = RoleMaterial.lookup("interior_panel")
+	var body_role: Material = RoleMaterial.lookup("interior_panel")
 	expect(body_role != null, "the panel body takes the interior_panel role")
 	var red: Color = pal.color(&"light_stealth_red")
-	var body: Color = pal.color(body_role.swatch)
+	var body: Color = pal.color(body_role.get(&"swatch"))
 	var lit: Color = Color(body.r * red.r, body.g * red.g, body.b * red.b)
 	var body_l: float = _lum(lit)
 	var emitters: Dictionary = {}
 	for role: String in ["indicator_alarm", "indicator_warn", "indicator_ok"]:
-		var rm: RoleMaterial = RoleMaterial.lookup(role)
+		var rm: RoleMaterial = RoleMaterial.lookup(role) as RoleMaterial
 		expect(rm != null and rm.glow != &"", "%s glows an indicator swatch" % role)
 		emitters[role] = pal.color(rm.glow)
 	var st: Node3D = _make()

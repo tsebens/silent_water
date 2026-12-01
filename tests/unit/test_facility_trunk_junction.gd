@@ -5,16 +5,16 @@ extends TestCase
 const SCENE: String = "res://assets/models/facilities/trunk_junction/trunk_junction.tscn"
 const TOL: float = 0.1
 ## Anchor name -> position in the program's site frame (metres).
+const VAULT: Vector3 = Vector3(0.0, 1.6, 0.0)
 const ANCHORS: Dictionary = {
 	&"breaker_bay": Vector3(0.0, 0.9, -2.0),
 	&"readout": Vector3(-1.8, 1.1, -2.0),
 	&"sub_hover": Vector3(0.0, 3.85, -7.1),
 	&"sub_dock": Vector3(0.0, 3.85, -7.1),
+	&"vault": VAULT,
 	&"beacon": Vector3(3.4, 6.5, 3.2),
 }
-## The program's dead markers (past out_3's break).
-const DEAD: Array[String] = ["out_3_2", "out_3_3"]
-## The vault and the cube plinth: the pad is the vault, glands and the feed and out cables to their markers.
+## The vault and the cube plinth: the pad is the vault, glands and the cube.
 const PAD: AABB = AABB(Vector3(-80.0, -1.1, -9.3), Vector3(160.0, 8.0, 90.0))
 
 
@@ -64,19 +64,12 @@ func test_dry_cube_is_instanced_at_the_include_position() -> void:
 	site.queue_free()
 
 
-func test_fifteen_route_markers_two_dead() -> void:
+func test_no_cables_or_route_markers() -> void:
 	var site: Node3D = _load()
-	var total: int = 0
-	var dead: Array[String] = []
+	expect(site.get_node_or_null("Cables") == null, "the scene carries no Cables node")
 	for c: Node in site.get_children():
-		if String(c.name).begins_with("Marker_"):
-			total += 1
-			if c.scene_file_path.ends_with("route_marker_red.tscn"):
-				dead.append(String(c.name).trim_prefix("Marker_"))
-			expect(c.get_node_or_null("Lamp") != null, "%s has its Lamp node" % c.name)
-	expect(total == 15, "15 route markers (%d)" % total)
-	dead.sort()
-	expect(dead == DEAD, "the dead markers are the two past out_3's break (%s)" % [dead])
+		expect(not String(c.name).begins_with("Marker_"), "%s is not a route marker post" % c.name)
+	expect(site.find_children("*", "Node3D", true, false).filter(func(n: Node) -> bool: return n.scene_file_path.contains("route_marker")).is_empty(), "no route_marker instance")
 	site.queue_free()
 
 
@@ -105,8 +98,6 @@ func test_bounds_and_seating() -> void:
 	expect(absf(ext.position.y + 1.0) < 0.05, "the vault is half-sunk, its base at -1 m (%.3f)" % ext.position.y)
 	# the exterior also holds the cube's plinth and work light (top 2.1 m); the vault's roof is at 1.6 m
 	expect(ext.end.y >= 1.6 and absf(ext.end.y - 2.1) < 0.05, "the exterior tops out at the cube's work light, 2.1 m (%.3f)" % ext.end.y)
-	var cables: AABB = _aabb_of(site, site.get_node("Cables") as Node3D)
-	expect(absf(cables.position.y) < 0.05, "the cables lie on the seabed (%.3f)" % cables.position.y)
 	site.queue_free()
 
 

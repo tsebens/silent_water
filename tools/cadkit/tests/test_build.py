@@ -185,42 +185,24 @@ def test_a_gapped_station_and_an_unconverted_one_pass_verify(tmp_path):
     assert build.run("build", *other)["ok"] and build.run("verify", *other)["ok"]
 
 
-def _fake_glbs(tmp_path, monkeypatch, surfaces_a, surfaces_b, bounds_b=((0, 0, 0), (1, 1, 1))):
-    """Two files with different bytes whose read_glb results are the given surfaces."""
-    a, b = tmp_path / "a.glb", tmp_path / "b.glb"
-    a.write_bytes(b"a")
-    b.write_bytes(b"b")
-    held = {a: {"surfaces": surfaces_a, "bounds": [[0, 0, 0], [1, 1, 1]]},
-            b: {"surfaces": surfaces_b, "bounds": [list(bounds_b[0]), list(bounds_b[1])]}}
-    monkeypatch.setattr("cadkit.solids.read_glb", lambda p: held[p])
-    return a, b
-
-
-def test_sync_check_allows_a_triangle_or_two_between_machines(tmp_path, monkeypatch):
-    # The measured case: giant_kelp built 2862 triangles on one machine and 2864 on another, same bounds.
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"kelp_olive": 2862, "stipe": 572}, {"kelp_olive": 2864, "stipe": 572})
-    assert build._same_mesh(a, b)
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"bolt": 12}, {"bolt": 14})
-    assert build._same_mesh(a, b), "small surfaces get the two-triangle allowance too"
-
-
-def test_sync_check_still_fails_a_real_difference(tmp_path, monkeypatch):
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"kelp_olive": 2862}, {"kelp_olive": 2900})
-    assert not build._same_mesh(a, b), "over half a percent is a different model"
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"bolt": 12}, {"bolt": 15})
-    assert not build._same_mesh(a, b)
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"kelp_olive": 2862}, {"kelp_gold": 2862})
-    assert not build._same_mesh(a, b), "a renamed surface is a different model"
-    a, b = _fake_glbs(tmp_path, monkeypatch, {"kelp_olive": 2862}, {"kelp_olive": 2864}, ((0, 0, 0), (1, 1, 1.001)))
-    assert not build._same_mesh(a, b), "the grace never covers a change of bounds"
-
-
-def test_sync_check_entry_grace_covers_only_the_triangle_count(tmp_path):
-    a, b = tmp_path / "a.yaml", tmp_path / "b.yaml"
-    a.write_text("slug: crab\nsummary: a crab\ntriangles: 3128\n")
-    b.write_text("slug: crab\nsummary: a crab\ntriangles: 3130\n")
-    assert build._same_entry(a, b)
-    b.write_text("slug: crab\nsummary: a crab\ntriangles: 3200\n")
-    assert not build._same_entry(a, b)
-    b.write_text("slug: crab\nsummary: edited by hand\ntriangles: 3130\n")
-    assert not build._same_entry(a, b)
+def test_organics_get_rest_coords_and_other_groups_do_not(tmp_path):
+    import textwrap
+    from cadkit.solids import read_glb
+    src = '''
+from cadkit.library import out_dir, write_entry
+from cadkit.solids import Solid, box, export_solids_glb
+SLUG, GROUP = "{slug}", "{group}"
+USES: list[str] = []
+def build() -> dict:
+    rep = export_solids_glb([Solid(box(40, 10, 100), "trim_black")], out_dir(GROUP, SLUG) / "{slug}.glb", "N")
+    write_entry(GROUP, SLUG, {{"kind": "element", "summary": "t", "tags": [], "triangles": rep["triangles"]}})
+    return {{"slug": SLUG}}
+'''
+    scenes, models = tmp_path / "scenes", tmp_path / "models"
+    scenes.mkdir()
+    models.mkdir()
+    (scenes / "a_fish.py").write_text(textwrap.dedent(src.format(slug="a_fish", group="organics")))
+    (scenes / "a_knob.py").write_text(textwrap.dedent(src.format(slug="a_knob", group="kit")))
+    assert build.run("build", scenes, models)["ok"]
+    assert "rest_coords" in read_glb(models / "organics" / "a_fish" / "a_fish.glb")
+    assert "rest_coords" not in read_glb(models / "kit" / "a_knob" / "a_knob.glb")

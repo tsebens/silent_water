@@ -38,6 +38,13 @@ func test_no_creatures_is_a_flag() -> void:
 	expect(bool(b["no_creatures"]))
 
 
+func test_lamps_option() -> void:
+	expect_eq(_args(["outside_bow"])["lamps"], "")
+	expect_eq(_args(["outside_bow", "--lamps", "on"])["lamps"], "on")
+	expect_eq(_args(["--lamps=off", "outside_bow"])["lamps"], "off")
+	expect_eq(_args(["outside_bow", "--lamps", "dim"])["errors"].size(), 1)
+
+
 func test_sheet_lists_depths() -> void:
 	var a: Dictionary = _args(["outside_bow", "--sheet", "0,20,100"])
 	expect_eq(a["errors"].size(), 0)
@@ -84,3 +91,49 @@ func test_outside_cameras_are_outside_the_hull() -> void:
 func test_every_listed_camera_resolves() -> void:
 	for n: String in WorldShot.camera_names():
 		expect(not WorldShot.camera_spec(n).is_empty(), n)
+
+
+func test_banks_and_seed_options() -> void:
+	var a: Dictionary = _args(["bank_top", "--banks", "--seed", "11"])
+	expect_eq(a["errors"].size(), 0)
+	expect(bool(a["banks"]))
+	expect_eq(a["seed"], 11)
+	expect(not bool(_args(["bank_top"])["banks"]), "banks off by default")
+	expect_eq(_args(["bank_top"])["seed"], -1)
+	expect_eq(_args(["--banks", "bank_edge", "--depth", "5"])["errors"].size(), 0)
+	expect(_args(["bank_top", "--seed", "x"])["errors"].size() > 0, "bad seed")
+
+
+func test_bank_cameras_are_known() -> void:
+	expect(not WorldShot.camera_spec("bank_top").is_empty())
+	expect(not WorldShot.camera_spec("bank_edge").is_empty())
+	expect(WorldShot.camera_names().has("bank_top"))
+
+
+func test_bank_view_on_a_synthetic_hill() -> void:
+	var out: TerrainOutput = TerrainOutput.new()
+	out.height = TerrainGrid.create(21, 21, 10.0, -200.0)
+	# A cone rising to -5 m at the centre, sloping 10 m per cell.
+	for j: int in range(21):
+		for i: int in range(21):
+			out.height.set_cell(i, j, -5.0 - 10.0 * Vector2(i - 10, j - 10).length())
+	var top: Dictionary = WorldShot.bank_view(out, "top")
+	var edge: Dictionary = WorldShot.bank_view(out, "edge")
+	expect(bool(top["found"]))
+	var tp: Vector3 = top["pos"]
+	var ep: Vector3 = edge["pos"]
+	expect_near(tp.y, -5.0 + WorldShot.BANK_EYE_M, 0.5)
+	expect(ep.y < tp.y, "the edge is lower than the top")
+	expect(Vector2(ep.x - tp.x, ep.z - tp.z).length() > 20.0, "the edge is away from the top")
+	var flat: TerrainOutput = TerrainOutput.new()
+	flat.height = TerrainGrid.create(5, 5, 10.0, -200.0)
+	expect(not bool(WorldShot.bank_view(flat, "top")["found"]), "no bank on deep flat ground")
+
+
+func test_dive_rules_banks_switch() -> void:
+	var saved: bool = DiveTerrain.with_banks
+	DiveTerrain.with_banks = false
+	expect_eq(DiveTerrain.dive_rules().landform.bank_count, Vector2i(0, 0))
+	DiveTerrain.with_banks = true
+	expect(DiveTerrain.dive_rules().landform.bank_count != Vector2i(0, 0), "banks kept")
+	DiveTerrain.with_banks = saved
