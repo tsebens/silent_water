@@ -30,7 +30,7 @@ from cadkit.solids import surfaces
 SLUG, GROUP = "lions_mane_jelly", "organics"
 USES: list[str] = []
 MAX_TRIANGLES = 8000
-BELL_ROLE, FRILL_ROLE = "fish_orange", "organic_ochre"
+BELL_ROLE, FRILL_ROLE = "lions_mane_bell", "lions_mane_frill"
 
 BELL_R, BELL_H = 440.0, 330.0           # bell radius at the lobes' tips and height (mm): just under 1 m across
 LOBES, LOBE_AMP = 8, 0.17               # lobe count; swell at the rim as a fraction of radius

@@ -5,8 +5,8 @@ Concept (#1227): a firm, rounded purple-blue bell covered in warty bumps, a thic
 arms hanging beneath it, and a few thin trailing filaments. Smooth-shaded throughout. Modelled Z-up (the bell's axis is
 Z) and turned into Y-up at the end.
 
-Roles: the bell `organic_jelly_bell` (a new role, on the existing `life_violet` swatch: nothing organic was blue-violet), the
-arms `creature_shell` (rust brown) with lobe tips in `organic_ochre` (orange), the filaments `creature_bone`.
+Roles (M28.17, per-asset on the gelatinous family): the bell `cauliflower_bell` (`life_violet`, milk spots), the
+arms `cauliflower_arm` (rust brown) with lobe tips `cauliflower_tip` (ochre), the filaments `cauliflower_filament`.
 """
 import json
 import math
@@ -23,7 +23,7 @@ from cadkit.tscn import Scene
 SLUG, GROUP = "cauliflower_jelly", "organics"
 USES: list[str] = []
 
-BELL, ARMS_ROLE, TIP, FILAMENT = "organic_jelly_bell", "creature_shell", "organic_ochre", "creature_bone"
+BELL, ARMS_ROLE, TIP, FILAMENT = "cauliflower_bell", "cauliflower_arm", "cauliflower_tip", "cauliflower_filament"
 BELL_R = 200.0                                   # bell radius (mm): 40 cm across
 OUTER = [(0.0, 175.0), (50.0, 171.0), (105.0, 155.0), (150.0, 123.0), (182.0, 80.0), (196.0, 45.0), (200.0, 30.0)]
 INNER = [(190.0, 25.0), (150.0, 40.0), (90.0, 60.0), (40.0, 75.0), (0.0, 80.0)]     # underside, rim to centre
