@@ -40,3 +40,29 @@ func test_loads_and_moves_bones() -> void:
 	d.swimmer.modifier.pose()
 	expect(skel.get_bone_pose_rotation(i) != before, "bones moved")
 	d.free()
+
+
+## The pelvic fins are rigid on the spine bone holding their root, so over a full swim cycle they keep their rest
+## placement against the body and cannot swing into it.
+func test_pelvic_fins_do_not_clip_through_a_swim_cycle() -> void:
+	var d: ClownfishRigDemo = _make()
+	var skel: Skeleton3D = d.swimmer.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	d.swimmer.modifier.speed = 1.0
+	var host: int = skel.find_bone("spine3")
+	for tag: String in ["pelvic_l", "pelvic_r"]:
+		var b: int = skel.find_bone(tag)
+		expect(skel.get_bone_parent(b) == host, "%s hangs off spine3" % tag)
+	d.swimmer.modifier.pose()
+	var rest: Array[Transform3D] = []
+	for tag: String in ["pelvic_l", "pelvic_r"]:
+		rest.append(skel.get_bone_global_pose(host).affine_inverse() * skel.get_bone_global_pose(skel.find_bone(tag)))
+	for _step: int in range(40):
+		d.swimmer.modifier.advance(0.05)
+		d.swimmer.modifier.pose()
+		for k: int in range(2):
+			var b: int = skel.find_bone(["pelvic_l", "pelvic_r"][k])
+			var rel: Transform3D = skel.get_bone_global_pose(host).affine_inverse() * skel.get_bone_global_pose(b)
+			expect(rel.origin.distance_to(rest[k].origin) < 0.001, "pelvic root stays put on the body")
+			expect(rel.basis.get_rotation_quaternion().angle_to(rest[k].basis.get_rotation_quaternion()) < deg_to_rad(15.0),
+					"pelvic fin stays within its flutter of rest")
+	d.free()

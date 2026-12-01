@@ -60,3 +60,26 @@ func test_triangles_are_under_budget() -> void:
 		var t: int = _triangles(n)
 		expect(t > 0 and t < TRIANGLE_BUDGET, "%s: %d triangles, budget under %d" % [size, t, TRIANGLE_BUDGET])
 		n.queue_free()
+
+
+func test_each_stub_is_as_wide_as_its_gauge() -> void:
+	var gauges: Dictionary = {"field": 1, "trunk": 2, "hub": 3}
+	for size: String in gauges:
+		var n: Node3D = _make(size)
+		var want: float = CableGauges.diameter_for(gauges[size])
+		var width: float = -1.0
+		for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+			var mesh: Mesh = (m as MeshInstance3D).mesh
+			for sf: int in mesh.get_surface_count():
+				var verts: PackedVector3Array = mesh.surface_get_arrays(sf)[Mesh.ARRAY_VERTEX] as PackedVector3Array
+				var lo: Vector3 = verts[0]
+				var hi: Vector3 = verts[0]
+				for v: Vector3 in verts:
+					lo = lo.min(v)
+					hi = hi.max(v)
+				# The stub is the surface that reaches the top and starts above the collar (0.7 m).
+				if absf(hi.y - 1.0) < 0.001 and lo.y > 0.69:
+					width = maxf(hi.x - lo.x, hi.z - lo.z)
+		expect(width > 0.0, "%s has a stub surface reaching Y=1" % size)
+		expect(absf(width - want) < 0.002, "%s stub %.3f m wide, gauge %d table diameter %.3f m" % [size, width, gauges[size], want])
+		n.queue_free()

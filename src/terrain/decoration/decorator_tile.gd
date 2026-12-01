@@ -18,6 +18,15 @@ var batches: Array[MultiMeshInstance3D] = []
 ## Spawner nodes, one per placed spawner entry.
 var spawners: Array[Node3D] = []
 
+## What each batch was built from, for [method reseat]: {inst, list, part}.
+var _batch_src: Array[Dictionary] = []
+## What each collision shape was built from: {node, placed, offset}.
+var _shape_src: Array[Dictionary] = []
+## Ground height (world y) at (x, z), handed to the ground creatures; invalid means they walk on the plane.
+var ground: Callable = Callable()
+## Spawner node -> its [Decorator.Placed].
+var _spawner_src: Dictionary = {}
+
 
 ## The drawable parts of an entry's [param variant]th scene, cached in [param cache] (keyed by the scene) so a scene is read once.
 static func parts_of(def: DecorationDef, cache: Dictionary, variant: int = 0) -> Array[PropMesh]:
@@ -69,7 +78,7 @@ static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
 		here = xf * (n as Node3D).transform
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 			var p: PropMesh = PropMesh.new()
-			p.mesh = (n as MeshInstance3D).mesh
+			p.mesh = RockMaterial.bind((n as MeshInstance3D).mesh)
 			p.local = here
 			p.override = (n as MeshInstance3D).material_override
 			parts.append(p)
@@ -78,7 +87,12 @@ static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
 
 
 ## Build the batches and body for [param placed]. Call once, on the main thread.
-func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
+func build(all_placed: Array[Decorator.Placed], cache: Dictionary) -> void:
+	# A seat inside the sub's hull is skipped (#1795).
+	var placed: Array[Decorator.Placed] = []
+	for p: Decorator.Placed in all_placed:
+		if not GroundCreatureGuard.inside(p.transform.origin):
+			placed.append(p)
 	var by_def: Dictionary = {}
 	for p: Decorator.Placed in placed:
 		if not by_def.has(p.def):
@@ -108,12 +122,17 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 ## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
 func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
 	var sdef: SpawnerDef = def as SpawnerDef
-	if sdef == null:
+	if sdef == null or DevSettings.no_creatures:
 		return
 	for p: Decorator.Placed in list:
 		var sp: Node3D = (def.scene.instantiate() as Node3D) if def.scene != null else SchoolSpawner.new()
+		if sp is HermitCrabSpawner:
+			(sp as HermitCrabSpawner).ground = ground
+		elif sp is IsopodSpawner:
+			(sp as IsopodSpawner).ground = ground
 		sp.name = "Spawner_%s_%d" % [def.id, spawners.size()]
 		sp.position = p.transform.origin
+		_spawner_src[sp] = p
 		sp.setup(sdef, PlacementSampler.hash_ints(int(p.transform.origin.x * 100.0), int(p.transform.origin.z * 100.0), String(def.id).hash(), 7))
 		add_child(sp)
 		spawners.append(sp)
@@ -132,6 +151,7 @@ func _add_batch(def: DecorationDef, part: PropMesh, list: Array[Decorator.Placed
 	inst.material_override = part.override
 	add_child(inst)
 	batches.append(inst)
+	_batch_src.append({"inst": inst, "list": list, "part": part})
 
 
 func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed], convex: Dictionary = {}) -> void:
@@ -147,6 +167,7 @@ func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed], convex: 
 			cc.shape = convex.shape
 			cc.transform = p.transform * (convex.local as Transform3D)
 			body.add_child(cc)
+			_shape_src.append({"node": cc, "placed": p, "offset": convex.local as Transform3D})
 		return
 	var box: AABB = AABB()
 	for k: int in range(parts.size()):
@@ -157,5 +178,45 @@ func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed], convex: 
 	for p: Decorator.Placed in list:
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		cs.shape = shape
-		cs.transform = p.transform * Transform3D(Basis.IDENTITY, box.get_center())
+		var off: Transform3D = Transform3D(Basis.IDENTITY, box.get_center())
+		cs.transform = p.transform * off
 		body.add_child(cs)
+		_shape_src.append({"node": cs, "placed": p, "offset": off})
+
+
+## The transform each batch instance is drawn with, batch by batch (the headless renderer keeps no multimesh data to read back).
+func batch_transforms(batch: int) -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	var src: Dictionary = _batch_src[batch]
+	for p: Decorator.Placed in src.list:
+		out.append(p.transform * (src.part as PropMesh).local)
+	return out
+
+
+## Re-seat every ground-snapped instance (not [member Decorator.Placed.keep_y]) on [param ground]: a Callable (x, z) -> ground y.
+## Moves the draw batches, the collision shapes and the spawner nodes; spawner creatures keep their place relative to the spawner.
+func reseat(ground: Callable) -> void:
+	var moved: Dictionary = {}
+	for src: Dictionary in _batch_src:
+		for p: Decorator.Placed in src.list:
+			_reseat_one(p, ground, moved)
+	for src: Dictionary in _shape_src:
+		_reseat_one(src.placed as Decorator.Placed, ground, moved)
+	for sp: Node3D in _spawner_src:
+		_reseat_one(_spawner_src[sp] as Decorator.Placed, ground, moved)
+	for src: Dictionary in _batch_src:
+		var mm: MultiMesh = (src.inst as MultiMeshInstance3D).multimesh
+		var list: Array = src.list
+		for i: int in range(list.size()):
+			mm.set_instance_transform(i, (list[i] as Decorator.Placed).transform * (src.part as PropMesh).local)
+	for src: Dictionary in _shape_src:
+		(src.node as CollisionShape3D).transform = (src.placed as Decorator.Placed).transform * (src.offset as Transform3D)
+	for sp: Node3D in _spawner_src:
+		sp.position = (_spawner_src[sp] as Decorator.Placed).transform.origin
+
+
+func _reseat_one(p: Decorator.Placed, ground: Callable, done: Dictionary) -> void:
+	if p.keep_y or done.has(p):
+		return
+	done[p] = true
+	p.transform.origin.y = float(ground.call(p.transform.origin.x, p.transform.origin.z)) + p.lift

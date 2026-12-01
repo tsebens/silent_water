@@ -2,12 +2,13 @@
 
 Three named sizes, one scene each, matching the site programs' gland radii: field 0.57 m, trunk 0.78 m, hub 1.43 m. Each is
 1.0 m tall. Frame: the cable axis through the origin (centred on X and Z), floor at Y=0. A flanged concrete collar (the
-flange radius is the size's radius) carries a steel clamp ring, and a black armoured cable stub rises from the collar to
-Y = 1.0 m. The `Cable` Marker3D is the stub's end on the axis, (0, 1.0, 0): the cable's exit point, where the gland is
+flange radius is the size's radius) carries a steel clamp ring, and a black armoured cable stub, sized from the cable gauge
+table (assets/network/cable_gauges.json) for its size, rises from the collar to Y = 1.0 m. The `Cable` Marker3D is the stub's end on the axis, (0, 1.0, 0): the cable's exit point, where the gland is
 anchored. Static; no script. Parameters in millimetres.
 """
 import json
 
+from cadkit import cable_gauges
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
 from cadkit.library import note, out_dir, res, write_entry
 from cadkit.tscn import Scene, Xform
@@ -29,13 +30,21 @@ def up(shape):
     return at(shape, rx=-90.0)
 
 
-def solids_for(r: float) -> list[Solid]:
-    collar_r, ring_r, stub_r = 0.72 * r, 0.52 * r, 0.30 * r
+def solids_for(name: str, r: float) -> list[Solid]:
+    collar_r, ring_r = 0.72 * r, 0.52 * r
+    stub_r = cable_gauges.diameter_mm(name) / 2.0
+    stub_sides = cable_gauges.sides(name)
     flange = up(prism(SIDES, r, FLANGE_H, rotation_deg=0.0))
     collar = at(up(prism(SIDES, collar_r, COLLAR_H - FLANGE_H, chamfer_top=15.0, rotation_deg=0.0)), y=FLANGE_H)
     ring = at(up(prism(8, ring_r, RING_H, rotation_deg=0.0)), y=COLLAR_H)
-    stub = at(up(prism(SIDES, stub_r, STUB_TOP - COLLAR_H, rotation_deg=0.0)), y=COLLAR_H)
+    stub = at(up(prism(stub_sides, stub_r, STUB_TOP - COLLAR_H, rotation_deg=0.0)), y=COLLAR_H)
     return [Solid(flange, "concrete_dark"), Solid(collar, "concrete"), Solid(ring, "infra_metal"), Solid(stub, "trim_black")]
+
+
+def corner_span(solid: Solid) -> float:
+    """Corner-to-corner width of a prism stood along Y: the larger of its X and Z extents."""
+    lo, hi = bbox_mm(solid.shape)
+    return max(hi[0] - lo[0], hi[2] - lo[2])
 
 
 def checks(name: str, r: float, solids: list[Solid]) -> None:
@@ -48,6 +57,11 @@ def checks(name: str, r: float, solids: list[Solid]) -> None:
     expect(abs(lo[0] + hi[0]) < 0.01 and abs(lo[2] + hi[2]) < 0.01, f"{name}: cable axis through the origin")
     slo, shi = bbox_mm(solids[3].shape)
     expect(abs(shi[1] - HEIGHT) < 0.01 and abs(slo[0] + shi[0]) < 0.01, f"{name}: the cable stub ends at the Cable anchor on the axis")
+    # Corner to corner the stub is the gauge's table diameter (the runtime sweep uses half of it as its radius).
+    diameter = cable_gauges.diameter_mm(name)
+    expect(abs(corner_span(solids[3]) - diameter) < 0.01, f"{name}: stub diameter {corner_span(solids[3]):.2f} mm equals gauge diameter {diameter:g} mm")
+    ring_w = min(bbox_mm(solids[2].shape)[1][0] - bbox_mm(solids[2].shape)[0][0], bbox_mm(solids[1].shape)[1][0] - bbox_mm(solids[1].shape)[0][0])
+    expect(diameter < ring_w, f"{name}: stub {diameter:g} mm fits inside the ring and collar ({ring_w:.1f} mm)")
 
 
 def _review(d) -> None:
@@ -68,7 +82,7 @@ def build() -> dict:
     d = out_dir(GROUP, SLUG)
     sizes, tris = {}, {}
     for name, r in SIZES.items():
-        sol = solids_for(r)
+        sol = solids_for(name, r)
         checks(name, r, sol)
         rep = export_solids_glb(sol, d / f"{SLUG}_{name}.glb", f"CableGland{name.title()}")
         expect(rep["triangles"] < BUDGET, f"{name}: {rep['triangles']} triangles; budget under {BUDGET}")

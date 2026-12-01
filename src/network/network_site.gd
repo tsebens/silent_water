@@ -202,7 +202,7 @@ func _seat_cable(l: Line, area: Rect2, only_area: bool) -> void:
 
 func _seat_markers(view: RouteMarkerView, area: Rect2, only_area: bool) -> void:
 	for c: Node in view.get_children():
-		var m: MeshInstance3D = c as MeshInstance3D
+		var m: Node3D = c as Node3D
 		if m == null or m.is_queued_for_deletion():
 			continue
 		if only_area and not area.has_point(Vector2(m.position.x, m.position.z)):

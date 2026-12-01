@@ -15,6 +15,8 @@ const ANIM_SPEED: float = 0.35
 
 var isopods: Array[CrabWalker] = []
 var roam_radius: float = 3.0
+## Ground height (world y) at world (x, z): a Callable (x, z) -> float, handed down from the site. Invalid: walk on the plane.
+var ground: Callable = Callable()
 var _freq: PackedVector2Array = PackedVector2Array()
 var _phase: PackedVector2Array = PackedVector2Array()
 var _time: float = 0.0
@@ -55,14 +57,8 @@ func position_at(i: int, t: float) -> Vector3:
 
 
 func _place(i: int, t: float) -> void:
-	var p: Vector3 = position_at(i, t)
-	var ahead: Vector3 = position_at(i, t + 0.5)
-	var c: CrabWalker = isopods[i]
-	c.position = p
-	var d: Vector3 = ahead - p
-	if d.length_squared() > 0.000001:
-		c.look_at_from_position(p, p + d, Vector3.UP, true)
-		c.position = p  # look_at_from_position moves in world space; keep the spawner-local place
+	var base: Vector3 = global_position if is_inside_tree() else position
+	GroundCreatureGuard.place(isopods[i], base, position_at(i, t), position_at(i, t + 0.5), ground)
 
 
 ## Advances every isopod by [param delta] seconds.

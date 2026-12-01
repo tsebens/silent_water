@@ -61,6 +61,14 @@ def expect_rest_matches(static_mm: np.ndarray, rest_mm: np.ndarray, what: str, t
     expect(err <= tol_mm, f"{what}: the skinned mesh at rest differs from the static mesh by {err:.3f} mm (limit {tol_mm})")
 
 
+def expect_rest_coords(pos_m: np.ndarray, coords: np.ndarray | None, what: str, tol_m: float = 1e-6) -> None:
+    """An organic's TEXCOORD_0/1 equal its rest-pose vertex positions (metres)."""
+    expect(coords is not None, f"{what}: no rest-pose coordinates (TEXCOORD_0/TEXCOORD_1)")
+    expect(coords.shape == pos_m.shape, f"{what}: {len(coords)} rest coordinates for {len(pos_m)} vertices")
+    err = float(np.abs(coords - pos_m).max()) if len(pos_m) else 0.0
+    expect(err <= tol_m, f"{what}: rest-pose coordinates differ from the rest positions by {err * 1000:.4f} mm")
+
+
 def skeleton_of(bones: list[dict]) -> Skeleton:
     """A Skeleton from `read_skinned` bones (heads in metres). A bone's tail is its first child's head, else its own."""
     first_child: dict[str, np.ndarray] = {}
@@ -91,5 +99,8 @@ def check_skinned_glb(path: Path, what: str, max_bones: int = MAX_BONES, max_bin
     weights = np.concatenate([s["weights"] for s in data["surfaces"]]).astype(float)
     expect_weighted(joints, weights, len(skel.bones), what)
     expect_no_far_binding(skel, pos * 1000.0, joints, weights, what, max_bind_mm)
+    have = [s["rest_coords"] for s in data["surfaces"]]
+    if Path(path).parent.parent.name == "organics" or any(c is not None for c in have):
+        expect_rest_coords(pos, None if any(c is None for c in have) else np.concatenate(have), what)
     expect_rest_matches(pos * 1000.0 if static_mm is None else static_mm, rest_positions_mm(data["bones"], pos, joints, weights), what)
     return skel

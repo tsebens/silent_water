@@ -78,7 +78,11 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 	var f_count: int = groups.size()
 	var rolled: int = rng.randi_range(tuning.trunk_junction_count.x, tuning.trunk_junction_count.y)
 	var t_count: int = clampi(mini(rolled, f_count / maxi(tuning.trunk_min_lines - 1, 1)), 1, maxi(f_count, 1))
+	# A trunk has glands for its feed and 4 lines out; keep one trunk with a gland spare for an external line.
+	var max_members: int = GlandTable.count(NetworkJunction.Size.TRUNK) - 1
+	t_count = clampi(maxi(t_count, f_count / max_members + 1), 1, maxi(f_count, 1))
 	var clusters: Array[Array] = _cluster(field_pos, t_count, tuning.trunk_min_lines - 1, rng)
+	_cap_clusters(clusters, field_pos, max_members)
 
 	# Place junctions: hub first (centre), then trunks, then fields, so the big pads get first pick.
 	var hub: NetworkJunction = _make(res, NetworkJunction.Size.HUB, Vector2.ZERO, heights, tuning, placed)
@@ -111,6 +115,7 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 		_link(res, tj, hub, 3)
 	var ext_n: int = mini(rng.randi_range(tuning.external_trunk_count.x, tuning.external_trunk_count.y), trunks.size())
 	_external_trunks(res, trunks, heights, tuning, ext_n, rng)
+	var hub_cap: int = mini(tuning.hub_line_count.y, GlandTable.count(NetworkJunction.Size.HUB))
 	# Top the hub up to its minimum with direct field links, nearest first.
 	var hub_lines: int = hub.line_ids.size()
 	if hub_lines < tuning.hub_line_count.x:
@@ -121,14 +126,49 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 			var db: float = Vector2(b.position.x, b.position.z).length()
 			return da < db if da != db else a.id < b.id)
 		for fj: NetworkJunction in order:
-			if hub.line_ids.size() >= tuning.hub_line_count.x:
+			if hub.line_ids.size() >= mini(tuning.hub_line_count.x, hub_cap):
 				break
 			if not linked.has(fj.id):
 				linked[fj.id] = true
 				_link(res, fj, hub, 2)
 	for j: NetworkJunction in res.record.junctions:
-		j.facing = _facing(res, j)
+		_assign_glands(res, j)
 	return res
+
+
+## Move members out of any cluster over [param cap], farthest from its centre first, to the nearest cluster with room.
+static func _cap_clusters(clusters: Array[Array], pts: Array[Vector2], cap: int) -> void:
+	for _guard: int in range(pts.size() * clusters.size() + 1):
+		var over: int = -1
+		for ci: int in range(clusters.size()):
+			if clusters[ci].size() > cap:
+				over = ci
+				break
+		if over < 0:
+			return
+		var centres: Array[Vector2] = []
+		for m: Array in clusters:
+			var sum: Vector2 = Vector2.ZERO
+			for fi: int in m:
+				sum += pts[fi]
+			centres.append(sum / float(maxi(m.size(), 1)))
+		var far: int = -1
+		var far_d: float = -1.0
+		for fi: int in clusters[over]:
+			var d: float = pts[fi].distance_to(centres[over])
+			if d > far_d:
+				far_d = d
+				far = fi
+		var dest: int = -1
+		var dest_d: float = INF
+		for ci: int in range(clusters.size()):
+			if ci != over and clusters[ci].size() < cap and pts[far].distance_to(centres[ci]) < dest_d:
+				dest_d = pts[far].distance_to(centres[ci])
+				dest = ci
+		if dest < 0:
+			return
+		clusters[over].erase(far)
+		clusters[dest].append(far)
 
 
 ## Pairs of nearby sites, in a stable order. Each group is an Array of Placed, at most field_line_count long.
@@ -333,7 +373,10 @@ static func _attach(j: NetworkJunction, line_id: int) -> void:
 static func _external_trunks(res: Result, trunks: Array[NetworkJunction], heights: TerrainGrid,
 		tuning: NetworkTuning, count: int, rng: RandomNumberGenerator) -> void:
 	var half: Vector2 = Vector2(heights.width_m(), heights.length_m()) / 2.0
-	var order: Array[NetworkJunction] = trunks.duplicate()
+	var order: Array[NetworkJunction] = []
+	for t: NetworkJunction in trunks:
+		if t.line_ids.size() < GlandTable.count(NetworkJunction.Size.TRUNK):
+			order.append(t)
 	order.sort_custom(func(a: NetworkJunction, b: NetworkJunction) -> bool:
 		var da: float = _edge_gap(a.position, half)
 		var db: float = _edge_gap(b.position, half)
@@ -372,16 +415,66 @@ static func _edge_point(p: Vector3, half: Vector2, heights: TerrainGrid) -> Vect
 	return Vector3(x, heights.sample(x, z), z)
 
 
-## Heading (radians about y) toward the junction's uplink: field to trunk, trunk to hub, hub to its first line.
-static func _facing(res: Result, j: NetworkJunction) -> float:
-	if j.line_ids.is_empty():
-		return 0.0
-	var l: NetworkLine = res.record.line(j.line_ids[0])
+## The world position the line leaves junction [param j] toward: the far junction, or the edge source.
+static func _line_target(res: Result, j: NetworkJunction, line_id: int) -> Vector3:
+	var l: NetworkLine = res.record.line(line_id)
 	var other: int = l.to_junction if l.from_junction == j.id else l.from_junction
-	var to: Vector3
 	if other >= 0:
-		to = res.record.junction(other).position
-	else:
-		to = res.record.sources[0].position if not res.record.sources.is_empty() else j.position
-	var d: Vector3 = to - j.position
+		return res.record.junction(other).position
+	for s: NetworkSource in res.record.sources:
+		if s.junction_id == j.id:
+			return s.position
+	return j.position
+
+
+## Index into [param j]'s line_ids of its upstream line: field to trunk, trunk to hub, hub its first line.
+static func _upstream_index(res: Result, j: NetworkJunction) -> int:
+	if j.size == NetworkJunction.Size.TRUNK:
+		for k: int in range(j.line_ids.size()):
+			var l: NetworkLine = res.record.line(j.line_ids[k])
+			if l.from_junction == res.hub_id or l.to_junction == res.hub_id:
+				return k
+	return 0
+
+
+static func _heading(d: Vector3) -> float:
 	return 0.0 if Vector2(d.x, d.z).length() < 0.001 else atan2(d.x, d.z)
+
+
+## Turn [param j] so its feed gland faces the upstream line, then give each line the nearest free gland by
+## direction (the upstream line has the feed gland) and record the gland indices.
+static func _assign_glands(res: Result, j: NetworkJunction) -> void:
+	var n: int = j.line_ids.size()
+	j.gland_ids = PackedInt32Array()
+	j.gland_ids.resize(n)
+	j.facing = 0.0
+	if n == 0:
+		return
+	var up: int = _upstream_index(res, j)
+	var dirs: Array[float] = []
+	for k: int in range(n):
+		dirs.append(_heading(_line_target(res, j, j.line_ids[k]) - j.position))
+	j.facing = wrapf(dirs[up] - GlandTable.heading_of(j.size, 0), -PI, PI)
+	var glands: int = GlandTable.count(j.size)
+	var pairs: Array[Vector3] = []
+	for k: int in range(n):
+		if k == up:
+			continue
+		for g: int in range(1, glands):
+			var gh: float = GlandTable.heading_of(j.size, g) + j.facing
+			pairs.append(Vector3(absf(angle_difference(gh, dirs[k])), k, g))
+	pairs.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		if a.x != b.x:
+			return a.x < b.x
+		return a.y < b.y if a.y != b.y else a.z < b.z)
+	var done: Dictionary = {up: true}
+	var used: Dictionary = {0: true}
+	j.gland_ids[up] = 0
+	for p: Vector3 in pairs:
+		var k: int = int(p.y)
+		var g: int = int(p.z)
+		if done.has(k) or used.has(g):
+			continue
+		done[k] = true
+		used[g] = true
+		j.gland_ids[k] = g
