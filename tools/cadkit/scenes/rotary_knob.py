@@ -31,7 +31,7 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     expect(phi[1] <= hi[1] and plo[1] >= 0.0, "pointer on the knob top, pointing out along +Y")
     expect(KNOB_Z + KNOB_H + POINTER_H - 0.5 <= MAX_STAND_OUT, f"knob stands out within {MAX_STAND_OUT} mm")
     body = [Solid(collar, "trim_black")]
-    cap = [Solid(head, "control_grey"), Solid(pointer, "trim_black")]
+    cap = [Solid(head, "control_grey", wear_source=True), Solid(pointer, "trim_black")]
     expect_in_front(body + [Solid(at(head, z=KNOB_Z), "control_grey")], SLUG)
     return body, cap
 

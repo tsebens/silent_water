@@ -40,7 +40,7 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     expect(len(lever.solids()) == 1, "lever is one solid")
     expect(abs(bbox_mm(lever)[0][2] - (-(SHAFT_R + 1.5))) < 0.5 or bbox_mm(lever)[0][2] <= 0.01, "lever pivots at its own origin")
     body = [Solid(collar, "interior_dark")]
-    handle = [Solid(lever, "lever")]
+    handle = [Solid(lever, "lever", wear_source=True)]
     expect_in_front(body + [Solid(at(handle[0].shape, z=HINGE_Z), "lever")], SLUG)
     return body, handle
 

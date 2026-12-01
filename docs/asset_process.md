@@ -502,6 +502,9 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
   weights, no extra geometry. The tag is inert until a later arc decides how source proximity is delivered; baking it
   costs about 10x to 20x triangles on a plain box (a 400 x 300 x 10 mm panel with a 20 mm handle: 12 to 210), so it
   needs its own look at coarser steps before any scene opts in.
+- **Tagged scenes (#1687).** `wear_source=True` is set on the hand-touched solids of the interior controls (levers, grips,
+  buttons, toggle bats and guards, rocker pads, knob heads, pump handle, trackball, keypad) and on the seat pans, armrests,
+  pedals and switch panels. No scene opts in, so every GLB is byte-identical to before.
 
 ## 9. Known limits of the alpha
 
