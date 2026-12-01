@@ -262,7 +262,7 @@ static func _network_to(n: NetworkRecord) -> Variant:
 		return null
 	var js: Array = []
 	for j: NetworkJunction in n.junctions:
-		js.append([j.id, int(j.size), j.position, j.facing, j.line_ids, j.breaker_states])
+		js.append([j.id, int(j.size), j.position, j.facing, j.line_ids, j.breaker_states, j.gland_ids])
 	var ls: Array = []
 	for l: NetworkLine in n.lines:
 		ls.append([l.id, l.from_junction, l.to_junction, l.gauge, l.polyline, l.live, l.break_at_m, l.markers])
@@ -298,7 +298,8 @@ static func _network_from(v: Variant, failed: Array[bool]) -> NetworkRecord:
 		return null
 	var n: NetworkRecord = NetworkRecord.new()
 	for r: Variant in d["junctions"]:
-		if not _row_ok(r, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT32_ARRAY]):
+		if not _row_ok(r, [TYPE_INT, TYPE_INT, TYPE_VECTOR3, TYPE_FLOAT, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT32_ARRAY,
+				TYPE_PACKED_INT32_ARRAY]):
 			failed[0] = true
 			return null
 		var j: NetworkJunction = NetworkJunction.new()
@@ -308,6 +309,7 @@ static func _network_from(v: Variant, failed: Array[bool]) -> NetworkRecord:
 		j.facing = r[3]
 		j.line_ids = r[4]
 		j.breaker_states = r[5]
+		j.gland_ids = r[6]
 		n.junctions.append(j)
 	for r: Variant in d["lines"]:
 		if not _row_ok(r, [TYPE_INT, TYPE_INT, TYPE_INT, TYPE_INT, TYPE_PACKED_VECTOR3_ARRAY, TYPE_BOOL, TYPE_FLOAT,
