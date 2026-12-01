@@ -475,6 +475,34 @@ The game's tests need only Godot: the GLBs are committed.
 - **Before filing, plan review checks the milestone's sub-issue count.** At 100 it is full: plan review escalates
   with the arcs **not yet created**, rather than creating arcs it cannot attach.
 
+### 8.1 Wear (spike, #1686)
+
+Wear is where a surface would be worn through to polished metal (`docs/palette.md`, concept #1678). `cadkit/wear.py`
+computes it as a weight per vertex; nothing is tagged and no GLB is regenerated yet.
+
+- **The wear rule.** The weight is the larger of two terms. *Convex edges:* a mesh edge between two faces that meet at
+  30 degrees or more, bulging outwards, weighs 1 and falls linearly to 0 at `BAND_MM` = 8 mm from it; concave edges
+  weigh 0. *Wear sources:* every surface within `SOURCE_RADIUS_MM` = 60 mm of a source's bounding box weighs from 1
+  (on it) down to 0 (at the radius). A face centre away from both stays under `LOW` = 0.1.
+- **The `wear_source` tag.** `Solid(shape, role, wear_source=True)` marks a solid that hands touch (a handle, lever,
+  switch, seat edge, hatch rim). The tag does nothing in a scene that has not opted in.
+- **Opting in.** `export_solids_glb(..., wear=True)` subdivides the triangles so the band stays narrow on a large face
+  (an edge longer than the band that crosses a gradient is split at its midpoint, the same on both sides of a shared
+  edge) and writes the weight to `COLOR_0` alpha (white colour). Skinned scenes cannot opt in. A scene that does not opt
+  in builds byte-identical GLBs. No generated GLB used `COLOR_0` before this (the only GLBs that do, the rocks under
+  `assets/decorations/rocks/`, are not cadkit output).
+- **Path chosen: B (shader-side edge term).** Baking the edge band (path A) costs far too many triangles: with the
+  band at 8 mm, a plain 100 mm box goes from 12 to about 19,500 triangles, and on ten sampled kit scenes, forced to opt
+  in, the count rose from 1.1x (`indicator_lamp`, 124 to 138) to 27x to 800x (`digital_gauge` 568 to 15,264;
+  `guarded_toggle` 456 to 49,776; `bat_toggle` 404 to 65,355; `gauge` 320 to 72,890; `hand_pump` 272 to 222,978),
+  against a kit budget of 1,500. Even an ideal band strip (two rows of cells along every convex edge) is about 100x on
+  a small box. So wear on edges is derived in the role shader from the mesh and a build script owes nothing for it
+  beyond sound chamfers (no zero-width faces, no needlessly hidden edges). A scene's GLB stays as it is.
+- **What a build script owes for wear.** Tag each solid that hands touch with `wear_source=True`. Nothing else: no
+  weights, no extra geometry. The tag is inert until a later arc decides how source proximity is delivered; baking it
+  costs about 10x to 20x triangles on a plain box (a 400 x 300 x 10 mm panel with a 20 mm handle: 12 to 210), so it
+  needs its own look at coarser steps before any scene opts in.
+
 ## 9. Known limits of the alpha
 
 - None of this has run on a GitHub runner yet: the cadkit environment, rendering under Xvfb, and the CI sync check.
