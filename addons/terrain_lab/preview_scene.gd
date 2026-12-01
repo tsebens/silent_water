@@ -1,12 +1,15 @@
 class_name TerrainLabPreviewScene
 extends Node3D
 ## The Terrain Lab's preview: the lab's map as the game would show it, with the game's water pass, absorption, light
-## presets and palette colours, and a free-flying camera. WASD moves, Q and E go down and up, Shift is fast, hold the
-## right mouse button to look, N switches between the day and night presets, B adds or frees the decorations, Escape quits. It reads the handoff the
+## presets and palette colours, and an orbit camera (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the
+## pivot) that Tab swaps with a free-flying one (WASD moves, Q and E go down and up, Shift is fast, hold the
+## right mouse button to look; Home resets). N switches between the day and night presets, B adds or frees the decorations, Escape quits. It reads the handoff the
 ## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and draws the macro grid with the map-view mesh
 ## builder. The detail pass is not run. No autoload is needed, and nothing in the game refers to this scene.
 
 const FOV_DEG: float = 70.0
+const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Home resets, N day/night, B decorations, Esc quits"
+const HINT_FLY: String = "Fly: WASD moves, Q/E down/up, Shift fast, hold right mouse to look, Tab orbits, Home resets, N day/night, B decorations, Esc quits"
 const SKY_SHADER: Shader = preload("res://src/world/sky.gdshader")
 
 ## Handoff file to read; the launcher's by default.
@@ -14,6 +17,11 @@ var handoff_path: String = TerrainLabPreviewLauncher.HANDOFF_PATH
 var config: TerrainConfiguration = null
 var output: TerrainOutput = null
 var camera_model: TerrainLabFlyCamera = TerrainLabFlyCamera.new()
+var orbit_model: TerrainLabOrbitCamera = TerrainLabOrbitCamera.new()
+## True while the orbit camera drives the view; false for the fly camera.
+var orbit_mode: bool = true
+var hint_label: Label
+var _drag: bool = false
 var camera: Camera3D
 var world: Node3D
 var sub_frame: SubFrame
@@ -96,6 +104,13 @@ func build(c: TerrainConfiguration) -> void:
 	lighting.environment_node = env_node
 	lighting.sub_frame = sub_frame
 	add_child(lighting)
+	var layer: CanvasLayer = CanvasLayer.new()
+	hint_label = Label.new()
+	hint_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hint_label.position += Vector2(16, -32)
+	layer.add_child(hint_label)
+	add_child(layer)
+	_update_hint()
 	snap_camera()
 	set_decorations(c.decorations)
 
@@ -135,8 +150,38 @@ func snap_camera() -> void:
 	for v: float in g.data:
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
-	camera_model.snap_default(g.width_m(), g.length_m(), lo, hi, FOV_DEG, 16.0 / 9.0)
+	var view: Dictionary = TerrainLabFlyCamera.default_view(g.width_m(), g.length_m(), lo, hi, FOV_DEG, 16.0 / 9.0)
+	orbit_model.look_from(view["position"] as Vector3, view["target"] as Vector3)
+	orbit_model.apply_to(camera_model)
 	_apply_camera()
+
+
+## Swaps between the orbit and fly cameras; the view stays where it is.
+func toggle_camera_mode() -> void:
+	if orbit_mode:
+		orbit_model.apply_to(camera_model)
+	else:
+		orbit_model.adopt(camera_model)
+	orbit_mode = not orbit_mode
+	_update_hint()
+	_apply_camera()
+
+
+## Puts the orbit pivot on the terrain under a viewport position. False when the ray misses the map.
+func set_pivot_at(pos: Vector2) -> bool:
+	if camera == null or output == null or output.height == null:
+		return false
+	var hit: Variant = TerrainLabHoverModel.pick(output.height, camera.project_ray_origin(pos), camera.project_ray_normal(pos))
+	if hit == null:
+		return false
+	orbit_model.set_pivot(hit as Vector3)
+	_apply_camera()
+	return true
+
+
+func _update_hint() -> void:
+	if hint_label != null:
+		hint_label.text = HINT_ORBIT if orbit_mode else HINT_FLY
 
 
 ## Switches between the game's day and night presets.
@@ -146,7 +191,7 @@ func toggle_night() -> void:
 
 func _apply_camera() -> void:
 	if camera != null:
-		camera.transform = camera_model.transform()
+		camera.transform = orbit_model.transform() if orbit_mode else camera_model.transform()
 
 
 func _add_label(text: String) -> void:
@@ -160,11 +205,28 @@ func _add_label(text: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
+	if mb != null and orbit_mode:
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_drag = mb.pressed
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			orbit_model.zoom(1.0)
+			_apply_camera()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			orbit_model.zoom(-1.0)
+			_apply_camera()
+		elif mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
+			set_pivot_at(mb.position)
+	elif mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
 		camera_model.set_look_held(mb.pressed)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mb.pressed else Input.MOUSE_MODE_VISIBLE
 	var mm: InputEventMouseMotion = event as InputEventMouseMotion
-	if mm != null and camera_model.look_held:
+	if mm != null and orbit_mode and _drag:
+		if mm.shift_pressed:
+			orbit_model.pan(mm.relative, FOV_DEG, get_viewport().get_visible_rect().size.y)
+		else:
+			orbit_model.orbit(mm.relative)
+		_apply_camera()
+	elif mm != null and not orbit_mode and camera_model.look_held:
 		camera_model.look(mm.relative)
 		_apply_camera()
 	var k: InputEventKey = event as InputEventKey
@@ -173,6 +235,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_night()
 		elif k.keycode == KEY_B:
 			set_decorations(not decorations_on)
+		elif k.keycode == KEY_TAB:
+			toggle_camera_mode()
+		elif k.keycode == KEY_F and orbit_mode:
+			set_pivot_at(get_viewport().get_mouse_position())
 		elif k.keycode == KEY_HOME:
 			snap_camera()
 		elif k.keycode == KEY_ESCAPE:
@@ -180,7 +246,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not camera_model.look_held:
+	if orbit_mode or not camera_model.look_held:
 		return
 	var move: Vector3 = Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
