@@ -20,6 +20,13 @@ const ANIM_SPEED: float = 0.5
 const FULL_TURN: float = 0.3
 
 var turtles: Array[SeaTurtleSwimmer] = []
+## How this species reacts to the sub. Switch per species by assigning another tuning.
+@export var avoidance_tuning: AvoidanceTuning = preload("res://src/creature/avoidance_flee_tuning.tres"):
+	set(value):
+		avoidance_tuning = value
+		_avoidance.tuning = value
+		_avoidance.reset()
+var _avoidance: SwimmerAvoidance = SwimmerAvoidance.new(avoidance_tuning)
 var roam_radius: float = 20.0
 var _rate_x: PackedFloat32Array = PackedFloat32Array()
 var _rate_z: PackedFloat32Array = PackedFloat32Array()
@@ -70,12 +77,15 @@ func position_at(i: int, t: float) -> Vector3:
 		ext * cos(_phase_z[i] + _rate_z[i] * t))
 
 
-func _place(i: int, t: float) -> void:
-	var p: Vector3 = position_at(i, t)
-	var ahead: Vector3 = position_at(i, t + 1.0)
+func _place(i: int, t: float, dt: float = 0.0) -> void:
+	var nat: Vector3 = position_at(i, t)
+	var av: Dictionary = _avoidance.displace(self, i, nat, dt)
+	var p: Vector3 = av["position"] as Vector3
+	var ahead: Vector3 = position_at(i, t + 1.0) - nat + p + (av["velocity"] as Vector3)
 	var tur: SeaTurtleSwimmer = turtles[i]
 	tur.position = p
 	var d: Vector3 = ahead - p
+	tur.set_speed(ANIM_SPEED * (av["speed"] as float))
 	d.y = 0.0
 	if d.length_squared() > 0.000001:
 		var before: Vector3 = tur.basis.z
@@ -89,7 +99,7 @@ func _place(i: int, t: float) -> void:
 func step(delta: float) -> void:
 	_time += delta
 	for i: int in range(turtles.size()):
-		_place(i, _time)
+		_place(i, _time, delta)
 
 
 func _process(delta: float) -> void:
