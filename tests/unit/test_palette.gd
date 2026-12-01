@@ -123,3 +123,10 @@ func test_one_material_instance_per_role_across_assets() -> void:
 	expect(_surface_materials(a).has(dark) and _surface_materials(b).has(dark), "the base plate and the console inset share one material")
 	a.free()
 	b.free()
+
+
+func test_deck_and_upholstery_roles_keep_their_swatches() -> void:
+	var deck: RoleMaterial = RoleMaterial.lookup("deck")
+	var up: RoleMaterial = RoleMaterial.lookup("upholstery")
+	expect(deck != null and deck.swatch == &"sub_grey_dark", "deck uses sub_grey_dark")
+	expect(up != null and up.swatch == &"sub_grey", "upholstery uses sub_grey")
