@@ -6,8 +6,8 @@ asset_process.md section 1): Y up, base on Y=0, centred on X/Z, the tubes fannin
 Each tube is a lofted ring surface along a curved centreline: a narrow stalk widening in a trumpet flare to the rim.
 The outer wall carries long ridges (angular modulation that fades toward the rim) and shallow pores (Gaussian dents at
 seeded spots). The rim is a thin rounded lip, then the inner wall drops into a cavity closed by a cap, so the inside
-shows. The base ends are joined by overlapping, and clamped to Y=0. One lavender role (organic_jelly_bell, which is
-life_violet), smooth-shaded open shells of triangles.
+shows. The base ends are joined by overlapping, and clamped to Y=0. One porous role (vase_sponge_body, on the
+sponge_amber swatch), smooth-shaded open shells of triangles.
 """
 import json
 import math
@@ -23,7 +23,7 @@ SLUG, GROUP = "vase_sponge", "organics"
 USES: list[str] = []
 MAX_TRIANGLES = 8000
 HEIGHT_MM = 400.0
-BODY = "organic_jelly_bell"
+BODY = "vase_sponge_body"
 SIDES, RINGS = 32, 24
 SEED = 11
 
