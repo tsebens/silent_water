@@ -11,7 +11,7 @@ Silent Water is a first-person co-op submarine stealth game for a crew of four, 
 ### Design pillars
 
 1. **Communication is the danger.** Control is split across stations so no one can run the sub alone. Coordinating means talking, and talking makes noise.
-2. **No fighting back.** The crew has no offensive capability against anything that matters. They survive by hiding, running and outthinking.
+2. **Fight the small, flee the big** (Tristan, 2026-12-01, #1915; was "No fighting back"). Most of a dive is busy, manageable work with friction the crew can push against, including creatures they can genuinely fight off. Threats ramp up from there to ones that can only be deterred or dodged, and at the top to the apex, which can only be hidden from or outrun. The original dread is the far end of that scale, the dessert rather than the meal: players seek it out for what it pays.
 3. **Physical over abstract.** Information comes from in-world instruments, and controls are worked by hand, wherever practical.
 4. **Fair dread.** Death can be sudden but never unannounced. Every threat telegraphs its escalation.
 5. **Decisions cost at every level.** A choice inside a dive affects the expedition, and expedition choices shape every dive.
@@ -32,7 +32,7 @@ Something opened on the ocean floor, and it broke the world. Humanity survives, 
 
 ## Game structure
 
-Play is three nested loops: a dive of about 30 minutes, an expedition of 2–5 dives (about 1.5–2.5 hours), and the hub between expeditions. A fourth, outer loop is possible but deferred until dives play well.
+Play is three nested loops: a dive of about 30 minutes (a baseline, low-difficulty mission; harder missions run up to 60 to 70 minutes, Tristan, 2026-12-01, #1915), an expedition of 2–5 dives (about 1.5–2.5 hours), and the hub between expeditions. A fourth, outer loop is possible but deferred until dives play well.
 
 &#91;embedded content: Nested loops · hub, expedition, dive\]
 
@@ -65,7 +65,8 @@ One descent, the objectives, and an ascent to the expedition ship. A dive ends w
 - **No hard locks.** Every region is open from the start; gear decides what is reachable. Hard limits are the hull's pressure rating and the ship's range. Soft limits are air, fuel and engine efficiency.
 - Sub upgrades include engines, air tanks, ballast, lights, sonar, and mounts like a drone clamp or capture net. Ship upgrades cover cargo, range and speed.
 - **Every upgrade costs noise, space, power or weight.** Limited mounting points force a loadout choice. Gear can make the sub quieter, but nothing makes noise stop mattering.
-- **Challenge scales with depth.** Better gear reaches deeper water, and deeper water is harder, which avoids the late-game ease of games like Dredge. Distinct sub types with trade-offs are a later goal.
+- **Challenge scales with depth.** Better gear reaches deeper water, and deeper water is harder, which avoids the late-game ease of games like Dredge.
+- **Variety over a fixed experience** (Tristan, 2026-12-01, #1915). Missions sit on an **intensity ladder**, from routine work through harassed and demanding dives to extreme ones in the apex's territory, with reward rising with risk; types and modifiers vary them. **Each diver chooses their own loadout**: a suit with a depth rating (the trunk will not open below it, and a suit pushed past it fails fast) and a few tools. **Sub classes** trade speed, cargo, depth rating, noise and mount points (a fast scout, today's workhorse, a slow heavy hauler), and **every class carries a crew of four**. Each of these is its own design thread.
 
 ## The sub and crew
 
@@ -336,7 +337,7 @@ Keep the roster small: a few carefully designed creatures, each needing a differ
 | Mid | A squid about 10 ft long | Divers | Survivable if warned and equipped; drive it off or escape |
 | Nuisance | Cat-sized isopods, small squid | Divers | Shoo off with a knife, spear or light |
 
-Nothing that matters can be killed. Diver tools are defensive.
+**Fightable tiers** (Tristan, 2026-12-01, #1915): the nuisance and mid tiers can be fought off with the crew's tools; the sub-threat tier can be deterred or dodged; the apex is untouchable. Tools and combat are a design thread of their own.
 
 ### The apex monster
 
@@ -380,6 +381,7 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 ### Maps
 
 - **Wide sites, deep range.** Each dive is a generated site about 1.7 x 2.75 km (the golden ratio) spanning a preset depth range, currently ground from 60 m to about 500 m down (the preset floor is 520 m, so the deepest point of a viable map lands at 500 m ± 30 m; the lowest stations sit in 405 m to 520 m, the mid-deep group in 270 m to 410 m), apart from one to three **shallow banks** whose flat tops lie between 5 m and 50 m below the surface. The map is wider than it is deep in plan, and deep in range: the vertical spaces are **chasms, pits and terraces**, with shelves, plains, seamounts and channels between them.
+- **Map size follows difficulty** (Tristan, 2026-12-01, #1915): sites are smaller and denser at the easy end, with the first job close to the start, and larger at the hard end; if that does not play well, maps freeze at one consistent scale.
 - **The start is over the shallowest ground,** so the seabed appears soon after the descent begins and dives start fast. The start is always outside the apex's territory.
 - **The apex keeps to a territory of deep ground.** Its territory is seeded in the deepest ground and is one body of deep water, flooded upward through a minimum passage width (no gully narrower than that counts) until its pool holds a set share of the map's water volume. A map whose pool falls short of the minimum volume share fails the late gate. Past its edge the apex loses interest quickly, a behavioural edge rather than a wall, so the crew chooses when to enter the threat. Most stations lie inside the territory.
 - Deeper ground brings more pressure, breakdowns, danger and reward. The deeper the crew works, the longer and riskier the climb back out.
