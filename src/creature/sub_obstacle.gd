@@ -28,6 +28,11 @@ func sub_transform() -> Transform3D:
 	return _frame.sub_transform if _frame != null else Transform3D.IDENTITY
 
 
+## The node the sub frame moves, whose space the sub's pose is expressed in. Null without one.
+func world_root() -> Node3D:
+	return _frame.world_root if _frame != null else null
+
+
 func sub_velocity() -> Vector3:
 	return _frame.sub_velocity if _frame != null else Vector3.ZERO
 
