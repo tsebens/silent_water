@@ -69,6 +69,7 @@ func _place(i: int, t: float) -> void:
 	var d: Vector3 = ahead - p
 	if d.length_squared() > 0.000001:
 		s.look_at_from_position(p, p + d, Vector3.UP, true)
+		s.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 
 
 ## Advances every shark by [param delta] seconds.
