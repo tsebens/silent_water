@@ -125,7 +125,7 @@ func test_one_marker_view_per_line_at_marker_positions() -> void:
 		expect_eq(v.marker_count(), l.markers.size())
 		var k: int = 0
 		for c: Node in v.get_children():
-			var m: MeshInstance3D = c as MeshInstance3D
+			var m: Node3D = c as Node3D
 			expect_near(m.position.x, l.markers[k].x, 0.0001)
 			expect_near(m.position.z, l.markers[k].z, 0.0001)
 			k += 1
@@ -148,7 +148,7 @@ func test_detail_tile_reseats_cables_and_markers() -> void:
 		if absf(after[k].y - before[k].y) > 0.01:
 			moved += 1
 	expect(moved > after.size() / 4, "cable followed the detail ground (%d moved)" % moved)
-	var mark: MeshInstance3D = ns.marker_view(1).get_child(0) as MeshInstance3D
+	var mark: Node3D = ns.marker_view(1).get_child(0) as Node3D
 	expect_near(mark.position.y, ts.height_at(mark.position.x, mark.position.z) + ns.tuning.marker_lift_m, 0.0001)
 	expect(absf(mark.position.y - mark_before) > 0.01, "marker moved")
 	_free(a)
