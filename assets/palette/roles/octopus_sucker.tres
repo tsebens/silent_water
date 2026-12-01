@@ -6,4 +6,4 @@
 resource_name = "octopus_sucker"
 script = ExtResource("1_5we72")
 roughness = 0.95
-swatch = &"infra_concrete_dark"
+swatch = &"sucker_cream"

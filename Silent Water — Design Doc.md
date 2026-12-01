@@ -342,6 +342,7 @@ Nothing that matters can be killed. Diver tools are defensive.
 
 - Huge, blind, and hunts by sound; the original concept describes something like a coelacanth. It dwarfs the sub.
 - Contact means the sub is lost. Near misses still send pressure waves that start leaks and knock things loose.
+  - *Development note:* leaks are a final-game feature and are off by default in development builds; F6 turns every source (spontaneous, hull strike, near miss) on. The shipped behaviour above is unchanged.
 - It is felt before it is heard: low rumble, rattling fixtures, the hull flexing as it passes.
 
 ### Escalation ladder
