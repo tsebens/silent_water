@@ -105,6 +105,7 @@ var _objective: MeshInstance3D
 var _cone: MeshInstance3D
 var _map_model: MapModel
 var _base: MeshInstance3D
+var _cut_wall: HoloCutWall
 var _shader: Shader = preload("res://src/map/holo.gdshader")
 
 
@@ -133,6 +134,7 @@ func _ready() -> void:
 	_markers.add_child(_marks_root)
 	if relief:
 		_build_base()
+		_build_cut_wall()
 	if show_network:
 		_network_layer = NetworkBaseLayer.new()
 		_network_layer.name = "NetworkBaseLayer"
@@ -200,6 +202,37 @@ func _build_base() -> void:
 	_base.position = Vector3(0, -0.001, 0)
 	_base.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_base)
+
+
+## The relief's cut edge, or null when [member relief] is off.
+func cut_wall() -> HoloCutWall:
+	return _cut_wall
+
+
+func _build_cut_wall() -> void:
+	_cut_wall = HoloCutWall.new()
+	_cut_wall.name = "CutWall"
+	_cut_wall.material_override = _terrain_material()
+	_cut_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cut_wall)
+
+
+## Display height of the relief above the terrain at display-local XZ [param p], from the site's height_at.
+func _relief_height_at(p: Vector2) -> float:
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or not site.has_method(&"height_at"):
+		return 0.0
+	var w: Vector3 = to_world(Vector3(p.x, 0.0, p.y))
+	var wy: float = float(site.call(&"height_at", w.x, w.z))
+	return (wy - relief_floor_y) * _vertical_scale()
+
+
+## Rebuilds the cut wall when the view centre, zoom or rotation moved (all of them are in the content transform).
+func _sync_cut_wall() -> void:
+	if _cut_wall == null or not _terrain_built:
+		return
+	var pts: PackedVector2Array = outline(clip_rx * HoloCutWall.INSET, clip_rz * HoloCutWall.INSET, d_shaped, d_flat_z, HoloCutWall.SEGMENTS)
+	_cut_wall.sync(_content.transform, pts, _relief_height_at)
 
 
 ## The back panel: a curved sheet of faint light standing behind the relief,
@@ -308,6 +341,7 @@ func _process(_delta: float) -> void:
 		_content.transform = Transform3D(b.scaled(Vector3(s, vs, s)), Vector3(0, -relief_floor_y * vs, 0) - (b * flat) * s)
 	else:
 		_content.transform = Transform3D(b.scaled(Vector3.ONE * s), Vector3(0, height * 0.5, 0) - (b * center) * s)
+	_sync_cut_wall()
 	_sync_network()
 	_update_clip()
 	_update_markers(sub_pos)
