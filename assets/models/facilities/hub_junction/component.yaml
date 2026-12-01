@@ -36,7 +36,7 @@ uses:
 - readout_housing
 - route_marker
 - dry_cube
-triangles: 5940
+triangles: 5660
 built_by: tools/cadkit/scenes/hub_junction.py
 files:
 - component.yaml
