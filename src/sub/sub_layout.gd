@@ -58,6 +58,11 @@ static func ids() -> Array[StringName]:
 	return out
 
 
+## The four suit lockers on the port wall by the lock-out trunk, bow to stern.
+static func suit_lockers() -> Array[StringName]:
+	return [&"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4"]
+
+
 static func has(id: StringName) -> bool:
 	_load()
 	return _items.has(id)
