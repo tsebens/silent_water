@@ -150,3 +150,21 @@ func test_variants_batch_per_scene_and_are_deterministic() -> void:
 		total += mm.multimesh.instance_count
 	expect_eq(total, a.size())
 	tile.free()
+
+
+func test_no_creatures_switch_places_no_spawners() -> void:
+	var d: SpawnerDef = load("res://assets/decorations/octopus.tres") as SpawnerDef
+	var p: Decorator.Placed = Decorator.Placed.new()
+	p.def = d
+	p.transform = Transform3D(Basis.IDENTITY, Vector3(10.0, -5.0, 20.0))
+	var placed: Array[Decorator.Placed] = [p]
+	DevSettings.no_creatures = true
+	var off: DecoratorTile = DecoratorTile.new()
+	off.build(placed, {})
+	DevSettings.no_creatures = false
+	var on: DecoratorTile = DecoratorTile.new()
+	on.build(placed, {})
+	expect_eq(off.spawners.size(), 0)
+	expect_eq(on.spawners.size(), 1)
+	off.free()
+	on.free()
