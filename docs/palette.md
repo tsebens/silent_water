@@ -91,6 +91,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
 | `env_teal` | Background: lit water, near fog |
+| `navball_sky` | The navball's upper hemisphere: a mid-dark blue, lighter than navy and darker than the `light_readout` cyan, so the numbers stand out |
 | `env_water` | Ocean water, before light sources modulate it |
 | `sky_day` | The daytime sky overhead, taken from the blue above the waves in `assets/media/water_palette_reference.png`; the horizon haze and surface reflection derive from it |
 | `floor_sand` | Sea floor: light sand |
