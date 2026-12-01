@@ -1,7 +1,9 @@
-[gd_resource type="Resource" script_class="SchoolTuning" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="SchoolTuning" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/creature/school_tuning.gd" id="1"]
 [ext_resource type="PackedScene" path="res://src/creature/lanternfish_swimmer.tscn" id="2"]
+
+[ext_resource type="Resource" path="res://src/creature/avoidance_flee_tuning.tres" id="avoid"]
 
 [resource]
 script = ExtResource("1")
@@ -19,3 +21,4 @@ circle_radius = 8.0
 lap_time = 90.0
 radius_noise_amplitude = 1.5
 height_noise_amplitude = 1.0
+avoidance = ExtResource("avoid")

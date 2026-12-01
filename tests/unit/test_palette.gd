@@ -84,7 +84,7 @@ func test_a_glowing_role_emits_its_light_swatch() -> void:
 	var ink: RoleMaterial = RoleMaterial.lookup("readout_ink")
 	expect(ink.emission_enabled, "readout ink glows")
 	expect(ink.emission.is_equal_approx(Palette.main().color(&"light_readout")), "in the readout cyan")
-	expect(not (RoleMaterial.lookup("trim_black") as RoleMaterial).emission_enabled, "paint does not glow")
+	expect(RoleMaterial.lookup("trim_black").get(&"glow") == &"", "paint does not glow")
 
 
 func test_the_information_band_is_reserved() -> void:
@@ -126,7 +126,7 @@ func test_one_material_instance_per_role_across_assets() -> void:
 
 
 func test_deck_and_upholstery_roles_keep_their_swatches() -> void:
-	var deck: RoleMaterial = RoleMaterial.lookup("deck")
-	var up: RoleMaterial = RoleMaterial.lookup("upholstery")
-	expect(deck != null and deck.swatch == &"sub_grey_dark", "deck uses sub_grey_dark")
-	expect(up != null and up.swatch == &"sub_grey", "upholstery uses sub_grey")
+	var deck: Material = RoleMaterial.lookup("deck")
+	var up: Material = RoleMaterial.lookup("upholstery")
+	expect(deck != null and deck.get(&"swatch") == &"sub_grey_dark", "deck uses sub_grey_dark")
+	expect(up != null and up.get(&"swatch") == &"sub_grey", "upholstery uses sub_grey")
