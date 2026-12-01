@@ -144,7 +144,7 @@ func test_whole_stage_on_the_full_grid() -> void:
 	expect(a.fans.size() > 0, "the full grid grows fans")
 	for k: int in range(a.height.size()):
 		var y: float = a.height.data[k]
-		if y < preset.depth_deep or y > preset.depth_shallow or is_nan(y):
+		if y < preset.depth_deep or y > maxf(preset.depth_shallow, -rules.shallow.shallowest_depth_m) or is_nan(y):
 			expect(false, "cell %d leaves the depth range (%f)" % [k, y])
 			break
 	for k: int in range(a.sediment.size()):

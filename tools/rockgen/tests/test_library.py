@@ -100,3 +100,7 @@ def test_monolith_variants_are_listed_with_a_hull():
     items = [e for e in MANIFEST["entries"] if e["class"] == "monoliths"]
     assert 8 <= len(items) <= 12
     assert all(e["parameters"]["convcol"] and e["triangles"] <= e["parameters"]["budget"] for e in items)
+
+
+def test_manifest_records_the_colour_attribute():
+    assert all("COLOR_0" in e["attributes"] for e in MANIFEST["entries"])

@@ -18,3 +18,4 @@ scale_range = Vector2(0.5, 1.5)
 tilt_max_deg = 5.0
 random_yaw = true
 collides = false
+draw_radius = 400.0

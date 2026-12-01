@@ -6,4 +6,4 @@
 resource_name = "octopus_eye"
 script = ExtResource("1_5we72")
 roughness = 0.95
-swatch = &"info_black"
+swatch = &"organic_black"

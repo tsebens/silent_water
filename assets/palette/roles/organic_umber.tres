@@ -6,4 +6,4 @@
 resource_name = "organic_umber"
 script = ExtResource("1_um4be")
 roughness = 0.9
-swatch = &"infra_concrete_dark"
+swatch = &"organic_umber"

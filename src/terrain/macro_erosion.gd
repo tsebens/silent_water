@@ -115,8 +115,10 @@ static func run_grid(height: TerrainGrid, preset: MapPreset, rules: TerrainRules
 	out = slump(out, nx, nz, cell, er.final_talus_deg, er.final_slump_iterations, er.slump_rate)
 	t = _mark(res, &"final_slump", t)
 
+	# Flat-topped banks and the shallow remap may rise above the preset's shallow limit, up to the shallowest depth.
+	var ceiling: float = maxf(preset.depth_shallow, -rules.shallow.shallowest_depth_m)
 	for k: int in range(out.size()):
-		out[k] = clampf(out[k], preset.depth_deep, preset.depth_shallow)
+		out[k] = clampf(out[k], preset.depth_deep, ceiling)
 	var acc: PackedFloat32Array = FlowRouting.route(out, nx, nz, cell).acc
 	t = _mark(res, &"flow", t)
 

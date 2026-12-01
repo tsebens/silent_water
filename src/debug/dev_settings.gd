@@ -9,6 +9,10 @@ static var single_player: bool = OS.get_cmdline_user_args().has("--solo")
 ## Night light preset instead of day. Dives start in day; only `--night` selects night.
 static var night: bool = OS.get_cmdline_user_args().has("--night")
 
+## Place no creature spawners (the decorator skips spawner entries). The world-shot tool's `--no-creatures`
+## sets it, so a software-rendered shot is not paying for fish it does not need.
+static var no_creatures: bool = OS.get_cmdline_user_args().has("--no-creatures")
+
 
 ## Forces the local bad-air view to a ladder level (F8 cycles): -1 follows the
 ## player's real impairment, otherwise an index into [member IMPAIRMENT_LEVELS].
