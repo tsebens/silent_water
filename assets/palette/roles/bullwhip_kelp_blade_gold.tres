@@ -1,0 +1,31 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
+[ext_resource type="Script" uid="uid://ctmtixsvf20pm" path="res://src/palette/role_surface.gd" id="2_rs"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/fibrous/fibrous_detail.png" id="3_d"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/fibrous/fibrous_normal.png" id="4_n"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/fibrous/fibrous_roughness.png" id="5_r"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/fibrous/fibrous_mask.png" id="6_m"]
+
+[sub_resource type="Resource" id="Resource_surface"]
+script = ExtResource("2_rs")
+detail = ExtResource("3_d")
+normal = ExtResource("4_n")
+roughness = ExtResource("5_r")
+mask = ExtResource("6_m")
+tiling = 0.4
+detail_strength = 0.7
+normal_strength = 0.8
+roughness_strength = 0.6
+orientation = 3
+
+[resource]
+resource_name = "bullwhip_kelp_blade_gold"
+script = ExtResource("1_wrm")
+roughness = 0.85
+swatch = &"kelp_gold"
+surface = SubResource("Resource_surface")
+mask_mode = 0
+pattern = &"flora_pale"
+pattern_contrast = 1.0
+pattern_threshold = 0.5

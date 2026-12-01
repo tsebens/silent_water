@@ -5,7 +5,7 @@ the top and a spray of long strap blades streaming from the bulb (to +X, droopin
 
 Frame: the holdfast centred on X/Z at the origin, base on Y=0; the stipe stands nearly straight up with a slight sway
 toward -X, the blades stream toward +X. Modelled Z-up (mm) and turned into Y-up at the end. Roles, all existing:
-seaweed_stipe (holdfast and roots), kelp_olive (stipe, bulb, most blades), kelp_gold (some blades). No new swatch.
+`bullwhip_kelp_*` roles on the fibrous family (fibres up): holdfast (stipe_brown; holdfast and roots), stipe (kelp_olive; stipe, bulb), blade_olive (kelp_olive), blade_gold (kelp_gold). No new swatch.
 
 Rig (arc #1437): a `root` bone in the holdfast, a 5-bone chain `s0_0`..`s0_4` up the stipe, and BLADE_GROUPS chains of
 5 bones `s1_*`.. (blades sorted by azimuth and dealt into neighbouring groups), each laid along the longest blade of its
@@ -119,20 +119,20 @@ def up(shape: bd.Shape) -> bd.Shape:
 
 def plant(stipe_h: float):
     parts: list[tuple[bd.Shape, str, tuple]] = []
-    parts.append((prism(8, 260.0, 90.0, chamfer_top=40.0, rotation_deg=22.5), "seaweed_stipe", ("root",)))
+    parts.append((prism(8, 260.0, 90.0, chamfer_top=40.0, rotation_deg=22.5), "bullwhip_kelp_holdfast", ("root",)))
     for i in range(7):
         az = 360.0 / 7 * i + 15.0 * (i % 2)
         rl = 330.0 + 90.0 * (i % 3)
         base = vec(60.0 * math.cos(math.radians(az)), 60.0 * math.sin(math.radians(az)), 60.0)
         pts, tans = centreline(base, az, [70.0, 105.0, 150.0], rl, 6)
-        parts.append((tube(pts, tans, 26.0, 8.0, sides=5), "seaweed_stipe", ("root",)))
+        parts.append((tube(pts, tans, 26.0, 8.0, sides=5), "bullwhip_kelp_holdfast", ("root",)))
     # the whip: starts upright, bows slightly toward -X (tilt measured toward azimuth 180)
     pts, tans = centreline(vec(0, 0, 80.0), 180.0, [3.0, 7.0, 2.0, -2.0], stipe_h, STIPE_STEPS)
-    parts.append((tube(pts, tans, STIPE_R0, STIPE_R1), "kelp_olive", ("stipe",)))
+    parts.append((tube(pts, tans, STIPE_R0, STIPE_R1), "bullwhip_kelp_stipe", ("stipe",)))
     stipe_pts = pts
     top = pts[-1]
     centre = top + vec(0, 0, BULB_R * 0.8)
-    parts.append((bulb(centre, BULB_R), "kelp_olive", ("top",)))
+    parts.append((bulb(centre, BULB_R), "bullwhip_kelp_stipe", ("top",)))
     lines: list[list[np.ndarray]] = []
     azs: list[float] = []
     # blades: from the bulb's crown, arching up, over toward +X and hanging
@@ -143,7 +143,7 @@ def plant(stipe_h: float):
         t0 = 40.0 + 14.0 * (j % 3)
         start = centre + vec(0, 0, BULB_R * 0.45) + vec(math.cos(math.radians(az)), math.sin(math.radians(az)), 0) * BULB_R * 0.35
         bp, bt = centreline(start, az, [t0, 85.0, 150.0, 170.0 + 3.0 * (j % 3), 177.0], length, BLADE_STEPS)
-        parts.append((blade(bp, bt, az, 25.0 + 30.0 * (j % 3), w, 14.0, ruffle=0.12), "kelp_gold" if j % 4 == 3 else "kelp_olive", ("blade", j)))
+        parts.append((blade(bp, bt, az, 25.0 + 30.0 * (j % 3), w, 14.0, ruffle=0.12), "bullwhip_kelp_blade_gold" if j % 4 == 3 else "bullwhip_kelp_blade_olive", ("blade", j)))
         lines.append(bp)
         azs.append(az)
     # deal the blades, sorted by azimuth, into neighbouring groups; each group's chain follows its longest blade

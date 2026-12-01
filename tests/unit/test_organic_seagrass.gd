@@ -36,10 +36,10 @@ func test_surfaces_are_palette_roles() -> void:
 	var names: Array[String] = []
 	for i: int in mesh.get_surface_count():
 		names.append(mesh.surface_get_material(i).resource_name)
-	for role: String in ["seaweed_frond", "seagrass_sand"]:
+	for role: String in ["seagrass_blade", "seagrass_sand"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	for n: String in names:
-		expect(["seaweed_frond", "kelp_olive", "seagrass_sand"].has(n), "known role: %s" % n)
+		expect(["seagrass_blade", "seagrass_blade_olive", "seagrass_sand"].has(n), "known role: %s" % n)
 	a.queue_free()
 
 
@@ -108,3 +108,30 @@ func test_moving_a_bone_moves_its_part() -> void:
 	var after: float = _skinned_top_x(mi, sk)
 	expect(absf(after - before) > 0.02, "bending the chains moves the blades: %f -> %f" % [before, after])
 	a.queue_free()
+
+const FIBROUS_ROLES: Array[String] = ["seagrass_blade", "seagrass_blade_olive"]
+
+## Every surface's role wears the fibrous family, fibres running up the plant (M28.19).
+func _expect_fibrous(roles: Array[String]) -> void:
+	for r: String in roles:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		var s: RoleSurface = m.surface
+		expect(s != null, "%s has a surface" % r)
+		if s == null:
+			continue
+		expect(s.detail != null and s.detail.resource_path.contains("/fibrous/"), "%s is the fibrous family" % r)
+		expect(s.orientation == RoleSurface.Direction.POS_Y, "%s fibres run up (+Y)" % r)
+		expect(s.tiling > 0.0 and s.tiling <= 1.0, "%s tiling in 0..1: %f" % [r, s.tiling])
+
+
+func test_roles_use_the_fibrous_family() -> void:
+	_expect_fibrous(FIBROUS_ROLES)
+
+
+## The one exception: the sand pad is a flat pad of sand, no fibres.
+func test_sand_pad_is_the_documented_exception() -> void:
+	var m: WorldRoleMaterial = load("res://assets/palette/roles/seagrass_sand.tres") as WorldRoleMaterial
+	expect(m != null and m.surface == null, "seagrass_sand stays a flat role, no surface")
