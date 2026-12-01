@@ -6,8 +6,8 @@ extends Resource
 @export var trunk_junction_count: Vector2i = Vector2i(3, 5)
 @export var hub_count: int = 1
 @export var external_trunk_count: Vector2i = Vector2i(1, 2)
-## Hub line count range (heavy gauge).
-@export var hub_line_count: Vector2i = Vector2i(4, 8)
+## Hub line count range (heavy gauge); the maximum is the hub scene's glands (see [GlandTable]).
+@export var hub_line_count: Vector2i = Vector2i(4, 7)
 ## Lines out of a field junction (to sites) and of a trunk junction (at least).
 @export var field_line_count: int = 2
 @export var trunk_min_lines: int = 4
@@ -41,7 +41,13 @@ extends Resource
 @export_range(0.0, 1.0) var dead_line_fraction: float = 0.12
 
 ## Distance between route markers (m).
-@export var marker_spacing_m: float = 25.0
+@export var marker_spacing_m: float = 50.0
+
+## Gland lead (see [GlandLead]): how far out along the gland axis the routed part starts (m), the tightest bend
+## the cable may take (m), and the distance within which the lead sags from the gland down to the ground (m).
+@export var gland_exit_m: float = 2.0
+@export var min_bend_radius_m: float = 3.0
+@export var drape_distance_m: float = 12.0
 
 
 ## The strength range for a source type, falling back to the external range.
@@ -54,6 +60,8 @@ func strength_range(kind: StringName) -> Vector2:
 ## True when ranges are ordered and the sizes and fractions are usable.
 func is_valid() -> bool:
 	if footprint_m.size() != 3 or pad_relief_m.size() != 3 or marker_spacing_m <= 0.0:
+		return false
+	if gland_exit_m < 0.0 or min_bend_radius_m <= 0.0 or drape_distance_m <= 0.0:
 		return false
 	if dead_line_fraction < 0.0 or dead_line_fraction > 1.0:
 		return false

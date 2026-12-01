@@ -97,7 +97,7 @@ def solids() -> list[Solid]:
     floor = min(bbox_mm(s)[0][1] for s in seat_sh)
     expect(abs(floor) < 0.5, f"seat stands on the floor at Y=0 ({floor} mm)")
     expect(all(bbox_mm(s)[0][1] > -0.5 for s in foot), "footrest does not sink below the floor")
-    back_top = max(bbox_mm(s.shape)[1][1] for s in seat if s.role == "interior_panel")
+    back_top = max(bbox_mm(s.shape)[1][1] for s in seat if s.role == "upholstery")
     hlo, hhi = bbox_mm(head)
     expect(hlo[1] > back_top, f"headrest ({hlo[1]:.0f} mm) above the backrest top ({back_top:.0f} mm)")
     expect(hlo[1] - back_top < 120, "headrest close above the backrest")
@@ -106,7 +106,7 @@ def solids() -> list[Solid]:
         pl, ph = bbox_mm(p)
         expect(pl[1] < back_top and ph[1] > hlo[1], "each headrest post spans the gap from the backrest to the headrest")
     # the occupant faces -Z: the backrest is at +Z of the pan, the footrest at -Z
-    pan = [bbox_mm(s.shape) for s in seat if s.role == "interior_panel"][0]
+    pan = [bbox_mm(s.shape) for s in seat if s.role == "upholstery"][0]
     expect(FOOT_Z1 < pan[0][2], f"footrest ahead (-Z) of the seat pan front ({pan[0][2]:.0f} mm)")
     expect(hlo[2] > pan[1][2] - 60, "headrest behind (+Z) the pan's back edge: the occupant faces -Z")
     # joysticks on the armrests, clear of the seat
@@ -165,9 +165,9 @@ def solids() -> list[Solid]:
     for s in rails + slats:
         for q in seat_sh:
             expect(not _overlap(s, q), "grating clear of the seat")
-    return ([Solid(head, "interior_panel")] + [Solid(p, "trim_black") for p in posts]
+    return ([Solid(head, "upholstery")] + [Solid(p, "trim_black") for p in posts]
             + [Solid(s, "hull_metal") for s in rails + slats + legs] + [Solid(spine, "trim_black")]
-            + [Solid(p, "trim_black") for p in pedals + panels] + [Solid(p, "hull_metal") for p in pedal_posts])
+            + [Solid(p, "trim_black", wear_source=True) for p in pedals + panels] + [Solid(p, "hull_metal") for p in pedal_posts])
 
 
 def _overlap(a: bd.Shape, b: bd.Shape) -> bool:

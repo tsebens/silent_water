@@ -46,7 +46,17 @@ FIN_T = 1.4
 TAIL_PTS = [(6, -22), (11, -30), (15, -40), (13.5, -48), (7, -51), (-7, -51), (-13.5, -48), (-15, -40), (-11, -30), (-6, -22)]
 DORSAL_PTS = [(16, 24), (25, 19), (30, 12), (31, 4), (29, -3), (27, -10), (24, -16), (16, -21), (12, -12), (12, 10)]
 PECT_PTS = [(-3, 24), (-8, 22), (-14, 16), (-15, 9), (-11, 8), (-6, 13)]
-PELVIC_PTS = [(-15, 20), (-25, 14), (-28, 6), (-24, 5), (-17, 10), (-14, 12)]
+PELVIC_OLD_PTS = [(-15, 20), (-25, 14), (-28, 6), (-24, 5), (-17, 10), (-14, 12)]
+PELVIC_AREA, PELVIC_SHIFT_Z = 0.6, -25.0         # outline area kept (about the root), and the move back (25% of body length)
+
+
+def _pelvic_pts() -> list[tuple[float, float]]:
+    k = math.sqrt(PELVIC_AREA)
+    ry, rz = PELVIC_OLD_PTS[0]
+    return [(ry + (y - ry) * k, rz + (z - rz) * k + PELVIC_SHIFT_Z) for y, z in PELVIC_OLD_PTS]
+
+
+PELVIC_PTS = _pelvic_pts()
 
 
 def _lerp_section(z: float) -> tuple[float, float]:
@@ -162,6 +172,20 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     skel = _skeleton(*d)
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail fin's end")
+    def area(pts: list[tuple[float, float]]) -> float:
+        return abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+
+    expect(abs(area(PELVIC_PTS) / area(PELVIC_OLD_PTS) - 0.6) < 0.03, "the pelvic outline is about 60% of its old area")
+    expect(abs(PELVIC_PTS[0][1] - PELVIC_OLD_PTS[0][1] - PELVIC_SHIFT_Z) < 1e-6 and abs(PELVIC_SHIFT_Z) / LENGTH == 0.25,
+           "the pelvic root is 25% of body length further back")
+    bh, bw = _lerp_section(PELVIC_PTS[0][1])
+    expect((4.0 / bw) ** 2 + (PELVIC_PTS[0][0] / bh) ** 2 < 0.9, "the pelvic root sits inside the body's silhouette")
+    expect(min(q[1] for q in PELVIC_PTS) >= TAIL_ROOT_Z - 1.0, "the pelvic fin stays forward of the tail root")
+    for tag in "lr":
+        pb = skel.bone(f"pelvic_{tag}")
+        hb = skel.bone(pb.parent)
+        expect(hb.name.startswith("spine") and hb.tail[2] <= pb.head[2] <= hb.head[2],
+               f"pelvic_{tag} is parented to the spine bone containing its root z")
     expect(skel.bone("dorsal").parent not in ("spine0", "tail"), "the dorsal fin roots on the mid-body spine")
     return ([Solid(p, r, b, shading="smooth") for p, r, b in parts], skel, [Solid(p, r, shading="smooth") for p, r, _ in parts])
 
