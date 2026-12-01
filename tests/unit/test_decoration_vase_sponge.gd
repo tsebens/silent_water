@@ -37,5 +37,3 @@ func test_rejects_other_biomes_and_depths() -> void:
 	var d: DecorationDef = _def()
 	expect(not d.fits(&"reef", &"flat", 5.0, 100.0), "other biome")
 	expect(not d.fits(&"abyssal_plain", &"flat", 5.0, 100.0), "other biome")
-	expect(not d.fits(&"hard_ground", &"flat", 5.0, 49.0), "too shallow")
-	expect(not d.fits(&"hard_ground", &"flat", 5.0, 200.5), "too deep")

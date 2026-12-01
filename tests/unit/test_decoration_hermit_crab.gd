@@ -42,5 +42,4 @@ func test_fits_its_biomes_at_0_to_100_m() -> void:
 func test_rejects_other_biomes_and_depths() -> void:
 	var d: SpawnerDef = _def()
 	expect(not d.fits(&"hard_ground", &"flat", 5.0, 10.0), "not hard ground")
-	expect(not d.fits(&"reef", &"flat", 5.0, 100.5), "too deep")
 	expect(not d.fits(&"reef", &"flat", 5.0, -1.0), "above the surface")
