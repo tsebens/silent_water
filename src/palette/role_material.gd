@@ -53,17 +53,14 @@ func _validate_property(property: Dictionary) -> void:
 		property["usage"] = int(property["usage"]) & ~PROPERTY_USAGE_STORAGE
 
 
-## The shared material for a role, or null if there is no such role.
-static func lookup(role: String) -> RoleMaterial:
-	if role.is_empty() or not role.is_valid_filename():
-		return null
-	var path: String = ROLES_DIR + role + ".tres"
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as RoleMaterial
+## The shared material for an interior role: a [RoleMaterial], or a [TexturedRoleMaterial] for a role that has
+## textures. Null if there is no such interior role.
+static func lookup(role: String) -> Material:
+	var m: Material = lookup_any(role)
+	return m if m is RoleMaterial or m is TexturedRoleMaterial else null
 
 
-## The shared material for a role of either kind ([RoleMaterial] or [WorldRoleMaterial]), or null.
+## The shared material for a role of any kind ([RoleMaterial], [TexturedRoleMaterial] or [WorldRoleMaterial]), or null.
 static func lookup_any(role: String) -> Material:
 	if role.is_empty() or not role.is_valid_filename():
 		return null

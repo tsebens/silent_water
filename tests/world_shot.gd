@@ -3,7 +3,7 @@ extends Node
 ## Renders a review shot of the game scene from a named viewpoint at a chosen depth (needs a display server; see
 ## tools/shot.sh, which wraps this). Single player, no networking, no input; it quits on its own.
 ##   godot --path . res://tests/world_shot.tscn -- <camera> [--depth <m>] [--light day|night] [--out <png>]
-##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>]
+##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures] [--lamps on|off]
 ## Cameras: the program's cameras by id (assets/models/vehicles/sub_interior/program.yaml, via layout.json),
 ## `pilot_eye` (seated at the helm, level) and `outside_<dir>` (dir: bow, stern, port, starboard, top, bottom).
 ## Depth is metres below the physical surface (0). `--sheet` tiles one shot per depth, with captions, into --out.
@@ -13,6 +13,7 @@ const LAYOUT_PATH: String = "res://assets/models/vehicles/sub_interior/layout.js
 const DEFAULT_FRAMES: int = 20
 const OUTSIDE_DISTANCE_M: float = 9.0
 const CAPTION_HEIGHT: int = 56
+const QUIT_GRACE_S: float = 5.0
 
 var _game: Game
 var _cam: Camera3D
@@ -22,20 +23,22 @@ var _depth: float = 0.0
 ## Parsed command line. `errors` is empty when the arguments are usable.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {
-		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "out": "",
-		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "errors": [] as Array[String],
+		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "lamps": "", "out": "",
+		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "errors": [] as Array[String],
 	}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
 	while i < args.size():
 		var a: String = args[i]
 		var val: String = ""
+		var took_next: bool = false
 		if a.begins_with("--") and a.contains("="):
 			val = a.get_slice("=", 1)
 			a = a.get_slice("=", 0)
 		elif a.begins_with("--") and i + 1 < args.size():
 			val = args[i + 1]
 			i += 1
+			took_next = true
 		match a:
 			"--depth":
 				if not val.is_valid_float():
@@ -47,6 +50,11 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					errors.append("--light must be day or night, got '%s'" % val)
 				else:
 					out["light"] = val
+			"--lamps":
+				if val != "on" and val != "off":
+					errors.append("--lamps must be on or off, got '%s'" % val)
+				else:
+					out["lamps"] = val
 			"--out":
 				out["out"] = val
 			"--size":
@@ -60,6 +68,11 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 					errors.append("--frames needs a positive integer, got '%s'" % val)
 				else:
 					out["frames"] = int(val)
+			"--no-creatures":
+				# A flag: it takes no value, so give back the word the generic reader consumed.
+				if took_next:
+					i -= 1
+				out["no_creatures"] = true
 			"--sheet":
 				var depths: Array[float] = []
 				for d: String in val.split(",", false):
@@ -178,13 +191,29 @@ func _ready() -> void:
 	var size: Vector2i = cfg["size"]
 	get_window().size = size
 	DevSettings.night = String(cfg["light"]) == "night"
+	DevSettings.no_creatures = bool(cfg["no_creatures"])
 	_game = GAME_SCENE.instantiate() as Game
 	add_child(_game)
 	_game.start_session()
 	(_game.get_node("World/Apex") as ApexMonster).set_active(false)
+	_apply_lamps(String(cfg["lamps"]))
 	_cam = Camera3D.new()
 	_game.add_child(_cam)
 	_run(cfg)
+
+
+## Force the sub's external lamp (the headlight) on or off; "" leaves it to the pilot switches. The switch node is
+## stopped so it does not overwrite the choice every frame.
+func _apply_lamps(mode: String) -> void:
+	if mode == "":
+		return
+	var light: Light3D = _game.get_node_or_null("Interior/Lights/Headlight") as Light3D
+	if light == null:
+		printerr("[shot] no headlight found for --lamps")
+		return
+	for n: Node in _game.find_children("*", "HeadlightSwitch", true, false):
+		n.process_mode = Node.PROCESS_MODE_DISABLED
+	light.visible = mode == "on"
 
 
 func _run(cfg: Dictionary) -> void:
@@ -215,6 +244,9 @@ func _run(cfg: Dictionary) -> void:
 		final = await _sheet(shots, depths, String(cfg["camera"]), String(cfg["light"]))
 	var err: Error = final.save_png(out_path)
 	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
+	# A shot with no creatures finishes while the terrain's worker jobs are still running, and quitting under them aborts
+	# the engine at shutdown; give them a moment to drain (the PNG is already written).
+	await get_tree().create_timer(QUIT_GRACE_S).timeout
 	get_tree().quit(0 if err == OK else 1)
 
 

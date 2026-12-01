@@ -30,6 +30,8 @@ static func preset() -> MapPreset:
 static func dive_rules() -> TerrainRules:
 	var rules: TerrainRules = TerrainRules.new()
 	rules.landform.bank_count = Vector2i(0, 0)
+	# With no banks the remap lifts the whole shallow share from nothing, which steepens it past the bank bound.
+	rules.shallow.max_slope_factor = 3.0
 	return rules
 
 

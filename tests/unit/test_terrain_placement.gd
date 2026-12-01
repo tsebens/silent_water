@@ -244,6 +244,9 @@ func test_viable_fraction_matches_the_prototype() -> void:
 	_stat_rules.gate.min_station_share = 0.4
 	# The prototype has no shallow banks; compare like with like. (Banks cost viable seeds, see #1658.)
 	_stat_rules.landform.bank_count = Vector2i(0, 0)
+	# Nor the shallow remap, which lifts ground in the middle of the stations' depth bands (#1659).
+	_stat_rules.shallow.target_share = 0.0
+	_stat_rules.shallow.min_share = 0.0
 	_stat_out.resize(30)
 	var t0: int = Time.get_ticks_msec()
 	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
@@ -272,6 +275,8 @@ func test_the_deepest_point_of_a_viable_map_is_about_500_m() -> void:
 	_stat_rules = TerrainRules.new()
 	_stat_rules.gate.min_station_share = 0.4
 	_stat_rules.landform.bank_count = Vector2i(0, 0)
+	# No banks, so the remap's lift is steep; this test is about depth, not the slope gate (#1660).
+	_stat_rules.shallow.max_slope_factor = 100.0
 	_stat_out.resize(30)
 	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
 	WorkerThreadPool.wait_for_group_task_completion(group)

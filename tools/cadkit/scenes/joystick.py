@@ -52,12 +52,12 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     expect(hi[2] <= MAX_STAND_OUT, f"stands {hi[2]:.1f} mm out; limit {MAX_STAND_OUT}")
     boot_s = [Solid(boot, "trim_black")]
     expect_in_front(boot_s, SLUG)
-    return boot_s, [Solid(shaft, "hull_metal"), Solid(grip, "control_grey")] + [Solid(b, "button") for b in buttons]
+    return boot_s, [Solid(shaft, "hull_metal"), Solid(grip, "control_grey", wear_source=True)] + [Solid(b, "button", wear_source=True) for b in buttons]
 
 
 def to_frame(parts: list[Solid]) -> list[Solid]:
     """Z-up CAD to the stick's frame, where Y runs along the stick."""
-    return [Solid(at(p.shape, rx=-90.0), p.role) for p in parts]
+    return [Solid(at(p.shape, rx=-90.0), p.role, wear_source=p.wear_source) for p in parts]
 
 
 def build() -> dict:

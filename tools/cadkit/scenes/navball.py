@@ -50,6 +50,33 @@ def _shell(r_out: float, r_in: float) -> bd.Shape:
     return at(bd.Sphere(r_out) - bd.Sphere(r_in), z=BALL_Z)
 
 
+def _on_shell(face: bd.Face) -> bd.Solid:
+    """A reticle stroke: the planar `face` (in the screen plane) laid on the thin shell round the ball, as a solid with
+    triangular faces (outer skin, inner skin and the walls between). It is built directly, with no boolean, so it is the
+    same every time (a sphere-shell cut by prisms was not: OCCT's boolean differed from process to process)."""
+    verts, tris = face.tessellate(0.05)
+    pts = [(v.X, v.Y) for v in verts]
+
+    def lift(i: int, r: float) -> bd.Vector:
+        x, y = pts[i]
+        return bd.Vector(x, y, BALL_Z + math.sqrt(r * r - x * x - y * y))
+
+    polys = []
+    edges: dict = {}
+    for a, b, c in tris:
+        polys.append([lift(a, RETICLE_R_OUT), lift(b, RETICLE_R_OUT), lift(c, RETICLE_R_OUT)])
+        polys.append([lift(c, RETICLE_R_IN), lift(b, RETICLE_R_IN), lift(a, RETICLE_R_IN)])
+        for u, v in ((a, b), (b, c), (c, a)):
+            if (v, u) in edges:
+                del edges[(v, u)]
+            else:
+                edges[(u, v)] = True
+    for u, v in edges:      # boundary edges, in the triangles' own direction
+        polys.append([lift(v, RETICLE_R_OUT), lift(u, RETICLE_R_OUT), lift(u, RETICLE_R_IN), lift(v, RETICLE_R_IN)])
+    faces = [bd.Face(bd.Wire.make_polygon(p, close=True)) for p in polys]
+    return bd.Solid(bd.Shell(faces))
+
+
 def _sphere(r: float) -> bd.Shape:
     return at(bd.Sphere(r), z=BALL_Z)
 
@@ -87,15 +114,12 @@ def solids() -> dict:
 
     ball = bd.Sphere(BALL_R)                       # in its own frame, centred on the origin
     dome = at(bd.Sphere(DOME_OUT_R) - bd.Sphere(DOME_IN_R), z=DOME_Z) & at(box(400, 400, 200), z=BALL_Z)
-    shell = _shell(RETICLE_R_OUT, RETICLE_R_IN)
-    strokes = None
+    parts = []
     for sx in (-1, 1):
         wire = bd.Polyline(*[(sx * x, y) for x, y in ARM])
-        face = bd.Face(wire.offset_2d(RETICLE_W / 2, kind=bd.Kind.INTERSECTION))
-        s = at(bd.extrude(face, amount=70.0), z=BALL_Z + 18.0)
-        strokes = s if strokes is None else strokes + s
-    strokes = strokes + at(prism(6, DOT_R, 70.0), z=BALL_Z + 18.0)
-    reticle = shell & strokes
+        parts.append(_on_shell(bd.Face(wire.offset_2d(RETICLE_W / 2, kind=bd.Kind.INTERSECTION))))
+    parts.append(_on_shell(bd.Face(bd.Wire.make_polygon([(DOT_R * math.cos(i * math.pi / 3), DOT_R * math.sin(i * math.pi / 3), 0.0) for i in range(6)], close=True))))
+    reticle = bd.Compound(parts)
 
     # --- checks ---
     bl, bh = bbox_mm(bezel_s.shape)

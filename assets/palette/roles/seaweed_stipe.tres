@@ -6,4 +6,4 @@
 resource_name = "seaweed_stipe"
 script = ExtResource("1_jt4p3")
 roughness = 0.85
-swatch = &"floor_rock_black"
+swatch = &"stipe_brown"

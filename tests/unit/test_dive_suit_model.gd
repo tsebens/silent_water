@@ -74,3 +74,11 @@ func test_warning_levels() -> void:
 	expect_eq(m.warning_level(), DiveSuitModel.WARN_CRITICAL)
 	m.set_worn(false)
 	expect_eq(m.warning_level(), DiveSuitModel.WARN_NONE)
+
+
+func test_spend_air_takes_exactly_and_refuses_when_short() -> void:
+	m.air = 50.0
+	expect(m.spend_air(20.0), "spent")
+	expect_near(m.air, 30.0)
+	expect(not m.spend_air(31.0), "refused when short")
+	expect_near(m.air, 30.0)

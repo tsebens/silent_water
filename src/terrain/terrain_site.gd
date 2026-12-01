@@ -22,6 +22,10 @@ extends Node3D
 @export_range(0.0, 1.0) var roughness: float = 0.95
 ## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
+## Most spawner creatures (groups) active near the sub, nearest first; the rest are parked, hidden and not simulated (#1734). 0 means no limit.
+@export var creature_budget: int = 24
+## Most milliseconds of one frame spent creating detail tile nodes and macro meshes after [method begin_detail] (#1805). At least one tile is made per frame.
+@export var tile_build_budget_ms: float = 4.0
 
 ## Every tile of the detail layout has been filled in (see [method begin_detail]).
 signal detail_complete
@@ -39,6 +43,8 @@ var _scheduler: TerrainTileScheduler = null
 var _detail_tiles: Dictionary = {}
 var _preset: MapPreset = null
 var _detail_done: bool = false
+## How many tiles of the scheduler's order exist so far.
+var _created: int = 0
 var _map_mesh: ArrayMesh = null
 var _macro_rock: PackedFloat32Array = PackedFloat32Array()
 ## Entries to place; loaded from the default folder on first use unless set before then.
@@ -105,28 +111,54 @@ func begin_detail(stations: StationList, preset: MapPreset, rules: TerrainRules,
 	output = out
 	_preset = preset
 	_detail_done = false
-	var counts: Vector2i = TerrainDetailTile.tile_counts(preset)
-	var n: int = preset.tile_cells + 1
-	for tz: int in range(counts.y):
-		for tx: int in range(counts.x):
-			var t: TerrainTile = TerrainTile.new()
-			t.tx = tx
-			t.tz = tz
-			t.build_sampled(out.height, TerrainDetailTile.tile_origin(preset, tx, tz), n, preset.detail_cell_m, _material)
-			add_child(t)
-			tiles.append(t)
-			_detail_tiles[Vector2i(tx, tz)] = t
+	_created = 0
 	WorldRoleMaterial.mark_world(self)
 	_scheduler = TerrainTileScheduler.new(out, stations, preset, rules, seed_value, start_radius)
 	_scheduler.tile_finished.connect(_on_detail_tile)
 	_scheduler.start_ready.connect(start_ready.emit)
-	_scheduler.begin()
+	_scheduler.begin(false)
 	set_process(true)
+
+
+## Create detail tiles nearest the start first until [param budget_ms] is spent (always at least one), queueing each
+## tile's job as it exists. Returns how many were created.
+func build_tiles(budget_ms: float) -> int:
+	if _scheduler == null:
+		return 0
+	var total: int = _scheduler.order.size()
+	var t0: int = Time.get_ticks_usec()
+	var made: int = 0
+	while _created < total:
+		_create_tile(_scheduler.order[_created])
+		_created += 1
+		_scheduler.queue_next()
+		made += 1
+		if (Time.get_ticks_usec() - t0) / 1000.0 >= budget_ms:
+			break
+	return made
+
+
+func _create_tile(c: Vector2i) -> void:
+	var t: TerrainTile = TerrainTile.new()
+	t.tx = c.x
+	t.tz = c.y
+	t.build_sampled(output.height, TerrainDetailTile.tile_origin(_preset, c.x, c.y), _preset.tile_cells + 1,
+			_preset.detail_cell_m, _material)
+	add_child(t)
+	WorldRoleMaterial.mark_world(t)
+	tiles.append(t)
+	_detail_tiles[c] = t
+
+
+## Tiles created so far.
+func created_tile_count() -> int:
+	return _created
 
 
 ## Block until every detail tile is in (tests, loading screens).
 func finish_detail() -> void:
 	if _scheduler != null:
+		build_tiles(INF)
 		_scheduler.wait_all()
 		_check_done()
 
@@ -145,6 +177,7 @@ func _process(_delta: float) -> void:
 	if _scheduler == null:
 		set_process(false)
 		return
+	build_tiles(tile_build_budget_ms)
 	_scheduler.poll()
 	_check_done()
 
@@ -153,6 +186,9 @@ func _on_detail_tile(tx: int, tz: int, tile: TerrainDetailTile.Tile) -> void:
 	var t: TerrainTile = _detail_tiles.get(Vector2i(tx, tz)) as TerrainTile
 	if t != null:
 		t.set_detail(tile)
+		for dt: TerrainTile in _decorated:
+			if dt.rect.intersects(t.rect):
+				(_decorated[dt] as DecoratorTile).reseat(height_at)
 		detail_tile_applied.emit(t.rect)
 
 
@@ -169,6 +205,7 @@ func clear() -> void:
 		_scheduler.drain()
 		_scheduler = null
 	_detail_tiles.clear()
+	_created = 0
 	_preset = null
 	_map_mesh = null
 	_macro_rock = PackedFloat32Array()
@@ -194,6 +231,15 @@ func update_focus(view_pos: Vector3, focus_points: Array[Vector3]) -> void:
 			t.disable_collision()
 	if not focus_points.is_empty():
 		_update_decoration(focus_points[0])
+		apply_creature_budget(focus_points[0])
+
+
+## Park all but the nearest [member creature_budget] spawners of the decorated tiles, ranked from [param focus]. Returns how many are active.
+func apply_creature_budget(focus: Vector3) -> int:
+	var all: Array[Node3D] = []
+	for t: TerrainTile in _decorated:
+		all.append_array((_decorated[t] as DecoratorTile).spawners)
+	return CreatureBudget.apply(all, focus, creature_budget)
 
 
 ## Apply the decoration tiles the worker pool has finished. Returns how many were applied.
@@ -292,6 +338,7 @@ func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
 			p.transform.origin.y = height_at(p.transform.origin.x, p.transform.origin.z) + p.lift
 	var d: DecoratorTile = DecoratorTile.new()
 	d.name = "Decor_%s" % t.name
+	d.ground = height_at
 	d.build(placed, _prop_cache)
 	add_child(d)
 	_decorated[t] = d

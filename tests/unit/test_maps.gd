@@ -70,13 +70,15 @@ func test_heading_up_puts_the_bow_away_from_the_pilot() -> void:
 
 func test_table_click_picks_the_real_terrain() -> void:
 	controller.enabled = false
-	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(0, -40, -100)))
 	table.holo.follow_sub = false
 	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
 	var at: Vector3 = site.start_point()
 	var ground: float = site.height_at(at.x, at.z)
 	table.holo.focus = Vector3(at.x, ground, at.z)
-	await _frames(3)
+	# Terrain only has collision near the sub, so put it over the start point (the relief depth range no longer
+	# makes the fallback mid-depth plane coincide with this ground, #1729).
+	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(at.x, ground + 30.0, at.z)))
+	await _frames(5)
 	# A ray straight down through the display over the start point's ground.
 	# Off the exact centre line: a ray along a mesh seam can slip between two triangles.
 	var over: Vector3 = table.holo.to_display(Vector3(at.x + 1.3, 0, at.z + 0.7))

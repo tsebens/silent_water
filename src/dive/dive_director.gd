@@ -142,8 +142,7 @@ func _lose() -> void:
 
 func _on_near_miss(distance: float) -> void:
 	cues.rpc_near_miss.rpc(distance)
-	if randf() < NEAR_MISS_LEAK_CHANCE:
-		leaks.open_random_leak()
+	leaks.try_near_miss_leak(NEAR_MISS_LEAK_CHANCE)
 
 
 func _update_board() -> void:

@@ -19,6 +19,8 @@ uniform float surface_y = 0.0;
 // Depth at which density is full (the light-gone depth), and the curve exponent (mirror OceanSurface.snow_density).
 uniform float peak_depth = 200.0;
 uniform float curve_power = 2.0;
+// Density scale applied at every depth (mirror OceanSurface.SNOW_DENSITY_SCALE).
+uniform float density_scale = 0.6666667;
 uniform vec4 flake_color : source_color = vec4(0.75, 0.78, 0.72, 1.0);
 
 varying float edge_fade;
@@ -35,7 +37,7 @@ void vertex() {
 	vec3 in_sub = sub_basis_inv * local - hull_center;
 	// Each flake's stable threshold (COLOR.r) against the density at its own depth.
 	float depth = surface_y - (local.y + sub_pos.y);
-	float density = pow(clamp(depth / peak_depth, 0.0, 1.0), curve_power);
+	float density = density_scale * pow(clamp(depth / peak_depth, 0.0, 1.0), curve_power);
 	if (depth <= 0.0 || density <= COLOR.r || all(lessThan(abs(in_sub), hull_half_extents))) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 		edge_fade = 0.0;
@@ -58,7 +60,7 @@ void fragment() {
 	ALBEDO *= view_transmit(cam_r, flake_r, hull_center, hull_half_extents);
 	ALPHA = edge_fade * clamp(1.0 - d, 0.0, 1.0) * flake_color.a;
 	ROUGHNESS = 1.0;
-	// Billboards have no mesh normals; face the camera so lights reach them.
+	// Billboards have no mesh normals; face the camera so lights reach them. No transmitted-light term: a constant
+	// one lit flakes from ambient light alone, so they read as emitters in the dark.
 	NORMAL = vec3(0.0, 0.0, 1.0);
-	BACKLIGHT = vec3(0.6);
 }

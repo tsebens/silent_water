@@ -95,11 +95,23 @@ def test_normals_agree_with_height_gradient():
         assert mo.normal_from_height(ramp, 4.0)[:, 10:50, 0].max() < 0
 
 
-def test_maps_line_up():
+def test_maps_line_up():  # shell is the reference; every family is checked below
     """Detail is the height; the normal's tilt is zero where the detail is flat and nonzero on the relief."""
-    f = mo.family_fields("shell", 1)
-    tilt = np.hypot(f["normal"][..., 0], f["normal"][..., 1])
-    assert np.corrcoef(tilt.ravel(), np.hypot(*np.gradient(f["height"])).ravel())[0, 1] > 0.5
+    for fam in mo.FAMILIES:
+        f = mo.family_fields(fam, 1)
+        tilt = np.hypot(f["normal"][..., 0], f["normal"][..., 1])
+        assert np.corrcoef(tilt.ravel(), np.hypot(*np.gradient(f["height"])).ravel())[0, 1] > 0.5, fam
+
+
+def test_directional_families_run_along_v():
+    """Fibrous detail varies less along V (the strand direction) than across it."""
+    assert set(mo.DIRECTIONAL) == {"fibrous"}
+    for fam in mo.DIRECTIONAL:
+        for seed in (1, 3, 9):
+            h = mo.family_fields(fam, seed)["height"]
+            along_v = np.abs(np.roll(h, -1, axis=0) - h).mean()
+            across = np.abs(np.roll(h, -1, axis=1) - h).mean()
+            assert along_v < across * 0.6, (fam, seed, along_v, across)
 
 
 def test_committed_pngs_are_default_seed_output(tmp_path):

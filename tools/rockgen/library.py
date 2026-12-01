@@ -19,6 +19,8 @@ LIBRARY_SEED = 0
 HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE.parent.parent / "assets" / "decorations" / "rocks"
 DEFAULT_MANIFEST = HERE / "manifest.json"
+# vertex data on every visual mesh (never the -convcol hull); see rockgen.convexity_colors
+ATTRIBUTES = {"COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"}
 
 
 def entries() -> list[dict]:
@@ -26,7 +28,7 @@ def entries() -> list[dict]:
     for cls, p in PROFILES.items():
         for v in range(LIBRARY_VARIANTS):
             out.append({"class": cls, "variant": v, "seed": LIBRARY_SEED, "file": f"{cls}_{v:02d}.glb",
-                        "parameters": asdict(p)})
+                        "parameters": asdict(p), "attributes": ATTRIBUTES})
     return out
 
 

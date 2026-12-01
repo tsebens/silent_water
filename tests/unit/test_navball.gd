@@ -92,3 +92,12 @@ func test_material_uses_palette_and_compiles() -> void:
 	expect_eq(m.get_shader_parameter(&"lower_color"), pal.color(nav.lower_swatch))
 	expect(m.get_shader_parameter(&"mask") is Texture2D, "mask texture set")
 	expect(m.shader.get_shader_uniform_list().size() >= 4, "shader parsed")
+
+
+func test_upper_is_navball_sky_and_darker_than_readout() -> void:
+	var pal: Palette = Palette.main()
+	expect_eq(nav.upper_swatch, &"navball_sky")
+	expect_eq(nav.material.get_shader_parameter(&"upper_color"), pal.color(&"navball_sky"))
+	expect(pal.color(&"navball_sky").get_luminance() < pal.color(&"light_readout").get_luminance(), "sky darker than readout")
+	expect_eq(nav.lower_swatch, &"floor_rock_black")
+	expect_eq(nav.mark_swatch, &"light_readout")

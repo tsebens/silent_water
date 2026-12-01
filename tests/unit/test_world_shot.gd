@@ -26,6 +26,25 @@ func test_options_in_both_forms() -> void:
 	expect_eq(a["frames"], 5)
 
 
+func test_no_creatures_is_a_flag() -> void:
+	expect(not bool(_args(["outside_bow"])["no_creatures"]), "off by default")
+	var a: Dictionary = _args(["--no-creatures", "outside_bow", "--depth", "100"])
+	expect_eq(a["errors"].size(), 0)
+	expect(bool(a["no_creatures"]))
+	expect_eq(a["camera"], "outside_bow")
+	expect_eq(a["depths"], [100.0])
+	var b: Dictionary = _args(["outside_bow", "--no-creatures"])
+	expect_eq(b["errors"].size(), 0)
+	expect(bool(b["no_creatures"]))
+
+
+func test_lamps_option() -> void:
+	expect_eq(_args(["outside_bow"])["lamps"], "")
+	expect_eq(_args(["outside_bow", "--lamps", "on"])["lamps"], "on")
+	expect_eq(_args(["--lamps=off", "outside_bow"])["lamps"], "off")
+	expect_eq(_args(["outside_bow", "--lamps", "dim"])["errors"].size(), 1)
+
+
 func test_sheet_lists_depths() -> void:
 	var a: Dictionary = _args(["outside_bow", "--sheet", "0,20,100"])
 	expect_eq(a["errors"].size(), 0)

@@ -254,13 +254,14 @@ jobs:
       - name: Import the project
         run: timeout 180 "$GODOT" --headless --path . --import --quit
 
+      # --no-creatures: the 100 m shot timed out under llvmpipe with the open-water creature spawners placed (#1830).
       - name: Shoot the surface and 100 m
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/shots"
           for d in 0 100; do
             start=$SECONDS
-            xvfb-run -a -s "-screen 0 1280x720x24" tools/shot.sh outside_bow --depth "$d" --size 960x540 \
+            xvfb-run -a -s "-screen 0 1280x720x24" tools/shot.sh outside_bow --depth "$d" --size 960x540 --no-creatures \
               --timeout 240 --out "$RUNNER_TEMP/shots/depth_$d.png"
             echo "depth $d m: $((SECONDS - start)) s wall"
           done

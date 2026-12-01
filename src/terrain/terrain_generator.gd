@@ -1,6 +1,6 @@
 class_name TerrainGenerator
 extends RefCounted
-## The terrain stages in order, behind one call: landforms, early gate, macro erosion, feature fields, landform classes, biomes, start and
+## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow remap, feature fields, landform classes, biomes, start and
 ## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
 ## try the next seed is the constructor's policy (#981).
@@ -30,24 +30,36 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.accumulation = eroded.accumulation
 	out.log.append_array(eroded.log)
 
-	var feat: TerrainFeatures.Result = TerrainFeatures.run(eroded.height, forms.forms, preset, rules, seed_value)
+	var shallow: ShallowRemap.Result = ShallowRemap.run(eroded.height, rules.shallow)
+	t = _mark(out, &"shallow", t)
+	out.height = shallow.height
+	out.log.append_array(shallow.log)
+	if not shallow.ok:
+		return _stop(out, &"shallow", shallow.reasons, t0)
+	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
+	out.log.append_array(bank.log)
+	if not bank.ok:
+		return _stop(out, &"shallow", bank.reasons, t0)
+	var surface: TerrainGrid = shallow.height
+
+	var feat: TerrainFeatures.Result = TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)
 	t = _mark(out, &"features", t)
 	out.features = feat.fields
 	out.vents = feat.vents
 	out.log.append_array(feat.log)
 
-	var classes: LandformClasses.Result = LandformClasses.run(eroded.height, rules.landform_class)
+	var classes: LandformClasses.Result = LandformClasses.run(surface, rules.landform_class)
 	t = _mark(out, &"landform_classes", t)
 	out.landform_classes = classes.classes
 	out.log.append_array(classes.log)
 
-	var biomes: BiomeMap.Result = BiomeMap.run(eroded.height, eroded.sediment, feat.fields[&"vent"], classes.classes,
+	var biomes: BiomeMap.Result = BiomeMap.run(surface, eroded.sediment, feat.fields[&"vent"], classes.classes,
 			BiomeMap.load_defs(), seed_value)
 	t = _mark(out, &"biomes", t)
 	out.biome_map = biomes
 	out.log.append_array(biomes.log)
 
-	var terr: TerrainTerritory.Result = TerrainTerritory.run(eroded.height, rules, seed_value)
+	var terr: TerrainTerritory.Result = TerrainTerritory.run(surface, rules, seed_value)
 	t = _mark(out, &"territory", t)
 	out.start = terr.start
 	out.apex_seed = terr.apex_seed
@@ -55,7 +67,7 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.territory_cells = terr.cell_count
 	out.log.append_array(terr.log)
 
-	var placed: TerrainPlacement.Result = TerrainPlacement.run(eroded.height, preset, rules, stations, feat.fields,
+	var placed: TerrainPlacement.Result = TerrainPlacement.run(surface, preset, rules, stations, feat.fields,
 			terr.territory, seed_value)
 	t = _mark(out, &"placement", t)
 	out.placements = placed.by_id
@@ -63,7 +75,7 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 		out.pad_levels[id] = (placed.by_id[id] as TerrainPlacement.Placed).y
 	out.log.append_array(placed.log)
 
-	out.late_verdict = TerrainLateGate.check(eroded.height, preset, rules, stations, placed, terr, feat.fields)
+	out.late_verdict = TerrainLateGate.check(surface, preset, rules, stations, placed, terr, feat.fields)
 	t = _mark(out, &"late_gate", t)
 	out.log.append_array(out.late_verdict.log)
 	if not out.late_verdict.ok:
@@ -74,7 +86,7 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 		for id: StringName in placed.by_id:
 			sites.append(placed.by_id[id])
 		var net_tuning: NetworkTuning = network_tuning if network_tuning != null else NetworkTuning.new()
-		out.network = NetworkStage.run(sites, eroded.height, feat.fields, net_tuning, seed_value)
+		out.network = NetworkStage.run(sites, surface, feat.fields, net_tuning, seed_value)
 		t = _mark(out, &"network", t)
 		out.log.append("network: %d junctions, %d lines" % [out.network.junctions.size(), out.network.lines.size()])
 	out.ok = true
