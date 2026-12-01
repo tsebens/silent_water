@@ -107,6 +107,7 @@ func test_five_viable_seeds_reach_the_share() -> void:
 	var rules: TerrainRules = TerrainRules.new()
 	rules.gate.min_station_share = 0.4
 	rules.landform.bank_count = Vector2i(0, 0)
+	rules.shallow.max_slope_factor = 3.0
 	var stations: StationList = load("res://src/terrain/placeholder_stations.tres")
 	var viable: int = 0
 	for seed_value: int in range(1, 60):

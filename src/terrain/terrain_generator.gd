@@ -36,6 +36,10 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
 		return _stop(out, &"shallow", shallow.reasons, t0)
+	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
+	out.log.append_array(bank.log)
+	if not bank.ok:
+		return _stop(out, &"shallow", bank.reasons, t0)
 	var surface: TerrainGrid = shallow.height
 
 	var feat: TerrainFeatures.Result = TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)
