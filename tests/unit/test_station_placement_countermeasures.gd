@@ -67,9 +67,11 @@ func test_operator_space_is_clear_of_the_trunk_the_aisle_and_the_walk_around() -
 	expect(SubLayout.inside_hull(eye.x, eye.y, eye.z), "the operator's eye is inside the hull")
 	# What is left of the aisle between the station and the trunk's side, and the port side, still lets a crew member pass.
 	var aisle: float = SubLayout.clearance("aisle_min_m")
-	var port: float = maxf(SubLayout.footprint(&"lockers").end.x, SubLayout.footprint(&"tower_ladder").end.x)
+	var port: float = SubLayout.footprint(&"tower_ladder").end.x
+	for id: StringName in SubLayout.suit_lockers():
+		port = maxf(port, SubLayout.footprint(id).end.x)
 	expect(fp.position.x - port >= aisle, "the aisle past the station is %f m (need %f)" % [fp.position.x - port, aisle])
-	for id: StringName in [&"science", &"sonar", &"map_table", &"lockers", &"tower_ladder"]:
+	for id: StringName in [&"science", &"sonar", &"map_table", &"tower_ladder"] + SubLayout.suit_lockers():
 		expect(not SubLayout.footprint(id).grow(-0.001).intersects(fp), "%s does not overlap the station" % id)
 
 

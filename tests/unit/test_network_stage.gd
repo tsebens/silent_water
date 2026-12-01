@@ -97,21 +97,25 @@ func test_full_pipeline_several_seeds() -> void:
 		expect_eq(o.network.digest(), _rerun(sd).network.digest(), "seed %d digest differs" % sd)
 
 
-func _climb_per_km(o: TerrainOutput) -> float:
-	var climb: float = 0.0
-	var len: float = 0.0
-	for l: NetworkLine in o.network.lines:
-		len += RouteSmoothing.length(l.polyline)
-		for k: int in range(1, l.polyline.size()):
-			climb += absf(l.polyline[k].y - l.polyline[k - 1].y)
-	return climb / maxf(len / 1000.0, 0.001)
-
-
+## The cost's effect is checked on a synthetic hill: on generated terrain the fine detail the route is draped over
+## adds more climb than the cost removes, so a per-km figure there says nothing about the cost.
 func test_height_change_cost_lowers_climb() -> void:
-	var sd: int = _viable(1)[0]
+	var h: TerrainGrid = TerrainGrid.create(41, 41, 10.0, -100.0)
+	for j: int in range(41):
+		for i: int in range(41):
+			var d2: float = pow(h.x_of(i), 2.0) + pow(h.z_of(j), 2.0)
+			h.set_cell(i, j, -100.0 + 60.0 * exp(-d2 / 3200.0))
 	var old: NetworkTuning = NetworkTuning.new()
 	old.height_change_cost = 0.0
-	var before: float = _climb_per_km(_gen(sd, old))
-	var after: float = _climb_per_km(_gen(sd))
-	print("climb+descent per km, seed %d: before %.1f m, after %.1f m" % [sd, before, after])
-	expect(after < before, "climb per km %f not below %f" % [after, before])
+	var a: Vector2 = Vector2(-150.0, 0.0)
+	var b: Vector2 = Vector2(150.0, 0.0)
+	var before: float = _climb_of(LineRouter.new(h, null, null, old).route(a, b))
+	var after: float = _climb_of(LineRouter.new(h, null, null, NetworkTuning.new()).route(a, b))
+	expect(after < before, "climb %f not below %f" % [after, before])
+
+
+func _climb_of(pl: PackedVector3Array) -> float:
+	var t: float = 0.0
+	for k: int in range(1, pl.size()):
+		t += absf(pl[k].y - pl[k - 1].y)
+	return t

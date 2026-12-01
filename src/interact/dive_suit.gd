@@ -56,12 +56,30 @@ func _physics_process(delta: float) -> void:
 	if not _is_host():
 		return
 	model.set_worn(state.holder != InteractableState.NO_HOLDER)
-	model.step(delta, refilling)
+	model.step(delta, false)
+	if refilling and not model.worn:
+		_refill_from_tank(delta)
 	if is_inside_tree() and Net.is_online():
 		_timer += delta
 		if _timer >= SNAPSHOT_INTERVAL:
 			_timer = 0.0
 			_rpc_snapshot.rpc(snapshot())
+
+
+## Refills the suit for [param delta] seconds, paying for it from the sub's O2 tank.
+## A suit with no life support in the tree refills for free; an empty tank refills nothing.
+func _refill_from_tank(delta: float) -> void:
+	var room: float = model.params.air_capacity_seconds - model.air
+	var gain: float = minf(model.params.refill_rate * delta, room)
+	if gain <= 0.0:
+		return
+	var rate: float = model.params.o2_tank_per_air_second
+	var ls: LifeSupportReadouts = null
+	if is_inside_tree():
+		ls = get_tree().get_first_node_in_group(LifeSupportReadouts.GROUP) as LifeSupportReadouts
+	if ls != null and rate > 0.0:
+		gain = ls.draw_o2(gain * rate) / rate
+	model.air = minf(model.air + gain, model.params.air_capacity_seconds)
 
 
 func snapshot() -> Dictionary:

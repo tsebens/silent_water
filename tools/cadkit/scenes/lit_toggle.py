@@ -45,7 +45,7 @@ def solids() -> tuple[list[Solid], list[Solid]]:
         expect(abs(by - SWITCH_Y) - 3.5 > reach or abs(bx) - 3.5 > COLLAR_R, f"bat and collar clear of bolt {bx},{by}")
     expect(len(bat.solids()) == 1, "bat is one solid")
     body = [Solid(collar, "interior_dark")]
-    bat_s = [Solid(bat, "control_grey")]
+    bat_s = [Solid(bat, "control_grey", wear_source=True)]
     expect_in_front(body + [Solid(at(bat_s[0].shape, 0, SWITCH_Y, HINGE_Z), "control_grey")], SLUG)
     return body, bat_s
 

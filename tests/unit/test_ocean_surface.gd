@@ -15,9 +15,12 @@ func test_snow_density_zero_at_and_above_surface() -> void:
 		var v: float = OceanSurface.snow_density(d)
 		expect(v > prev, "strictly increasing at %f m" % d)
 		prev = v
-	expect_near(OceanSurface.snow_density(peak), 1.0)
-	expect(OceanSurface.snow_density(peak * 2.0) == 1.0, "exactly 1 at twice the peak")
-	expect_near(OceanSurface.snow_density(peak, 0.4), 0.4)
+	var k: float = 2.0 / 3.0
+	expect_near(OceanSurface.snow_density(peak), k)
+	expect_near(OceanSurface.snow_density(peak * 2.0), k)
+	expect_near(OceanSurface.snow_density(peak, 0.4), 0.4 * k)
+	for d: float in [20.0, 100.0, 200.0, 50.0]:
+		expect_near(OceanSurface.snow_density(d), k * pow(d / peak, 2.0))
 
 
 func _default_waves(steep: float = 0.7) -> Array[OceanSurface.Wave]:

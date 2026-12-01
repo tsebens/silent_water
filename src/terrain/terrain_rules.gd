@@ -4,6 +4,7 @@ extends Resource
 
 @export var landform: LandformRules = LandformRules.new()
 @export var erosion: ErosionRules = ErosionRules.new()
+@export var shallow: ShallowRules = ShallowRules.new()
 @export var feature: FeatureRules = FeatureRules.new()
 @export var landform_class: LandformClassRules = LandformClassRules.new()
 @export var layout: LayoutRules = LayoutRules.new()

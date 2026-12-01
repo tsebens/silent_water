@@ -36151,23 +36151,82 @@
    "floor_y": -0.95
   },
   {
-   "id": "lockers",
+   "id": "suit_locker_1",
    "compartment": "midships",
    "kind": "storage",
    "side": "port",
-   "z": 0.4,
+   "z": 0.08000000000000002,
    "footprint": [
-    0.4,
+    0.26,
     0.45
    ],
-   "notes": "Patches",
-   "scrubber canisters": null,
-   "cargo.": null,
+   "notes": "Dive suit locker 1 of 4",
+   "by the lock-out trunk.": null,
    "floor_box": [
-    -1.4282,
-    -0.9782,
-    0.2,
-    0.6
+    -1.4304,
+    -0.9804,
+    -0.05,
+    0.21
+   ],
+   "floor_y": -0.95
+  },
+  {
+   "id": "suit_locker_2",
+   "compartment": "midships",
+   "kind": "storage",
+   "side": "port",
+   "z": 0.34,
+   "footprint": [
+    0.26,
+    0.45
+   ],
+   "notes": "Dive suit locker 2 of 4",
+   "by the lock-out trunk.": null,
+   "floor_box": [
+    -1.4293,
+    -0.9793,
+    0.21,
+    0.47
+   ],
+   "floor_y": -0.95
+  },
+  {
+   "id": "suit_locker_3",
+   "compartment": "midships",
+   "kind": "storage",
+   "side": "port",
+   "z": 0.6,
+   "footprint": [
+    0.26,
+    0.45
+   ],
+   "notes": "Dive suit locker 3 of 4",
+   "by the lock-out trunk.": null,
+   "floor_box": [
+    -1.4266,
+    -0.9766,
+    0.47,
+    0.73
+   ],
+   "floor_y": -0.95
+  },
+  {
+   "id": "suit_locker_4",
+   "compartment": "midships",
+   "kind": "storage",
+   "side": "port",
+   "z": 0.86,
+   "footprint": [
+    0.26,
+    0.45
+   ],
+   "notes": "Dive suit locker 4 of 4",
+   "by the lock-out trunk.": null,
+   "floor_box": [
+    -1.4217,
+    -0.9717,
+    0.73,
+    0.99
    ],
    "floor_y": -0.95
   },
@@ -36242,7 +36301,7 @@
     -3.35,
     1.5
    ],
-   "notes": "The crowded catch-all and the crew's hub. Starboard wall, bow to stern: the sonar console turned to the hull just aft of the dome ring (its operator seated on the aisle side, facing outboard), the long science station over its hand ledge, and countermeasures at the aft end against the bulkhead. Port: the map table in a bay in the hull wall, its operator standing at the middle of the front edge, observers standing either side; aft of it the lockers, then the conning-tower ladder by the bulkhead. The lock-out trunk is in the floor on the centreline just astern of the table, its space kept clear.\n"
+   "notes": "The crowded catch-all and the crew's hub. Starboard wall, bow to stern: the sonar console turned to the hull just aft of the dome ring (its operator seated on the aisle side, facing outboard), the long science station over its hand ledge, and countermeasures at the aft end against the bulkhead. Port: the map table in a bay in the hull wall, its operator standing at the middle of the front edge, observers standing either side; aft of it four suit lockers by the trunk, then the conning-tower ladder by the bulkhead. The lock-out trunk is in the floor on the centreline just astern of the table, its space kept clear.\n"
   },
   {
    "id": "bulkhead",

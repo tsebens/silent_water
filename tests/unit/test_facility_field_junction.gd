@@ -1,11 +1,9 @@
 extends TestCase
 ## The generated field junction (docs/asset_process.md 10.6, concept #1263): the scene loads, every named anchor is where
-## the program puts it, the nine route markers are instances (two dead-red), and the whole stays inside the program's pad
+## the program puts it, no cable or route marker is drawn here, and the whole stays inside the program's pad
 ## (assets/models/facilities/field_junction/renders/report.txt: x -8..8, z -6..7) and the triangle budget.
 
 const SCENE: String = "res://assets/models/facilities/field_junction/field_junction.tscn"
-const AMBER: String = "res://assets/models/facility_parts/route_marker/route_marker_amber.tscn"
-const RED: String = "res://assets/models/facility_parts/route_marker/route_marker_red.tscn"
 const GLAND: String = "res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn"
 const HATCH: String = "res://assets/models/facility_parts/service_hatch/service_hatch.tscn"
 const READOUT: String = "res://assets/models/facility_parts/readout_housing/readout_housing_field.tscn"
@@ -14,21 +12,12 @@ const PAD_X: Vector2 = Vector2(-8.0, 8.0)
 const PAD_Z: Vector2 = Vector2(-6.0, 7.0)
 const TRIANGLE_BUDGET: int = 60000
 const TOL_M: float = 0.1
-const DEAD: Array[String] = ["marker_out_e_2", "marker_out_e_3"]
 
 
 func _make() -> Node3D:
 	var n: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
 	runner.add_child(n)
 	return n
-
-
-func _markers(j: Node3D) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for c: Node in j.get_children():
-		if c is Marker3D and c.name.begins_with("marker_"):
-			out.append(c as Node3D)
-	return out
 
 
 func _instances(j: Node, path: String) -> Array[Node3D]:
@@ -51,8 +40,7 @@ func test_anchors_sit_where_the_program_puts_them() -> void:
 		"readout": Vector3(-1.2, 1.1, -1.5),
 		"lead_socket": Vector3(2.0, 0.9, -0.95),
 		"sub_hover": Vector3(0.0, 2.0, -14.0),
-		"marker_feed_in_1": Vector3(-5.9, 0.0, 26.04),
-		"marker_out_e_3": Vector3(67.55, 0.0, 37.21),
+		"beacon": Vector3(1.4, 5.3, 0.9),
 	}
 	for a: String in want:
 		var n: Node3D = j.get_node_or_null(a) as Node3D
@@ -71,15 +59,24 @@ func test_front_anchors_face_the_front() -> void:
 	expect((j.get_node("lead_socket") as Node3D).global_transform.basis.z.x > 0.99, "lead_socket faces +X, the east side")
 
 
-func test_nine_markers_two_dead() -> void:
+func test_no_cables_or_route_markers() -> void:
 	var j: Node3D = _make()
-	var ms: Array[Node3D] = _markers(j)
-	expect(ms.size() == 9, "nine marker anchors (found %d)" % ms.size())
-	expect(_instances(j, AMBER).size() == 7 and _instances(j, RED).size() == 2, "seven amber and two red route_marker instances")
-	for m: Node3D in ms:
-		var dead: bool = String(m.name) in DEAD
-		var want: String = RED if dead else AMBER
-		expect(_instances(m, want).size() == 1, "%s carries one %s marker" % [m.name, "dead" if dead else "live"])
+	expect(j.get_node_or_null("Cables") == null, "the scene carries no Cables node")
+	for c: Node in j.get_children():
+		expect(not String(c.name).begins_with("marker_") and not String(c.name).begins_with("Marker_"), "%s is not a route marker" % c.name)
+	for n: Node in j.find_children("*", "Node3D", true, false):
+		expect(not (n as Node3D).scene_file_path.contains("route_marker"), "%s is not a route_marker instance" % n.name)
+	j.queue_free()
+
+
+func test_glands_are_named_and_counted() -> void:
+	var j: Node3D = _make()
+	var glands: Array[String] = []
+	for c: Node in j.get_children():
+		if String(c.name).begins_with("Gland_"):
+			glands.append(String(c.name))
+	expect(glands.size() == 3, "feed plus two out glands (%s)" % [glands])
+	j.queue_free()
 
 
 func test_parts_are_instanced() -> void:
@@ -110,9 +107,7 @@ func _mesh_bounds(j: Node3D, skip: Array[String]) -> AABB:
 
 func test_exterior_inside_the_pad() -> void:
 	var j: Node3D = _make()
-	var skip: Array[String] = ["Cables"]
-	for m: Node3D in _markers(j):
-		skip.append(String(m.name))
+	var skip: Array[String] = []
 	var b: AABB = _mesh_bounds(j, skip)
 	expect(b.position.x >= PAD_X.x and b.end.x <= PAD_X.y, "x %.1f..%.1f inside the pad %s" % [b.position.x, b.end.x, PAD_X])
 	expect(b.position.z >= PAD_Z.x and b.end.z <= PAD_Z.y, "z %.1f..%.1f inside the pad %s" % [b.position.z, b.end.z, PAD_Z])

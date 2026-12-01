@@ -58,13 +58,13 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 
 | Role | Swatches | For |
 | --- | --- | --- |
-| `fish_back` | `sub_grey_dark` | A fish's darker blue-grey back |
-| `fish_flank` | `sub_control_grey` | A fish's pale silver flank and belly |
-| `fish_fin` | `infra_metal_light` | A fish's fins and tail |
-| `fish_orange` | `sub_orange` | A clownfish's orange body and fins (no new swatch) |
-| `fish_white` | `sub_glass` | A clownfish's white bands (no new swatch) |
+| `fish_back` | `fish_slate` | A fish's darker blue-grey back |
+| `fish_flank` | `fish_silver` | A fish's pale silver flank and belly |
+| `fish_fin` | `fish_fin_smoke` | A fish's fins and tail |
+| `fish_orange` | `clown_orange` | A clownfish's orange body and fins |
+| `fish_white` | `fish_white` | A clownfish's white bands |
 | `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
-| `fish_yellow` | `sub_yellow` | An angelfish's yellow body and fins (no new swatch) |
+| `fish_yellow` | `tang_yellow` | An angelfish's yellow body and fins |
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -84,12 +84,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 | Paint swatch | What it is |
 | --- | --- |
+| `fish_slate`, `fish_silver`, `fish_fin_smoke`, `clown_orange`, `fish_white`, `tang_yellow`, `organic_black`, `octopus_umber`, `octopus_teal`, `sucker_cream`, `squid_rose`, `star_ochre`, `coral_tan`, `polyp_cream`, `organic_umber`, `sponge_amber`, `urchin_purple`, `jelly_milk`, `nettle_maroon`, `mane_crimson`, `atolla_red`, `stipe_brown`, `mussel_shell` | Organics' own paint (M28.10, #1766), approved on #1727: organic roles no longer borrow `sub_*`, `infra_*` or `info_*` swatches. Not every swatch has a role yet (`coral_tan`, `polyp_cream`, `sponge_amber`, `urchin_purple`, `jelly_milk`, `nettle_maroon`, `mane_crimson`, `atolla_red`, `mussel_shell`) |
 | `creature_rust` | Creatures: muted rust-brown (the crab's carapace and legs) |
 | `creature_bone` | Creatures: bone (the crab's claws and underside) |
 | `creature_lilac` | Creatures: pale lilac-grey (the giant isopod's shell) |
 | `env_abyss` | Background: the darkest water, far fog |
 | `env_deep` | Background: deep water; the ocean fog colour |
 | `env_teal` | Background: lit water, near fog |
+| `navball_sky` | The navball's upper hemisphere: a mid-dark blue, lighter than navy and darker than the `light_readout` cyan, so the numbers stand out |
 | `env_water` | Ocean water, before light sources modulate it |
 | `sky_day` | The daytime sky overhead, taken from the blue above the waves in `assets/media/water_palette_reference.png`; the horizon haze and surface reflection derive from it |
 | `floor_sand` | Sea floor: light sand |
@@ -150,6 +152,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `hull_metal` | `infra_metal` | The sub's bare metal, inside and out |
 | `interior_panel` | `sub_grey` | Painted interior panels, console bodies, seats |
 | `interior_dark` | `sub_grey_dark` | Dark panels, recesses, control base plates |
+| `deck` | `sub_grey_dark` | Deck floors and the cockpit step |
+| `upholstery` | `sub_grey` | Seat cushions and backs |
 | `trim_black` | `sub_black` | Trim, bezels, bolts, rings, fixings |
 | `control_interface` | `sub_orange` | Interaction: frames around controls, guards, lockers, anything a player can use |
 | `lever` | `sub_yellow` | Large levers |
@@ -197,22 +201,22 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 | Role | Swatches | For |
 | --- | --- | --- |
-| `organic_ochre` | `sub_yellow` | Upper side of cadkit organics (the sea star). Stand-in until organics get their own swatches |
-| `organic_umber` | `infra_concrete_dark` | Undersides of cadkit organics, and the anglerfish body. Stand-in, as above |
+| `organic_ochre` | `star_ochre` | Upper side of cadkit organics (the sea star). |
+| `organic_umber` | `organic_umber` | Undersides of cadkit organics, and the anglerfish body. |
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
-| `seaweed_stipe` | `floor_rock_black` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
+| `seaweed_stipe` | `stipe_brown` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
 | `kelp_olive` | `kelp_olive` | The giant kelp's stipes and part of its blades. `kelp_olive` is a new olive paint swatch |
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
-| `creature_isopod_eye` | `info_black` | The giant isopod's eyes (an existing swatch, no new paint) |
+| `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
-| `squid_skin` | `life_peach` | The squid's pale reddish mantle, head, arms and tentacle stalks (an existing swatch, no new paint) |
+| `squid_skin` | `squid_rose` | The squid's pale reddish mantle, head, arms and tentacle stalks |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
 | `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
@@ -220,10 +224,10 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 | Role | Swatches | For |
 | --- | --- | --- |
-| `octopus_skin` | `floor_rock_light` | Octopus arm skin |
-| `octopus_sucker` | `infra_concrete_dark` | Octopus arm suckers |
-| `octopus_spot` | `env_teal` | Octopus small flat teal spots on mantle and arms |
-| `octopus_eye` | `info_black` | Octopus pupil slits |
+| `octopus_skin` | `octopus_umber` | Octopus arm skin |
+| `octopus_sucker` | `sucker_cream` | Octopus arm suckers |
+| `octopus_spot` | `octopus_teal` | Octopus small flat teal spots on mantle and arms |
+| `octopus_eye` | `organic_black` | Octopus pupil slits |
 
 Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).

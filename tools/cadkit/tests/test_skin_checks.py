@@ -232,3 +232,43 @@ def test_the_rest_positions_helper_is_identity_for_a_consistent_rig(staging):
     sf = d["surfaces"][0]
     out = rest_positions_mm(d["bones"], sf["pos"], sf["joints"].astype(int), sf["weights"].astype(float))
     assert out == pytest.approx(sf["pos"] * 1000.0, abs=1e-3)
+
+
+def test_the_skin_check_fails_when_rest_coords_differ_from_rest_positions(staging, monkeypatch):
+    from cadkit import solids as S
+    sk = spine()
+    solids = [Solid(at(box(100, 20, 20), x=50), "control_interface", Chain(sk.names()))]
+    good = staging / "organics" / "fish" / "fish.glb"
+    export_solids_glb(solids, good, "Fish", skeleton=sk)
+    assert check_skinned_glb(good, "fish")
+    assert read_skinned(good)["surfaces"][0]["rest_coords"] is not None
+    real = S.write_glb
+
+    def shifted(path, name, surfs, skel=None, rest_coords=False):
+        real(path, name, surfs, skel, rest_coords)
+        data = bytearray(path.read_bytes())
+        jlen = struct.unpack_from("<I", data, 12)[0]
+        doc = json.loads(bytes(data[20:20 + jlen]))
+        acc = doc["accessors"][doc["meshes"][0]["primitives"][0]["attributes"]["TEXCOORD_0"]]
+        off = 20 + jlen + 8 + doc["bufferViews"][acc["bufferView"]]["byteOffset"]
+        struct.pack_into("<f", data, off, 5.0)
+        path.write_bytes(bytes(data))
+
+    monkeypatch.setattr(S, "write_glb", shifted)
+    bad = staging / "organics" / "fish2" / "fish.glb"
+    export_solids_glb(solids, bad, "Fish", skeleton=sk)
+    with pytest.raises(GeometryError, match="rest-pose coordinates"):
+        check_skinned_glb(bad, "fish")
+
+
+def test_an_organic_skinned_glb_without_rest_coords_fails(staging):
+    sk = spine()
+    solids = [Solid(at(box(100, 20, 20), x=50), "control_interface", Chain(sk.names()))]
+    p = staging / "kit" / "fish" / "fish.glb"
+    export_solids_glb(solids, p, "Fish", skeleton=sk)
+    assert check_skinned_glb(p, "fish")               # not organic: no coordinates needed
+    q = staging / "organics" / "fish" / "fish.glb"
+    q.parent.mkdir(parents=True)
+    q.write_bytes(p.read_bytes())
+    with pytest.raises(GeometryError, match="no rest-pose coordinates"):
+        check_skinned_glb(q, "fish")

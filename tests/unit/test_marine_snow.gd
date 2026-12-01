@@ -16,6 +16,10 @@ func test_flakes_do_not_glow() -> void:
 	var code: String = (preload("res://src/world/marine_snow.gdshader") as Shader).code
 	expect(not code.contains("self_glow"), "no self_glow in the snow shader")
 	expect(not code.contains("EMISSION"), "snow emits nothing")
+	expect(not code.contains("unshaded"), "snow is not unshaded")
+	expect(not code.contains("BACKLIGHT"), "no constant transmitted light that shows flakes in the dark")
+	expect(not code.contains("AMBIENT"), "no ambient lift")
+	expect(not code.contains("DIFFUSE_LIGHT") and not code.contains("SPECULAR_LIGHT"), "no light override")
 
 
 func test_transparents_include_the_water_model_and_set_its_uniforms() -> void:
@@ -59,6 +63,10 @@ func test_ready_sets_shader_uniforms() -> void:
 	expect_near(float(m.get_shader_parameter(&"peak_depth")), WaterLight.LIGHT_GONE_DEPTH_M)
 	expect_near(float(m.get_shader_parameter(&"surface_y")), OceanSurface.SURFACE_Y)
 	expect_near(float(m.get_shader_parameter(&"curve_power")), OceanSurface.SNOW_CURVE_POWER)
+	expect_near(float(m.get_shader_parameter(&"density_scale")), OceanSurface.SNOW_DENSITY_SCALE)
+	expect_near(OceanSurface.SNOW_DENSITY_SCALE, 2.0 / 3.0)
+	var code: String = (preload("res://src/world/marine_snow.gdshader") as Shader).code
+	expect(code.contains("density_scale * pow("), "shader applies the density scale")
 	snow.free()
 
 

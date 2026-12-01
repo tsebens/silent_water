@@ -103,7 +103,7 @@ def solids() -> tuple[list[Solid], list[Solid], dict]:
     y0 = min(b[0][1] for b in boxes)
     y1 = max(b[1][1] for b in boxes)
     fw = max(max(b[1][0] for b in boxes) - min(b[0][0] for b in boxes), BLOCK_W)
-    return body, [Solid(bar, "control_grey"), Solid(grip, "control_interface")], {
+    return body, [Solid(bar, "control_grey", wear_source=True), Solid(grip, "control_interface", wear_source=True)], {
         "stand_out": so, "footprint": (fw, y1 - y0), "y": (y0, y1), "up": tip_mm(UP_DEG), "down": tip_mm(DOWN_DEG)}
 
 
