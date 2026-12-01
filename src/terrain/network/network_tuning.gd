@@ -41,7 +41,7 @@ extends Resource
 @export_range(0.0, 1.0) var dead_line_fraction: float = 0.12
 
 ## Distance between route markers (m).
-@export var marker_spacing_m: float = 25.0
+@export var marker_spacing_m: float = 50.0
 
 ## Gland lead (see [GlandLead]): how far out along the gland axis the routed part starts (m), the tightest bend
 ## the cable may take (m), and the distance within which the lead sags from the gland down to the ground (m).

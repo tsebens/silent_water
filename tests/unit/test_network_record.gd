@@ -92,7 +92,7 @@ func test_default_preset_loads_and_is_valid() -> void:
 	var t: NetworkTuning = load(PRESET) as NetworkTuning
 	expect(t != null, "preset loads as NetworkTuning")
 	expect(t.is_valid())
-	expect_near(t.marker_spacing_m, 25.0)
+	expect_near(t.marker_spacing_m, 50.0)
 	expect_eq(t.hub_line_count, Vector2i(4, 7))
 	expect_eq(t.strength_range(&"reactor"), Vector2(250.0, 400.0))
 	expect_eq(t.strength_range(&"unknown"), Vector2(400.0, 600.0))
