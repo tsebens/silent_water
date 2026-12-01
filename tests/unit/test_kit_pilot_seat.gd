@@ -56,3 +56,19 @@ func test_four_switch_anchors_on_the_armrest_panels() -> void:
 		expect(face.dot(Vector3.UP) > 0.99, "%s toggle face is up" % aname)
 		expect(lamp.dot(Vector3(0, 0, 1)) > 0.99, "%s lamp side faces the sitter" % aname)
 	seat.queue_free()
+
+
+func test_seat_uses_the_upholstery_role() -> void:
+	var seat: Node = (load("res://assets/models/furniture/pilot_seat/pilot_seat.tscn") as PackedScene).instantiate()
+	var found: bool = false
+	var stack: Array[Node] = [seat]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var mesh: Mesh = (n as MeshInstance3D).mesh
+			for s: int in mesh.get_surface_count():
+				if mesh.surface_get_material(s) == RoleMaterial.lookup("upholstery"):
+					found = true
+		stack.append_array(n.get_children())
+	expect(found, "a surface uses the upholstery role")
+	seat.free()

@@ -74,14 +74,20 @@ func test_marker_view_paints_palette_colours() -> void:
 	view.bind(net.graph, net.tuning)
 	expect_eq(view.marker_count(), 2)
 	var pal: Palette = Palette.main()
-	var m: StandardMaterial3D = view._marks[0].material_override as StandardMaterial3D
+	var m: StandardMaterial3D = _lamp_material(view, 0)
 	expect_eq(m.albedo_color, pal.color(&"light_infra_amber"))
 	net.graph.set_line_broken(10, true)
 	view._on_changed()
-	m = view._marks[0].material_override as StandardMaterial3D
+	m = _lamp_material(view, 0)
 	expect_eq(m.albedo_color, pal.color(&"light_infra_red"))
 	view.free()
 	net.free()
+
+
+func _lamp_material(view: RouteMarkerView, i: int) -> StandardMaterial3D:
+	var lamp: Node = view._marks[i].get_node_or_null(^"Lamp")
+	var meshes: Array[Node] = lamp.find_children("*", "MeshInstance3D", true, false)
+	return (meshes[0] as MeshInstance3D).material_override as StandardMaterial3D
 
 
 func test_hum_gate_follows_live_state() -> void:
