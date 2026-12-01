@@ -108,7 +108,7 @@ func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
 ## Spawner entries place a node each, not drawn props: the def's scene if it has one (its root has `setup(def, seed)`), else a [SchoolSpawner]. Each owns its creatures and is freed with this tile.
 func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
 	var sdef: SpawnerDef = def as SpawnerDef
-	if sdef == null:
+	if sdef == null or DevSettings.no_creatures:
 		return
 	for p: Decorator.Placed in list:
 		var sp: Node3D = (def.scene.instantiate() as Node3D) if def.scene != null else SchoolSpawner.new()
