@@ -82,11 +82,11 @@ func test_collision_is_a_trimesh_of_the_same_surface() -> void:
 ## Fingerprints taken from the hull before the dome was made spherical (the tower and shell ones retaken when the tower shaft was cut, #920): the non-dome parts must be what they were
 ## (triangle count and the sum of all vertex coordinates), and the loft aft of the ring the same.
 const UNCHANGED: Dictionary = {
-	"deck_midships": [196, -560.547],
-	"deck_bulkhead": [196, 923.139],
-	"deck_engineering": [196, 1861.946],
-	"cockpit_step": [12, -132.378],
-	"bulkhead": [232, 2005.411],
+	"deck_midships": [1204, -3197.181],      # the floors, step and bulkhead retaken when the wear cuts were added (#1688):
+	"deck_bulkhead": [1204, 5950.068],      # same surfaces, cut along the planes where the wear weight bends
+	"deck_engineering": [1192, 11541.435],
+	"cockpit_step": [352, -3727.091],
+	"bulkhead": [1986, 19459.866],
 	"hatch_frame": [72, 618.48],
 	"tower": [96, 1285.375],
 	"tower_hatch": [96, 1483.137],
