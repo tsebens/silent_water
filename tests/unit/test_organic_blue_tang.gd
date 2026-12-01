@@ -467,3 +467,24 @@ func test_hard_turn_keeps_marking_ovals_and_pectorals_out_of_the_body() -> void:
 
 func test_idle_keeps_marking_ovals_and_pectorals_out_of_the_body() -> void:
 	_swim_scenario("idle", 0.0, 0.0)
+
+const SCALED_ROLES: Array[String] = ["blue_tang_body", "blue_tang_marking"]
+
+
+## Every body surface wears the scales family, running tailward (M28.11).
+func test_body_roles_use_the_scales_family() -> void:
+	for r: String in SCALED_ROLES:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		var s: RoleSurface = m.surface
+		expect(s != null, "%s has a surface" % r)
+		if s == null:
+			continue
+		expect(s.detail != null and s.detail.resource_path.contains("/scales/"), "%s is the scales family" % r)
+		expect(s.tiling > 0.0 and s.tiling <= 1.0, "%s tiling in 0..1: %f" % [r, s.tiling])
+		expect(s.detail_strength >= 0.0 and s.detail_strength <= 1.0, "%s detail strength in 0..1" % r)
+		expect(s.normal_strength >= 0.0 and s.normal_strength <= 1.0, "%s normal strength in 0..1" % r)
+		expect(s.roughness_strength >= 0.0 and s.roughness_strength <= 1.0, "%s roughness strength in 0..1" % r)
+		expect(s.orientation == RoleSurface.Direction.NEG_Z, "%s scales point tailward (-Z)" % r)

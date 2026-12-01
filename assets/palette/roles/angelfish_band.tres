@@ -1,0 +1,28 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
+[ext_resource type="Script" uid="uid://ctmtixsvf20pm" path="res://src/palette/role_surface.gd" id="2_rs"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/scales/scales_detail.png" id="3_d"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/scales/scales_normal.png" id="4_n"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/scales/scales_roughness.png" id="5_r"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/scales/scales_mask.png" id="6_m"]
+
+[sub_resource type="Resource" id="Resource_surface"]
+script = ExtResource("2_rs")
+detail = ExtResource("3_d")
+normal = ExtResource("4_n")
+roughness = ExtResource("5_r")
+mask = ExtResource("6_m")
+tiling = 0.05
+detail_strength = 0.5
+normal_strength = 0.45
+roughness_strength = 0.8
+orientation = 6
+
+[resource]
+resource_name = "angelfish_band"
+script = ExtResource("1_wrm")
+metallic = 0.25
+roughness = 0.6
+swatch = &"fish_blue"
+surface = SubResource("Resource_surface")

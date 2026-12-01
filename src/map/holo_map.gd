@@ -24,6 +24,9 @@ const SONAR_CONE_RANGE_M: float = 300.0
 const SONAR_CONE_HALF_ANGLE_DEG: float = 30.0
 ## Vertical squash of the listening cone (a horizontal fan).
 const CONE_FLATTEN: float = 0.25
+## Heights of the table's floating text above the display base (display metres).
+const READOUT_Y: float = 0.945
+const CARD_Y: float = 0.665
 ## Room above the relief for dots, display metres.
 const RELIEF_MARGIN: float = 0.02
 const OUTLINE_SEGMENTS: int = 48
@@ -62,20 +65,6 @@ const OUTLINE_SEGMENTS: int = 48
 @export var table_rotation_deg: float = 0.0
 ## Centre on the sub; otherwise centre on [member focus].
 @export var follow_sub: bool = true
-## Stand a translucent curved panel of light along the back edge (table only).
-## Plain backdrop; instruments can later mount on [member BackPanel] "Surface".
-@export var back_panel: bool = false
-## Radius of the panel's curve (display metres); its centre lies toward the viewer.
-@export var panel_radius: float = 3.0
-## Chord width of the panel (display metres).
-@export var panel_width: float = 0.9
-## Height of the panel above the display's base (display metres).
-@export var panel_height: float = 0.4
-## Gap between the back edge of the outline and the panel's centre line.
-@export var panel_gap: float = 0.03
-## Opacity of the panel's glow.
-@export var panel_alpha: float = 0.12
-## Scale of markers (display metres).
 @export var marker_size: float = 0.03
 ## Draw the seabed network (traces, junction cubes, site glyphs) on the relief; see [NetworkBaseLayer].
 @export var show_network: bool = true
@@ -152,8 +141,8 @@ func _ready() -> void:
 		_contacts_layer.name = "NetworkContactsLayer"
 		_contacts_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
 		add_child(_contacts_layer)
-	if back_panel:
-		_build_back_panel()
+	if d_shaped:
+		_build_readouts()
 	_sub_arrow = _marker(_arrow_mesh(), readout_color().lightened(0.5), 0.5)
 	_objective = _marker(_diamond_mesh(), Palette.main().color(&"light_marker"), 0.45)
 	_cone = _marker(null, readout_color(), 0.05)
@@ -243,46 +232,13 @@ func _sync_cut_wall() -> void:
 	_cut_wall.sync(_content.transform, pts, _relief_height_at)
 
 
-## The back panel: a curved sheet of faint light standing behind the relief,
-## concave toward the viewer. Its "Surface" child is a clear mount point at the
-## panel's centre, facing the viewer (+Z), for content added later.
-func _build_back_panel() -> void:
-	var half: float = clampf(panel_width * 0.5, 0.01, panel_radius * 0.99)
-	var half_angle: float = asin(half / panel_radius)
-	var back_z: float = (d_flat_z if d_shaped else -1.0) * clip_rz - panel_gap
-	# Circle centre sits toward the viewer so the apex touches back_z.
-	var centre_z: float = back_z + panel_radius
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs: int = 24
-	for i: int in range(segs):
-		var a0: float = lerpf(-half_angle, half_angle, float(i) / float(segs))
-		var a1: float = lerpf(-half_angle, half_angle, float(i + 1) / float(segs))
-		var p0: Vector3 = Vector3(sin(a0) * panel_radius, 0.0, centre_z - cos(a0) * panel_radius)
-		var p1: Vector3 = Vector3(sin(a1) * panel_radius, 0.0, centre_z - cos(a1) * panel_radius)
-		var up: Vector3 = Vector3(0, panel_height, 0)
-		st.set_normal(Vector3(0, 0, 1))
-		for v: Vector3 in [p0, p0 + up, p1, p1, p0 + up, p1 + up]:
-			st.add_vertex(v)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var c: Color = readout_color()
-	c.a = panel_alpha
-	mat.albedo_color = c
-	var panel: MeshInstance3D = MeshInstance3D.new()
-	panel.name = "BackPanel"
-	panel.mesh = st.commit()
-	panel.material_override = mat
-	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(panel)
-	var surface: Node3D = Node3D.new()
-	surface.name = "Surface"
-	surface.position = Vector3(0, panel_height * 0.5, back_z)
-	panel.add_child(surface)
+## The table's floating text: the network readout and the command card, on a
+## plain node along the back edge of the relief. Built for the D-shaped table only.
+func _build_readouts() -> void:
+	var anchor: Node3D = Node3D.new()
+	anchor.name = "Readouts"
+	anchor.position = Vector3(0, 0, d_flat_z * clip_rz)
+	add_child(anchor)
 	_readout_label = Label3D.new()
 	_readout_label.name = "NetworkReadout"
 	_readout_label.pixel_size = 0.0008
@@ -290,8 +246,8 @@ func _build_back_panel() -> void:
 	_readout_label.modulate = readout_color()
 	_readout_label.shaded = false
 	_readout_label.text = ""
-	_readout_label.position = Vector3(0, panel_height * 0.85, 0)
-	surface.add_child(_readout_label)
+	_readout_label.position = Vector3(0, READOUT_Y, 0)
+	anchor.add_child(_readout_label)
 	_card_label = Label3D.new()
 	_card_label.name = "CommandCard"
 	_card_label.pixel_size = 0.0006
@@ -299,8 +255,8 @@ func _build_back_panel() -> void:
 	_card_label.modulate = readout_color()
 	_card_label.shaded = false
 	_card_label.text = ""
-	_card_label.position = Vector3(0, panel_height * 0.45, 0)
-	surface.add_child(_card_label)
+	_card_label.position = Vector3(0, CARD_Y, 0)
+	anchor.add_child(_card_label)
 
 
 ## World metres represented by one display metre, clamped to the zoom range.
@@ -387,12 +343,12 @@ func contacts_layer() -> NetworkContactsLayer:
 	return _contacts_layer
 
 
-## The back panel's network readout label, or null (no panel).
+## The network readout label, or null (pilot disc).
 func readout_label() -> Label3D:
 	return _readout_label
 
 
-## The back panel's command card label, or null (no panel).
+## The command card label, or null (pilot disc).
 func command_card_label() -> Label3D:
 	return _card_label
 

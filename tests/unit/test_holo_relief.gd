@@ -110,11 +110,6 @@ func test_table_hologram_fits_program_height_and_overhead() -> void:
 			expect(SubLayout.inside_hull(r.x, r.y, r.z), "clear of the overhead at %s" % p)
 
 
-func test_back_panel_is_at_least_as_tall_as_the_relief() -> void:
-	expect(table_holo.back_panel, "table has the panel")
-	expect(table_holo.panel_height >= table_holo.relief_max_height(), "panel %s covers relief %s" % [table_holo.panel_height, table_holo.relief_max_height()])
-
-
 func test_pilot_relief_inside_station_hologram_envelope() -> void:
 	const HOLO_H_M: float = 0.2  # tools/cadkit/scenes/pilot_station.py HOLO_H (200 mm)
 	expect(pilot_holo.relief_max_height() + HoloMap.RELIEF_MARGIN <= HOLO_H_M, "disc relief plus margin inside the 200 mm envelope")
