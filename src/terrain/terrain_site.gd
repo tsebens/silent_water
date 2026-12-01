@@ -155,6 +155,9 @@ func _on_detail_tile(tx: int, tz: int, tile: TerrainDetailTile.Tile) -> void:
 	var t: TerrainTile = _detail_tiles.get(Vector2i(tx, tz)) as TerrainTile
 	if t != null:
 		t.set_detail(tile)
+		for dt: TerrainTile in _decorated:
+			if dt.rect.intersects(t.rect):
+				(_decorated[dt] as DecoratorTile).reseat(height_at)
 		detail_tile_applied.emit(t.rect)
 
 
