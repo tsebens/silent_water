@@ -216,11 +216,13 @@ func engine_intensity() -> float:
 
 
 func blow_intensity() -> float:
-	return BLOW_INTENSITY * (blow_valve.get_normalized() if blow_valve != null and model.air_t > 0.0 else 0.0)
+	var can_blow: bool = blow_valve != null and model.air_t > 0.0 and model.tank_water_t > 0.0
+	return BLOW_INTENSITY * (blow_valve.get_normalized() if can_blow else 0.0)
 
 
 func flood_intensity() -> float:
-	return FLOOD_INTENSITY * (flood_valve.get_normalized() if flood_valve != null else 0.0)
+	var can_flood: bool = flood_valve != null and model.tank_water_t < model.tank_capacity_t
+	return FLOOD_INTENSITY * (flood_valve.get_normalized() if can_flood else 0.0)
 
 
 ## Noise system hook (polled on the host).
