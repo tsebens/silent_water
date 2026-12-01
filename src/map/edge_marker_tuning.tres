@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="EdgeMarkerTuning" format=3]
+
+[ext_resource type="Script" path="res://src/map/edge_marker_tuning.gd" id="1_emt"]
+
+[resource]
+script = ExtResource("1_emt")
+offset_m = 0.025
+glyph_length_m = 0.022
+glyph_width_m = 0.022
+dim = 0.55
+lift = 0.5

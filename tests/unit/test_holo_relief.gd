@@ -82,12 +82,15 @@ func test_outlines() -> void:
 
 
 func test_dot_over_high_terrain_sits_above_dot_over_low() -> void:
-	chart.add_pin(Vector3(0, -40, -100), MapModel.Kind.WAYPOINT)
-	chart.add_pin(Vector3(0, -450, -100), MapModel.Kind.NOTE)
 	await _frames(3)
+	# Pins on the display itself (off it they ride the edge: test_holo_edge_markers.gd), one shallow, one deep.
 	for h: HoloMap in [table_holo, pilot_holo]:
+		var spot: Vector3 = h.to_world(Vector3(0.02, 0, 0.02))
+		chart.add_pin(Vector3(spot.x, -40.0, spot.z), MapModel.Kind.WAYPOINT)
+		chart.add_pin(Vector3(spot.x, -450.0, spot.z), MapModel.Kind.NOTE)
+		await _frames(2)
 		var ys: Array[float] = []
-		for n: Node3D in h.pin_markers():
+		for n: Node3D in h.pin_markers().slice(-2):
 			ys.append(n.position.y)
 		expect_eq(ys.size(), 2, "two markers")
 		expect(absf(ys[0] - ys[1]) > h.relief_max_height() * 0.5, "high terrain dot is clearly above low one (%s)" % [ys])
