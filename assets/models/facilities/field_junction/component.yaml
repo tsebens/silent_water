@@ -47,7 +47,7 @@ uses:
 - readout_housing
 - marker_mast
 - route_marker
-triangles: 3120
+triangles: 3000
 built_by: tools/cadkit/scenes/field_junction.py
 files:
 - component.yaml

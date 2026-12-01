@@ -82,6 +82,15 @@ func apply_shock(severity: float) -> void:
 		stagger_total = length
 
 
+## Spend a fixed [param amount] of air (a thruster burst). Does nothing and
+## returns false when there is less than that left.
+func spend_air(amount: float) -> bool:
+	if amount < 0.0 or air < amount:
+		return false
+	air -= amount
+	return true
+
+
 func is_staggered() -> bool:
 	return worn and stagger_left > 0.0
 
