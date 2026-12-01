@@ -82,6 +82,7 @@ light = Dictionary[StringName, Color]({
 &"light_infra_red": Color(0.72156864, 0.2901961, 0.23529412, 1),
 &"light_infra_yellow": Color(0.6509804, 0.72156864, 0.24705882, 1),
 &"light_marker": Color(0.7058824, 0.3019608, 1, 1),
+&"light_photophore": Color(0.3, 0.55, 1, 1),
 &"light_ok": Color(0.20392157, 0.9098039, 0.42352942, 1),
 &"light_readout": Color(0.05882353, 0.9647059, 0.95686275, 1),
 &"light_stealth_red": Color(0.5411765, 0.16470589, 0.10980392, 1),
