@@ -93,6 +93,30 @@ jobs:
         working-directory: tools/terrain_textures
         run: uv run pytest -q
 
+  organic-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Organic texture generator tests
+        working-directory: tools/organic_textures
+        run: uv run pytest -q
+
+  interior-textures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: Interior texture generator tests
+        working-directory: tools/interior_textures
+        run: uv run pytest -q
+
   rockgen:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -179,7 +203,7 @@ jobs:
   # script that runs with the PAT is never the PR's own copy.
   verdict:
     if: always()
-    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, rockgen, unit, shard-coverage, godot-integration]
+    needs: [clear-green, dispatcher-tests, asset-pipeline, cadkit, terrain-textures, organic-textures, interior-textures, rockgen, unit, shard-coverage, godot-integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -230,13 +254,14 @@ jobs:
       - name: Import the project
         run: timeout 180 "$GODOT" --headless --path . --import --quit
 
+      # --no-creatures: the 100 m shot timed out under llvmpipe with the open-water creature spawners placed (#1830).
       - name: Shoot the surface and 100 m
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/shots"
           for d in 0 100; do
             start=$SECONDS
-            xvfb-run -a -s "-screen 0 1280x720x24" tools/shot.sh outside_bow --depth "$d" --size 960x540 \
+            xvfb-run -a -s "-screen 0 1280x720x24" tools/shot.sh outside_bow --depth "$d" --size 960x540 --no-creatures \
               --timeout 240 --out "$RUNNER_TEMP/shots/depth_$d.png"
             echo "depth $d m: $((SECONDS - start)) s wall"
           done

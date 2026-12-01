@@ -76,7 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"dev_toggle_leaks") and game != null:
 		var leak_system: LeakSystem = game.get_node_or_null("LeakSystem") as LeakSystem
 		if leak_system != null:
-			leak_system.request_spontaneous_disabled(not leak_system.spontaneous_disabled)
+			leak_system.request_leaks_enabled(not leak_system.leaks_enabled)
 		get_viewport().set_input_as_handled()
 
 
@@ -354,8 +354,8 @@ static func stats_text(g: Game) -> String:
 	lines.append_array(sound_field_lines(Acoustics.recent_events, mems, Acoustics.now()))
 	var leak_system: LeakSystem = g.get_node_or_null("LeakSystem") as LeakSystem
 	if leak_system != null:
-		lines.append("LEAKS  spontaneous %s  (F6 to %s)" % [
-			"OFF" if leak_system.spontaneous_disabled else "on", "enable" if leak_system.spontaneous_disabled else "disable"])
+		lines.append("LEAKS  %s  (F6 to %s)" % [
+			"on" if leak_system.leaks_enabled else "OFF", "disable" if leak_system.leaks_enabled else "enable"])
 	var director: DiveDirector = g.get_node_or_null("DiveDirector") as DiveDirector
 	var scan: ScanObjective = g.get_node_or_null("ScanObjective") as ScanObjective
 	if director != null:

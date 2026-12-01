@@ -1,0 +1,18 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/helmet_display.gd" id="1"]
+
+[node name="HelmetDisplay" type="Node3D"]
+visible = false
+script = ExtResource("1")
+
+[node name="O2" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.07, -0.085, -0.25)
+pixel_size = 0.0004
+billboard = 0
+no_depth_test = true
+fixed_size = false
+render_priority = 20
+outline_render_priority = 19
+text = "O2"
+font_size = 48

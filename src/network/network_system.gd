@@ -44,6 +44,11 @@ var _spliced: Dictionary = {}  # line id -> true once spliced this dive
 var _splice_attempts: Dictionary = {}  # line id -> splices rolled so far
 
 
+## The record this system was set up with, or null.
+func network_record() -> NetworkRecord:
+	return _record
+
+
 func setup(record: NetworkRecord) -> void:
 	_record = record
 	graph = NetworkGraph.new(record)

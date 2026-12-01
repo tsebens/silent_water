@@ -12,7 +12,7 @@ const TIME_LIMIT_SEC: float = 20.0 * 60.0
 const CRUISE_Y: float = -40.0
 ## How far (flat) from the hover point the sub is put at the start, along the line back to the real start.
 const START_RANGE_M: float = 15.0
-## Depth the sub starts at: most of the way down, so the flood-down and the climb back are short.
+## Deepest the sub starts (never below the hover point, which sits above the pad and the ground around it): most of the way down, so the flood-down and the climb back are short.
 const START_DEPTH_Y: float = -135.0
 ## Close enough to the hover point to start scanning (the scanner reaches 30 m).
 const ARRIVE_M: float = 20.0
@@ -39,7 +39,7 @@ func before_each() -> void:
 	hover = (game.get_node("World/ScanTarget") as Node3D).position + Vector3(0.0, 12.0, 0.0)
 	var from_start: Vector3 = c.model.position - hover
 	from_start.y = 0.0
-	c.model.position = Vector3(hover.x, START_DEPTH_Y, hover.z) + from_start.normalized() * START_RANGE_M
+	c.model.position = Vector3(hover.x, maxf(START_DEPTH_Y, hover.y), hover.z) + from_start.normalized() * START_RANGE_M
 	var apex: ApexMonster = game.get_node("World/Apex") as ApexMonster
 	apex.brain_enabled = false
 	apex.speed_unaware = 0.0

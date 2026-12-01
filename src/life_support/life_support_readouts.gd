@@ -128,6 +128,14 @@ func step(delta: float) -> void:
 				saturation_b = sat
 
 
+## Host: takes up to [param amount] of the O2 tank (a fraction) for something other than
+## the crew's breathing, and returns what it took. Never more than the tank holds.
+func draw_o2(amount: float) -> float:
+	var taken: float = clampf(amount, 0.0, o2_level)
+	o2_level -= taken
+	return taken
+
+
 ## Everyone breathing the cabin air: [method crew_inside] plus the survivors aboard.
 ## Only this feeds the CO2 and O2 draw; incapacitation and the loss rule count players.
 func breathers() -> int:

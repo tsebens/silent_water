@@ -40,8 +40,10 @@ const STRIKE_FOR_CERTAIN_LEAK: float = 1.2
 @export var pump_point: Node3D
 
 var open_index: int = -1
-## Dev switch (host decides, synced): no spontaneous leaks. Hull strikes still leak.
-var spontaneous_disabled: bool = false
+## Leaks are a final-game feature, off by default during development (host
+## decides, synced). While false, no source opens one: spontaneous, hull strike
+## or near miss. F6 toggles; `--leaks` starts with them on.
+var leaks_enabled: bool = false
 
 var _leaks: Array[Leak] = []
 var _timer: float = 0.0
@@ -59,7 +61,7 @@ func _ready() -> void:
 			leak.patch_completed.connect(_on_patch_completed)
 	_rng.randomize()
 	_timer = START_QUIET_SEC
-	spontaneous_disabled = OS.get_cmdline_user_args().has("--no-leaks")
+	leaks_enabled = OS.get_cmdline_user_args().has("--leaks")
 	if controller != null:
 		controller.hull_strike.connect(_on_hull_strike)
 	Net.peer_joined.connect(_on_peer_joined)
@@ -149,31 +151,37 @@ func spontaneous_rate(depth: float) -> float:
 
 
 ## Host: one Poisson draw for a step of `delta` seconds. False while the dev
-## switch is on or the quiet period (`_timer`) has not run out.
+## switch is off or the quiet period (`_timer`) has not run out.
 func spontaneous_roll(delta: float, depth: float) -> bool:
-	if spontaneous_disabled or _timer > 0.0:
+	if not leaks_enabled or _timer > 0.0:
 		return false
 	return _rng.randf() < 1.0 - exp(-spontaneous_rate(depth) * delta)
 
 
-## Any peer: ask the host to switch spontaneous leaks off or on.
-func request_spontaneous_disabled(off: bool) -> void:
+## Any peer: ask the host to turn every leak source on or off.
+func request_leaks_enabled(on: bool) -> void:
 	if multiplayer.is_server():
-		_set_spontaneous_disabled.rpc(off)
+		_set_leaks_enabled.rpc(on)
 	else:
-		_rpc_request_spontaneous_disabled.rpc_id(1, off)
+		_rpc_request_leaks_enabled.rpc_id(1, on)
 
 
 @rpc("any_peer", "reliable")
-func _rpc_request_spontaneous_disabled(off: bool) -> void:
+func _rpc_request_leaks_enabled(on: bool) -> void:
 	if multiplayer.is_server() and DevOverlay.allowed():
-		_set_spontaneous_disabled.rpc(off)
+		_set_leaks_enabled.rpc(on)
 
 
 @rpc("authority", "call_local", "reliable")
-func _set_spontaneous_disabled(off: bool) -> void:
-	spontaneous_disabled = off
-	print("[leaks] spontaneous leaks %s by developer" % ("disabled" if off else "enabled"))
+func _set_leaks_enabled(on: bool) -> void:
+	leaks_enabled = on
+	print("[leaks] leaks %s by developer" % ("enabled" if on else "disabled"))
+
+
+## Host: a near miss may open a leak with this chance, if leaks are enabled.
+func try_near_miss_leak(chance: float) -> void:
+	if leaks_enabled and _rng.randf() < chance:
+		open_random_leak()
 
 
 ## Host: closes everything and restarts the leak clock.
@@ -224,7 +232,7 @@ func _on_patch_completed(leak: Leak, quality: float) -> void:
 
 
 func _on_hull_strike(speed: float) -> void:
-	if open_index != -1:
+	if not leaks_enabled or open_index != -1:
 		return
 	if _rng.randf() < clampf(speed / STRIKE_FOR_CERTAIN_LEAK, 0.0, 1.0):
 		open_random_leak()
@@ -233,4 +241,4 @@ func _on_hull_strike(speed: float) -> void:
 func _on_peer_joined(peer_id: int) -> void:
 	if multiplayer.is_server():
 		_set_leak.rpc_id(peer_id, open_index)
-		_set_spontaneous_disabled.rpc_id(peer_id, spontaneous_disabled)
+		_set_leaks_enabled.rpc_id(peer_id, leaks_enabled)

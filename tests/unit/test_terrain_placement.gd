@@ -169,6 +169,32 @@ func test_a_start_inside_the_territory_fails_the_gate() -> void:
 	expect(v.ok, "start outside passes: %s" % str(v.reasons))
 
 
+func test_a_territory_pool_under_the_minimum_volume_fails_the_gate() -> void:
+	var terr_mask: PackedByteArray = _territory(func(x: float, _z: float) -> bool: return x < -100.0)
+	var r: TerrainRules = _rules()
+	var res: TerrainPlacement.Result = TerrainPlacement.run(_flat(), _preset(), r, _stations(5), {}, terr_mask, 9)
+	var terr: TerrainTerritory.Result = TerrainTerritory.Result.new()
+	terr.territory = terr_mask
+	terr.start = Vector3(400.0, 400.0, -200.0)
+	terr.water_volume = 1000.0
+	terr.level = -42.0
+	terr.area_share = 0.3
+	terr.volume_share = r.gate.min_territory_volume_frac * 0.5
+	var v: TerrainLateGate.Verdict = TerrainLateGate.check(_flat(), _preset(), r, _stations(5), res, terr, {})
+	expect(not v.ok, "a pool under the minimum fails")
+	var named: bool = false
+	for reason: String in v.reasons:
+		named = named or reason.contains("water")
+	expect(named, "with its reason: %s" % str(v.reasons))
+	expect_eq(v.area_share, 0.3, "the verdict carries the area share")
+	expect_eq(v.flood_level, -42.0, "and the flood level")
+	expect(v.log[0].contains("flood level -42"), "and the log shows it: %s" % v.log[0])
+	terr.volume_share = r.gate.min_territory_volume_frac * 1.5
+	v = TerrainLateGate.check(_flat(), _preset(), r, _stations(5), res, terr, {})
+	expect(v.ok, "above the minimum it passes: %s" % str(v.reasons))
+	expect_eq(v.volume_share, terr.volume_share, "the verdict carries the volume share")
+
+
 func test_the_late_gate_fails_an_outlier_and_a_missing_station() -> void:
 	var r: TerrainRules = _rules()
 	r.gate.max_nearest_m = 300.0
@@ -216,6 +242,11 @@ func test_viable_fraction_matches_the_prototype() -> void:
 	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
 	_stat_rules = TerrainRules.new()
 	_stat_rules.gate.min_station_share = 0.4
+	# The prototype has no shallow banks; compare like with like. (Banks cost viable seeds, see #1658.)
+	_stat_rules.landform.bank_count = Vector2i(0, 0)
+	# Nor the shallow remap, which lifts ground in the middle of the stations' depth bands (#1659).
+	_stat_rules.shallow.target_share = 0.0
+	_stat_rules.shallow.min_share = 0.0
 	_stat_out.resize(30)
 	var t0: int = Time.get_ticks_msec()
 	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
@@ -231,4 +262,31 @@ func test_viable_fraction_matches_the_prototype() -> void:
 		else:
 			late += 1
 	print("terrain placement: viable %d of 30 at 40%% (early gate %d, late gate %d), %d ms" % [viable, early, late, Time.get_ticks_msec() - t0])
-	expect(absf(viable / 30.0 - 19.0 / 30.0) <= 0.15 + 1.0e-9, "viable %d of 30, prototype 19 of 30" % viable)
+	# #1676: the territory is a share of the map's water volume (default 0.19, the volume share of the old 35% area
+	# territories) with a 60 m minimum passage. The area-flood baseline on this setup was 15 of 30; the bar is 10
+	# points under it.
+	expect(viable / 30.0 >= 15.0 / 30.0 - 0.10 - 1.0e-9, "viable %d of 30, area-flood baseline 15 of 30" % viable)
+
+
+## #1728: the deepest ground of a viable map lands at about 500 m (the preset floor of 520 m less what the
+## erosion and the soft clamp leave). Measured on seeds 1..30: viable maps bottom out between 482 m and 509 m.
+func test_the_deepest_point_of_a_viable_map_is_about_500_m() -> void:
+	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
+	_stat_rules = TerrainRules.new()
+	_stat_rules.gate.min_station_share = 0.4
+	_stat_rules.landform.bank_count = Vector2i(0, 0)
+	_stat_out.resize(30)
+	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	var checked: int = 0
+	for o: TerrainOutput in _stat_out:
+		if not o.ok:
+			continue
+		var lo: float = INF
+		for y: float in o.height.data:
+			lo = minf(lo, y)
+		expect(absf(-lo - 500.0) <= 30.0, "seed %d deepest %.0f m" % [o.seed_value, -lo])
+		checked += 1
+	expect(checked >= 5, "%d viable seeds checked" % checked)
+	var seven: TerrainOutput = _stat_out[6]
+	expect(seven.ok, "the default seed 7 stays viable")

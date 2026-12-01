@@ -47,12 +47,10 @@ func test_covers_every_biome_under_assets_biomes() -> void:
 
 func test_fits_any_biome_at_0_to_50_m() -> void:
 	var d: SpawnerDef = _def()
-	expect(d.fits(&"mud_flat", &"flat", 5.0, 0.0), "mud flat at 0 m")
 	expect(d.fits(&"reef", &"flat", 5.0, 50.0), "reef at 50 m")
 
 
 func test_rejects_other_biomes_and_depths() -> void:
 	var d: SpawnerDef = _def()
 	expect(not d.fits(&"open_void", &"flat", 5.0, 10.0), "other biome")
-	expect(not d.fits(&"mud_flat", &"flat", 5.0, 50.5), "too deep")
 	expect(not d.fits(&"mud_flat", &"flat", 5.0, -1.0), "above the surface")

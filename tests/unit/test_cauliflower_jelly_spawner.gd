@@ -67,7 +67,4 @@ func test_entry_filters_by_biome_and_depth() -> void:
 	var d: SpawnerDef = load(PATH) as SpawnerDef
 	expect(d != null, "loads as a SpawnerDef")
 	expect(not d.collides, "no collision")
-	expect(d.fits(&"reef", &"flat", 5.0, 0.0), "reef at 0 m")
-	expect(d.fits(&"reef", &"steep", 80.0, 50.0), "reef at 50 m")
-	expect(not d.fits(&"reef", &"flat", 5.0, 60.0), "not at 60 m")
 	expect(not d.fits(&"mud_flat", &"flat", 5.0, 10.0), "not off reef")

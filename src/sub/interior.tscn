@@ -18,6 +18,7 @@
 [ext_resource type="Script" path="res://src/life_support/life_support_readouts.gd" id="ls_readouts"]
 [ext_resource type="Script" path="res://src/life_support/life_support_alarm_driver.gd" id="ls_driver"]
 [ext_resource type="Script" path="res://src/sub/station_placement.gd" id="station_placement"]
+[ext_resource type="PackedScene" path="res://src/interact/suit_locker.tscn" id="suit_locker"]
 [ext_resource type="Script" path="res://src/sub/cable_trays.gd" id="cable_trays"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console/sonar_console.tscn" id="sonar_console"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/map_table/map_table.tscn" id="map_table"]
@@ -483,7 +484,10 @@ rotation = Vector3(0, 1.5708, 0)
 [node name="PilotHolo" type="Node3D" parent="Stations/Maps"]
 script = ExtResource("15")
 heading_up = true
+follow_sub = true
 meters_per_unit = 120.0
+min_meters_per_unit = 60.0
+max_meters_per_unit = 240.0
 clip_rx = 0.1
 clip_rz = 0.1
 height = 0.06
@@ -788,3 +792,17 @@ sound_type = ExtResource("hatch_clank")
 [node name="ChimeEmitter" type="Node" parent="DorsalHatchStation"]
 script = ExtResource("sound_emitter")
 sound_type = ExtResource("alarm_chime")
+
+[node name="SuitLockers" type="Node3D" parent="."]
+
+[node name="SuitLocker1" parent="SuitLockers" instance=ExtResource("suit_locker")]
+layout_id = &"suit_locker_1"
+
+[node name="SuitLocker2" parent="SuitLockers" instance=ExtResource("suit_locker")]
+layout_id = &"suit_locker_2"
+
+[node name="SuitLocker3" parent="SuitLockers" instance=ExtResource("suit_locker")]
+layout_id = &"suit_locker_3"
+
+[node name="SuitLocker4" parent="SuitLockers" instance=ExtResource("suit_locker")]
+layout_id = &"suit_locker_4"
