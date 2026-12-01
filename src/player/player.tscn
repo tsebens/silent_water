@@ -1,4 +1,4 @@
-[gd_scene load_steps=18 format=3]
+[gd_scene load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1"]
 [ext_resource type="Script" path="res://src/player/underwater_view.gd" id="2"]
@@ -10,6 +10,7 @@
 
 [ext_resource type="Script" path="res://src/player/dive_suit_view.gd" id="7"]
 [ext_resource type="Shader" path="res://src/player/dive_suit_view.gdshader" id="8"]
+[ext_resource type="PackedScene" path="res://src/player/helmet_display.tscn" id="9"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 radius = 0.3
@@ -110,6 +111,8 @@ visible = false
 extra_cull_margin = 16384.0
 material_override = SubResource("ds_mat")
 mesh = SubResource("uw_quad")
+
+[node name="HelmetDisplay" parent="Head/Camera3D" instance=ExtResource("9")]
 
 [node name="Sync" type="MultiplayerSynchronizer" parent="."]
 replication_interval = 0.033
