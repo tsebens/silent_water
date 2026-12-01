@@ -84,9 +84,13 @@ fi
 
 if part autotest; then
   # Multi-instance session: 1 host + 2 clients run scripted bots and compare state.
+  # Warm the per-seed terrain cache with one instance first: a cold terrain build blocks the host
+  # for tens of seconds, long enough for the clients' connection attempts to time out.
+  HEADLESS=1 WAIT_ALL=1 PORT=$(( 25000 + RANDOM % 5000 )) GAME_ARGS=--autotest GODOT="$GODOT" \
+    timeout 150 tools/launch.sh 1 >"$LOG_DIR/autotest_warm.log" 2>&1 || true
   PORT=$(( 25000 + RANDOM % 5000 ))
   HEADLESS=1 WAIT_ALL=1 PORT=$PORT GAME_ARGS=--autotest GODOT="$GODOT" \
-    timeout 60 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
+    timeout 100 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
   if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error" "$LOG_DIR/autotest.log"; then rc=1; fi
   python3 tools/compare_autotest.py "$LOG_DIR/autotest.log" 3 || rc=1
   step autotest $rc
