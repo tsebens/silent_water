@@ -13,11 +13,11 @@ Parts (node names; "-col" nodes become StaticBody3D trimesh collision on import)
     hull_shell-col      the cabin wall, from the dome's ring to the stern cap, from inside (hull_metal)
     dome_glass-col      the cockpit bubble: a true sphere (layout.json "dome"), smooth normals (glass)
     dome_rim            the steel ring where the dome meets the cabin                  (trim_black)
-    deck_cockpit-col    the pilot's floor, one step down: a disc inside the dome, then the cabin floor (interior_dark)
-    deck_midships-col   the main deck from the step to the bulkhead                    (interior_dark)
-    deck_bulkhead-col   the deck through the bulkhead's thickness, the hatch sill      (interior_dark)
-    deck_engineering-col  the deck aft of the bulkhead                                (interior_dark)
-    cockpit_step-col    the way up from the cockpit floor to the main deck: a 0.25 m ramp, 0.2 m rise (interior_dark)
+    deck_cockpit-col    the pilot's floor, one step down: a disc inside the dome, then the cabin floor (deck)
+    deck_midships-col   the main deck from the step to the bulkhead                    (deck)
+    deck_bulkhead-col   the deck through the bulkhead's thickness, the hatch sill      (deck)
+    deck_engineering-col  the deck aft of the bulkhead                                (deck)
+    cockpit_step-col    the way up from the cockpit floor to the main deck: a 0.25 m ramp, 0.2 m rise (deck)
     bulkhead-col        the watertight bulkhead with its 0.75 x 1.7 m hatch opening   (interior_panel)
     hatch_frame         the coaming round the hatch opening                           (trim_black)
     tower               the conning tower on the hull's roof, with its top hatch      (hull_metal)
@@ -205,7 +205,7 @@ def build(layout: dict) -> list[Part]:
     for fid in ("cockpit", "midships", "bulkhead", "engineering"):
         f = floors[fid]
         y = float(f["y"])
-        plate = Part(f"deck_{fid}-col", "interior_dark")
+        plate = Part(f"deck_{fid}-col", "deck")
         out = [(float(z), float(hw)) for z, hw in f["outline"]]
         z_lo, z_hi = out[0][0], out[-1][0]
         if fid == "cockpit":
@@ -221,7 +221,7 @@ def build(layout: dict) -> list[Part]:
     step_z0 = step_z1 - STEP_RUN
     mid_out = [(float(z), float(hw)) for z, hw in floors["midships"]["outline"]]
     hw0, hw1 = _hw_at(mid_out, step_z0), _hw_at(mid_out, step_z1)
-    ramp = Part("cockpit_step-col", "interior_dark")
+    ramp = Part("cockpit_step-col", "deck")
     lo = cock_y - DECK_THICKNESS
     top = [(-hw0, cock_y, step_z0), (hw0, cock_y, step_z0), (hw1, deck_y, step_z1), (-hw1, deck_y, step_z1)]
     bot = [(-hw0, lo, step_z0), (hw0, lo, step_z0), (hw1, lo, step_z1), (-hw1, lo, step_z1)]
