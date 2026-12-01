@@ -10,6 +10,17 @@ const RANDOMIZE_RUN: StringName = &"randomize_run"
 const SNAP_CAMERA: StringName = &"snap_camera"
 const OPEN_PREVIEW: StringName = &"open_preview"
 
+## Keys the viewports handle themselves while focused (not rebindable, no Alt, so not in [constant DEFAULTS]):
+## the camera controls. Tab is consumed there, so it does not move editor focus.
+const VIEW_KEYS: Array[Dictionary] = [
+	{"keys": "Tab", "label": "Swap the orbit and fly cameras (keeps the view)"},
+	{"keys": "Middle-drag", "label": "Orbit (orbit camera)"},
+	{"keys": "Shift+middle-drag", "label": "Pan (orbit camera)"},
+	{"keys": "Wheel", "label": "Zoom toward the pivot (orbit camera)"},
+	{"keys": "F or double-click", "label": "Pivot on the terrain under the cursor (orbit camera)"},
+	{"keys": "WASD, Q/E, Shift, right mouse", "label": "Fly camera"},
+]
+
 ## Action id, label and default binding (keycode and modifiers), in display order.
 const DEFAULTS: Array[Dictionary] = [
 	{"id": &"run", "label": "Run the pipeline", "keycode": KEY_R, "alt": true, "shift": false},

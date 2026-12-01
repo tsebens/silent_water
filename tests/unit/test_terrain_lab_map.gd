@@ -104,3 +104,18 @@ func test_new_output_resets_camera_stale_does_not() -> void:
 	expect(not view.stale, "fresh again")
 	expect_eq(view.camera_model.position, home)
 	view.free()
+
+
+func test_map_view_starts_in_orbit_and_tab_swaps_without_a_jump() -> void:
+	var view: TerrainLabMapView = TerrainLabMapView.new()
+	expect(view.orbit_mode, "starts in orbit mode")
+	var out: TerrainOutput = TerrainOutput.new()
+	out.height = _grid()
+	view.show_output(out)
+	var t: Transform3D = view.orbit_model.transform()
+	view.toggle_camera_mode()
+	expect(not view.orbit_mode, "tab flies")
+	expect(view.camera_model.transform().is_equal_approx(t), "fly view equals the orbit view")
+	view.toggle_camera_mode()
+	expect(view.orbit_model.transform().is_equal_approx(t), "back to orbit, unchanged")
+	view.free()
