@@ -177,10 +177,12 @@ def skinned_surfaces(solids: list[Solid], skel, tol_mm: float = 0.2, ang: float 
     return out
 
 
-def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None) -> None:
+def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None, rest_coords: bool = False) -> None:
     """A GLB with one node and one mesh holding a primitive per surface, its material named by the role.
     With a skeleton, surfaces are `skinned_surfaces` tuples and the file also holds joint nodes in their hierarchy and a
-    skin the mesh node points at (joints, inverse bind matrices; JOINTS_0 and WEIGHTS_0 on each primitive)."""
+    skin the mesh node points at (joints, inverse bind matrices; JOINTS_0 and WEIGHTS_0 on each primitive).
+    `rest_coords=True` (organics) adds each vertex's rest-pose position in metres as TEXCOORD_0 = (x, y) and
+    TEXCOORD_1 = (z, 0), so a surface texture can stick to the body while the skeleton moves it."""
     blob, views, accessors, prims, materials = bytearray(), [], [], [], []
 
     def add(data: bytes, target: int | None) -> int:
@@ -203,6 +205,16 @@ def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None) -> None
         accessors.append({"bufferView": add(nrm.tobytes(), 34962), "componentType": 5126, "count": count, "type": "VEC3"})
         accessors.append({"bufferView": add(idx.tobytes(), 34963), "componentType": 5125 if big else 5123,
                           "count": count, "type": "SCALAR"})
+        uv_acc = []
+        if rest_coords:
+            p32 = np.ascontiguousarray(pos, dtype=np.float32)
+            uv0 = np.ascontiguousarray(p32[:, :2])
+            uv1 = np.zeros((count, 2), dtype=np.float32)
+            uv1[:, 0] = p32[:, 2]
+            for uv in (uv0, uv1):
+                uv_acc.append(len(accessors))
+                accessors.append({"bufferView": add(uv.tobytes(), 34962), "componentType": 5126, "count": count,
+                                  "type": "VEC2"})
         if skel is None and len(surf) > 3:     # wear weight: COLOR_0, white, with the weight as alpha
             col = np.ones((count, 4), dtype=np.float32)
             col[:, 3] = surf[3]
@@ -218,6 +230,8 @@ def write_glb(path: Path, node_name: str, surfs: list[tuple], skel=None) -> None
                       "material": len(materials) - 1})
         if prims_color is not None:
             prims[-1]["attributes"]["COLOR_0"] = prims_color
+        for k, a in enumerate(uv_acc):
+            prims[-1]["attributes"][f"TEXCOORD_{k}"] = a
         if skel is not None:
             prims[-1]["attributes"]["JOINTS_0"] = len(accessors)
             accessors.append({"bufferView": add(np.ascontiguousarray(surf[3], dtype=np.uint16).tobytes(), 34962),
@@ -263,7 +277,8 @@ def read_glb(path: Path) -> dict:
     data = Path(path).read_bytes()
     jlen = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20:20 + jlen])
-    surf, lo, hi = {}, [], []
+    surf, lo, hi, coords = {}, [], [], []
+    blob = data[20 + jlen + 8:]
     for mesh in doc["meshes"]:
         for p in mesh["primitives"]:
             name = doc["materials"][p["material"]]["name"] if "material" in p else ""
@@ -272,7 +287,13 @@ def read_glb(path: Path) -> dict:
             acc = doc["accessors"][p["attributes"]["POSITION"]]
             lo.append(acc["min"])
             hi.append(acc["max"])
+            at_ = p["attributes"]
+            if "TEXCOORD_0" in at_ and "TEXCOORD_1" in at_:
+                c0, c1 = _accessor(doc, blob, at_["TEXCOORD_0"]), _accessor(doc, blob, at_["TEXCOORD_1"])
+                coords.append(np.column_stack([c0[:, 0], c0[:, 1], c1[:, 0]]).astype(float))
     out = {"bounds": [np.min(lo, axis=0).tolist(), np.max(hi, axis=0).tolist()], "surfaces": surf}
+    if coords:
+        out["rest_coords"] = np.concatenate(coords)     # (n, 3) metres: TEXCOORD_0 = (x, y), TEXCOORD_1.x = z
     if doc.get("skins"):
         skin = doc["skins"][0]
         nodes = doc["nodes"]
@@ -287,7 +308,7 @@ def read_glb(path: Path) -> dict:
 def _accessor(doc: dict, blob: bytes, idx: int) -> np.ndarray:
     acc = doc["accessors"][idx]
     view = doc["bufferViews"][acc["bufferView"]]
-    width = {"SCALAR": 1, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[acc["type"]]
     dtype = {5126: np.float32, 5123: np.uint16, 5125: np.uint32}[acc["componentType"]]
     a = np.frombuffer(blob, dtype, acc["count"] * width, view.get("byteOffset", 0) + acc.get("byteOffset", 0))
     return a.reshape(acc["count"], width) if width > 1 else a
@@ -323,7 +344,10 @@ def read_skinned(path: Path) -> dict:
                     "normals": _accessor(doc, blob, at_["NORMAL"]).astype(float) if "NORMAL" in at_ else None,
                     "joints": _accessor(doc, blob, at_["JOINTS_0"]),
                     "weights": _accessor(doc, blob, at_["WEIGHTS_0"]),
-                    "indices": _accessor(doc, blob, p["indices"])})
+                    "indices": _accessor(doc, blob, p["indices"]),
+                    "rest_coords": (np.column_stack([_accessor(doc, blob, at_["TEXCOORD_0"]),
+                                                     _accessor(doc, blob, at_["TEXCOORD_1"])[:, 0]]).astype(float)
+                                    if "TEXCOORD_0" in at_ and "TEXCOORD_1" in at_ else None)})
     return {"surfaces": out, "bones": bones}
 
 
@@ -332,13 +356,14 @@ def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: f
                       wear: bool = False) -> dict:
     """Write a GLB of the solids (one node, one surface per role) and its Godot .import. Returns triangles and bbox.
     With a skeleton the solids must be bound and the GLB is skinned; the report then also lists the bone names.
+    Scenes under the organics group also get rest-pose coordinates (see `write_glb`).
     `wear=True` opts the scene in to wear (cadkit.wear): COLOR_0 alpha holds the weight. Not for skinned scenes."""
     if wear and skeleton is not None:
         raise ValueError("wear is not supported for a skinned scene")
     surfs = (surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang, wear) if skeleton is None
              else skinned_surfaces(solids, skeleton, tol_mm, ang, smooth_tol_mm, smooth_ang))
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_glb(path, node_name, surfs, skeleton)
+    write_glb(path, node_name, surfs, skeleton, rest_coords=path.parent.parent.name == "organics")
     res = library.res(path)
     library.note(path)
     imp = Path(str(path) + ".import")

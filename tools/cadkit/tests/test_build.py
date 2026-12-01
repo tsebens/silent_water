@@ -183,3 +183,26 @@ def test_a_gapped_station_and_an_unconverted_one_pass_verify(tmp_path):
     assert build.run("build", scenes, models)["ok"] and build.run("verify", scenes, models)["ok"]
     other = station_tree(tmp_path / "o", "pass")      # declares no mounts: not opted in, so not checked
     assert build.run("build", *other)["ok"] and build.run("verify", *other)["ok"]
+
+
+def test_organics_get_rest_coords_and_other_groups_do_not(tmp_path):
+    import textwrap
+    from cadkit.solids import read_glb
+    src = '''
+from cadkit.library import out_dir, write_entry
+from cadkit.solids import Solid, box, export_solids_glb
+SLUG, GROUP = "{slug}", "{group}"
+USES: list[str] = []
+def build() -> dict:
+    rep = export_solids_glb([Solid(box(40, 10, 100), "trim_black")], out_dir(GROUP, SLUG) / "{slug}.glb", "N")
+    write_entry(GROUP, SLUG, {{"kind": "element", "summary": "t", "tags": [], "triangles": rep["triangles"]}})
+    return {{"slug": SLUG}}
+'''
+    scenes, models = tmp_path / "scenes", tmp_path / "models"
+    scenes.mkdir()
+    models.mkdir()
+    (scenes / "a_fish.py").write_text(textwrap.dedent(src.format(slug="a_fish", group="organics")))
+    (scenes / "a_knob.py").write_text(textwrap.dedent(src.format(slug="a_knob", group="kit")))
+    assert build.run("build", scenes, models)["ok"]
+    assert "rest_coords" in read_glb(models / "organics" / "a_fish" / "a_fish.glb")
+    assert "rest_coords" not in read_glb(models / "kit" / "a_knob" / "a_knob.glb")
