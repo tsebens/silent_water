@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AvoidanceTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/creature/avoidance_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+mode = 0
+trigger_radius = 6.0
+flee_speed_multiplier = 2.0
+flee_push_speed = 2.5
+body_radius = 0.5
+recover_rate = 0.5

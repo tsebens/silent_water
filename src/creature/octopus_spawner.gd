@@ -2,7 +2,7 @@ class_name OctopusSpawner
 extends Node3D
 ## A spawner that owns a few octopuses, each wandering slowly on the sea floor near this node: a slow wander on its own
 ## frequencies and phase in the horizontal plane, bounded by the roam radius. The [OctopusMover] on each octopus does the
-## arms and the crawl. No AI and no reaction to the sub. Freed with its parent tile, which frees the octopuses.
+## arms and the crawl. It pushes out of the sub's hull and flees a little. Freed with its parent tile, which frees the octopuses.
 ## Unreplicated: every peer builds the same octopuses from the same seed, and positions are a pure function of elapsed time.
 
 const OCTOPUS: PackedScene = preload("res://assets/models/organics/octopus/octopus.tscn")
@@ -19,6 +19,8 @@ var roam_radius: float = 4.0
 var _freq: PackedVector2Array = PackedVector2Array()
 var _phase: PackedVector2Array = PackedVector2Array()
 var _time: float = 0.0
+## Hull push-out and a short flee from the sub (#1952). No sub in the scene: no effect.
+var avoidance: CrawlerAvoidance = CrawlerAvoidance.new(true)
 
 
 ## Builds the octopuses for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
@@ -27,6 +29,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 		o.free()
 	octopuses.clear()
 	movers.clear()
+	avoidance.reset()
 	_freq.clear()
 	_phase.clear()
 	roam_radius = maxf(def.roam_radius, 0.5)
@@ -59,10 +62,15 @@ func position_at(i: int, t: float) -> Vector3:
 	return Vector3(h * sin(p.x + w.x * t), 0.0, h * sin(p.y + w.y * t))
 
 
-func _place(i: int, t: float) -> void:
+func _place(i: int, t: float, dt: float = 0.0) -> void:
 	var p: Vector3 = position_at(i, t)
 	var ahead: Vector3 = position_at(i, t + 0.5)
 	var o: Node3D = octopuses[i]
+	if is_inside_tree():
+		var r: Dictionary = avoidance.step(get_tree(), i, to_global(p), dt)
+		p = to_local(r["position"] as Vector3)
+		if i < movers.size():
+			movers[i].set_crawl(minf(CRAWL * (r["speed"] as float), 1.0))
 	o.position = p
 	var d: Vector3 = ahead - p
 	if d.length_squared() > 0.000001:
@@ -74,7 +82,7 @@ func _place(i: int, t: float) -> void:
 func step(delta: float) -> void:
 	_time += delta
 	for i: int in range(octopuses.size()):
-		_place(i, _time)
+		_place(i, _time, delta)
 
 
 func _process(delta: float) -> void:
