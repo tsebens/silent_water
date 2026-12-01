@@ -34,3 +34,19 @@ func test_backrest_top_is_further_back_than_its_bottom() -> void:
 	var bottom: float = _mean_z(verts, 0.5, 0.6)
 	expect(top > bottom + 0.03, "backrest top (z %.3f) is toward +Z of its bottom (z %.3f)" % [top, bottom])
 	seat.queue_free()
+
+
+func test_cushion_and_back_use_the_upholstery_role() -> void:
+	var seat: Node = (load(SCENE) as PackedScene).instantiate()
+	var found: bool = false
+	var stack: Array[Node] = [seat]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var mesh: Mesh = (n as MeshInstance3D).mesh
+			for s: int in mesh.get_surface_count():
+				if mesh.surface_get_material(s) == RoleMaterial.lookup("upholstery"):
+					found = true
+		stack.append_array(n.get_children())
+	expect(found, "a surface uses the upholstery role")
+	seat.free()
