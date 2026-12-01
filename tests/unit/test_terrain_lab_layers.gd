@@ -246,3 +246,19 @@ func test_weight_overlays_exist_per_layer_and_follow_slope_and_sediment() -> voi
 	for k: int in TerrainLayerWeights.COUNT:
 		sum += w[centre * TerrainLayerWeights.COUNT + k]
 	expect_near(sum, 1.0, 0.001)
+
+
+func test_shallow_layer_marks_the_band_and_the_largest_bank() -> void:
+	expect(TerrainLabLayerModel.ORDER.has(TerrainLabLayerModel.SHALLOW), "shallow in ORDER")
+	expect(TerrainLabLayerModel.TEXTURED.has(TerrainLabLayerModel.SHALLOW), "shallow is textured")
+	var o: TerrainOutput = TerrainOutput.new()
+	o.height = TerrainGrid.create(6, 3, 10.0, -200.0)
+	for j: int in 3:
+		for i: int in 3:
+			o.height.set_cell(i, j, -10.0)
+	o.height.set_cell(5, 0, -10.0)
+	var cols: PackedColorArray = TerrainLabLayerModel.new().cell_colors(TerrainLabLayerModel.SHALLOW, o)
+	expect(cols[o.height.index(1, 1)].a > 0.0, "bank cell drawn")
+	expect(cols[o.height.index(4, 1)].a == 0.0, "deep cell clear")
+	expect(cols[o.height.index(5, 0)].a > 0.0, "small patch drawn")
+	expect(cols[o.height.index(1, 1)] != cols[o.height.index(5, 0)], "largest bank differs from the rest")
