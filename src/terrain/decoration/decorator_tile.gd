@@ -78,7 +78,7 @@ static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
 		here = xf * (n as Node3D).transform
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
 			var p: PropMesh = PropMesh.new()
-			p.mesh = (n as MeshInstance3D).mesh
+			p.mesh = RockMaterial.bind((n as MeshInstance3D).mesh)
 			p.local = here
 			p.override = (n as MeshInstance3D).material_override
 			parts.append(p)
