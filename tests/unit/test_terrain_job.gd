@@ -45,6 +45,11 @@ func _bytes(out: TerrainOutput) -> PackedByteArray:
 	if out.biome_map != null:
 		out.biome_map.elapsed_ms = 0
 		out.biome_map.log = PackedStringArray()
+	for v: Variant in [out.early_verdict, out.late_verdict]:
+		if v != null:
+			if "elapsed_ms" in v:
+				v.elapsed_ms = 0
+			v.log = PackedStringArray()
 	return TerrainOutputCodec.encode(out)
 
 
