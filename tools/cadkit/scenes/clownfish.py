@@ -7,7 +7,7 @@ head, eyes and fins are rigid. The look and triangle count at rest are those of 
 
 Brief: about 10 cm nose to tail, centred on the origin, Y up, nose toward +Z. A small rounded orange body, three white
 bands edged in black (behind the eye, mid-body, tail root) and rounded fins (dorsal, tail, pectoral, pelvic) each with a
-white rim and a black edge inside it. Palette roles only: `fish_orange`, `fish_white` (new roles on existing swatches)
+white rim and a black edge inside it. Palette roles only: `clownfish_*` roles (scales family on the body, shared swatches)
 and `trim_black`. All solids are smooth-shaded.
 
 Bands are thin lofts of the body's own sections, pushed out a little: black (a touch wider than the white) under white,
@@ -106,7 +106,7 @@ def _fin_layers(pts: list[tuple[float, float]]) -> list[tuple[bd.Shape, str]]:
     cy = sum(p[0] for p in pts) / len(pts)
     cz = sum(p[1] for p in pts) / len(pts)
     out = []
-    for scale, role, thick in ((1.0, "fish_white", FIN_T), (0.93, "trim_black", FIN_T + 0.5), (0.85, "fish_orange", FIN_T + 1.0)):
+    for scale, role, thick in ((1.0, "clownfish_fin_white", FIN_T), (0.93, "clownfish_fin_black", FIN_T + 0.5), (0.85, "clownfish_fin_orange", FIN_T + 1.0)):
         out.append((_plate([(cy + (y - cy) * scale, cz + (z - cz) * scale) for y, z in pts], thick), role))
     return out
 
@@ -143,10 +143,10 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
-    parts: list = [(bd.Solid.make_loft([_ring(*s[:1], *s[1:]) for s in SECTIONS], ruled=True), "fish_orange", along)]
+    parts: list = [(bd.Solid.make_loft([_ring(*s[:1], *s[1:]) for s in SECTIONS], ruled=True), "clownfish_body", along)]
     for z0, z1 in BANDS:
-        parts.append((_band(z0 - BLACK_EDGE_MM, z1 + BLACK_EDGE_MM, BLACK_PUSH), "trim_black", along))
-        parts.append((_band(z0, z1, WHITE_PUSH), "fish_white", along))
+        parts.append((_band(z0 - BLACK_EDGE_MM, z1 + BLACK_EDGE_MM, BLACK_PUSH), "clownfish_band_edge", along))
+        parts.append((_band(z0, z1, WHITE_PUSH), "clownfish_band_white", along))
     parts += [(p, r, tail_chain) for p, r in _fin_layers(TAIL_PTS)]
     parts += [(p, r, Rigid("dorsal")) for p, r in _fin_layers(DORSAL_PTS)]
     for name, pts, rx, lean in (("pectoral", PECT_PTS, 8.0, 12.0), ("pelvic", PELVIC_PTS, 4.0, 25.0)):
@@ -168,7 +168,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(length > hi[1] - lo[1] and length > hi[0] - lo[0], "the longest side is Z, nose to tail")
     body = bbox_mm(parts[0][0])
     expect(body[1][2] > 0 > body[0][2] and body[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
-    expect(sum(1 for _, r, _ in parts if r == "fish_white") >= 3 + 1, "three white bands and white fin rims")
+    expect(sum(1 for _, r, _ in parts if r in ("clownfish_band_white", "clownfish_fin_white")) >= 3 + 1, "three white bands and white fin rims")
     skel = _skeleton(*d)
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail fin's end")

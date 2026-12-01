@@ -4,9 +4,11 @@ extends RefCounted
 ## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
 ## try the next seed is the constructor's policy (#981).
+## [param on_stage] (optional) is called with each stage's name as it finishes, in order, then once with
+## [code]&"done"[/code] when the run ends (viable or rejected). See [TerrainJob].
 
 static func generate(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int,
-		network_tuning: NetworkTuning = null, with_network: bool = true) -> TerrainOutput:
+		network_tuning: NetworkTuning = null, with_network: bool = true, on_stage: Callable = Callable()) -> TerrainOutput:
 	var out: TerrainOutput = TerrainOutput.new()
 	out.seed_value = seed_value
 	var t0: int = Time.get_ticks_msec()
@@ -14,17 +16,20 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 
 	var forms: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, stations, seed_value)
 	t = _mark(out, &"landforms", t)
+	_report(on_stage, &"landforms")
 	out.height = forms.height
 	out.log.append_array(forms.log)
 
 	out.early_verdict = TerrainEarlyGate.check(forms.height, preset, rules, stations)
 	t = _mark(out, &"early_gate", t)
+	_report(on_stage, &"early_gate")
 	out.log.append_array(out.early_verdict.log)
 	if not out.early_verdict.ok:
-		return _stop(out, &"early_gate", out.early_verdict.reasons, t0)
+		return _stop(out, &"early_gate", out.early_verdict.reasons, t0, on_stage)
 
 	var eroded: MacroErosion.Result = MacroErosion.run(forms, preset, rules, seed_value)
 	t = _mark(out, &"erosion", t)
+	_report(on_stage, &"erosion")
 	out.height = eroded.height
 	out.sediment = eroded.sediment
 	out.accumulation = eroded.accumulation
@@ -32,35 +37,40 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 
 	var shallow: ShallowRemap.Result = ShallowRemap.run(eroded.height, rules.shallow)
 	t = _mark(out, &"shallow", t)
+	_report(on_stage, &"shallow")
 	out.height = shallow.height
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
-		return _stop(out, &"shallow", shallow.reasons, t0)
+		return _stop(out, &"shallow", shallow.reasons, t0, on_stage)
 	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
 	out.log.append_array(bank.log)
 	if not bank.ok:
-		return _stop(out, &"shallow", bank.reasons, t0)
+		return _stop(out, &"shallow", bank.reasons, t0, on_stage)
 	var surface: TerrainGrid = shallow.height
 
 	var feat: TerrainFeatures.Result = TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)
 	t = _mark(out, &"features", t)
+	_report(on_stage, &"features")
 	out.features = feat.fields
 	out.vents = feat.vents
 	out.log.append_array(feat.log)
 
 	var classes: LandformClasses.Result = LandformClasses.run(surface, rules.landform_class)
 	t = _mark(out, &"landform_classes", t)
+	_report(on_stage, &"landform_classes")
 	out.landform_classes = classes.classes
 	out.log.append_array(classes.log)
 
 	var biomes: BiomeMap.Result = BiomeMap.run(surface, eroded.sediment, feat.fields[&"vent"], classes.classes,
 			BiomeMap.load_defs(), seed_value)
 	t = _mark(out, &"biomes", t)
+	_report(on_stage, &"biomes")
 	out.biome_map = biomes
 	out.log.append_array(biomes.log)
 
 	var terr: TerrainTerritory.Result = TerrainTerritory.run(surface, rules, seed_value)
 	t = _mark(out, &"territory", t)
+	_report(on_stage, &"territory")
 	out.start = terr.start
 	out.apex_seed = terr.apex_seed
 	out.territory = terr.territory
@@ -70,6 +80,7 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	var placed: TerrainPlacement.Result = TerrainPlacement.run(surface, preset, rules, stations, feat.fields,
 			terr.territory, seed_value)
 	t = _mark(out, &"placement", t)
+	_report(on_stage, &"placement")
 	out.placements = placed.by_id
 	for id: StringName in placed.by_id:
 		out.pad_levels[id] = (placed.by_id[id] as TerrainPlacement.Placed).y
@@ -77,9 +88,10 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 
 	out.late_verdict = TerrainLateGate.check(surface, preset, rules, stations, placed, terr, feat.fields)
 	t = _mark(out, &"late_gate", t)
+	_report(on_stage, &"late_gate")
 	out.log.append_array(out.late_verdict.log)
 	if not out.late_verdict.ok:
-		return _stop(out, &"late_gate", out.late_verdict.reasons, t0)
+		return _stop(out, &"late_gate", out.late_verdict.reasons, t0, on_stage)
 
 	if with_network:
 		var sites: Array[TerrainPlacement.Placed] = []
@@ -88,11 +100,20 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 		var net_tuning: NetworkTuning = network_tuning if network_tuning != null else NetworkTuning.new()
 		out.network = NetworkStage.run(sites, surface, feat.fields, net_tuning, seed_value)
 		t = _mark(out, &"network", t)
+		_report(on_stage, &"network")
 		out.log.append("network: %d junctions, %d lines" % [out.network.junctions.size(), out.network.lines.size()])
 	out.ok = true
+	_report(on_stage, &"done")
 	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
 	out.log.append("terrain: seed %d viable, %d ms" % [seed_value, out.timings_ms[&"total"]])
 	return out
+
+
+## Tell the progress callback that [param stage] finished; [code]&"done"[/code] closes the run, rejected or not.
+## The callback runs on whichever thread generates, so it must be thread-safe.
+static func _report(on_stage: Callable, stage: StringName) -> void:
+	if on_stage.is_valid():
+		on_stage.call(stage)
 
 
 static func _mark(out: TerrainOutput, stage: StringName, since: int) -> int:
@@ -101,10 +122,12 @@ static func _mark(out: TerrainOutput, stage: StringName, since: int) -> int:
 	return now
 
 
-static func _stop(out: TerrainOutput, stage: StringName, reasons: PackedStringArray, t0: int) -> TerrainOutput:
+static func _stop(out: TerrainOutput, stage: StringName, reasons: PackedStringArray, t0: int,
+		on_stage: Callable = Callable()) -> TerrainOutput:
 	out.ok = false
 	out.stopped_at = stage
 	out.reasons = reasons
 	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
 	out.log.append("terrain: seed %d rejected at the %s, %d ms" % [out.seed_value, stage, out.timings_ms[&"total"]])
+	_report(on_stage, &"done")
 	return out

@@ -4,7 +4,7 @@ A D-shaped table in a bay against the port hull wall, an orange edge rail, a gre
 straps, and a console jutting from the middle of the front edge. The operator STANDS (answer 1: no seat), eye 1.65 m, and leans over the table (eye 1.40 m, #429); the console
 strip is level with the table top and within reach of the leaning eye (#430).
 Above the table, an orange-railed shelf carries the noise repeater and non-functional set-dressing modules, and two
-work lamps hang on arms. Nodes are left for the hologram (`HoloMount`) and a plain backdrop panel (`BackPanelAnchor`).
+work lamps hang on arms. Nodes are left for the hologram (`HoloMount`).
 
 Station-local solids (no behaviour, used once): table top and rail, plinth, ring, straps, console body, side frames,
 legs, shelf rails and modules, lamp arms. Everything touched or lit is a catalogue scene on the console strip.
@@ -378,9 +378,8 @@ def build() -> dict:
            props={"transform": Xform(origin=(0, TOP_Y / 2000, TABLE_DEPTH / 2000)), "shape": tb})
     s.node("Console", parent="Collision", type_="CollisionShape3D",
            props={"transform": Xform(origin=(0, STRIP_BACK[0] / 2000, (CON_FRONT_Z + CON_BACK_Z) / 2000)), "shape": cb})
-    # The hologram sits on the table's top, at the middle of the D; the backdrop panel stands along the back edge.
+    # The hologram sits on the table's top, at the middle of the D.
     s.node("HoloMount", props={"transform": Xform(origin=(0, TOP_Y / 1000, TABLE_DEPTH / 2000))})
-    s.node("BackPanelAnchor", props={"transform": Xform(origin=(0, TOP_Y / 1000, 0.0))})
     s.node("OperatorPoint", props={"transform": Xform(origin=(0, 0, (CON_FRONT_Z + 100) / 1000))})
     s.node("OperatorEye", props={"transform": Xform(origin=tuple(EYE / 1000))})
     s.node("LeanEye", props={"transform": Xform(origin=tuple(LEAN_EYE / 1000))})
@@ -416,7 +415,7 @@ def build() -> dict:
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"wire": {"pan": "Controls/PanTrackball", "zoom": "Controls/ZoomLever", "follow": "Controls/FollowToggle",
                                "follow_lamp": "Controls/FollowLamp", "hologram_mount": "HoloMount",
-                               "backdrop_anchor": "BackPanelAnchor", "standing_eye": "OperatorEye", "leaning_eye": "LeanEye",
+                               "standing_eye": "OperatorEye", "leaning_eye": "LeanEye",
                                "noise_repeater": "Shelf/NoiseRepeater"}},
         "footprint_mm": [2 * (TABLE_HW + RAIL_W), CON_FRONT_Z],
         "stand_out_mm": CON_FRONT_Z,
