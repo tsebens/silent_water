@@ -167,7 +167,7 @@ def solids() -> list[Solid]:
             expect(not _overlap(s, q), "grating clear of the seat")
     return ([Solid(head, "upholstery")] + [Solid(p, "trim_black") for p in posts]
             + [Solid(s, "hull_metal") for s in rails + slats + legs] + [Solid(spine, "trim_black")]
-            + [Solid(p, "trim_black") for p in pedals + panels] + [Solid(p, "hull_metal") for p in pedal_posts])
+            + [Solid(p, "trim_black", wear_source=True) for p in pedals + panels] + [Solid(p, "hull_metal") for p in pedal_posts])
 
 
 def _overlap(a: bd.Shape, b: bd.Shape) -> bool:

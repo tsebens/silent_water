@@ -117,7 +117,7 @@ def solids() -> tuple[list[Solid], list[Solid], list[Solid], dict]:
     stand = check_cap(BASE, bat, cap, posts, LAMP_Y - (LAMP_R + 2.5), LAMP_Y + LAMP_R + 2.5)
     expect(HINGE_Z + BAT_LEN + KNOB_H > PLATE_T_MM + COLLAR_H, "bat stands proud of the collar so it can be grabbed")
     body = [Solid(collar, "interior_dark"), Solid(lamp_ring, "trim_black"), Solid(lamp, "indicator_off")] + [Solid(p, "control_interface") for p in posts]
-    batl, capl = [Solid(bat, "control_grey")], [Solid(cap, "control_interface")]
+    batl, capl = [Solid(bat, "control_grey", wear_source=True)], [Solid(cap, "control_interface", wear_source=True)]
     expect_in_front(body + [Solid(bat_pose(bat, 0.0), "control_grey"), Solid(cap_pose(cap, 0.0), "control_interface"),
                             Solid(cap_pose(cap, CAP_OPEN_DEG), "control_interface")], SLUG)
     return body, batl, capl, stand
