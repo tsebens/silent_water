@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RoleSurface" load_steps=6 format=3]
+
+[ext_resource type="Script" uid="uid://ctmtixsvf20pm" path="res://src/palette/role_surface.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/smooth_skin/smooth_skin_detail.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/smooth_skin/smooth_skin_normal.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/smooth_skin/smooth_skin_roughness.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/organic_textures/smooth_skin/smooth_skin_mask.png" id="5"]
+
+[resource]
+script = ExtResource("1")
+detail = ExtResource("2")
+normal = ExtResource("3")
+roughness = ExtResource("4")
+mask = ExtResource("5")
+tiling = 0.2
+detail_strength = 0.5
+normal_strength = 0.6
+roughness_strength = 0.5
