@@ -74,9 +74,6 @@ func test_table_click_picks_the_real_terrain() -> void:
 	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
 	var at: Vector3 = site.start_point()
 	var ground: float = site.height_at(at.x, at.z)
-	# The sub sits just above the start's ground so the terrain collision around it is streamed in
-	# (the shallow remap lifts that ground well away from the fixed pose the other tests use).
-	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(at.x, ground + 20.0, at.z)))
 	table.holo.focus = Vector3(at.x, ground, at.z)
 	# Terrain only has collision near the sub, so put it over the start point (the relief depth range no longer
 	# makes the fallback mid-depth plane coincide with this ground, #1729).
