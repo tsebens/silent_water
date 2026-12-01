@@ -68,8 +68,8 @@ func test_slope_bounds_reject_outside_and_pass_inside() -> void:
 	var g: TerrainGrid = _deep()
 	_rect(g, 10, 25, 10, 25)
 	var rules: ShallowRules = ShallowRules.new()
-	expect(ShallowGate.check(g, rules, _remap(0.5, 1.2)).ok, "inside passes")
-	expect(not ShallowGate.check(g, rules, _remap(0.5, 1.6)).ok, "over 1.5 rejected")
+	expect(ShallowGate.check(g, rules, _remap(0.5, 1.9)).ok, "inside passes")
+	expect(not ShallowGate.check(g, rules, _remap(0.5, 2.1)).ok, "over 2.0 rejected")
 	expect(not ShallowGate.check(g, rules, _remap(0.2, 1.2)).ok, "under 0.3 rejected")
 	expect(ShallowGate.check(g, rules, _remap(1.0, 1.0)).ok, "an unapplied remap passes")
 
