@@ -25,3 +25,7 @@ At each sample point the census places everything the `Decorator` would place ar
 ## How to read it
 
 The first half of the output is per sample point: its position, seabed depth, band and biome, then each target that applies with the count, the wanted range and `met` or `missed`. The second half is per target: the mean count over the sample points in that band and biome, how many of those points were in range, and the verdict `MET` or `MISSED` (mean in range). `no sample` means no sample point had that band and biome, which on a seed whose seabed starts at 64 m includes everything sunlit. Raise `--extent` or try another seed to reach it.
+
+## Dim and dark tuning (#1740)
+
+Densities are points per 100 m² (`PlacementSampler`), so a 100 m view (about 314 units) holds `density × 314` places before the biome and slope gates. The brittle star and sea cucumber densities were set far too low (0.0006, 0.0005: one group in five views); they are now 0.04 and 0.03. The "brittle stars and cucumbers" target counts **groups** (they are spawners), not props. Lanternfish and anglerfish were raised a little (0.005, 0.002). Viable seeds measured: 31 (default), 11 and 2; `tests/unit/test_biota_deep_bands.gd` guards the default seed.
