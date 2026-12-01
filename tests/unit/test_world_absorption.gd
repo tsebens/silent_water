@@ -72,7 +72,7 @@ func test_world_roles_are_world_materials_and_interior_roles_are_not() -> void:
 			expect(WorldRoleMaterial.lookup(role) == m, "%s is found by WorldRoleMaterial.lookup" % role)
 			expect(RoleMaterial.lookup(role) == null, "%s is not an interior role" % role)
 		else:
-			expect(m is RoleMaterial, "%s is a RoleMaterial" % role)
+			expect(m is RoleMaterial or m is TexturedRoleMaterial, "%s is an interior role material" % role)
 			expect(WorldRoleMaterial.lookup(role) == null, "%s is not a world role" % role)
 	expect(worlds >= 20, "world roles found (%d)" % worlds)
 
