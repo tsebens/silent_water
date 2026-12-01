@@ -24,7 +24,7 @@ outward, is **navball, the four light switches, the three warning lamps, noise r
 | pedals | Two decorative pedals on a grating | in `pilot_seat` | local solids there |
 | ballast | Numpad 8 and 2 | `PilotSeat` | behaviour arc #474 |
 | depth_finder | Letterbox bezel and trace | `depth_finder` | reuse (#480, #476) |
-| hologram | Pilot hologram above the depth finder | `HoloMap` | an anchor and a projector pad on the strip (this scene) |
+| hologram | Pilot hologram above the depth finder | `HoloMap` | an anchor in the apex gap and an emitter on each wing's inner corner (this scene) |
 | multidisplay | Pilot preset | `multidisplay` | reuse |
 | speed_throttle | Two-needle gauge | `gauge` | reuse |
 | navball | Navball | `navball` | reuse, with a bore in its facet (this scene) |
@@ -41,7 +41,7 @@ outward, is **navball, the four light switches, the three warning lamps, noise r
 - Anchors for every instrument under `Anchors/`, in the order Tristan set. The anchor's frame is the instrument's mount
   frame (+Z out of the fascia). The lamps' anchors sit on a dark plate, 8 mm proud.
 - A bore in the navball's facet for its rear half (the entry's `panel_cutout`).
-- The hologram's projector pad on the left wing's top, and its anchor above the depth finder.
+- Two hologram emitters on the wings' inner top corners (`EmitterLeft`, `EmitterRight`), and the hologram's anchor at the centre of the apex gap at their height, Y up (#1943; there is no pad).
 
 ## Found while building (for #482 and the look gate)
 
@@ -58,7 +58,7 @@ The dome is a true 2.2 m sphere (`layout.json` `dome`); the seated eye is 0.10 m
 two **equal-length** wings, and the apex gap is at least 400 mm (the cap and first facets stay 40 mm off the glass, so
 the entry reports the real figure, about 700 mm).
 
-- **Left wing from the gap:** the depth finder (restored), the hologram above it, then the speed/throttle gauge and
+- **Left wing from the gap:** the depth finder (restored), then the speed/throttle gauge and
   the noise repeater stacked on one facet.
 - **Right wing from the gap:** the navball, then the multidisplay. The BILGE, CO2 and LOW O2 lamps run in a row along
   its top edge. The navball and multidisplay are the larger kit sizes.
