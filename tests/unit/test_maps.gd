@@ -70,7 +70,6 @@ func test_heading_up_puts_the_bow_away_from_the_pilot() -> void:
 
 func test_table_click_picks_the_real_terrain() -> void:
 	controller.enabled = false
-	game.sub_frame.set_pose(Transform3D(Basis(), Vector3(0, -40, -100)))
 	table.holo.follow_sub = false
 	var site: TerrainSite = game.get_node("World/Site") as TerrainSite
 	var at: Vector3 = site.start_point()
