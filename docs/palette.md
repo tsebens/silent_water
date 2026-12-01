@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `herring_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -208,6 +208,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
+| `sea_anemone_column` | `env_teal` | The sea anemone's column, base and oral disc, on the gelatinous surface (M28.18) |
+| `sea_anemone_tentacle` | `flora_sage` | The sea anemone's tentacles, on the gelatinous surface (M28.18) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `stipe_brown` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
