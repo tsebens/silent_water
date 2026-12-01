@@ -80,6 +80,7 @@ func _place(i: int, t: float) -> void:
 	if d.length_squared() > 0.000001:
 		var before: Vector3 = tur.basis.z
 		tur.look_at_from_position(p, p + d, Vector3.UP, true)
+		tur.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 		var yaw: float = before.signed_angle_to(tur.basis.z, Vector3.UP)
 		tur.set_turn(clampf(yaw / FULL_TURN, -1.0, 1.0))
 

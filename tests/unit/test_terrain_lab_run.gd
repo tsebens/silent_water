@@ -10,6 +10,8 @@ func _run_model() -> TerrainLabRunModel:
 	m.load_placeholder_stations()
 	m.preset.cell_m = 30.0  # coarse map: the suite is near its time limit and these tests only need stages to run
 	m.seed_model.set_value(7)
+	# The slope bound is the gate's concern (test_terrain_shallow_gate.gd); here the run must reach the later stages (#1660).
+	m.rules.shallow.max_slope_factor = 100.0
 	var rm: TerrainLabRunModel = TerrainLabRunModel.new(m)
 	runner.add_child(rm)
 	return rm
