@@ -63,12 +63,12 @@ uses:
 - digital_gauge
 - lit_toggle
 - indicator_lamp
-triangles: 13868
+triangles: 14254
 triangle_budget: 15000
 triangles_by_part:
   strip: 428
   pilot_seat: 1288
-  instruments: 12152
+  instruments: 12538
 checks:
   strip_top_mm: 780
   hologram_top_mm: 1002
