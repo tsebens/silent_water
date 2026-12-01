@@ -38,6 +38,13 @@ func test_no_creatures_is_a_flag() -> void:
 	expect(bool(b["no_creatures"]))
 
 
+func test_lamps_option() -> void:
+	expect_eq(_args(["outside_bow"])["lamps"], "")
+	expect_eq(_args(["outside_bow", "--lamps", "on"])["lamps"], "on")
+	expect_eq(_args(["--lamps=off", "outside_bow"])["lamps"], "off")
+	expect_eq(_args(["outside_bow", "--lamps", "dim"])["errors"].size(), 1)
+
+
 func test_sheet_lists_depths() -> void:
 	var a: Dictionary = _args(["outside_bow", "--sheet", "0,20,100"])
 	expect_eq(a["errors"].size(), 0)

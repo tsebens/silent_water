@@ -2,6 +2,7 @@
 # Render a review shot of the game: one camera, one depth (or a sheet of depths), single player, no networking.
 # Usage: tools/shot.sh <camera> [--depth <m>] [--light day|night] [--out <png>] [--size WxH] [--sheet <d1,d2,..>]
 #                      [--frames <n>] [--renderer forward_plus|mobile|gl_compatibility] [--timeout <s>]
+#                      [--lamps on|off]   force the sub's headlight on or off (default: as the pilot switches have it)
 #                      [--no-creatures]   place no creature spawners (the CI world-shot job uses it: fish cost software rendering time)
 #          terrain_<mud|sediment|hard|cliff|reef|vent|ventfield|ventlib> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
 #          it takes --before <shader.gdshader> to draw with an older shader, --height <m> (eye height above the floor),
@@ -25,7 +26,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
     --out) out="${2:?--out needs a path}"; shift 2 ;;
     --size) size="${2:?--size needs WxH}"; args+=(--size "$size"); shift 2 ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done
