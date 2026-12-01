@@ -18,6 +18,14 @@ const STIPPLE_RADIUS_FRAC: float = 0.1
 const STIPPLE_MIN_RADIUS_PX: float = 0.6
 ## Stipple points closer than this many pixels apart fade out; below half of it they are gone.
 const STIPPLE_FADE_PIXELS: float = 6.0
+## A fragment this fraction of the volume height below the base plane still draws, so flat ground
+## exactly at the base (h == 0 within float error) is not clipped away.
+const BASE_TOLERANCE_FRAC: float = 0.002
+
+
+## Whether a fragment at height `h` above the base plane is kept by the base clip, in a volume `clip_height` tall.
+static func above_base(h: float, clip_height: float) -> bool:
+	return h >= -BASE_TOLERANCE_FRAC * clip_height
 
 
 ## Coverage (0..1) of a line of half-width `width` at `dist` from its centre.

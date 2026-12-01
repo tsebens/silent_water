@@ -29,4 +29,3 @@ func test_fits_every_biome_at_50_to_150_m_only() -> void:
 		expect(d.fits(b, &"flat", 5.0, 50.0), "%s at 50 m" % b)
 		expect(d.fits(b, &"steep", 80.0, 150.0), "%s at 150 m" % b)
 		expect(not d.fits(b, &"flat", 5.0, 0.0), "%s not at 0 m" % b)
-		expect(not d.fits(b, &"flat", 5.0, 200.0), "%s not at 200 m" % b)

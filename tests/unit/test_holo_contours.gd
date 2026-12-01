@@ -100,6 +100,23 @@ func test_stipple_thins_when_points_crowd_on_screen() -> void:
 
 func test_the_shader_carries_the_stipple_constants() -> void:
 	var src: String = FileAccess.get_file_as_string("res://src/map/holo.gdshader")
-	for c: Array in [["STIPPLE_RADIUS_FRAC", HoloContours.STIPPLE_RADIUS_FRAC], ["STIPPLE_MIN_RADIUS_PX", HoloContours.STIPPLE_MIN_RADIUS_PX], ["STIPPLE_FADE_PIXELS", HoloContours.STIPPLE_FADE_PIXELS]]:
+	for c: Array in [["STIPPLE_RADIUS_FRAC", HoloContours.STIPPLE_RADIUS_FRAC], ["STIPPLE_MIN_RADIUS_PX", HoloContours.STIPPLE_MIN_RADIUS_PX], ["STIPPLE_FADE_PIXELS", HoloContours.STIPPLE_FADE_PIXELS], ["BASE_TOLERANCE_FRAC", HoloContours.BASE_TOLERANCE_FRAC]]:
 		var line: String = "const float %s = %s;" % [c[0], str(c[1])]
 		expect(src.contains(line), "shader has %s" % line)
+
+
+func test_stipple_covers_the_lowest_level() -> void:
+	# A flat plane at the clip base: h is 0, give or take float error from the transform.
+	var sp: float = 25.0
+	var px: float = 1.0
+	var clip_h: float = 0.6
+	var centre: Vector2 = Vector2(0.5 * sp, 0.5 * sp)
+	for h: float in [0.0, -1e-6, 1e-6]:
+		expect(HoloContours.above_base(h, clip_h), "h %s on the base is kept" % h)
+		expect(HoloContours.stipple_coverage(centre, true, sp, 0.5, px) > 0.0, "stipple draws on the lowest level, h %s" % h)
+
+
+func test_base_clip_tolerance_edge() -> void:
+	var clip_h: float = 0.6
+	expect(HoloContours.above_base(-0.5 * HoloContours.BASE_TOLERANCE_FRAC * clip_h, clip_h), "a hair below the base still draws")
+	expect(not HoloContours.above_base(-0.05 * clip_h, clip_h), "clearly below the base does not")
