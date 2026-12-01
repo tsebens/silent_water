@@ -85,8 +85,11 @@ fi
 if part autotest; then
   # Multi-instance session: 1 host + 2 clients run scripted bots and compare state.
   PORT=$(( 25000 + RANDOM % 5000 ))
-  HEADLESS=1 WAIT_ALL=1 PORT=$PORT GAME_ARGS=--autotest GODOT="$GODOT" \
-    timeout 60 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
+  # The host's output goes to its own file so the clients start only once it is listening (a host still generating terrain
+  # can't take a join); the whole run is bounded by a wall clock that covers two terrain generations.
+  HEADLESS=1 WAIT_ALL=1 PORT=$PORT GAME_ARGS=--autotest GODOT="$GODOT" HOST_LOG="$LOG_DIR/autotest_host.log" \
+    timeout 300 tools/launch.sh 3 >"$LOG_DIR/autotest.log" 2>&1; rc=$?
+  cat "$LOG_DIR/autotest_host.log" >>"$LOG_DIR/autotest.log" 2>/dev/null
   if grep -qE "SCRIPT ERROR|SHADER ERROR|Parse Error" "$LOG_DIR/autotest.log"; then rc=1; fi
   python3 tools/compare_autotest.py "$LOG_DIR/autotest.log" 3 || rc=1
   step autotest $rc
