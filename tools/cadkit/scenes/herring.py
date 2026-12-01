@@ -114,10 +114,10 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     tags = [("pectoral_l", "pectoral_r"), ("pelvic_l", "pelvic_r")]
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along = Chain(spine + ["tail"])
-    parts = [(back, "fish_back", along), (flank, "fish_flank", along), (tail, "fish_fin", Chain([spine[-1], "tail"])),
-             (dorsal, "fish_fin", Rigid("dorsal")),
-             *[(f, "fish_fin", Rigid(n)) for f, n in zip(pect + pelvic, tags[0] + tags[1])],
-             *[(g, "fish_fin", Rigid("spine0")) for g in gills], *[(e, "fish_flank", Rigid("spine0")) for e in eyes_ring],
+    parts = [(back, "herring_body", along), (flank, "herring_body", along), (tail, "herring_fin", Chain([spine[-1], "tail"])),
+             (dorsal, "herring_fin", Rigid("dorsal")),
+             *[(f, "herring_fin", Rigid(n)) for f, n in zip(pect + pelvic, tags[0] + tags[1])],
+             *[(g, "herring_fin", Rigid("spine0")) for g in gills], *[(e, "herring_eye", Rigid("spine0")) for e in eyes_ring],
              *[(e, "trim_black", Rigid("spine0")) for e in eyes_pupil]]
     # centre the whole fish on the origin in X and Y (Z is designed about it)
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]

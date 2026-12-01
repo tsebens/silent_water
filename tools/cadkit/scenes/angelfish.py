@@ -90,7 +90,7 @@ def _plate(pts: list[tuple[float, float]], thick: float) -> bd.Shape:
     return at(bd.extrude(face, amount=thick, dir=(1, 0, 0)), x=-thick / 2)
 
 
-def _fin_layers(pts: list[tuple[float, float]], inner: float = 0.8, base: str = "fish_blue", top: str = "fish_yellow") -> list[tuple[bd.Shape, str]]:
+def _fin_layers(pts: list[tuple[float, float]], inner: float = 0.8, base: str = "angelfish_fin_blue", top: str = "angelfish_fin_yellow") -> list[tuple[bd.Shape, str]]:
     pts = _chaikin(pts)
     cy = sum(p[0] for p in pts) / len(pts)
     cz = sum(p[1] for p in pts) / len(pts)
@@ -104,7 +104,7 @@ def _paired(pts: list[tuple[float, float]], root_x: float, lean: float) -> list[
     sides = []
     for side in (1, -1):
         sides.append([(at(at(at(s, y=-y0), rz=side * lean), x=side * root_x, y=y0), r)
-                      for s, r in _fin_layers(pts, 0.8, "fish_yellow", "fish_yellow")])
+                      for s, r in _fin_layers(pts, 0.8, "angelfish_fin_yellow", "angelfish_fin_yellow")])
     return sides
 
 
@@ -142,9 +142,9 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
-    parts: list = [(bd.Solid.make_loft([_ring(*s) for s in SECTIONS], ruled=True), "fish_yellow", along)]
+    parts: list = [(bd.Solid.make_loft([_ring(*s) for s in SECTIONS], ruled=True), "angelfish_body", along)]
     for z0, z1 in BANDS:
-        parts.append((_band(z0, z1, BLUE_PUSH), "fish_blue", along))
+        parts.append((_band(z0, z1, BLUE_PUSH), "angelfish_band", along))
     parts += [(p, r, tail_chain) for p, r in _fin_layers(TAIL_PTS)]
     parts += [(p, r, Rigid("dorsal")) for p, r in _fin_layers(DORSAL_PTS)]
     parts += [(p, r, Rigid("anal")) for p, r in _fin_layers(ANAL_PTS)]
@@ -156,7 +156,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
             parts += [(p, r, Rigid(f"{name}_{tag}")) for p, r in pair]
     hh, hw = _lerp_section(104.0)
     for side in (1, -1):
-        parts.append((at(bd.Sphere(11.0), x=side * (hw - 2.0), y=12.0, z=104.0), "fish_white", Rigid("spine0")))
+        parts.append((at(bd.Sphere(11.0), x=side * (hw - 2.0), y=12.0, z=104.0), "angelfish_eye", Rigid("spine0")))
         parts.append((at(bd.Sphere(6.5), x=side * (hw + 6.0), y=12.0, z=106.0), "trim_black", Rigid("spine0")))
     parts.append((at(bd.Sphere(3.5), y=-3.0, z=126.0), "trim_black", Rigid("spine0")))   # the small mouth
     # centre the whole fish on the origin
@@ -173,7 +173,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     body = bbox_mm(parts[0][0])
     expect(body[1][2] > 0 > body[0][2] and body[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
     expect(hi[0] - lo[0] < 0.3 * length, "a flat fish: thin across X")
-    expect(sum(1 for _, r, _ in parts if r == "fish_blue") >= len(BANDS) + 3, "five blue bands and blue fin edges")
+    expect(sum(1 for _, r, _ in parts if r in ("angelfish_band", "angelfish_fin_blue")) >= len(BANDS) + 3, "five blue bands and blue fin edges")
     _, hw_root = _lerp_section(PECT_ROOT_Z)
     expect(PECT_ROOT_X - (FIN_T + 1.0) / 2 >= hw_root, f"the pectoral's inner face ({PECT_ROOT_X - (FIN_T + 1.0) / 2:.1f} mm) is inside the "
            f"body ({hw_root:.1f} mm half-wide at its root); the swim would clip it")
