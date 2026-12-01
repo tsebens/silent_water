@@ -6,4 +6,4 @@
 resource_name = "creature_isopod_eye"
 script = ExtResource("1_isoey")
 roughness = 0.6
-swatch = &"info_black"
+swatch = &"organic_black"

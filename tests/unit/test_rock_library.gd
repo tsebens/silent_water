@@ -66,3 +66,28 @@ func test_no_glb_opts_out_of_automatic_lods() -> void:
 		var path: String = DIR + (e["file"] as String) + ".import"
 		expect_eq(cfg.load(path), OK, "%s exists" % path)
 		expect(cfg.get_value("params", "meshes/generate_lods", true) != false, "%s keeps generate_lods on" % path)
+
+
+func test_visual_meshes_carry_convexity_colours_and_hulls_do_not() -> void:
+	for e: Dictionary in _entries():
+		var file: String = e["file"]
+		var scene: PackedScene = load(DIR + file) as PackedScene
+		if scene == null:
+			expect(false, "%s imports" % file)
+			continue
+		var root: Node = scene.instantiate()
+		var meshes: Array[MeshInstance3D] = []
+		var shapes: Array[CollisionShape3D] = []
+		_collect(root, meshes, shapes)
+		var visual: int = 0
+		for m: MeshInstance3D in meshes:
+			var arrays: Array = m.mesh.surface_get_arrays(0)
+			var colors: Variant = arrays[Mesh.ARRAY_COLOR]
+			var has_colors: bool = colors is PackedColorArray and (colors as PackedColorArray).size() > 0
+			if String(m.name).ends_with("-convcol"):
+				expect(not has_colors, "%s hull mesh has no colour array" % file)
+			else:
+				visual += 1
+				expect(has_colors, "%s visual mesh has a colour array" % file)
+		expect_eq(visual, 1, "%s has one visual mesh" % file)
+		root.free()

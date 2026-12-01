@@ -165,12 +165,14 @@ static func render_offset_m() -> float:
 const SNOW_PEAK_DEPTH: float = WaterLight.LIGHT_GONE_DEPTH_M
 ## Exponent of the density curve `(depth / peak) ^ SNOW_CURVE_POWER`. Mirrored by marine_snow.gdshader.
 const SNOW_CURVE_POWER: float = 2.0
+## Scale on the whole density curve at every depth (shape unchanged). Mirrored by marine_snow.gdshader.
+const SNOW_DENSITY_SCALE: float = 2.0 / 3.0
 
 
 ## Marine snow density multiplier at a depth (m, positive below the rendered surface): 0 at and above the surface,
 ## a convex curve rising to `base_density` at SNOW_PEAK_DEPTH, constant below.
 static func snow_density(depth: float, base_density: float = 1.0) -> float:
-	return base_density * pow(clampf(depth / SNOW_PEAK_DEPTH, 0.0, 1.0), SNOW_CURVE_POWER)
+	return base_density * SNOW_DENSITY_SCALE * pow(clampf(depth / SNOW_PEAK_DEPTH, 0.0, 1.0), SNOW_CURVE_POWER)
 
 
 ## True when a render-space point lies inside the hull's outer skin (the real superellipse and the dome; the interior
