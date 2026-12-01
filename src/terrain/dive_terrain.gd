@@ -18,7 +18,10 @@ const OBJECTIVE_STATION: StringName = &"station_b"
 
 ## Whether [method output] runs the network stage. On for a played game; tests that build many games switch it off.
 static var with_network: bool = true
-static var _cache: Dictionary = {}  # key: seed * 2 + with_network
+## Whether [method dive_rules] keeps the shallow banks (the default rules). Off for a played dive; the world-shot
+## tool turns it on (`--banks`) to photograph a bank. Set it before the first [method output] call.
+static var with_banks: bool = false
+static var _cache: Dictionary = {}  # key: see _key
 static var _jobs: Dictionary = {}  # running jobs, same key
 
 
@@ -30,6 +33,8 @@ static func preset() -> MapPreset:
 ## tuned to ground no higher than 60 m below the surface; banks rise to 5 m and would block them.
 static func dive_rules() -> TerrainRules:
 	var rules: TerrainRules = TerrainRules.new()
+	if with_banks:
+		return rules
 	rules.landform.bank_count = Vector2i(0, 0)
 	# With no banks the remap lifts the whole shallow share from nothing, which steepens it past the bank bound.
 	rules.shallow.max_slope_factor = 3.0
@@ -68,7 +73,7 @@ static func begin_output(seed_value: int = DEFAULT_SEED) -> TerrainJob:
 
 
 static func _key(seed_value: int) -> int:
-	return seed_value * 2 + (1 if with_network else 0)
+	return (seed_value * 2 + (1 if with_network else 0)) * 2 + (1 if with_banks else 0)
 
 
 ## Log, trim and cache a finished run. Null if it stopped before the territory stage.

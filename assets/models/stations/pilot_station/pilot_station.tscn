@@ -105,4 +105,10 @@ lamp = NodePath("../../Anchors/LowO2Lamp")
 above = false
 
 [node name="HologramAnchor" type="Node3D" parent="Anchors"]
-transform = Transform3D(0.658135, 0, 0.7529, 0, 1, 0, -0.7529, 0, 0.658135, -0.617688, 0.802, -0.615244)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.806, -0.747649)
+
+[node name="EmitterLeft" type="Node3D" parent="Anchors"]
+transform = Transform3D(0.783998, 0, 0.620764, 0, 1, 0, -0.620764, 0, 0.783998, -0.529353, 0.806, -0.758417)
+
+[node name="EmitterRight" type="Node3D" parent="Anchors"]
+transform = Transform3D(0.783998, 0, -0.620764, 0, 1, 0, 0.620764, 0, 0.783998, 0.529353, 0.806, -0.758417)
