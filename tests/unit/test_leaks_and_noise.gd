@@ -18,6 +18,7 @@ func before_each() -> void:
 	controller = game.get_node("SubController") as SubController
 	controller.model.position = Vector3(0, -40, -100)
 	controller.model.tank_water_t = controller.model.tank_capacity_t * 0.5
+	leaks.leaks_enabled = true  # most tests need the sources; the default is tested on its own
 
 
 func after_each() -> void:
@@ -107,15 +108,45 @@ func test_depth_factor_monotonic_and_deeper_is_likelier() -> void:
 	expect(LeakSystem.depth_factor(0.0) < LeakSystem.depth_factor(LeakSystem.FLOOR_DEPTH))
 
 
-func test_dev_switch_stops_spontaneous_but_not_strikes() -> void:
+func _arm_sources() -> void:
 	leaks._timer = 0.0
 	leaks.mean_interval_sec = 0.01
-	leaks.request_spontaneous_disabled(true)
-	expect(leaks.spontaneous_disabled)
-	for i: int in range(5000):
-		expect(not leaks.spontaneous_roll(1.0, 200.0), "no spontaneous leak")
+
+
+func _assert_sources_closed(label: String) -> void:
+	var fired: bool = false
+	for i: int in range(2000):
+		if leaks.spontaneous_roll(1.0, 200.0):
+			fired = true
+	expect(not fired, "%s: no spontaneous leak" % label)
 	leaks._on_hull_strike(LeakSystem.STRIKE_FOR_CERTAIN_LEAK)
-	expect(leaks.open_index != -1, "hard strike still leaks")
+	expect_eq(leaks.open_index, -1, "%s: strike opens nothing" % label)
+	leaks.try_near_miss_leak(1.0)
+	expect_eq(leaks.open_index, -1, "%s: near miss opens nothing" % label)
+
+
+func test_leaks_off_by_default_and_toggle_gates_every_source() -> void:
+	_arm_sources()
+	var fresh: LeakSystem = (load("res://src/damage/leak_system.gd") as GDScript).new() as LeakSystem
+	expect(not fresh.leaks_enabled, "off by default")
+	fresh.free()
+	leaks.leaks_enabled = false
+	_assert_sources_closed("default")
+	leaks.request_leaks_enabled(true)
+	expect(leaks.leaks_enabled)
+	var fired: bool = false
+	for i: int in range(2000):
+		if leaks.spontaneous_roll(1.0, 200.0):
+			fired = true
+	expect(fired, "spontaneous roll can fire")
+	leaks._on_hull_strike(LeakSystem.STRIKE_FOR_CERTAIN_LEAK)
+	expect(leaks.open_index != -1, "strike opens one")
+	leaks._set_leak(-1)
+	leaks.try_near_miss_leak(1.0)
+	expect(leaks.open_index != -1, "near miss opens one")
+	leaks._set_leak(-1)
+	leaks.request_leaks_enabled(false)
+	_assert_sources_closed("toggled off")
 
 
 func test_pump_empties_bilge_noisily() -> void:
