@@ -1,0 +1,25 @@
+{
+  "gauges": {
+    "field": {
+      "gauge": 1,
+      "diameter_m": 0.06,
+      "sides": 6,
+      "role": "infra_metal",
+      "surface_detail": { "armour_band_spacing_m": 0.5 }
+    },
+    "trunk": {
+      "gauge": 2,
+      "diameter_m": 0.11,
+      "sides": 6,
+      "role": "infra_metal",
+      "surface_detail": { "armour_band_spacing_m": 0.75 }
+    },
+    "hub": {
+      "gauge": 3,
+      "diameter_m": 0.18,
+      "sides": 6,
+      "role": "infra_metal",
+      "surface_detail": { "armour_band_spacing_m": 1.0 }
+    }
+  }
+}
