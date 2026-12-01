@@ -88,3 +88,40 @@ func test_engine_output_zero_in_dead_band() -> void:
 	await _physics_frames(60 * 3)
 	expect_near(controller.readout(&"engine_output"), controller.model.engine, 0.001)
 	expect_near(controller.readout(&"engine_output"), 0.0, 0.001, "dead band reads zero")
+
+
+func test_blow_is_silent_with_the_tanks_empty() -> void:
+	controller.blow_valve.host_set_value(1.0)
+	controller.model.tank_water_t = 0.0
+	expect_eq(controller.blow_intensity(), 0.0)
+	expect_eq(controller.noise_breakdown()["blowing ballast"], 0.0)
+	controller.model.tank_water_t = controller.model.tank_capacity_t * 0.5
+	expect(controller.blow_intensity() > 0.0, "blowing with water in the tank is audible")
+
+
+func test_flood_is_silent_with_the_tanks_full() -> void:
+	controller.flood_valve.host_set_value(1.0)
+	controller.model.tank_water_t = controller.model.tank_capacity_t
+	expect_eq(controller.flood_intensity(), 0.0)
+	controller.model.tank_water_t = controller.model.tank_capacity_t * 0.5
+	expect(controller.flood_intensity() > 0.0, "flooding with room left is audible")
+
+
+func test_sub_audio_loops_stay_off_at_the_end_stops() -> void:
+	AudioBuses.ensure()
+	var audio: SubAudio = SubAudio.new()
+	audio.controller = controller
+	audio.blow_point = Node3D.new()
+	audio.flood_point = Node3D.new()
+	audio.add_child(audio.blow_point)
+	audio.add_child(audio.flood_point)
+	runner.add_child(audio)
+	controller.blow_valve.host_set_value(1.0)
+	controller.flood_valve.host_set_value(1.0)
+	controller.model.tank_water_t = 0.0
+	audio._drive(audio._blow, controller.blow_intensity())
+	expect(not audio._blow.playing, "blow loop off with empty tanks")
+	controller.model.tank_water_t = controller.model.tank_capacity_t
+	audio._drive(audio._flood, controller.flood_intensity())
+	expect(not audio._flood.playing, "flood loop off with full tanks")
+	audio.queue_free()
