@@ -6,7 +6,8 @@
 Each rock starts as a subdivided icosphere stretched to a randomised ellipsoid (a convex blob), is displaced by layered
 noise (rounded fractal for weathered stone, ridged for fractured rock), gets a few planar fracture cuts and a flattened
 base, is scaled into its class's size range, and is shifted so the base sits `burial` below the origin plane. Output has
-smooth normals (shared vertices; decision #1153), no vertex colours, and surfaces named by palette role. Boulders and
+smooth normals (shared vertices; decision #1153), vertex colours on the visual mesh only (convexity data, see
+`convexity_colors`), and surfaces named by palette role. Boulders and
 outcrops also emit a `-convcol` node: the same blob, cuts and base without the noise, for convex collision.
 
 The same class, variant and seed always give the same bytes. Frame: origin at the rock's footprint centre, y up.
@@ -31,6 +32,7 @@ class Mesh:
     verts: np.ndarray                        # (V, 3) float64
     tris: np.ndarray                         # (T, 3) int
     roles: list[str] = field(default_factory=list)   # length T
+    colors: np.ndarray | None = None         # (V, 3) float32 COLOR_0: edge wear, crevice depth, rock seed (visual only)
 
 
 @dataclass
@@ -165,6 +167,10 @@ def _finish(pts: np.ndarray, scale: float, centre: np.ndarray, burial: float, ym
 
 def make_rock(cls: str, variant: int, seed: int = 0) -> Rock:
     p = PROFILES[cls]
+    return _with_colors(_shape_rock(cls, p, variant, seed), p.class_id, variant, seed)
+
+
+def _shape_rock(cls: str, p: Profile, variant: int, seed: int) -> Rock:
     if cls == "gravel":
         return make_gravel(p, variant, seed)
     rng = np.random.default_rng(np.random.SeedSequence([p.class_id, variant, seed]))
@@ -224,6 +230,47 @@ def _unit_up(rng: np.random.Generator) -> np.ndarray:
     return n / np.linalg.norm(n)
 
 
+# --- convexity ------------------------------------------------------------------------------------------------------
+
+CONVEXITY_DEADZONE = 0.08    # a smooth sphere of this library's density measures about 0.03..0.07: below this is "flat"
+CONVEXITY_SCALE = 0.35       # measure above the dead zone that counts as full edge wear or full crevice
+
+
+def vertex_convexity(m: Mesh) -> np.ndarray:
+    """Dimensionless signed convexity per vertex: positive on convex edges, negative in crevices.
+
+    The umbrella Laplacian (mean of the neighbours minus the vertex) projected on the smooth normal is negative where
+    the surface bulges out, and is divided by the mean edge length so it does not depend on the rock's size."""
+    v, t = m.verts, m.tris
+    pairs = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+    pairs = np.unique(np.concatenate([pairs, pairs[:, ::-1]]), axis=0)
+    total = np.zeros_like(v)
+    np.add.at(total, pairs[:, 0], v[pairs[:, 1]])
+    count = np.bincount(pairs[:, 0], minlength=len(v)).astype(float)
+    count[count == 0] = 1.0
+    lap = total / count[:, None] - v
+    edge = float(np.linalg.norm(v[pairs[:, 0]] - v[pairs[:, 1]], axis=1).mean())
+    return -np.sum(lap * vertex_normals(m), axis=1) / edge
+
+
+def convexity_colors(m: Mesh, seed_value: float) -> np.ndarray:
+    """COLOR_0 for a visual mesh: R = edge wear 0..1, G = crevice depth 0..1, B = a per-rock random value 0..1."""
+    k = vertex_convexity(m)
+    wear = np.clip((k - CONVEXITY_DEADZONE) / CONVEXITY_SCALE, 0.0, 1.0)
+    crevice = np.clip((-k - CONVEXITY_DEADZONE) / CONVEXITY_SCALE, 0.0, 1.0)
+    return np.stack([wear, crevice, np.full(len(k), seed_value)], axis=1).astype(np.float32)
+
+
+def rock_seed_value(class_id: int, variant: int, seed: int) -> float:
+    """The per-rock random value, drawn from its own stream so it never disturbs the shape's draws."""
+    return float(np.random.default_rng(np.random.SeedSequence([class_id, variant, seed, 0xC010])).random())
+
+
+def _with_colors(r: Rock, class_id: int, variant: int, seed: int) -> Rock:
+    r.visual.colors = convexity_colors(r.visual, rock_seed_value(class_id, variant, seed))
+    return r
+
+
 # --- normals and GLB -----------------------------------------------------------------------------------------------
 
 def vertex_normals(m: Mesh) -> np.ndarray:
@@ -265,6 +312,7 @@ def write_glb(rock: Rock, path: Path) -> None:
         pos = m.verts.astype(np.float32)
         nrm = vertex_normals(m).astype(np.float32)
         pa, na = add(pos, "VEC3", 5126, 34962, True), add(nrm, "VEC3", 5126, 34962)
+        ca = add(m.colors.astype(np.float32), "VEC3", 5126, 34962) if m.colors is not None else None
         prims = []
         for role in dict.fromkeys(m.roles):
             if role not in mat_index:
@@ -272,7 +320,10 @@ def write_glb(rock: Rock, path: Path) -> None:
                 materials.append({"name": role, "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1],
                                                                           "metallicFactor": 0.0, "roughnessFactor": 1.0}})
             sel = m.tris[np.array([r == role for r in m.roles])].astype(np.uint32)
-            prims.append({"attributes": {"POSITION": pa, "NORMAL": na}, "indices": add(sel.reshape(-1), "SCALAR", 5125, 34963),
+            attrs = {"POSITION": pa, "NORMAL": na}
+            if ca is not None:
+                attrs["COLOR_0"] = ca
+            prims.append({"attributes": attrs, "indices": add(sel.reshape(-1), "SCALAR", 5125, 34963),
                           "material": mat_index[role]})
         meshes.append({"name": name, "primitives": prims})
         nodes.append({"name": name, "mesh": len(meshes) - 1})
