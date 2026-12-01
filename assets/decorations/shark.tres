@@ -16,5 +16,6 @@ clustering = 0.2
 scale_range = Vector2(0.9, 1.2)
 random_yaw = true
 collides = false
+draw_radius = 400.0
 creature_count = 3
 roam_radius = 40.0
