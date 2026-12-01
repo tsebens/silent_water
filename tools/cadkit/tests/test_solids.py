@@ -150,3 +150,24 @@ def test_an_unknown_shading_is_refused():
     from cadkit.solids import surfaces
     with pytest.raises(ValueError):
         surfaces([Solid(box(10, 10, 10), "trim_black", shading="gouraud")])
+
+
+def test_an_organic_glb_carries_its_rest_positions_as_texcoords(staging):
+    solids = [Solid(box(100, 50, 20), "trim_black"), Solid(at(prism(12, 5, 8), x=80), "control_interface")]
+    path = staging / "organics" / "fish" / "fish.glb"
+    export_solids_glb(solids, path, "T")
+    got = read_glb(path)
+    from cadkit.solids import surfaces
+    pos = np.concatenate([s[1] for s in surfaces(solids)])
+    assert np.allclose(got["rest_coords"], pos, atol=1e-7)
+    assert b"TEXCOORD_1" in path.read_bytes()
+
+
+def test_a_non_organic_scene_is_written_byte_identical_to_before(staging):
+    from cadkit.solids import surfaces, write_glb
+    solids = [Solid(box(100, 50, 20), "control_interface"), Solid(at(prism(12, 5, 8), x=80), "trim_black")]
+    before, after = staging / "before.glb", staging / "kit" / "x" / "x.glb"
+    write_glb(before, "T", surfaces(solids))          # the writer as it was: no coordinates
+    export_solids_glb(solids, after, "T")
+    assert before.read_bytes() == after.read_bytes()
+    assert "rest_coords" not in read_glb(after)

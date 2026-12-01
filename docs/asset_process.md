@@ -617,6 +617,19 @@ issues.
 8. **Pull request**, reviewed and merged as usual. The review agent checks the asset rules and that nothing is plainly
    broken; it does not hold the look to the concept art.
 
+### 11.1 Rest-pose coordinates (M28.1, #1743)
+
+So a surface texture can stick to a creature while it moves, every GLB in the `organics` group (skinned or static) carries each vertex's
+**rest-pose position in metres, in the asset's own frame**, as texture coordinates: `TEXCOORD_0` = (x, y) and `TEXCOORD_1` = (z, 0)
+(both `VEC2`, float). They are fixed per vertex, so skinning does not move them. A material samples its pattern from them
+(triplanar, blended by the rest-pose normal) instead of from `VERTEX`, because Godot applies the skeleton before a material's `vertex()`
+runs, so object-space `VERTEX` slides with the pose.
+
+- `export_solids_glb` writes them when the GLB sits under an `organics/` folder (`write_glb(..., rest_coords=True)`). Every other group is written
+  byte-identical to before.
+- `read_glb` returns them as `rest_coords` (n, 3, metres) and `read_skinned` as `rest_coords` per surface; `check_skinned_glb`
+  fails an organic whose coordinates differ from its rest positions (or are missing), and any file that has them.
+
 **For the organizer and plan review:** prefer few arcs: the model with its self-review is one arc, and the rig, behaviour, demo and
 decoration entry may share arcs where they fit one job.
 
