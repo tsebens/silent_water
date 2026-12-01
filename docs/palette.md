@@ -204,6 +204,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | Role | Swatches | For |
 | --- | --- | --- |
 | `organic_ochre` | `star_ochre` | Upper side of cadkit organics (the sea star). |
+| `sea_star_top`, `sea_star_under`, `brittle_star_dark`, `brittle_star_light`, `urchin_body`, `cucumber_body`, `cucumber_tentacle`, `cucumber_mouth`, `feather_star_body`, `feather_star_dark` | `star_ochre`, `organic_umber`, `octopus_umber`, `creature_bone`, `urchin_purple`, `creature_rust`, `star_ochre`, `floor_rock_black`, `star_ochre`, `floor_rock_black` | Per-asset roles on the spiny family (M28.20); the bodies pattern toward `polyp_cream`, `creature_bone`, `creature_lilac` or `star_ochre` at the tips |
+| `tube_worm_tube`, `tube_worm_band`, `tube_worm_plume` | `fish_white`, `creature_bone`, `life_coral` | Tube worms, on the smooth-skin family (M28.20) |
 | `organic_umber` | `organic_umber` | Undersides of cadkit organics, and the anglerfish body. |
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
