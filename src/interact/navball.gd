@@ -20,7 +20,7 @@ const MASK: Texture2D = preload("res://assets/textures/navball_mask.png")
 @export var mount_rotation_deg: Vector3 = Vector3.ZERO
 @export var heading_readout: StringName = &"heading_deg"
 @export var pitch_readout: StringName = &"pitch_deg"
-@export var upper_swatch: StringName = &"env_teal"
+@export var upper_swatch: StringName = &"navball_sky"
 @export var lower_swatch: StringName = &"floor_rock_black"
 @export var mark_swatch: StringName = &"light_readout"
 

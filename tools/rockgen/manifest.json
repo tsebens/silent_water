@@ -39,6 +39,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -78,6 +81,9 @@
      18
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -119,6 +125,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1360
   },
   {
@@ -158,6 +167,9 @@
      18
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -199,6 +211,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1360
   },
   {
@@ -238,6 +253,9 @@
      18
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1440
   },
@@ -279,6 +297,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1360
   },
   {
@@ -318,6 +339,9 @@
      18
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1360
   },
@@ -359,6 +383,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1120
   },
   {
@@ -398,6 +425,9 @@
      18
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1200
   },
@@ -439,6 +469,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -478,6 +511,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -519,6 +555,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -558,6 +597,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -599,6 +641,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -638,6 +683,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -679,6 +727,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -718,6 +769,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -759,6 +813,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 1280
   },
   {
@@ -798,6 +855,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 1280
   },
@@ -839,6 +899,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -878,6 +941,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -919,6 +985,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -958,6 +1027,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -999,6 +1071,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1038,6 +1113,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1079,6 +1157,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1118,6 +1199,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1159,6 +1243,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1198,6 +1285,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1239,6 +1329,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1278,6 +1371,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1319,6 +1415,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1358,6 +1457,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1399,6 +1501,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1438,6 +1543,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1479,6 +1587,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1518,6 +1629,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1559,6 +1673,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1598,6 +1715,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1639,6 +1759,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1678,6 +1801,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1719,6 +1845,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1758,6 +1887,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1799,6 +1931,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1838,6 +1973,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1879,6 +2017,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1918,6 +2059,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   },
@@ -1959,6 +2103,9 @@
     ],
     "stone_level": 1
    },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+   },
    "triangles": 5120
   },
   {
@@ -1998,6 +2145,9 @@
      0
     ],
     "stone_level": 1
+   },
+   "attributes": {
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
    },
    "triangles": 5120
   }

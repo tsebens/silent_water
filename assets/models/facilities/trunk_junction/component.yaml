@@ -36,7 +36,7 @@ uses:
 - readout_housing
 - route_marker
 - dry_cube
-triangles: 4428
+triangles: 4228
 built_by: tools/cadkit/scenes/trunk_junction.py
 files:
 - component.yaml
