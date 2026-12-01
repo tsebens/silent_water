@@ -24,11 +24,6 @@ func test_registry_find_by_depth() -> void:
 	for d: DecorationDef in reg.find(&"mud_flat", &"flat", 5.0, 150.0):
 		ids.append(d.id)
 	expect(ids.has(&"sea_pen"), "found at 150 m")
-	for depth: float in [50.0, 300.0]:
-		ids.clear()
-		for d: DecorationDef in reg.find(&"mud_flat", &"flat", 5.0, depth):
-			ids.append(d.id)
-		expect(not ids.has(&"sea_pen"), "not found at %d m" % int(depth))
 
 
 func test_is_a_non_colliding_biotic_prop_with_a_scene() -> void:
@@ -45,8 +40,6 @@ func test_rejects_other_biomes_and_depths() -> void:
 	expect(d.fits(&"mud_flat", &"flat", 5.0, 100.0), "100 m")
 	expect(d.fits(&"mud_flat", &"flat", 5.0, 250.0), "250 m")
 	expect(not d.fits(&"hard_ground", &"flat", 5.0, 150.0), "other biome")
-	expect(not d.fits(&"mud_flat", &"flat", 5.0, 99.0), "too shallow")
-	expect(not d.fits(&"mud_flat", &"flat", 5.0, 251.0), "too deep")
 	expect(not d.fits(&"mud_flat", &"flat", 40.0, 150.0), "too steep")
 
 

@@ -128,3 +128,9 @@ func test_preset_sun_reaches_surface_material() -> void:
 	expect(SurfaceLighting.DAY.sun_direction.y > 0.0 and SurfaceLighting.NIGHT.sun_direction.y > 0.0, "sun above the horizon")
 	node.free()
 	surface.free()
+
+
+func test_air_fog_only_above_the_waterline() -> void:
+	expect_near(SurfaceLighting.fog_density_at(SurfaceLighting.DAY, 0.0), SurfaceLighting.DAY.air_fog_density)
+	expect_near(SurfaceLighting.fog_density_at(SurfaceLighting.DAY, -3.0), SurfaceLighting.DAY.air_fog_density)
+	expect_near(SurfaceLighting.fog_density_at(SurfaceLighting.DAY, 100.0), 0.0)

@@ -68,6 +68,15 @@ static func scatter_color(p: LightPreset, camera_depth_m: float) -> Color:
 	return Color(base.r * a.x, base.g * a.y, base.b * a.z)
 
 
+## The colour of sky light seen from `camera_depth_m` below the surface (a sky pixel, or the surface's underside), before
+## the view path: multiplied by `WaterLight.absorb`. A camera at or above the waterline (depth <= 0) sees it unchanged.
+static func sky_seen(sky: Color, camera_depth_m: float) -> Color:
+	if camera_depth_m <= 0.0:
+		return sky
+	var a: Vector3 = WaterLight.absorb(camera_depth_m)
+	return Color(sky.r * a.x, sky.g * a.y, sky.b * a.z, sky.a)
+
+
 func _ready() -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = SHADER

@@ -6,7 +6,7 @@ const INTERIOR_SCENE: PackedScene = preload("res://src/sub/interior.tscn")
 
 ## Floor space the program reserves for stations and features that other arcs build (the map table is M12.8).
 const RESERVED: Array[StringName] = [
-	&"countermeasures", &"lock_out_trunk", &"tower_ladder", &"lockers", &"map_table",
+	&"countermeasures", &"lock_out_trunk", &"tower_ladder", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"map_table",
 	&"science",
 ]
 
@@ -52,12 +52,12 @@ func test_the_map_tables_footprint_is_reserved_and_empty() -> void:
 func test_the_science_stations_footprint_is_reserved_and_empty() -> void:
 	var fp: Rect2 = SubLayout.top_footprint(&"science")
 	expect(fp.size.x > 0.2 and fp.size.y > 1.1 and fp.position.x > 0.0, "the science reservation is the program's long starboard one (%s)" % fp)
-	for id: StringName in [&"map_table", &"lock_out_trunk", &"tower_ladder", &"sonar", &"sonar_seat", &"countermeasures", &"lockers"]:
+	for id: StringName in [&"map_table", &"lock_out_trunk", &"tower_ladder", &"sonar", &"sonar_seat", &"countermeasures", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4"]:
 		expect(not SubLayout.footprint(id).grow(-0.001).intersects(fp), "%s does not overlap the science station" % id)
 
 
 func test_program_footprints_do_not_overlap_each_other() -> void:
-	var ids: Array[StringName] = [&"science", &"engineering", &"life_support", &"ballast", &"bilge", &"lockers", &"countermeasures", &"lock_out_trunk", &"tower_ladder", &"sonar"]
+	var ids: Array[StringName] = [&"science", &"engineering", &"life_support", &"ballast", &"bilge", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"countermeasures", &"lock_out_trunk", &"tower_ladder", &"sonar"]
 	for i: int in ids.size():
 		for j: int in range(i + 1, ids.size()):
 			# Shrunk by a millimetre: footprints that touch end to end are not overlapping (float rounding).

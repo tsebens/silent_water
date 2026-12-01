@@ -18,6 +18,7 @@ func _ready() -> void:
 	_material.set_shader_parameter(&"surface_y", OceanSurface.SURFACE_Y)
 	_material.set_shader_parameter(&"peak_depth", OceanSurface.SNOW_PEAK_DEPTH)
 	_material.set_shader_parameter(&"curve_power", OceanSurface.SNOW_CURVE_POWER)
+	_material.set_shader_parameter(&"density_scale", OceanSurface.SNOW_DENSITY_SCALE)
 	mesh = _build_mesh()
 	material_override = _material
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

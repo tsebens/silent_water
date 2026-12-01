@@ -228,3 +228,54 @@ func test_every_driver_export_is_bound_after_start() -> void:
 			var target: Node = d.get(p) as Node
 			if target != null:
 				expect(target.is_inside_tree() and not str(target.get_path()).contains("Strip"), "%s.%s is live and off the old strip" % [d.name, p])
+
+
+func test_pilot_holo_framing_follows_sub_closer_and_narrower() -> void:
+	var pilot: HoloMap = game.get_node("Interior/Stations/Maps/PilotHolo") as HoloMap
+	var table: HoloMap = game.get_node("Interior/Stations/Maps/MapTable/TableHolo") as HoloMap
+	await runner.get_tree().process_frame
+	expect(pilot.follow_sub, "pilot hologram follows the sub")
+	expect(pilot.meters_per_unit >= pilot.min_meters_per_unit and pilot.meters_per_unit <= pilot.max_meters_per_unit, "scale inside its own zoom exports")
+	expect(pilot.max_meters_per_unit < table.max_meters_per_unit, "pilot zoom range stays closer than the table's")
+	var pilot_scope: float = pilot.meters_per_unit * pilot.clip_rx
+	var table_scope: float = table.meters_per_unit * table.clip_rx
+	expect(pilot_scope < table_scope, "pilot scope (%s m) narrower than the table's (%s m)" % [pilot_scope, table_scope])
+	var sub_pos: Vector3 = game.sub_frame.sub_transform.origin
+	var d: Vector3 = pilot.to_display(sub_pos)
+	expect(Vector2(d.x, d.z).length() < 0.001, "sub sits at the centre of the pilot hologram")
+	expect(not pilot.back_panel and pilot.command_card_label() == null, "no command card on the pilot hologram")
+	var script: Script = pilot.get_script() as Script
+	var names: Array[String] = []
+	for m: Dictionary in script.get_script_method_list():
+		names.append(str(m["name"]))
+	for banned: String in ["_input", "_unhandled_input", "_gui_input"]:
+		expect(not names.has(banned), "HoloMap has no %s path" % banned)
+
+
+func test_connecting_changes_pilot_and_table_markers_together() -> void:
+	var pilot: HoloMap = game.get_node("Interior/Stations/Maps/PilotHolo") as HoloMap
+	var table: HoloMap = game.get_node("Interior/Stations/Maps/MapTable/TableHolo") as HoloMap
+	var rec: NetworkRecord = NetworkRecord.new()
+	var j: NetworkJunction = NetworkJunction.new()
+	j.id = 1
+	rec.junctions.append(j)
+	var net: NetworkSystem = NetworkSystem.new()
+	net.setup(rec)
+	net.attach_site(100, 1)
+	var pic: NetworkPicture = game.get_node("NetworkPicture") as NetworkPicture
+	pic.bind(net)
+	pic.publish_contact(100, 1, Vector3(5, -50, 5))
+	table._process(0.0)
+	pilot._process(0.0)
+	var before_t: int = table.contacts_layer().markers().size()
+	var before_p: int = pilot.contacts_layer().markers().size()
+	expect_eq(before_t, before_p, "same markers before connecting")
+	net.request_connect(1)
+	pic.publish_contact(100, 1, Vector3(9, -50, 5))
+	table._process(0.0)
+	pilot._process(0.0)
+	var after_t: int = table.contacts_layer().markers().size()
+	var after_p: int = pilot.contacts_layer().markers().size()
+	expect(after_t != before_t or table.readout_label().text == "NETWORK · LIVE", "connecting changes the table's picture")
+	expect_eq(after_p, after_t, "pilot markers change together with the table's")
+	net.free()

@@ -27,15 +27,30 @@ uniform float contour_minor = 0.0;
 // Display height of the contour datum: contours are measured from h + this.
 uniform float contour_offset = 0.0;
 uniform float contour_strength = 0.35;
+// Stipple: a uniform field of small points on an even world-metre grid, drawn on the surface
+// beside the contours. Points closer than ~3 px on screen fade out. The maths mirrors
+// src/map/holo_contours.gd (stipple_coverage); change both.
+uniform bool stipple_on = false;
+uniform float stipple_spacing = 25.0;
+uniform float stipple_strength = 0.5;
 
 const float MAJOR_WIDTH_FRAC = 0.08;
 const float MINOR_WEIGHT = 0.5;
 const float FADE_PIXELS = 2.0;
+const float STIPPLE_RADIUS_FRAC = 0.1;
+const float STIPPLE_MIN_RADIUS_PX = 0.6;
+const float STIPPLE_FADE_PIXELS = 6.0;
+// A fragment this fraction of the volume height below the base plane still draws, so flat ground
+// exactly at the base (h == 0 within float error) is not clipped away.
+const float BASE_TOLERANCE_FRAC = 0.002;
 
 varying vec3 world_pos;
+// Mesh-local x, z: the terrain mesh is built in world metres.
+varying vec2 map_xz;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	map_xz = VERTEX.xz;
 }
 
 void fragment() {
@@ -44,7 +59,7 @@ void fragment() {
 	vec3 axis_z = normalize(cross(clip_axis_x, clip_up));
 	float x = dot(d, clip_axis_x) / clip_rx;
 	float z = dot(d, axis_z) / clip_rz;
-	if (h < 0.0 || h > clip_height || x * x + z * z > 1.0 || z < clip_flat_z) {
+	if (h < -BASE_TOLERANCE_FRAC * clip_height || h > clip_height || x * x + z * z > 1.0 || z < clip_flat_z) {
 		discard;
 	}
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
@@ -65,6 +80,15 @@ void fragment() {
 		float px = contour_minor / max(fwidth(ch), 1e-7);
 		float pfade = clamp((px - FADE_PIXELS * 0.5) / (FADE_PIXELS * 0.5), 0.0, 1.0);
 		contour += cov * (1.0 - major_cov) * pfade * contour_strength * MINOR_WEIGHT;
+	}
+	if (stipple_on && stipple_spacing > 0.0) {
+		float w = max(max(fwidth(map_xz.x), fwidth(map_xz.y)), 1e-7);
+		float px = stipple_spacing / w;
+		float sfade = clamp((px - STIPPLE_FADE_PIXELS * 0.5) / (STIPPLE_FADE_PIXELS * 0.5), 0.0, 1.0);
+		vec2 c = fract(map_xz / stipple_spacing) - 0.5;
+		float r = max(STIPPLE_RADIUS_FRAC * stipple_spacing, STIPPLE_MIN_RADIUS_PX * w);
+		float sdist = length(c) * stipple_spacing;
+		contour += (1.0 - smoothstep(0.5 * r, r, sdist)) * sfade * stipple_strength;
 	}
 	// Fade toward the top of the volume so the hologram reads as projected.
 	float fade = 1.0 - top_fade * smoothstep(0.75, 1.0, h / clip_height);

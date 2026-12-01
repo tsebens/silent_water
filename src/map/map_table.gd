@@ -9,6 +9,8 @@ extends StationSeat
 ##   WASD   pan            wheel   zoom          F   follow the sub
 ##   Q / R  rotate the chart (or hold the middle button and drag)
 ##   1-4    pin type       click   place a pin   right-click   remove a pin
+##   click a network site glyph: select it (command card on the back panel); with a site selected,
+##   number keys issue its commands instead of choosing pin types; click empty space to deselect
 ##   E/Esc  step back
 ## Pins go to the shared [MapModel], so they show on the pilot's map too.
 ## There is no seat: [member sit_point] is where the operator stands.
@@ -48,10 +50,19 @@ const KEY_KINDS: Array[int] = [MapModel.Kind.WAYPOINT, MapModel.Kind.DANGER, Map
 ## The standing operator's eye (the station's OperatorEye). Without it the view
 ## leans in at [member view_offset] from the hologram's base.
 @export var eye_point: Node3D
+## Optional physical EXECUTE control: when it fires, the first command of the selected site is issued
+## (the same path as the number keys). Any node with a `pressed` signal works.
+@export var execute_button: Node
 ## Where the leaning view sits, relative to the hologram's base.
 @export var view_offset: Vector3 = Vector3(0, 0.95, 0.72)
 
 var pin_kind: int = MapModel.Kind.WAYPOINT
+## The network site the operator selected (stepped-up click on its glyph), or null.
+var selected_site: Variant = null
+## Test seam: replaces the camera projection of site glyphs, returning {site id: screen position}.
+var site_screen_positions: Callable = Callable()
+## Test seam: the command interface to use instead of the one in the tree.
+var commands: NetworkCommands = null
 ## -1 turning with Q, +1 with R, 0 neither (set from key events).
 var _rotate_dir: float = 0.0
 var _rotate_keys: Dictionary = {}
@@ -71,12 +82,15 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	add_to_group(&"map_table")
 	if pan_ball != null:
 		pan_ball.rolled.connect(_on_ball_rolled)
 	if follow_toggle != null:
 		follow_toggle.value_changed.connect(_on_follow_toggled)
 	if holo != null and follow_toggle != null:
 		holo.follow_sub = follow_toggle.get_value() > 0.5
+	if execute_button != null and execute_button.has_signal(&"pressed"):
+		execute_button.connect(&"pressed", execute_number.bind(1))
 	_update_lamp()
 	Net.peer_joined.connect(_on_peer_joined)
 
@@ -86,7 +100,7 @@ func station_name() -> String:
 
 
 func seated_hint() -> String:
-	return "WASD pan · wheel zoom · Q/R rotate · F %s · 1-4 pin: %s · click place · right-click remove · E leave" % [
+	return "WASD pan · wheel zoom · Q/R rotate · F %s · 1-4 pin: %s · click place/select site · right-click remove · E leave" % [
 		"stop following" if holo != null and holo.follow_sub else "follow sub", MapModel.kind_name(pin_kind)]
 
 
@@ -156,6 +170,7 @@ func begin_interaction() -> void:
 func end_interaction() -> void:
 	super.end_interaction()
 	_rotate_keys.clear()
+	selected_site = null
 	_rotate_dir = 0.0
 	_dragging_rotate = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -227,6 +242,7 @@ func _process(delta: float) -> void:
 	if holo == null:
 		return
 	_update_lamp()
+	_update_card()
 	# The lever's position is a zoom rate, held for as long as it is held.
 	if zoom_lever != null and _drives(zoom_lever):
 		var rate: float = zoom_lever.zoom_rate()
@@ -265,7 +281,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				zoom_to(holo.meters_per_unit * ZOOM_STEP)
 			MOUSE_BUTTON_LEFT:
-				place_pin_at(mb.position, pin_kind)
+				if not select_site_at(mb.position):
+					place_pin_at(mb.position, pin_kind)
 			MOUSE_BUTTON_RIGHT:
 				remove_pin_at(mb.position)
 		get_viewport().set_input_as_handled()
@@ -281,9 +298,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		_rotate_dir = (1.0 if _rotate_keys.has(KEY_R) else 0.0) - (1.0 if _rotate_keys.has(KEY_Q) else 0.0)
 		get_viewport().set_input_as_handled()
 	elif key.pressed:
-		if key.keycode >= KEY_1 and key.keycode <= KEY_4:
+		if key.keycode >= KEY_1 and key.keycode <= KEY_9 and selected_site != null:
+			execute_number(key.keycode - KEY_1 + 1)
+			_consume()
+		elif key.keycode >= KEY_1 and key.keycode <= KEY_4:
 			pin_kind = KEY_KINDS[key.keycode - KEY_1]
-			get_viewport().set_input_as_handled()
+			_consume()
 		elif key.keycode == KEY_F:
 			_set_follow(not holo.follow_sub)
 			get_viewport().set_input_as_handled()
@@ -419,3 +439,79 @@ func pin_near(screen_pos: Vector2) -> int:
 			best_d = d
 			best = int(m.get_meta(&"pin_id"))
 	return best
+
+
+# --- Network sites ---------------------------------------------------------------
+
+## Whether this peer is the one operating the table (observers are not).
+func _is_local_operator() -> bool:
+	for c: Interactable in [self, pan_ball, zoom_lever, follow_toggle]:
+		if c != null and c.is_held_locally():
+			return true
+	return false
+
+
+func _commands() -> NetworkCommands:
+	if commands != null:
+		return commands
+	if not is_inside_tree():
+		return null
+	return get_tree().get_first_node_in_group(NetworkCommands.GROUP) as NetworkCommands
+
+
+## Screen positions of the network site glyphs: {site id: Vector2}.
+func _site_positions() -> Dictionary:
+	if site_screen_positions.is_valid():
+		return site_screen_positions.call() as Dictionary
+	var out: Dictionary = {}
+	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null or holo == null or holo.network_layer() == null:
+		return out
+	for m: MeshInstance3D in holo.network_layer().site_markers():
+		out[m.get_meta(&"site_id")] = cam.unproject_position(m.global_position)
+	return out
+
+
+## Id of the network site glyph nearest a screen position within [constant PICK_RADIUS_PX], or null.
+func site_near(screen_pos: Vector2) -> Variant:
+	var best: Variant = null
+	var best_d: float = PICK_RADIUS_PX
+	var positions: Dictionary = _site_positions()
+	for id: Variant in positions:
+		var d: float = (positions[id] as Vector2).distance_to(screen_pos)
+		if d < best_d:
+			best_d = d
+			best = id
+	return best
+
+
+## Operator only: selects the site glyph under a screen position. Returns whether one was picked; a click
+## on empty space clears the selection and returns false.
+func select_site_at(screen_pos: Vector2) -> bool:
+	if not _is_local_operator():
+		return false
+	var id: Variant = site_near(screen_pos)
+	selected_site = id
+	return id != null
+
+
+## Operator only: issues command [param n] (1-based) of the selected site. Returns whether it was sent.
+func execute_number(n: int) -> bool:
+	if selected_site == null or not _is_local_operator():
+		return false
+	var cmds: NetworkCommands = _commands()
+	var id: StringName = NetworkCommandCard.command_for_number(selected_site, cmds, n)
+	if id == &"":
+		return false
+	cmds.request_command(selected_site, id)
+	return true
+
+
+func _update_card() -> void:
+	if holo != null:
+		holo.set_command_card_text(NetworkCommandCard.text(selected_site, _commands()))
+
+
+func _consume() -> void:
+	if is_inside_tree():
+		get_viewport().set_input_as_handled()

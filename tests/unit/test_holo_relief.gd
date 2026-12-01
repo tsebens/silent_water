@@ -42,6 +42,15 @@ func test_relief_heights() -> void:
 		expect(absf(h.to_display(Vector3(0, h.relief_floor_y, 0)).y) < 0.0001, "floor sits on the base")
 
 
+func test_relief_spans_the_deepest_ground() -> void:
+	await _frames(3)
+	var deepest: float = absf(MapPreset.new().depth_deep)
+	for h: HoloMap in [table_holo, pilot_holo]:
+		expect(h.relief_floor_y <= -deepest, "floor is below the deepest ground (%s)" % h.relief_floor_y)
+		expect(h.relief_floor_y + h.relief_depth_m >= 0.0, "top of the relief reaches the surface")
+		expect(absf(h.to_display(Vector3(0, -deepest, 0)).y) > 0.0, "deepest ground is above the base, not clipped")
+
+
 func test_each_pin_is_a_marker_dot_in_light_marker() -> void:
 	chart.add_pin(Vector3(10, -50, -100), MapModel.Kind.WAYPOINT)
 	chart.add_pin(Vector3(30, -60, -120), MapModel.Kind.NOTE)
@@ -74,7 +83,7 @@ func test_outlines() -> void:
 
 func test_dot_over_high_terrain_sits_above_dot_over_low() -> void:
 	chart.add_pin(Vector3(0, -40, -100), MapModel.Kind.WAYPOINT)
-	chart.add_pin(Vector3(0, -200, -100), MapModel.Kind.NOTE)
+	chart.add_pin(Vector3(0, -450, -100), MapModel.Kind.NOTE)
 	await _frames(3)
 	for h: HoloMap in [table_holo, pilot_holo]:
 		var ys: Array[float] = []
@@ -128,3 +137,22 @@ func test_contours_are_two_gauges_in_world_metres() -> void:
 			expect_near(float(mat.get_shader_parameter(&"contour_offset")), h.relief_floor_y * vs, 0.00001, "datum at world 0")
 			break
 		expect(found, "terrain carries the two-gauge contour material")
+
+
+func test_stipple_is_on_for_the_table_terrain_material() -> void:
+	await _frames(3)
+	var mats: Array[ShaderMaterial] = []
+	for h: HoloMap in [table_holo, pilot_holo]:
+		var found: ShaderMaterial = null
+		for mi: Node in h.find_children("*", "MeshInstance3D", true, false):
+			var m: ShaderMaterial = (mi as MeshInstance3D).material_override as ShaderMaterial
+			if m != null and float(m.get_shader_parameter(&"contour_major")) > 0.0:
+				found = m
+				break
+		expect(found != null, "%s has a terrain material" % h.name)
+		mats.append(found)
+	if mats[0] != null:
+		expect(bool(mats[0].get_shader_parameter(&"stipple_on")), "table stipple on")
+		expect(float(mats[0].get_shader_parameter(&"stipple_spacing")) > 0.0, "table stipple spacing set")
+	if mats[1] != null:
+		expect(not bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple stays off")

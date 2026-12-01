@@ -23,6 +23,10 @@ extends Resource
 
 ## Routing costs over the macro grid.
 @export var slope_cost: float = 4.0
+## Extra cost per metre of height change (climb and descent both), on top of slope_cost. Makes a route held at
+## one depth cheaper than one that goes up and back; distance still pulls it to the target. At 8 a hill of height
+## h is skirted when the detour is under about 6h of extra length, so detours stay within a few times the straight run.
+@export var height_change_cost: float = 8.0
 @export var chasm_cost: float = 60.0
 @export var cliff_cost: float = 40.0
 

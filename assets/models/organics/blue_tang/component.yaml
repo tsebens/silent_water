@@ -16,7 +16,7 @@ footprint_mm:
 - 60
 - 250.0
 mount: centred on the origin, Y up, nose toward +Z
-triangles: 3042
+triangles: 4756
 bones:
 - spine0
 - spine1

@@ -56,7 +56,7 @@ compartments:
       just aft of the dome ring (its operator seated on the aisle side, facing outboard), the long science station
       over its hand ledge, and countermeasures at the aft end against the bulkhead. Port: the map table in a bay in
       the hull wall, its operator standing at the middle of the front edge, observers standing either side; aft of it
-      the lockers, then the conning-tower ladder by the bulkhead. The lock-out trunk is in the floor on the
+      four suit lockers by the trunk, then the conning-tower ladder by the bulkhead. The lock-out trunk is in the floor on the
       centreline just astern of the table, its space kept clear.
   - id: bulkhead
     z: [1.5, 1.7]
@@ -112,8 +112,18 @@ features:
       sea; the pumps are loud. Placed for play, not engineering realism.
   - {id: tower_ladder, compartment: midships, kind: ladder, side: port, z: 1.2, footprint: [0.4, 0.35],
      notes: Up into the conning tower and its top hatch, for docking at the ship or a station.}
-  - {id: lockers, compartment: midships, kind: storage, side: port, z: 0.4, footprint: [0.4, 0.45],
-     notes: Patches, scrubber canisters, cargo.}
+  # Four suit lockers (#1831) on the port wall between the map table (ends z -0.15) and the tower ladder (starts z 1.0),
+  # level with the lock-out trunk so a diver suits up and steps straight into the hatch. Floor lockers fit: 4 x 0.26 m along
+  # the hull from z -0.05 to 0.99, 0.10 m clear of the table's end and its standing room, 0.01 m short of the ladder.
+  # Slim (0.26 m wide, 0.45 m deep, a suit hung flat); no overhead lockers were needed.
+  - {id: suit_locker_1, compartment: midships, kind: storage, side: port, z: 0.08, footprint: [0.26, 0.45],
+     notes: Dive suit locker 1 of 4, by the lock-out trunk.}
+  - {id: suit_locker_2, compartment: midships, kind: storage, side: port, z: 0.34, footprint: [0.26, 0.45],
+     notes: Dive suit locker 2 of 4, by the lock-out trunk.}
+  - {id: suit_locker_3, compartment: midships, kind: storage, side: port, z: 0.60, footprint: [0.26, 0.45],
+     notes: Dive suit locker 3 of 4, by the lock-out trunk.}
+  - {id: suit_locker_4, compartment: midships, kind: storage, side: port, z: 0.86, footprint: [0.26, 0.45],
+     notes: Dive suit locker 4 of 4, by the lock-out trunk.}
   # Wall-mounted: takes no floor (`mounted`), so it is left out of the clearance report. The mission orders and
   # dive status, on the forward face of the bulkhead above the hatch (lintel 1.85 m), readable from the map table.
   - {id: status_board, compartment: bulkhead, kind: wall_display, side: centre, z: 1.5, footprint: [0.05, 1.0],

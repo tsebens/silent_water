@@ -21,13 +21,16 @@ var site_seed: int = DiveTerrain.DEFAULT_SEED
 var site: TerrainSite = null
 
 var _active: bool = false
+var _start_ready_marked: bool = false
 
 
 ## The site is built as the Game enters the tree, before any child's _ready, so the sub, the apex and the scan
 ## target read the ground they will be placed on.
 func _enter_tree() -> void:
+	StartupTimings.begin()
 	site_seed = LaunchArgs.parse(OS.get_cmdline_user_args()).site_seed
 	_build_site()
+	StartupTimings.mark("game_enter_tree_total")
 
 
 func _ready() -> void:
@@ -36,7 +39,9 @@ func _ready() -> void:
 	sub_frame.add_to_group(&"sub_frame")
 	Net.peer_joined.connect(_on_peer_joined)
 	Net.peer_left.connect(_on_peer_left)
+	StartupTimings.mark("game_ready_children_and_setup")
 	_build_network(DiveTerrain.output(site_seed))
+	StartupTimings.mark("game_build_network")
 
 
 func _build_site() -> void:
@@ -45,10 +50,15 @@ func _build_site() -> void:
 	if site == null or out == null:
 		push_error("No dive terrain for seed %d" % site_seed)
 		return
+	StartupTimings.mark("site_dive_terrain_output")
 	site.build(out)
+	StartupTimings.mark("site_build_macro")
 	# Fine detail fills in on the worker pool; a headless run (tests, the autotest) stays on the macro ground.
 	if DisplayServer.get_name() != "headless":
-		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), TerrainRules.new(), site_seed)
+		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), DiveTerrain.dive_rules(), site_seed)
+		if not site.detail_complete.is_connected(_on_detail_complete):
+			site.detail_complete.connect(_on_detail_complete)
+		StartupTimings.mark("site_begin_detail")
 	(get_node("SubController") as SubController).start_position = DiveTerrain.sub_start(out)
 	var apex: ApexMonster = get_node("World/Apex") as ApexMonster
 	var b: Rect2 = site.territory_bounds()
@@ -70,6 +80,7 @@ func _build_network(out: TerrainOutput) -> void:
 		add_child(net)
 	net.splice_seed = site_seed
 	net.setup(out.network)
+	StartupTimings.mark("network_system_setup")
 	for site_id: Variant in out.network.site_junctions:
 		net.attach_site(site_id, out.network.site_junctions[site_id] as int)
 	var net_site: NetworkSite = get_node_or_null("World/NetworkSite") as NetworkSite
@@ -102,6 +113,8 @@ func apply_site_seed(new_seed: int) -> void:
 
 
 func _process(_delta: float) -> void:
+	if StartupTimings.is_active() and _active:
+		_poll_startup()
 	if site == null or site.output == null:
 		return
 	var view: Vector3 = sub_frame.sub_transform.origin
@@ -115,10 +128,27 @@ func _process(_delta: float) -> void:
 		net_site.update_focus(view)
 
 
+## Logs when the background detail fill has finished every tile (after the crew can already move).
+func _on_detail_complete() -> void:
+	print("[startup] detail fill complete at %d ms since launch" % Time.get_ticks_msec())
+
+
+## Start-up timing: marks when the start area is ready (at once when headless, which has no detail fill), then
+## ends the table on the first frame after that, when the crew can move.
+func _poll_startup() -> void:
+	if not _start_ready_marked:
+		if DisplayServer.get_name() == "headless" or (site != null and site.is_start_ready()):
+			_start_ready_marked = true
+			StartupTimings.mark("wait_is_start_ready")
+		return
+	StartupTimings.finish("first_playable_frame")
+
+
 func start_session() -> void:
 	if _active:
 		return
 	_active = true
+	StartupTimings.mark("start_session_pre")
 	if multiplayer.is_server():
 		(get_node("SessionLog") as SessionLog).open_log()
 		# Alone in a development build: the helm runs the ballast too.
@@ -130,6 +160,7 @@ func start_session() -> void:
 		_spawn_player(Net.local_id())
 		for peer_id: int in multiplayer.get_peers():
 			_spawn_player(peer_id)
+	StartupTimings.mark("start_session_spawn")
 
 
 func end_session() -> void:

@@ -73,3 +73,67 @@ func test_missing_bone_fails_loudly() -> void:
 	expect(not m.ready_ok, "not ready")
 	m.free()
 	root.queue_free()
+
+
+## Splay: the chains' swing keeps its size and timing, but never crosses the centre line.
+const TRAIL_DEG: float = 18.0
+const TRAIL_LAG: float = 0.16
+const NEARLY_MEETING: float = 0.15   ## innermost distance (m) of any tentacle bone from the centre line, at most
+const MIN_CLEARANCE: float = 0.005   ## ... and at least this, so nothing touches or crosses it
+
+
+func test_tuning_amplitude_and_timing_unchanged() -> void:
+	var t: PulseTuning = load(TUNING) as PulseTuning
+	expect_near(t.trail_deg, TRAIL_DEG)
+	expect_near(t.trail_lag, TRAIL_LAG)
+	expect_near(t.min_frequency, 0.1)
+	expect_near(t.max_frequency, 0.35)
+	expect_near(t.squeeze_share, 0.45)
+	expect_near(t.min_amplitude, 0.35)
+	expect(t.trail_splay_deg > 0.0, "splay is set")
+
+
+func test_tentacles_never_cross_the_centre_line() -> void:
+	var made: Array = _make()
+	var root: Node3D = made[0] as Node3D
+	var m: PulseModifier = made[1] as PulseModifier
+	var sk: Skeleton3D = _skel(root)
+	var t: PulseTuning = load(TUNING) as PulseTuning
+	var hub: int = sk.find_bone("root")
+	m.set_intensity(1.0)
+	var chains: int = 8
+	var inner: Dictionary = {}       ## bone name -> smallest signed distance along its rest direction
+	var tips: Array[PackedVector2Array] = []
+	for c: int in chains:
+		tips.append(PackedVector2Array())
+	var steps: int = 120
+	for s: int in steps + 1:
+		m.set_phase(TAU * float(s) / float(steps))
+		m.pose()
+		var origin: Vector3 = sk.get_bone_global_pose(hub).origin
+		for n: String in t.trail_bones:
+			var i: int = sk.find_bone(n)
+			var rest: Vector3 = sk.get_bone_global_rest(i).origin - sk.get_bone_global_rest(hub).origin
+			var p: Vector3 = sk.get_bone_global_pose(i).origin - origin
+			var d: float = Vector2(p.x, p.z).dot(Vector2(rest.x, rest.z).normalized())
+			if not inner.has(n) or d < (inner[n] as float):
+				inner[n] = d
+			if n.begins_with("tent") and n.ends_with("_%d" % (t.trail_chain_length - 1)):
+				tips[int(n.substr(4, 1))].append(Vector2(p.x, p.z))
+	var tentacle_min: float = 1000.0
+	for n: String in inner:
+		var d2: float = inner[n] as float
+		if n.ends_with("_0"):
+			continue   # the root bone does not swing
+		expect(d2 > MIN_CLEARANCE, "%s stays on its own side of the centre line (%.3f)" % [n, d2])
+		if n.begins_with("tent") and d2 < tentacle_min:
+			tentacle_min = d2
+	expect(tentacle_min < NEARLY_MEETING, "tentacles still nearly meet (innermost %.3f m)" % tentacle_min)
+	# Opposite chains (180 degrees apart) never have crossing tip paths.
+	for c: int in chains / 2:
+		var a: PackedVector2Array = tips[c]
+		var b: PackedVector2Array = tips[c + chains / 2]
+		for u: int in a.size() - 1:
+			for v: int in b.size() - 1:
+				expect(Geometry2D.segment_intersects_segment(a[u], a[u + 1], b[v], b[v + 1]) == null, "tip paths of tent%d and tent%d cross" % [c, c + chains / 2])
+	root.queue_free()

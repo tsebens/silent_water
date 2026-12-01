@@ -25,9 +25,18 @@ The `github-projects` MCP server in `.mcp.json` provides `projects_list`, `proje
 
 **Priority** (Critical, Important, Standard, Low) is set by Tristan, or by an interactive session on his say-so; pipeline roles never set it. The dispatcher reads it to order claims (`docs/process.md`, "Priority").
 
-Create issues and sub-issues with the regular GitHub MCP tools (`issue_write` with `parent_issue_number`).
+Create issues and sub-issues with the GitHub MCP tools (`issue_write` with `parent_issue_number`) where the session has them. Where it doesn't (cloud sessions, where the built-in GitHub MCP server is retired), use `gh api` REST: `POST repos/tsebens/silent_water/issues` to create, then `POST repos/tsebens/silent_water/issues/<parent>/sub_issues` with the child's id (not its number). `gh` porcelain (`gh issue`, `gh pr`) uses GraphQL and fails there.
 
 The same server carries the `labels` toolset (`list_label`, `get_label`, `label_write`) for creating and editing repository labels. The pipeline's label set is defined in `docs/process.md`; pipeline agents apply labels but never create them.
+
+## Session names (interactive sessions)
+
+Tristan runs several interactive sessions on this repo at once; their titles are how he tells them apart (#1810). Pipeline roles (GitHub Actions, headless) have no session title and skip this.
+
+- **Pick one name and keep it.** On your first turn, choose the name of a **Titan from Greek mythology** that no other active silent_water session is using: list Tristan's sessions (`list_sessions`, `mine: true`) and check their titles. **Active** means any session that is not archived, idle ones included. Only silent_water sessions count: titles in his other projects follow their own rules and never block a name here. The twelve elder Titans come first: Oceanus, Tethys, Hyperion, Theia, Coeus, Phoebe, Crius, Iapetus, Mnemosyne, Themis, Cronus, Rhea; if all are taken, use a younger Titan (Atlas, Prometheus, Epimetheus, Helios, Selene, Eos, Leto, Asteria, Astraeus, Pallas, Perses, Metis). Keep that name for the life of the session.
+- **Re-check after naming.** Two sessions started together can pick the same name. After setting your title, list the sessions again. If another active silent_water session has the same name and was created earlier than yours, take the next free Titan.
+- **Title format:** `<Name> - <work subject>`, for example `Oceanus - seabed network concepts`. The work subject is brief: aim for 6 words or fewer, never more than 10.
+- **Check it every turn.** The first thing to do on every message is to check whether the title's work subject still describes what you are working on. If it does not, update it (`set_session_title` on your own session) before anything else. The name never changes; only the subject does.
 
 ## Assets
 
@@ -35,7 +44,9 @@ The same server carries the `labels` toolset (`list_label`, `get_label`, `label_
 - **Never hand-edit a generated file** (anything listed under `files` in a scene folder's `component.yaml`). Change its build script in `tools/cadkit/scenes/` and run `cadkit build`.
 - **Facilities** (buildings, tunnels, docking arms) are built from a brief and a floorplan program under the same process: [`docs/asset_process.md`](docs/asset_process.md), section 10, and `cadkit plan`.
 - **Scan the asset library before designing or reusing anything:** `cadkit catalogue`. It changes with every merge.
-- Organic assets (creatures, terrain) use the image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)). The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
+- **Organic assets** (creatures, plants, corals) are also built by cadkit: one build script per asset in `tools/cadkit/scenes/` (the `organics` group), which writes the mesh, its skeleton and skin weights. A behaviour in `src/creature/`, tuned by a Resource, drives the motion. Each asset folder has a hand-made `<asset>_rig_demo.tscn` using the shared demo camera (`src/lab/demo_camera.tscn`). It is not a generated file, so it is not listed under `files`.
+- **Terrain** is generated at runtime by `src/terrain/` and tuned in the Terrain Lab editor plugin (`addons/terrain_lab/`).
+- The image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)) stays for anything cadkit can't model. The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
 
 ## Tech
 
