@@ -50,9 +50,15 @@ FORWARD_NAMES = ("DepthFinder", "HologramAnchor", "Navball", "Multidisplay")
 CAP_T, CAP_PROUD = 36.0, 10.0    # the orange end cap's thickness along the wing, and how far it stands proud
 MARGIN = 10.0              # space between an instrument and its facet's edge, each side
 
-# --- the hologram: the map table's display model, about 20 cm, above the depth finder on the strip's top
-HOLO_H, HOLO_R = 200.0, 100.0
-HOLO_BASE_R, HOLO_BASE_H, HOLO_BASE_D = 75.0, 22.0, -30.0    # projector pad: radius, height, d from the back's foot
+# --- the hologram (#1943): a flat disc in the apex gap, lying parallel to the deck at the emitters' lens height. Two small
+# emitters stand on the wings' inner top corners; no pad. The disc's diameter is DISC_FRACTION of the gap between the wings.
+HOLO_H = 60.0               # the model's relief above the disc plane
+DISC_FRACTION = 0.75
+GLASS_MARGIN = 60.0         # the disc's far edge ends this far short of the dome glass
+EMIT_R, EMIT_H = 24.0, 26.0 # emitter: radius to the corners, height above the wing's top
+EMIT_SIDES = 8
+EMIT_INSET = 30.0           # the emitter's centre stands this far along the wing from the cap's inner end
+EMIT_NAMES = {"left": "EmitterLeft", "right": "EmitterRight"}
 
 # --- instruments (sizes come from the catalogue entries; settings are those the next arc will set)
 SPEED_R, NOISE_R = 0.055, 0.055    # gauge radii, m (were 0.10 and 0.11: #605 stacks the two on one facet)
@@ -106,7 +112,7 @@ def _facets() -> dict[str, list[tuple[str, float, str]]]:
     df = entry("depth_finder")["footprint_mm"][0]
     m2 = 2 * MARGIN
     g = max(2 * _gauge_extent(SPEED_R)[0], 2 * _gauge_extent(NOISE_R)[0]) + m2
-    left = [("DepthFinder", df + m2, "depth finder, with the hologram above it"),
+    left = [("DepthFinder", df + m2, "depth finder"),
             ("Gauges", g, "speed and throttle gauge over the noise repeater")]
     right = [("Navball", nb + m2, "navball"),
              ("Multidisplay", md + m2, "multidisplay; the three warning lamps along its top ledge")]
@@ -326,14 +332,32 @@ def make_wings() -> dict[str, Wing]:
     return wings
 
 
-def hologram_frame(w: Wing) -> tuple[np.ndarray, np.ndarray]:
-    """The hologram's anchor: the middle of the first facet's pad, standing up. (origin mm, x axis)"""
-    a, b = np.array(w.joints[1]), np.array(w.joints[2])
-    t = (b - a) / np.linalg.norm(b - a)
-    if t[0] < 0:
-        t = -t
-    c = (a + b) / 2 + HOLO_BASE_D * w.normals[1]
-    return np.array([c[0], TOP + HOLO_BASE_H, c[1]]), np.array([t[0], 0.0, t[1]])
+def real_gap(wings: dict[str, Wing]) -> float:
+    """The gap between the wings at the caps' inner ends, mm."""
+    return 2.0 * min(abs(q[0]) for w in wings.values() for s_ in w.sections(0, enlarge(w.prof, CAP_PROUD)) for q in s_)
+
+
+def emitter_frame(w: Wing) -> tuple[np.ndarray, np.ndarray]:
+    """An emitter's lens: on the wing's inner top corner, the middle of the ledge at the cap's inner end, standing up.
+    (origin mm at the top of the emitter, x axis along the wing toward the pilot's right)"""
+    a, b = np.array(w.joints[0]), np.array(w.joints[1])
+    t = (b - a) / np.linalg.norm(b - a)         # along the wing, outward
+    n = w.normals[0]
+    c = a + t * EMIT_INSET + LAMP_LEDGE_D * n
+    x = np.array([t[0], 0.0, t[1]])
+    if x[0] < 0:
+        x = -x
+    return np.array([c[0], TOP + EMIT_H, c[1]]), x
+
+
+def hologram_frame(wings: dict[str, Wing]) -> tuple[np.ndarray, np.ndarray, float]:
+    """The hologram's anchor: the centre of the apex gap at the emitters' lens height, Y up. The disc is DISC_FRACTION of the
+    gap wide and its far edge ends GLASS_MARGIN short of the glass. (origin mm, x axis, disc radius mm)"""
+    r = DISC_FRACTION * real_gap(wings) / 2
+    y = TOP + EMIT_H
+    c, cr, _ = _dome()
+    far_z = float(c[2] - math.sqrt((cr - GLASS_MARGIN) ** 2 - (y - c[1]) ** 2 - c[0] ** 2))      # GLASS_MARGIN off the glass, radially
+    return np.array([0.0, y, far_z + r]), np.array([1.0, 0.0, 0.0]), r
 
 
 # ------------------------------------------------------------------------------------------------------------- anchors
@@ -422,12 +446,14 @@ def solids() -> tuple[list[Solid], dict]:
         pl = label_plate()
         out.append(Solid(pl.moved(_loc(centre, x, z)), "interior_dark"))
         shapes[f"plate.{name}"] = pl.moved(_loc(centre, x, z))
-    # the hologram's pad on the left wing's top
-    ho, hx = hologram_frame(wings["left"])
-    pad = prism(16, HOLO_BASE_R, HOLO_BASE_H, chamfer_top=4.0).moved(_loc(ho - np.array([0.0, HOLO_BASE_H, 0.0]), hx, np.array([0.0, 1.0, 0.0])))
-    out.append(Solid(pad, "trim_black"))
-    shapes["hologram_pad"] = pad
-    figures = _check(wings, shapes, ho)
+    # the hologram's two emitters, on the wings' inner top corners (there is no pad)
+    for side, w in wings.items():
+        eo, ex = emitter_frame(w)
+        em = prism(EMIT_SIDES, EMIT_R, EMIT_H, chamfer_top=4.0).moved(_loc(eo - np.array([0.0, EMIT_H, 0.0]), ex, np.array([0.0, 1.0, 0.0])))
+        out.append(Solid(em, "trim_black"))
+        shapes[f"{side}.emitter"] = em
+    ho, _hx, hr = hologram_frame(wings)
+    figures = _check(wings, shapes, ho, hr)
     return out, {"wings": wings, "shapes": shapes, "figures": figures, "holo": ho}
 
 
@@ -453,21 +479,25 @@ def chord_points(w: Wing, i: int) -> np.ndarray:
     return np.array([np.array(pa) + t * (np.array(pb) - np.array(pa)) for pa, pb in zip(a, b) for t in np.linspace(0, 1, n)])
 
 
-def strip_points(wings: dict[str, Wing], holo: np.ndarray) -> dict[str, np.ndarray]:
-    """Sample points (mm) on every part of the strip, by name: its edges at 25 mm, and the hologram's envelope."""
+def strip_points(wings: dict[str, Wing], holo: np.ndarray, holo_r: float) -> dict[str, np.ndarray]:
+    """Sample points (mm) on every part of the strip, by name: its edges at 25 mm, the emitters, and the hologram's envelope."""
     pts: dict[str, np.ndarray] = {}
     for side, w in wings.items():
         for i in range(len(w.joints) - 1):
             pts[f"{side}.{w.names[i]}"] = chord_points(w, i)
-    ang = np.linspace(0, 2 * math.pi, 24, endpoint=False)
-    ring = np.array([(HOLO_R * math.cos(t), 0.0, HOLO_R * math.sin(t)) for t in ang])
+    for side, w in wings.items():
+        eo, _ = emitter_frame(w)
+        e_ring = np.array([(EMIT_R * math.cos(t), 0.0, EMIT_R * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 8, endpoint=False)])
+        pts[f"{side}.Emitter"] = np.concatenate([eo + e_ring, eo + e_ring - np.array([0.0, EMIT_H, 0.0])])
+    ang = np.linspace(0, 2 * math.pi, 48, endpoint=False)
+    ring = np.array([(holo_r * math.cos(t), 0.0, holo_r * math.sin(t)) for t in ang])
     pts["hologram"] = np.concatenate([holo + ring, holo + ring + np.array([0.0, HOLO_H, 0.0])])
     return pts
 
 
-def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray) -> dict:
+def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray, holo_r: float) -> dict:
     left, right = wings["left"], wings["right"]
-    pts = strip_points(wings, holo)
+    pts = strip_points(wings, holo, holo_r)
     allp = np.concatenate(list(pts.values()))
     strip = {k: v for k, v in shapes.items() if k not in ("navball_bore",)}
     # --- the section and the wings
@@ -482,7 +512,11 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
     for k, s in strip.items():
         lo, hi = s.bounding_box().min.X, s.bounding_box().max.X
         expect(hi <= -GAP / 2 + 0.5 or lo >= GAP / 2 - 0.5, f"{k}'s solid does not cross the gap ({lo:.0f}..{hi:.0f})")
-    expect(abs(pts["hologram"][:, 0].max() + GAP / 2) > 0 and pts["hologram"][:, 0].max() < -GAP / 2, "the hologram stands up and to the side of the gap, over the left wing")
+    expect("hologram_pad" not in shapes and not any("pad" in k for k in shapes), "there is no hologram pad solid")
+    gap_w = real_gap(wings)
+    expect(abs(2 * holo_r - DISC_FRACTION * gap_w) < 1.0, f"the disc ({2 * holo_r:.0f} mm across) is {DISC_FRACTION} of the gap between the wings ({gap_w:.0f} mm)")
+    expect(np.abs(pts["hologram"][:, 0]).max() <= gap_w / 2 - 20.0 and abs(holo[0]) < 0.5,
+           f"the disc lies between the wings, centred on the apex ({np.abs(pts['hologram'][:, 0]).max():.0f} mm out, gap edge {gap_w / 2:.0f})")
     # --- the dome: inside the glass, clear of it, short of the rim ring
     near = 1e9
     for k, p in pts.items():
@@ -500,6 +534,19 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
     expect(600.0 <= top <= 900.0, f"knee height: the strip's top edge is {top:.0f} mm above the floor (600 to 900)")
     expect(min(p[:, 1].min() for k, p in pts.items() if k != "hologram") >= 300.0, "the strip's underside is clear of the floor and the footrest")
     holo_top = float(holo[1] + HOLO_H)
+    # --- the hologram's disc: lies flat at wing-top height, far edge clear of the glass, emitters on the inner corners
+    glass_margin = float(glass_distance(pts["hologram"][:48]).min())
+    expect(glass_margin >= GLASS_MARGIN - 1.0, f"the disc's far edge is {glass_margin:.0f} mm short of the glass ({GLASS_MARGIN:.0f} needed)")
+    expect(abs(glass_margin - GLASS_MARGIN) < 25.0, f"the disc's far edge ends just short of the glass ({glass_margin:.0f} mm, about {GLASS_MARGIN:.0f})")
+    expect(abs(holo[1] - (TOP + EMIT_H)) < 0.5, f"the disc is at wing-top height, level with the emitters' lenses ({holo[1]:.0f} mm)")
+    for side, w in wings.items():
+        eo, _ex = emitter_frame(w)
+        expect(abs(eo[1] - holo[1]) < 0.5, f"the {side} emitter's lens is in the disc's plane")
+        inner = abs(w.joints[0][0])
+        expect(inner <= abs(eo[0]) <= inner + CAP_T + EMIT_R + 30.0, f"the {side} emitter stands on the wing's inner corner ({abs(eo[0]):.0f} mm out, the wing starts at {inner:.0f})")
+        expect((eo[0] < 0) == (side == "left"), f"the {side} emitter is on its own wing")
+        expect(abs(eo[0]) - EMIT_R >= GAP / 2 and abs(eo[0]) > holo_r, f"the {side} emitter is clear of the gap and of the disc's edge")
+        expect(abs(eo[2] - holo[2]) < holo_r + 200.0, f"the {side} emitter faces the disc (z {eo[2]:.0f} against the disc's {holo[2]:.0f})")
     expect(allp[:, 1].max() <= holo_top + 0.01, f"nothing rises above the hologram's top ({allp[:, 1].max():.0f} mm vs {holo_top:.0f} mm)")
     worst = -99.0
     for k, p in pts.items():
@@ -510,7 +557,7 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
         worst = max(worst, float(elev.max()))
     expect(worst <= -8.0, f"the strip is below the seated eye's horizon by {-worst:.0f} degrees at its highest point (8 or more)")
     hd = holo - EYE_MM
-    holo_elev = math.degrees(math.atan2(holo_top - EYE_MM[1], math.hypot(hd[0], hd[2])))
+    holo_elev = math.degrees(math.atan2(holo_top - EYE_MM[1], math.hypot(hd[0], hd[2]) - holo_r))
     expect(holo_elev < 0, f"the hologram's top is below the eye's horizon ({holo_elev:.0f} degrees)")
     # --- the seat, its armrests, joysticks and pedals
     seat = [s.shape for s in scene_module("operator_seat").solids()] + [s.shape for s in scene_module("pilot_seat").solids()]
@@ -593,14 +640,12 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
     def wing_len(w: Wing) -> float:
         return sum(math.dist(p, q) for p, q in zip(w.joints, w.joints[1:]))
     expect(abs(wing_len(left) - wing_len(right)) < 1.0, f"the two wings have equal length ({wing_len(left):.0f} and {wing_len(right):.0f} mm)")
-    gap_real = 2.0 * min(abs(q[0]) for w in wings.values() for s_ in w.sections(0, enlarge(w.prof, CAP_PROUD)) for q in s_)
+    gap_real = real_gap(wings)
     expect(gap_real >= GAP, f"the apex gap is {gap_real:.0f} mm at the caps' inner ends (the brief's {GAP:.0f} mm or more)")
     order = {"left": ["DepthFinder", "SpeedGauge"], "right": ["Navball", "Multidisplay"]}
     for side, names in order.items():
         xs = [abs(anchor_frame(wings, an[n])[3][0]) for n in names]
         expect(xs == sorted(xs), f"the {side} wing's order from the gap outward: {', '.join(names)}")
-    expect(abs(anchor_frame(wings, an["DepthFinder"])[3][0] - holo[0]) < 150.0, "the hologram stands above the depth finder")
-    expect(holo[1] > anchor_frame(wings, an["DepthFinder"])[3][1], "the hologram is above the depth finder")
     lamp_y = [anchor_frame(wings, an[n])[3][1] for n in ("BilgeLamp", "Co2Lamp", "LowO2Lamp")]
     expect(max(lamp_y) - min(lamp_y) < 1.0 and max(lamp_y) + 30.0 <= holo_top and abs(max(lamp_y) - TOP) < 40.0,
            f"the three lamps are in one row on the right wing's top ledge ({lamp_y[0]:.0f} mm up), below the hologram's top ({holo_top:.0f} mm)")
@@ -612,7 +657,7 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
         return math.degrees(math.acos(float(v @ fwd) / float(np.linalg.norm(v))))
     forward = {}
     for name in FORWARD_NAMES:
-        centre = holo + np.array([0.0, HOLO_H / 2, 0.0]) if name == "HologramAnchor" else anchor_frame(wings, an[name])[3]
+        centre = holo if name == "HologramAnchor" else anchor_frame(wings, an[name])[3]
         corners = pts["hologram"] if name == "HologramAnchor" else boxes[name]
         forward[name] = {"centre_deg": round(off_axis(centre), 1), "worst_corner_deg": round(max(off_axis(q) for q in corners), 1)}
         expect(forward[name]["centre_deg"] <= FORWARD_DEG, f"{name}'s centre is {forward[name]['centre_deg']:.1f} degrees off the eye's forward axis ({FORWARD_DEG:.0f} or less)")
@@ -621,7 +666,8 @@ def _check(wings: dict[str, Wing], shapes: dict[str, bd.Shape], holo: np.ndarray
     nb = entry("navball")
     expect(BORE_D >= nb["keep_clear_mm"]["behind_face"], f"the bore ({BORE_D:.0f} mm) holds the ball's {nb['keep_clear_mm']['behind_face']:.0f} mm behind the face")
     expect(nb["panel_cutout"]["shape"] == "round", f"the bore is the navball's {nb['panel_cutout']['diameter_mm']:.0f} mm round cutout")
-    return {"strip_top_mm": round(top), "hologram_top_mm": round(holo_top), "glass_clearance_mm": round(near),
+    return {"strip_top_mm": round(top), "hologram_top_mm": round(holo_top), "hologram_disc_radius_mm": round(holo_r), "hologram_glass_margin_mm": round(glass_margin),
+            "glass_clearance_mm": round(near),
             "gap_mm": round(gap_real), "forward_view_half_angle_deg": half_angle, "forward_view_deg": forward,
             "wing_length_mm": round(wing_len(left)), "eye_to_anchor_mm": reach, "toggle_hand_reach_mm": hand_reach, "rim_ring_clear_mm": round(rim_near - zmax),
             "stick_clearance_mm": round(jdist)}
@@ -679,10 +725,13 @@ def build() -> dict:
             if of:
                 props["threshold_of"] = SName(of)
         s.node(f"{lamp}Driver", parent="Drivers", type_="Node", script="res://src/interact/threshold_lamp.gd", props=props)
-    ho = holo
-    hx = hologram_frame(wings["left"])[1]
+    ho, hx, _hr = hologram_frame(wings)
     s.node("HologramAnchor", parent="Anchors",
            props={"transform": Xform.frame(hx, (0, 1, 0), np.cross(hx, (0, 1, 0)), tuple(ho / 1000.0))})
+    for side, w in wings.items():
+        eo, ex = emitter_frame(w)
+        s.node(EMIT_NAMES[side], parent="Anchors",
+               props={"transform": Xform.frame(ex, (0, 1, 0), np.cross(ex, (0, 1, 0)), tuple(eo / 1000.0))})
     s.write(d / f"{SLUG}.tscn")
     sx, sy, sz, so = anchor_frame(wings, an["SpeedGauge"])
     _cameras(d, so, sz)
@@ -699,7 +748,8 @@ def build() -> dict:
         "kind": "station",
         "summary": "Pilot's station: the pilot seat on the centreline facing -Z, and one knee-height instrument strip low against the "
                    "dome in two equal faceted wings with orange end caps either side of a clear gap (400 mm). Left wing from the "
-                   "gap outward: depth finder with the hologram above it, then the speed/throttle gauge over the noise repeater; "
+                   "gap outward: depth finder, then the speed/throttle gauge over the noise repeater; a small hologram emitter stands on "
+                   "each wing's inner top corner and the hologram is a disc in the apex gap between them, lying flat; "
                    "right wing: navball, multidisplay, and the BILGE, CO2 and LOW O2 lamps in a row along its top ledge. The four "
                    "light switches are lit_toggles at the seat's armrest anchors. Every instrument is placed: the scenes sit at "
                    "the anchors, the lamps have ThresholdLamp drivers (bilge wired; CO2 and O2 unwired), the speed gauge's scale "
@@ -709,7 +759,7 @@ def build() -> dict:
         "behaviour": {"script": None,
                       "wire": {"seat": "Seat/SitPoint (PilotSeat binds it; Seat/ThrottleJoystick and Seat/FlightJoystick take a JoystickIndicator)",
                                "anchors": "Anchors/<name> (Node3D; mount frame: +Z out of the fascia, +Y up the slope, +X toward the pilot's right)",
-                               "left_wing": "DepthFinder, SpeedGauge and NoiseRepeater (stacked) from the gap outward; HologramAnchor above the depth finder, standing up",
+                               "left_wing": "DepthFinder, SpeedGauge and NoiseRepeater (stacked) from the gap outward; EmitterLeft and EmitterRight on the wings' inner top corners; HologramAnchor at the centre of the apex gap at the emitters' height, Y up (the disc lies parallel to the deck)",
                                "right_wing": "Navball, Multidisplay (from the gap outward); BilgeLamp, Co2Lamp, LowO2Lamp in a row on a dark plate "
                                              "along its top ledge (8 mm proud, facing up)",
                                "switches": "ExternalLightSwitch, ExternalColourSwitch, CabinLightSwitch, CabinColourSwitch are lit_toggle "
