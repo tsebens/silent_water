@@ -7,6 +7,8 @@ extends RefCounted
 ## the same record.
 
 const _SEED_SALT: int = 0x4E57A6E1
+## Sample spacing of a gland lead, metres.
+const LEAD_STEP_M: float = 2.0
 
 
 ## The network sub-seed for a terrain seed.
@@ -82,13 +84,13 @@ static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, he
 		b = Vector2(far.x, far.z)
 	var route: PackedVector3Array = router.route(a, b)
 	var out: PackedVector3Array = GlandLead.build(gland_position(ja, ga), gland_axis(ja, ga), a,
-			_heading_into(route, false), heights, tuning)
+			_heading_into(route, false), heights, tuning, LEAD_STEP_M)
 	out[0] = gland_position(ja, ga)
 	out.resize(out.size() - 1)
 	out.append_array(route)
 	if jb != null:
 		var lead: PackedVector3Array = GlandLead.build(gland_position(jb, gb), gland_axis(jb, gb), b,
-				_heading_into(route, true), heights, tuning)
+				_heading_into(route, true), heights, tuning, LEAD_STEP_M)
 		lead[0] = gland_position(jb, gb)
 		out.resize(out.size() - 1)
 		for k: int in range(lead.size() - 1, -1, -1):
