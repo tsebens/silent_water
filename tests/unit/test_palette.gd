@@ -63,8 +63,8 @@ func test_every_role_names_swatches_that_exist() -> void:
 		var name: String = r.resource_path.get_file().get_basename()
 		var swatch: StringName = r.get(&"swatch")
 		var glow: StringName = r.get(&"glow")
-		var stripe: StringName = r.get(&"stripe")
-		expect(r is RoleMaterial or r is WorldRoleMaterial, "%s is a role material" % name)
+		var stripe: StringName = r.get(&"stripe") if r.get(&"stripe") != null else &""
+		expect(r is RoleMaterial or r is TexturedRoleMaterial or r is WorldRoleMaterial, "%s is a role material" % name)
 		expect(swatch != &"" and pal.paint.has(swatch), "%s: paint swatch '%s'" % [name, swatch])
 		expect(glow == &"" or pal.light.has(glow), "%s: light swatch '%s'" % [name, glow])
 		expect(stripe == &"" or pal.paint.has(stripe), "%s: stripe swatch '%s'" % [name, stripe])
@@ -84,7 +84,7 @@ func test_a_glowing_role_emits_its_light_swatch() -> void:
 	var ink: RoleMaterial = RoleMaterial.lookup("readout_ink")
 	expect(ink.emission_enabled, "readout ink glows")
 	expect(ink.emission.is_equal_approx(Palette.main().color(&"light_readout")), "in the readout cyan")
-	expect(not RoleMaterial.lookup("trim_black").emission_enabled, "paint does not glow")
+	expect(not (RoleMaterial.lookup("trim_black") as RoleMaterial).emission_enabled, "paint does not glow")
 
 
 func test_the_information_band_is_reserved() -> void:
@@ -111,7 +111,7 @@ func test_every_generated_surface_holds_a_shared_role_material() -> void:
 		var mats: Array[Material] = _surface_materials(scene)
 		expect(not mats.is_empty(), "%s has surfaces" % path)
 		for m: Material in mats:
-			var r: RoleMaterial = m as RoleMaterial
+			var r: Material = m if m is RoleMaterial or m is TexturedRoleMaterial else null
 			expect(r != null and r.resource_path.begins_with(ROLES_DIR), "%s: a surface without a shared role material (%s)" % [path, m])
 		scene.free()
 
@@ -119,7 +119,7 @@ func test_every_generated_surface_holds_a_shared_role_material() -> void:
 func test_one_material_instance_per_role_across_assets() -> void:
 	var a: Node = (load("res://assets/models/kit/control_base/control_base_2x2.glb") as PackedScene).instantiate()
 	var b: Node = (load("res://assets/models/stations/sonar_console/sonar_console_body.glb") as PackedScene).instantiate()
-	var dark: RoleMaterial = RoleMaterial.lookup("interior_dark")
+	var dark: Material = RoleMaterial.lookup("interior_dark")
 	expect(_surface_materials(a).has(dark) and _surface_materials(b).has(dark), "the base plate and the console inset share one material")
 	a.free()
 	b.free()

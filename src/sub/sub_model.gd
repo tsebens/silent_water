@@ -68,8 +68,7 @@ var _glass: ShaderMaterial
 
 ## The colour a role gets from the palette.
 func _role_color(role: StringName) -> Color:
-	var rm: RoleMaterial = RoleMaterial.lookup(String(role))
-	return Palette.main().color(rm.swatch)
+	return Palette.main().color(RoleMaterial.lookup(String(role)).get(&"swatch"))
 
 
 func _refresh_colors() -> void:

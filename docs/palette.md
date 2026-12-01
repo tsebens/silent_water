@@ -232,6 +232,12 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).
 
+### Textured roles
+
+A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_material.gd`, a `ShaderMaterial`) takes its colour from a swatch like any [interior role](#roles) and adds the greyscale detail, normal and roughness maps from `assets/interior_textures/` (made by `tools/interior_textures`). `textured_role.gdshader` projects them triplanar in **world** space at the role's `grain_scale` (metres per repeat), so meshes need no UVs. `wear` (0..1, per role) blends every map toward the worn variant (polished, smoother, shinier); it is the fallback for meshes without a baked wear weight. Glow, opacity and palette changes behave as in `RoleMaterial`; the colour never lives in the shader or the textures, and the information cyan stays reserved. Cost: 18 texture samples per fragment at most (3 planes x 3 maps x base and worn).
+
+`RoleMaterial.lookup(role)` and the post-import script return the textured material for such a role, so code that reads a role's swatch asks `lookup(role).get(&"swatch")` and does not cast to `RoleMaterial`. Only `hull_metal` (`hull_plate`) and `interior_panel` (`matte_panel`) are textured so far.
+
 ## Swatch sheets
 
 Every swatch and role on a board, against the darkest background colour, under five lights. "1x" lights the board as
