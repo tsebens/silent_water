@@ -19,6 +19,8 @@ const PULSE_INTENSITY: float = 0.4
 @export var jelly_scene: PackedScene = MOON_JELLY
 @export var tuning: PulseTuning = MOON_TUNING
 @export var jelly_name: String = "MoonJelly"
+## How the jellies react to the sub. Flee by default; switch the tuning per spawner.
+@export var avoidance: AvoidanceTuning = preload("res://src/creature/avoidance_flee_tuning.tres")
 
 var jellies: Array[Node3D] = []
 var pulses: Array[PulseModifier] = []
@@ -29,6 +31,7 @@ var _omega: PackedFloat32Array = PackedFloat32Array()
 var _phase: PackedFloat32Array = PackedFloat32Array()
 var _pulse_phase: PackedFloat32Array = PackedFloat32Array()
 var _time: float = 0.0
+var _avoid: SpawnerAvoidance = SpawnerAvoidance.new(null, 0)
 
 
 ## Builds the jellies for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
@@ -42,6 +45,7 @@ func setup(def: SpawnerDef, seed_value: int) -> void:
 	_phase.clear()
 	_pulse_phase.clear()
 	_def = def
+	_avoid = SpawnerAvoidance.new(avoidance, maxi(def.creature_count, 0))
 	roam_radius = maxf(def.roam_radius, 1.0)
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -92,8 +96,12 @@ func _origin_y() -> float:
 ## Advances every jelly's drift by [param delta] seconds. The pulse animates itself.
 func step(delta: float) -> void:
 	_time += delta
+	var hull: SubObstacle = _avoid.hull_for(self)
 	for i: int in range(jellies.size()):
-		jellies[i].position = position_at(i, _time)
+		var r: Dictionary = _avoid.apply(i, position_at(i, _time), self, hull, delta)
+		jellies[i].position = r["position"] as Vector3
+		if i < pulses.size():
+			pulses[i].set_intensity(minf(PULSE_INTENSITY * (r["speed"] as float), 1.0))
 
 
 func _process(delta: float) -> void:
