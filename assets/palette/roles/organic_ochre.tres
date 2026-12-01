@@ -6,4 +6,4 @@
 resource_name = "organic_ochre"
 script = ExtResource("1_oc4re")
 roughness = 0.9
-swatch = &"sub_yellow"
+swatch = &"star_ochre"

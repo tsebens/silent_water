@@ -55,8 +55,8 @@ def solids() -> list[Solid]:
     want = BACK_H / 2 * math.sin(math.radians(BACK_TILT))
     expect(abs(lean - want) < 2, f"backrest top is {lean:.1f} mm further toward +Z than its bottom (want {want:.1f})")
     expect(ARM_X - 30 > PAN_W / 2, "armrests outside the pan")
-    return ([Solid(base, "trim_black"), Solid(column, "trim_black"), Solid(pan, "interior_panel"), Solid(back, "interior_panel")]
-            + [Solid(s, "control_interface") for s in stripes] + [Solid(a, "trim_black") for a in arms + posts])
+    return ([Solid(base, "trim_black"), Solid(column, "trim_black"), Solid(pan, "upholstery", wear_source=True), Solid(back, "upholstery")]
+            + [Solid(s, "control_interface") for s in stripes] + [Solid(a, "trim_black", wear_source=True) for a in arms] + [Solid(p, "trim_black") for p in posts])
 
 
 def build() -> dict:

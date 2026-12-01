@@ -14,7 +14,7 @@ signal run_started
 signal run_finished(result: TerrainOutput)
 
 ## Stages in the order they run.
-const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"features", &"territory", &"placement", &"late_gate"]
+const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate"]
 
 var config: TerrainLabConfigModel
 var cache: TerrainLabStageCache = TerrainLabStageCache.new()
@@ -153,18 +153,28 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.accumulation = eroded.accumulation
 	out.log.append_array(eroded.log)
 
+	# Shallow remap and its share gate.
+	var k_shal: int = TerrainLabStageCache.combine([k_eros, h.call(rules.shallow)])
+	var shallow: ShallowRemap.Result = _stage(&"shallow", k_shal, ms, computed, func() -> Variant:
+		return ShallowRemap.run(eroded.height, rules.shallow)) as ShallowRemap.Result
+	out.height = shallow.height
+	out.log.append_array(shallow.log)
+	if not shallow.ok:
+		return _stopped(out, &"shallow", shallow.reasons, ms, computed)
+	var surface: TerrainGrid = shallow.height
+
 	# Features.
-	var k_feat: int = TerrainLabStageCache.combine([k_eros, k_forms, k_preset, h.call(rules.feature), seed_value])
+	var k_feat: int = TerrainLabStageCache.combine([k_shal, k_forms, k_preset, h.call(rules.feature), seed_value])
 	var feat: TerrainFeatures.Result = _stage(&"features", k_feat, ms, computed, func() -> Variant:
-		return TerrainFeatures.run(eroded.height, forms.forms, preset, rules, seed_value)) as TerrainFeatures.Result
+		return TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)) as TerrainFeatures.Result
 	out.features = feat.fields
 	out.vents = feat.vents
 	out.log.append_array(feat.log)
 
 	# Start and territory.
-	var k_terr: int = TerrainLabStageCache.combine([k_eros, h.call(rules.layout), seed_value])
+	var k_terr: int = TerrainLabStageCache.combine([k_shal, h.call(rules.layout), seed_value])
 	var terr: TerrainTerritory.Result = _stage(&"territory", k_terr, ms, computed, func() -> Variant:
-		return TerrainTerritory.run(eroded.height, rules, seed_value)) as TerrainTerritory.Result
+		return TerrainTerritory.run(surface, rules, seed_value)) as TerrainTerritory.Result
 	out.start = terr.start
 	out.apex_seed = terr.apex_seed
 	out.territory = terr.territory
@@ -172,9 +182,9 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.log.append_array(terr.log)
 
 	# Placement.
-	var k_place: int = TerrainLabStageCache.combine([k_eros, k_feat, k_terr, k_preset, k_gate, k_stations, seed_value])
+	var k_place: int = TerrainLabStageCache.combine([k_shal, k_feat, k_terr, k_preset, k_gate, k_stations, seed_value])
 	var placed: TerrainPlacement.Result = _stage(&"placement", k_place, ms, computed, func() -> Variant:
-		return TerrainPlacement.run(eroded.height, preset, rules, stations, feat.fields, terr.territory, seed_value)
+		return TerrainPlacement.run(surface, preset, rules, stations, feat.fields, terr.territory, seed_value)
 		) as TerrainPlacement.Result
 	out.placements = placed.by_id
 	for id: StringName in placed.by_id:
@@ -184,7 +194,7 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	# Late gate.
 	var k_late: int = TerrainLabStageCache.combine([k_place, k_terr])
 	var late: TerrainLateGate.Verdict = _stage(&"late_gate", k_late, ms, computed, func() -> Variant:
-		return TerrainLateGate.check(eroded.height, preset, rules, stations, placed, terr, feat.fields)
+		return TerrainLateGate.check(surface, preset, rules, stations, placed, terr, feat.fields)
 		) as TerrainLateGate.Verdict
 	out.late_verdict = late
 	out.log.append_array(late.log)

@@ -15,7 +15,7 @@ const BUILT: Dictionary = {
 }
 
 ## Program reservations nothing may be built in.
-const RESERVED: Array[StringName] = [&"countermeasures", &"lock_out_trunk", &"tower_ladder", &"lockers", &"science"]
+const RESERVED: Array[StringName] = [&"countermeasures", &"lock_out_trunk", &"tower_ladder", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"science"]
 
 ## Nodes the old scene carried as placeholders; each was replaced by a placed station.
 const RETIRED: Array[String] = [
@@ -118,7 +118,7 @@ func test_the_aisle_stays_open_along_the_whole_walkway() -> void:
 		var fp: Rect2 = _plan(_boxes(interior.get_node(path)))
 		(starboard if fp.get_center().x > 0.0 else port).append(fp)
 	# Floor items on either side too: the trunk is flush, the ladder and lockers are reserved.
-	for id: StringName in [&"lockers", &"tower_ladder"]:
+	for id: StringName in [&"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"tower_ladder"]:
 		port.append(SubLayout.footprint(id))
 	for id: StringName in [&"countermeasures", &"science"]:
 		starboard.append(SubLayout.footprint(id))

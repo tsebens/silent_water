@@ -7,4 +7,4 @@ resource_name = "fish_fin"
 script = ExtResource("1_gdpnc")
 metallic = 0.1
 roughness = 0.7
-swatch = &"infra_metal_light"
+swatch = &"fish_fin_smoke"

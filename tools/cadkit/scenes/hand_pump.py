@@ -91,7 +91,7 @@ def solids() -> tuple[list[Solid], list[Solid], dict]:
     expect_in_front(body + placed, SLUG)
     allb = [bbox_mm(s.shape) for s in body] + [bbox_mm(e) for e in ends.values()]
     foot = (max(b[1][0] for b in allb) - min(b[0][0] for b in allb), max(b[1][1] for b in allb) - min(b[0][1] for b in allb))
-    return body, [Solid(lever, "lever")], {"stand_out": so, "footprint": foot, "up": tip_mm(lo_d), "down": tip_mm(hi_d),
+    return body, [Solid(lever, "lever", wear_source=True)], {"stand_out": so, "footprint": foot, "up": tip_mm(lo_d), "down": tip_mm(hi_d),
                                            "y": (min(b[0][1] for b in allb), max(b[1][1] for b in allb))}
 
 

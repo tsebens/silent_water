@@ -20,7 +20,7 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     expect(max(hi[0] - lo[0], hi[1] - lo[1]) <= min(w, h), f"ring {hi[0] - lo[0]:.0f} mm fits the {w:.0f} mm footprint")
     expect(_tb.BALL_Z - _tb.BALL_R >= PLATE_T_MM, "ball clears the plate: it rests on the ring, no panel cutout")
     expect(_tb.RING_IN_R < _tb.BALL_R, "ball rests on the ring's lip")
-    return body, ball
+    return body, [Solid(b.shape, b.role, b.bind, b.shading, b.crease_deg, wear_source=True) for b in ball]
 
 
 def build() -> dict:

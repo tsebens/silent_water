@@ -118,3 +118,26 @@ func test_settle_sequence() -> void:
 			break
 	expect(released_at > 0.5, "held while sub_db was still moving")
 	expect(released_at < Autotest.SETTLE_MAX, "released once stable, before the bound")
+
+
+func test_collapse_waits_for_the_late_joiner() -> void:
+	expect(not Autotest.collapse_due(Autotest.COLLAPSE_AT, 1, 0.0), "only one of two clients is in")
+	expect(not Autotest.collapse_due(11.0, 2, 10.5), "joined half a second ago")
+	expect(Autotest.collapse_due(11.6, 2, 10.5), "both in, a moment ago")
+	expect(not Autotest.collapse_due(Autotest.COLLAPSE_AT - 0.1, 2, 0.0), "not before its time")
+	expect(Autotest.collapse_due(Autotest.COLLAPSE_AT, 2, 0.0), "the normal case keeps the fixed time")
+
+
+func test_rescue_waits_for_every_peer_to_see_the_collapse() -> void:
+	var peers: PackedInt32Array = PackedInt32Array([2, 3])
+	var c: float = 8.0
+	var after: float = c + Autotest.RESCUE_AT - Autotest.COLLAPSE_AT
+	expect(not Autotest.rescue_due(after, c, peers, {2: true}), "one peer has not seen it")
+	expect(Autotest.rescue_due(after, c, peers, {2: true, 3: true}), "all have")
+	expect(not Autotest.rescue_due(c + 0.1, c, peers, {2: true, 3: true}), "it stays down a moment first")
+
+
+func test_rescue_is_bounded() -> void:
+	var c: float = 8.0
+	expect(Autotest.rescue_due(c + Autotest.RESCUE_MAX_HOLD, c, PackedInt32Array([2]), {}), "a peer that never sees it can't hold the host forever")
+	expect(Autotest.COLLAPSE_AFTER_JOIN + Autotest.RESCUE_MAX_HOLD < Autotest.REPORT_AT, "the rescue lands before the earliest report")
