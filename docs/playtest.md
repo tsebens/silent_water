@@ -119,10 +119,23 @@ Arousal fades about 30 seconds after you go quiet. Patrolling lasts a minute or 
 | F1 | Developer overlay: console (engine output and game events, including the host's on clients), 3D minimap (sub green, apex red, array yellow), and live sub, noise, apex and dive stats. Launch with `-- --dev-overlay` to start with it on. |
 | F5 | Single-player mode: the helm also runs the ballast (Numpad 8 or Page Up to blow, Numpad 2 or Page Down to flood, while held). Turns on automatically when you host alone in a development build (start with `-- --crew` to skip that); F5 toggles it. |
 | F4 | Switch the apex off or on for everyone (the host decides). While it's off, it's gone: no body, no sound, no hearing, no contact. Start the host with `-- --no-apex` to dive without it from the start. |
-| F6 | Switch spontaneous leaks off or on for everyone (the host decides). Hull-strike leaks still open. Start the host with `-- --no-leaks` to dive without them. |
+| F6 | Turn leaks on or off for everyone (the host decides). Leaks are off by default: while off, no spontaneous, hull-strike or near-miss leak opens. Start the host with `-- --leaks` to dive with them on. |
 | (none) | Dives always start in day. Start with `-- --night` for the night preset. |
 | F3 | Simulate normal speech on your mic |
 | Shift+F3 | Simulate a shout |
+
+## Suit lab
+
+Open `src/lab/suit_lab.tscn` in the editor and run it (F6). It is single-player and not reachable from a session. A greybox hard-suit diver walks a patch of seabed in first person through the helmet frame; the seabed has a panel, a valve and a hatch (props), a ledge to hop up and a gap to cross.
+
+Keys: WASD walk, Q/E or the arrow keys turn, Space upward burst, F forward burst, R reset, O swap to the observer camera and back (the observer uses the shared demo camera's keys).
+
+The panel on screen edits a copy of `src/player/diver_motion_tuning.tres` live; "Save as preset" writes it back to that file. Values:
+
+- **Walking:** walk speed (top speed, m/s), acceleration and deceleration (m/s²), body turn rate and look turn rate (rad/s), step up height (tallest step walked up, m), slope speed effect.
+- **Body:** body height and body girth (m).
+- **Interaction:** reach distance (m), interaction start time, panel hold time, valve hold time (s).
+- **Bursts:** burst up air cost and burst forward air cost (suit air), burst up impulse and burst forward impulse (m/s), burst cooldown (s), rise cap (m above the seabed), burst decay (m/s²), sink rate (m/s).
 
 ## Terrain tuning
 

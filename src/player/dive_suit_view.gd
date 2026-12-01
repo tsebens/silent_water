@@ -18,6 +18,9 @@ extends Node3D
 var narrowing: float = 0.0
 var warning: int = DiveSuitModel.WARN_NONE
 
+## A model to show regardless of any player (the suit lab has no Player).
+var model_override: DiveSuitModel = null
+
 var _camera: Node3D
 var _player: Player
 var _quad: MeshInstance3D
@@ -41,11 +44,14 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	var suit: DiveSuit = _player.worn_suit() if _player != null else null
-	if suit == null or not _camera_is_active():
+	if not _camera_is_active():
 		_apply(null)
 		return
-	_apply(suit.model)
+	if model_override != null:
+		_apply(model_override)
+		return
+	var suit: DiveSuit = _player.worn_suit() if _player != null else null
+	_apply(suit.model if suit != null else null)
 
 
 func _camera_is_active() -> bool:

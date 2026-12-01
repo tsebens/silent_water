@@ -5,7 +5,7 @@ const STATIONS: Array[StringName] = [
 	&"pilot", &"sonar", &"sonar_seat", &"countermeasures", &"map_table", &"science",
 	&"engineering", &"life_support", &"ballast", &"bilge",
 ]
-const FEATURES: Array[StringName] = [&"lock_out_trunk", &"tower_ladder", &"lockers", &"status_board"]
+const FEATURES: Array[StringName] = [&"lock_out_trunk", &"tower_ladder", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"status_board"]
 
 
 func test_deck_converts_to_zero() -> void:
@@ -57,12 +57,20 @@ func test_starboard_wall_runs_sonar_science_countermeasures() -> void:
 	expect(sci.size.y >= 1.2 - 0.001, "science is the full 1.2 m panel (%f m)" % sci.size.y)
 
 
-func test_lockers_are_port_aft_of_the_map_table_and_clear_of_the_way_out() -> void:
-	expect(SubLayout.position(&"lockers").x < 0.0, "lockers are port")
-	expect(SubLayout.position(&"lockers").z > SubLayout.position(&"map_table").z, "lockers are aft of the map table")
-	var lk: Rect2 = SubLayout.footprint(&"lockers")
-	expect(not lk.grow(-0.001).intersects(SubLayout.footprint(&"tower_ladder")), "lockers clear of the tower ladder")
-	expect(not lk.grow(-0.001).intersects(SubLayout.footprint(&"lock_out_trunk")), "lockers clear of the lock-out trunk")
+func test_four_suit_lockers_are_port_aft_of_the_map_table_and_clear_of_the_way_out() -> void:
+	var ids: Array[StringName] = SubLayout.suit_lockers()
+	expect_eq(ids.size(), 4, "four suit lockers")
+	var table: Rect2 = SubLayout.footprint(&"map_table")
+	for id: StringName in ids:
+		expect(SubLayout.position(id).x < 0.0, "%s is port" % id)
+		var lk: Rect2 = SubLayout.footprint(id)
+		expect(lk.position.y >= table.end.y - 0.001, "%s is aft of the map table" % id)
+		expect(not lk.grow(-0.001).intersects(table), "%s clear of the map table" % id)
+		expect(not lk.grow(-0.001).intersects(SubLayout.footprint(&"tower_ladder")), "%s clear of the tower ladder" % id)
+		expect(not lk.grow(-0.001).intersects(SubLayout.footprint(&"lock_out_trunk")), "%s clear of the lock-out trunk" % id)
+		expect(SubLayout.clearance("head_clear_m") <= SubLayout.hull_inner_half(SubLayout.position(id).z).y * 2.0, "%s has standing headroom" % id)
+	for i: int in range(ids.size() - 1):
+		expect(not SubLayout.footprint(ids[i]).grow(-0.001).intersects(SubLayout.footprint(ids[i + 1])), "lockers %d and %d do not overlap" % [i + 1, i + 2])
 	expect_near(SubLayout.position(&"lock_out_trunk").x, 0.0, 0.001, "the hatch is on the centreline")
 	expect_near(SubLayout.position(&"lock_out_trunk").z, 0.5, 0.001, "the hatch is at z 0.5")
 	expect(not SubLayout.has(&"science") or SubLayout.position(&"science").x > 0.0, "no port science reservation")

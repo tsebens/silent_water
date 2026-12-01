@@ -1,0 +1,42 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/interact/suit_locker.gd" id="1"]
+[ext_resource type="Script" path="res://src/interact/dive_suit.gd" id="2"]
+[ext_resource type="Material" path="res://assets/palette/roles/interior_panel.tres" id="panel"]
+[ext_resource type="Material" path="res://assets/palette/roles/crew_suit.tres" id="suit_mat"]
+
+[sub_resource type="BoxMesh" id="back"]
+size = Vector3(0.05, 1.9, 0.26)
+
+[sub_resource type="BoxMesh" id="suit_body"]
+size = Vector3(0.14, 1.4, 0.2)
+
+[sub_resource type="BoxShape3D" id="grab"]
+size = Vector3(0.45, 1.9, 0.26)
+
+[node name="SuitLocker" type="Node3D" node_paths=PackedStringArray("suit")]
+script = ExtResource("1")
+suit = NodePath("Suit")
+label = "suit locker"
+
+[node name="Back" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.95, 0)
+mesh = SubResource("back")
+surface_material_override/0 = ExtResource("panel")
+
+[node name="Suit" type="Node3D" parent="."]
+script = ExtResource("2")
+label = "dive suit"
+
+[node name="Body" type="MeshInstance3D" parent="Suit"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.1, 1.05, 0)
+mesh = SubResource("suit_body")
+surface_material_override/0 = ExtResource("suit_mat")
+
+[node name="Grab" type="StaticBody3D" parent="."]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Grab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+shape = SubResource("grab")

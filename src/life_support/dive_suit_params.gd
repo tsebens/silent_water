@@ -9,6 +9,9 @@ extends Resource
 @export var drain_rate: float = 1.0
 ## Air gained per second while refilling (not worn, on a refill source).
 @export var refill_rate: float = 20.0
+## O2 tank fraction a racked suit draws per second of suit air it gains. The default
+## matches one crew member breathing (45 minutes for four crew); 0 refills for free.
+@export var o2_tank_per_air_second: float = 1.0 / (45.0 * 60.0 * 4.0)
 
 ## View narrowing (0 none, 1 nearly closed) while worn: the helmet frames the screen.
 @export_range(0.0, 1.0) var view_narrowing_worn: float = 0.35

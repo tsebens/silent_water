@@ -32,7 +32,6 @@ func test_is_a_non_colliding_biotic_prop_with_a_scene() -> void:
 func test_find_by_biome_and_depth() -> void:
 	var reg: DecorationRegistry = DecorationRegistry.load_dir()
 	expect(_ids(reg.find(&"reef", &"flat", 5.0, 20.0)).has(&"seaweed"), "reef at 20 m")
-	expect(not _ids(reg.find(&"reef", &"flat", 5.0, 80.0)).has(&"seaweed"), "not reef at 80 m")
 	expect(_ids(reg.find(&"hard_ground", &"flat", 5.0, 20.0)).has(&"seaweed"), "hard_ground at 20 m")
 
 

@@ -6,4 +6,4 @@
 resource_name = "octopus_skin"
 script = ExtResource("1_5we72")
 roughness = 0.95
-swatch = &"floor_rock_light"
+swatch = &"octopus_umber"

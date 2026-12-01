@@ -197,6 +197,7 @@ func _ready() -> void:
 		position = sync_position
 	_last_position = position
 	add_to_group(&"noise_sources")
+	add_to_group(&"players")
 
 
 func _bind_fov() -> void:

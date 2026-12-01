@@ -42,6 +42,15 @@ func test_relief_heights() -> void:
 		expect(absf(h.to_display(Vector3(0, h.relief_floor_y, 0)).y) < 0.0001, "floor sits on the base")
 
 
+func test_relief_spans_the_deepest_ground() -> void:
+	await _frames(3)
+	var deepest: float = absf(MapPreset.new().depth_deep)
+	for h: HoloMap in [table_holo, pilot_holo]:
+		expect(h.relief_floor_y <= -deepest, "floor is below the deepest ground (%s)" % h.relief_floor_y)
+		expect(h.relief_floor_y + h.relief_depth_m >= 0.0, "top of the relief reaches the surface")
+		expect(absf(h.to_display(Vector3(0, -deepest, 0)).y) > 0.0, "deepest ground is above the base, not clipped")
+
+
 func test_each_pin_is_a_marker_dot_in_light_marker() -> void:
 	chart.add_pin(Vector3(10, -50, -100), MapModel.Kind.WAYPOINT)
 	chart.add_pin(Vector3(30, -60, -120), MapModel.Kind.NOTE)
@@ -74,7 +83,7 @@ func test_outlines() -> void:
 
 func test_dot_over_high_terrain_sits_above_dot_over_low() -> void:
 	chart.add_pin(Vector3(0, -40, -100), MapModel.Kind.WAYPOINT)
-	chart.add_pin(Vector3(0, -200, -100), MapModel.Kind.NOTE)
+	chart.add_pin(Vector3(0, -450, -100), MapModel.Kind.NOTE)
 	await _frames(3)
 	for h: HoloMap in [table_holo, pilot_holo]:
 		var ys: Array[float] = []

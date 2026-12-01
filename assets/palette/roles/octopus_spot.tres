@@ -6,4 +6,4 @@
 resource_name = "octopus_spot"
 script = ExtResource("1_5we72")
 roughness = 0.95
-swatch = &"env_teal"
+swatch = &"octopus_teal"
