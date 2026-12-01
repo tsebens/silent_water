@@ -1,6 +1,9 @@
-[gd_resource type="Resource" script_class="SchoolTuning" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SchoolTuning" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/creature/school_tuning.gd" id="1"]
 
+[ext_resource type="Resource" path="res://src/creature/avoidance_flee_tuning.tres" id="avoid"]
+
 [resource]
 script = ExtResource("1")
+avoidance = ExtResource("avoid")
