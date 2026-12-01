@@ -4,7 +4,7 @@ concept:
   # The primary image is listed last of the three that share a camera: `cadkit sheet` keeps the last sheet written per camera.
   images:
     - path: assets/models/cockpit/concept/pilot_strip_reference.png
-      role: context            # the hologram up and to the side, beside a letterbox depth finder; its rail across the apex is NOT built
+      role: context            # the hologram up and to the side, beside a letterbox depth finder; its rail across the apex is NOT built; superseded by #1850: the disc sits in the apex gap between two wing emitters
       view: the seated pilot's eye
       camera: concept_pilot_view
     - path: assets/models/cockpit/concept/cockpit_pilot_view_reference.png
@@ -23,7 +23,7 @@ concept:
   compare_on:
     - the strip's massing: knee height, low against the glass, two wings, a clear gap at the apex, the tilted fascia and its orange end caps
     - what sits where on the strip, wing by wing (functions below give the order)
-    - the hologram's place, up and to the side of the gap above the depth finder
+    - the hologram's place: a flat disc in the apex gap between the wings, lit by an emitter on each wing's inner corner (no pad)
     - the seat: operator seat with headrest, armrest joysticks, pedals on an open grating footrest
     - colour blocking
   ignore:
@@ -54,10 +54,10 @@ functions:
   # Left wing, from the gap outward.
   - id: depth_finder
     display: a small digital 2D trace of the sea floor under and ahead of the sub, like a modern echo sounder, in a letterbox bezel
-    status: control only; new display behaviour. Restored by #686 as the first instrument from the gap on the left wing, with the hologram above it, then the speed/throttle gauge and noise repeater stacked on one facet (the #605 stopgap is gone). The wings are equal in length; the apex gap is at least 400 mm (the glass sets where the wings can start, so the entry reports the real figure).
+    status: control only; new display behaviour. Restored by #686 as the first instrument from the gap on the left wing, then the speed/throttle gauge and noise repeater stacked on one facet (the #605 stopgap is gone). The wings are equal in length; the apex gap is at least 400 mm (the glass sets where the wings can start, so the entry reports the real figure).
   - id: hologram
-    display: the pilot's small hologram, immediately above the depth finder, up and to the side of the gap; the map table's display model, always centred on the sub, about 20 cm
-    binds: HoloMap (PilotHolo); zoom on the mouse wheel while seated at the helm
+    display: the pilot's small hologram, a disc lying flat in the apex gap between the wings at wing-top height, about three quarters of the gap across with its far edge just short of the glass, projected by a small emitter on each wing's inner corner (EmitterLeft, EmitterRight; no pad); the map table's display model, always centred on the sub
+    binds: HoloMap (PilotHolo) at HologramAnchor (centre of the apex gap, Y up); zoom on the mouse wheel while seated at the helm
     status: implemented (display model #384); the wheel zoom is new. Terrain cut-away and the astern flip are NOT in scope (#455)
   - id: multidisplay
     display: the multidisplay scene (#464) with its pilot preset (depth, ballast pie, buoyancy bar, height above the sea floor, rate chevrons, air ring)
@@ -87,8 +87,8 @@ constraints:
   frame: floor at Y=0 (the cockpit floor, one step below the main deck), seat on the centreline, pilot facing -Z (forward, toward the dome)
   seated_eye_height_m: 1.15   # PilotSeat's eye height today
   reach_m: 0.75
-  forward_view: the depth finder, hologram, navball and multidisplay centres lie within 70 degrees of the seated eye's forward axis (centre-based; the entry reports each centre and worst-corner angle). The limit moved from 35 to 60 to 70 because a strip lying along a 2.2 m hemisphere, 0.25 to 0.5 m below the eye and 0.9 m ahead, cannot do better, so 35 is out of reach (the best first instruments are 53 degrees, the multidisplay 67.5 at its centre). The speed gauge, lamps and noise repeater are exempt.
-  sight_line: nothing crosses the gap at the apex, and nothing on the strip rises into the forward view above the hologram's top
+  forward_view: the depth finder, hologram disc, navball and multidisplay centres lie within 70 degrees of the seated eye's forward axis (centre-based; the entry reports each centre and worst-corner angle). The limit moved from 35 to 60 to 70 because a strip lying along a 2.2 m hemisphere, 0.25 to 0.5 m below the eye and 0.9 m ahead, cannot do better, so 35 is out of reach (the best first instruments are 53 degrees, the multidisplay 67.5 at its centre). The speed gauge, lamps and noise repeater are exempt.
+  sight_line: nothing crosses the gap at the apex, and nothing on the strip rises into the forward view above the hologram's top (the disc plane plus its relief)
   context: the dome glass and rim ring from the hull (assets/models/vehicles/sub_interior), so the strip is checked against the glass it sits against
   triangle_budget: 12000
   palette: every colour a palette swatch; the cyan information band is reserved for light_readout
