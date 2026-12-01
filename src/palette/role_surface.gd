@@ -1,3 +1,4 @@
+@tool
 class_name RoleSurface
 extends Resource
 ## Surface detail for a [WorldRoleMaterial]: greyscale detail, normal and roughness textures, projected triplanar in

@@ -7,7 +7,7 @@ spine4 and `tail`; the head, eyes, mouth and fins are rigid. The look and triang
 
 Brief: about 25 cm nose to tail, centred on the origin, Y up, nose toward +Z. A flat oval blue body, a black
 marking along the back that sweeps down to the tail root around a blue oval, a bright yellow lunate tail, small
-pectoral, dorsal and anal fins and a small mouth. Palette roles only: `fish_blue` and `fish_yellow` (the angelfish's roles, reused; no new swatch)
+pectoral, dorsal and anal fins and a small mouth. Palette roles only: `blue_tang_*` roles on the angelfish swatches (no new swatch)
 and `trim_black`.
 
 The marking is a thin partial loft of the body's own sections, pushed out a little, so it follows the flank.
@@ -157,8 +157,8 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
-    parts: list = [(bd.Solid.make_loft([_ring(z, *_lerp_section(z)) for z in BODY_ZS], ruled=True), "fish_blue", along),
-                   (_marking(), "trim_black", along)]
+    parts: list = [(bd.Solid.make_loft([_ring(z, *_lerp_section(z)) for z in BODY_ZS], ruled=True), "blue_tang_body", along),
+                   (_marking(), "blue_tang_marking", along)]
     # the blue oval inside the marking, standing a hair proud of it on each flank
     hh, hw = _lerp_section(36.0)
     oy = hh * 0.5
@@ -166,12 +166,12 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     oval_pts = [bd.Vector(0, 11.0 * math.sin(2 * math.pi * k / 16), 20.0 * math.cos(2 * math.pi * k / 16)) for k in range(16)]
     oval = bd.extrude(bd.Face(bd.Wire.make_polygon(oval_pts, close=True)), amount=3.0, dir=(1, 0, 0))
     for side in (1, -1):
-        parts.append((at(oval, x=(ox + MARK_PUSH + 0.3) if side > 0 else -(ox + MARK_PUSH + 0.3) - 3.0, y=oy, z=36.0), "fish_blue", along))
-    parts += [(_plate(TAIL_PTS, FIN_T + 0.4), "fish_yellow", tail_chain),
-              (_median_fin(62.0, -62.0, 10.0, 1), "fish_blue", Rigid("dorsal")),
-              (_median_fin(30.0, -58.0, 8.0, -1), "fish_blue", Rigid("anal"))]
-    for pair, role in ((_paired(PECT_PTS, 11.5, 12.0, FIN_T), "fish_blue"),
-                                    (_paired(PECT_EDGE_PTS, 11.5, 12.0, FIN_T + 0.6), "fish_yellow")):
+        parts.append((at(oval, x=(ox + MARK_PUSH + 0.3) if side > 0 else -(ox + MARK_PUSH + 0.3) - 3.0, y=oy, z=36.0), "blue_tang_body", along))
+    parts += [(_plate(TAIL_PTS, FIN_T + 0.4), "blue_tang_fin_yellow", tail_chain),
+              (_median_fin(62.0, -62.0, 10.0, 1), "blue_tang_fin_blue", Rigid("dorsal")),
+              (_median_fin(30.0, -58.0, 8.0, -1), "blue_tang_fin_blue", Rigid("anal"))]
+    for pair, role in ((_paired(PECT_PTS, 11.5, 12.0, FIN_T), "blue_tang_fin_blue"),
+                                    (_paired(PECT_EDGE_PTS, 11.5, 12.0, FIN_T + 0.6), "blue_tang_fin_yellow")):
         parts += [(f, role, Rigid(f"pectoral_{tag}")) for tag, f in zip("lr", pair)]
     for side in (1, -1):
         hh, hw = _lerp_section(100.0)
@@ -191,7 +191,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(body[1][2] > 0 > body[0][2] and abs(body[1][2] - hi[2]) < 0.01, "the body's nose is the +Z end and the tail is at -Z")
     tail = bbox_mm(parts[4][0])
     expect(tail[0][2] < body[0][2] - 30.0, "the tail stands behind the body, at -Z")
-    expect(sum(1 for _, r, _ in parts if r == "fish_yellow") >= 3, "a yellow tail and yellow pectoral edges")
+    expect(sum(1 for _, r, _ in parts if r == "blue_tang_fin_yellow") >= 3, "a yellow tail and yellow pectoral edges")
     expect(hi[1] - lo[1] > 0.35 * length, "a deep body: the flat oval is at least a third as tall as it is long")
     skel = _skeleton(*d)
     # the rest look: a fin's tip, 20 mm from its root, moves by 20 mm * sin(bias) from the earlier build
