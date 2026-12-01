@@ -22,7 +22,7 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     expect(CAP_R < RING_IN_R, "cap fits inside the ring")
     expect(CAP_Z + CAP_H - TRAVEL >= RING_H - 0.01, "pressed cap stays flush or proud of the ring")
     expect(bbox_mm(cap)[1][2] == CAP_Z + CAP_H, "cap top where the brief says")
-    body, cap = [Solid(ring, "trim_black")], [Solid(cap, "button")]
+    body, cap = [Solid(ring, "trim_black")], [Solid(cap, "button", wear_source=True)]
     expect_in_front(body + cap, SLUG)
     return body, cap
 

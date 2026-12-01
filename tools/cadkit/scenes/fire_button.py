@@ -46,7 +46,7 @@ def solids():
     ring_r = pb["footprint_mm"][0] / 2
     lid = lid_solid()
     expect(len(lid.solids()) == 1, "guard is one solid")
-    guard = [Solid(lid, "hazard_stripe")]
+    guard = [Solid(lid, "hazard_stripe", wear_source=True)]
     post_x = PIN_HALF - POST_W / 2
     posts = [at(box(POST_W, POST_H, HINGE_Z - PLATE_T_MM + PIN_R + 2.0), sx * post_x, HINGE_Y, PLATE_T_MM) for sx in (-1, 1)]
     body = [Solid(p, "button") for p in posts]
