@@ -247,6 +247,84 @@ func test_hub_and_trunk_have_docks_and_field_has_a_socket() -> void:
 	_free(a)
 
 
+const POSITION_TOL_M: float = 0.01
+const SCENE_PATHS: Array[String] = [
+	"res://assets/models/facilities/field_junction/field_junction.tscn",
+	"res://assets/models/facilities/trunk_junction/trunk_junction.tscn",
+	"res://assets/models/facilities/hub_junction/hub_junction.tscn",
+]
+
+
+func _has_network_dressing(n: Node) -> bool:
+	for c: Node in n.get_children():
+		var nm: String = String(c.name).to_lower()
+		if nm.begins_with("cable_") or nm.begins_with("markers_") or nm.contains("post") or c is RouteMarkerView:
+			return true
+		if _has_network_dressing(c):
+			return true
+	return false
+
+
+func test_each_junction_instances_its_size_scene_without_cables_or_markers() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	for id: int in [1, 2, 3]:
+		var v: JunctionVault = ns.vault(id)
+		var size: int = v.junction.size
+		expect_eq(v.scene.scene_file_path, SCENE_PATHS[size], "scene of junction %d" % id)
+		expect(not _has_network_dressing(v.scene), "no cable or marker nodes in junction %d" % id)
+		for c: Node in v.get_children():
+			expect(not (c is MeshInstance3D), "no greybox mesh on %d" % id)
+	_free(a)
+
+
+func test_breakers_sit_in_the_hatch_in_gland_order_and_parts_on_their_anchors() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	var v: JunctionVault = ns.vault(1)
+	# Gland order is the reverse of the line list here: line 3 first, then line 1.
+	v.free()
+	var j: NetworkJunction = _junction(9, NetworkJunction.Size.HUB, Vector3.ZERO, 0.0, [1, 3, 5])
+	j.gland_ids = PackedInt32Array([2, 0, 1])
+	var w: JunctionVault = JunctionVault.new()
+	w.build(j, null, null)
+	var hatch: Vector3 = w.anchor(&"breaker_bay").position
+	var xs: Array[float] = []
+	for lid: int in [3, 5, 1]:
+		var bay: BreakerBay = w.bay(lid)
+		expect(bay != null, "bay for line %d" % lid)
+		xs.append(bay.position.x)
+		expect(absf(bay.position.x - hatch.x) <= JunctionVault.HATCH_WIDTH_M * 0.5, "bay %d inside the hatch width" % lid)
+		expect_near(bay.position.y, hatch.y, POSITION_TOL_M)
+		expect(absf(bay.position.z - hatch.z) <= JunctionVault.BAY_PROUD_M + POSITION_TOL_M, "bay %d on the hatch face" % lid)
+	expect(xs[0] < xs[1] and xs[1] < xs[2], "breakers ordered by gland")
+	expect(w.readout.position.distance_to(w.anchor(&"readout").position) <= JunctionVault.BAY_PROUD_M + POSITION_TOL_M, "readout on its anchor")
+	expect(w.hum.position.distance_to(w.anchor(&"vault").position) <= POSITION_TOL_M, "hum on `vault`")
+	expect(w.dock != null and w.dock.can_dock() and w.anchor(&"sub_dock") != null, "dock and its `sub_dock` anchor")
+	expect(w.anchor(&"beacon") != null, "strobe anchor present")
+	w.free()
+	var f: JunctionVault = JunctionVault.new()
+	f.build(_junction(10, NetworkJunction.Size.FIELD, Vector3.ZERO, 0.0, [1]), null, null)
+	expect(f.socket.position.distance_to(f.anchor(&"lead_socket").position) <= POSITION_TOL_M, "socket on `lead_socket`")
+	f.free()
+	_free(a)
+
+
+func test_vault_body_collides_on_world_layer_and_bays_stay_grabbable() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	for id: int in [1, 2, 3]:
+		var v: JunctionVault = ns.vault(id)
+		expect(v.body != null and v.body.collision_layer == JunctionVault.WORLD_LAYER, "world-layer body on %d" % id)
+		var shape: CollisionShape3D = v.body.get_child(0) as CollisionShape3D
+		var box: BoxShape3D = shape.shape as BoxShape3D
+		expect(box != null and box.size.x > 1.0 and box.size.y > 0.5 and box.size.z > 1.0, "body box has volume on %d" % id)
+		for lid: int in v.junction.line_ids:
+			var grab: StaticBody3D = v.bay(lid).get_node("Grab") as StaticBody3D
+			expect_eq(grab.collision_layer, JunctionVault.GRAB_LAYER, "bay grab layer")
+	_free(a)
+
+
 func test_splice_point_at_each_break_only() -> void:
 	var a: Array = _vault_site()
 	var ns: NetworkSite = a[0]
