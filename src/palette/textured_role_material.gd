@@ -5,7 +5,8 @@ extends ShaderMaterial
 ## roles"). Colour comes from the palette by swatch name exactly as in [RoleMaterial], so a swatch edit reaches every
 ## surface with the role; the textures (made by tools/interior_textures) carry no colour. `textured_role.gdshader`
 ## maps detail, normal and roughness triplanar in world space at [member grain_scale], and blends toward the worn
-## variant by [member wear], a uniform per-role amount: the fallback for meshes without a baked wear weight.
+## variant by the wear at the point: the weight baked into the mesh's COLOR_0 (scaled by [member wear_gain]) where
+## the mesh has one, and [member wear], a uniform per-role amount, where it does not ([method wear_at] is the same rule).
 ## Roles live in `res://assets/palette/roles/<role>.tres` beside the others.
 
 const SHADER: Shader = preload("res://src/palette/textured_role.gdshader")
@@ -77,6 +78,16 @@ static var _translucent: Shader
 	set(v):
 		wear = v
 		apply()
+## Scales a baked wear weight for this role: control frames carry the most wear, hull walls the least.
+@export_range(0.0, 1.0) var wear_gain: float = 1.0:
+	set(v):
+		wear_gain = v
+		apply()
+## Extra wear on a crease, derived in the shader from smooth normals (the edge term); 0 turns it off.
+@export_range(0.0, 1.0) var edge_wear: float = 0.0:
+	set(v):
+		edge_wear = v
+		apply()
 @export_range(0.0, 1.0) var detail_strength: float = 1.0:
 	set(v):
 		detail_strength = v
@@ -115,6 +126,15 @@ func role_name() -> String:
 	return resource_path.get_file().get_basename() if resource_path.begins_with(RoleMaterial.ROLES_DIR) else ""
 
 
+## The wear the shader uses where a mesh's vertex colour is `vertex_color`: the baked weight (red, scaled by
+## [member wear_gain]) when alpha is below 0.5, the uniform [member wear] when the mesh has no COLOR_0 (Godot reads
+## it as opaque white). Mirrors `wear_here` in `textured_role.gdshader` apart from the crease term.
+func wear_at(vertex_color: Color) -> float:
+	if vertex_color.a < 0.5:
+		return clampf(vertex_color.r * wear_gain, 0.0, 1.0)
+	return wear
+
+
 static func shader_for(translucent: bool) -> Shader:
 	if not translucent:
 		return SHADER
@@ -150,6 +170,8 @@ func apply() -> void:
 	set_shader_parameter(&"worn_roughness_map", worn_roughness_map)
 	set_shader_parameter(&"grain_scale", grain_scale)
 	set_shader_parameter(&"wear", wear)
+	set_shader_parameter(&"wear_gain", wear_gain)
+	set_shader_parameter(&"edge_wear", edge_wear)
 	set_shader_parameter(&"detail_strength", detail_strength)
 	set_shader_parameter(&"normal_strength", normal_strength)
 	set_shader_parameter(&"roughness_strength", roughness_strength)
