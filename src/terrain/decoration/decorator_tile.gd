@@ -22,6 +22,8 @@ var spawners: Array[Node3D] = []
 var _batch_src: Array[Dictionary] = []
 ## What each collision shape was built from: {node, placed, offset}.
 var _shape_src: Array[Dictionary] = []
+## Ground height (world y) at (x, z), handed to the ground creatures; invalid means they walk on the plane.
+var ground: Callable = Callable()
 ## Spawner node -> its [Decorator.Placed].
 var _spawner_src: Dictionary = {}
 
@@ -85,7 +87,12 @@ static func _collect(n: Node, xf: Transform3D, parts: Array[PropMesh]) -> void:
 
 
 ## Build the batches and body for [param placed]. Call once, on the main thread.
-func build(placed: Array[Decorator.Placed], cache: Dictionary) -> void:
+func build(all_placed: Array[Decorator.Placed], cache: Dictionary) -> void:
+	# A seat inside the sub's hull is skipped (#1795).
+	var placed: Array[Decorator.Placed] = []
+	for p: Decorator.Placed in all_placed:
+		if not GroundCreatureGuard.inside(p.transform.origin):
+			placed.append(p)
 	var by_def: Dictionary = {}
 	for p: Decorator.Placed in placed:
 		if not by_def.has(p.def):
@@ -119,6 +126,10 @@ func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
 		return
 	for p: Decorator.Placed in list:
 		var sp: Node3D = (def.scene.instantiate() as Node3D) if def.scene != null else SchoolSpawner.new()
+		if sp is HermitCrabSpawner:
+			(sp as HermitCrabSpawner).ground = ground
+		elif sp is IsopodSpawner:
+			(sp as IsopodSpawner).ground = ground
 		sp.name = "Spawner_%s_%d" % [def.id, spawners.size()]
 		sp.position = p.transform.origin
 		_spawner_src[sp] = p

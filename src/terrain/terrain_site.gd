@@ -306,6 +306,7 @@ func _finish_decoration(t: TerrainTile, apply: bool = true) -> void:
 			p.transform.origin.y = height_at(p.transform.origin.x, p.transform.origin.z) + p.lift
 	var d: DecoratorTile = DecoratorTile.new()
 	d.name = "Decor_%s" % t.name
+	d.ground = height_at
 	d.build(placed, _prop_cache)
 	add_child(d)
 	_decorated[t] = d
