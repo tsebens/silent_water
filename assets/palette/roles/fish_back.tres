@@ -7,4 +7,4 @@ resource_name = "fish_back"
 script = ExtResource("1_gdpnc")
 metallic = 0.2
 roughness = 0.8
-swatch = &"sub_grey_dark"
+swatch = &"fish_slate"
