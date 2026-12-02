@@ -43,8 +43,8 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	expect(names.has("fish_orange"), "fan role surface: %s" % [names])
-	expect(names.has("creature_shell"), "stem role surface: %s" % [names])
+	expect(names.has("sea_fan_body"), "fan role surface: %s" % [names])
+	expect(names.has("sea_fan_stem"), "stem role surface: %s" % [names])
 	a.queue_free()
 
 
@@ -112,3 +112,18 @@ func test_moving_a_bone_moves_its_part() -> void:
 	var after: float = _skinned_top_x(mi, sk)
 	expect(absf(after - before) > 0.005, "bending s2_1 moves the fan: %f -> %f" % [before, after])
 	a.queue_free()
+
+const POROUS_ROLES: Array[String] = ["sea_fan_body", "sea_fan_stem"]
+
+
+## Every surface's role wears the porous family with a dapple pattern, on the asset's own role (M28.16).
+func test_roles_use_the_porous_family() -> void:
+	for r: String in POROUS_ROLES:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		expect(not ["fish_white", "organic_ochre", "organic_jelly_bell"].has(r), "%s is not a shared legacy role" % r)
+		var s: RoleSurface = m.surface
+		expect(s != null and s.detail != null and s.detail.resource_path.contains("/porous/"), "%s is the porous family" % r)
+		expect(m.pattern != &"" and m.pattern_active(), "%s has an active dapple pattern" % r)
