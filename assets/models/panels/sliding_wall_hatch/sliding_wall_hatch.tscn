@@ -1,0 +1,96 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/interact/sliding_hatch.gd" id="1"]
+[ext_resource type="Script" path="res://src/interact/noise_profile.gd" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_frame.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_pocket_right.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_pocket_left.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_leaf.glb" id="6"]
+[ext_resource type="Script" path="res://src/interact/switch_lever.gd" id="7"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_latch_body.glb" id="8"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch_latch_arm.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/led_strip/led_strip.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/led_strip_alarm/led_strip_alarm.tscn" id="11"]
+[ext_resource type="Resource" path="res://src/noise/sound_types/hatch_clank.tres" id="12"]
+[ext_resource type="Script" path="res://src/noise/sound_emitter.gd" id="13"]
+
+[sub_resource type="Resource" id="noise"]
+script = ExtResource("2")
+idle_intensity = 0
+max_intensity = 0.05
+clank_rate = 1
+exponent = 2
+
+[sub_resource type="BoxShape3D" id="grab_handle"]
+size = Vector3(0.094, 0.264, 0.05)
+
+[sub_resource type="BoxShape3D" id="grab_latch"]
+size = Vector3(0.04, 0.14, 0.15)
+
+[node name="SlidingWallHatch" type="Node3D" node_paths=PackedStringArray("leaf", "latch_lever", "emitter", "closed_lamp", "open_lamp")]
+script = ExtResource("1")
+travel_m = 0.635
+leaf = NodePath("Leaf")
+latch_lever = NodePath("Latch")
+emitter = NodePath("Clank")
+closed_lamp = NodePath("ClosedLamp")
+open_lamp = NodePath("OpenLamp")
+label = "HATCH"
+noise_profile = SubResource("noise")
+
+[node name="Frame" parent="." instance=ExtResource("3")]
+
+[node name="PocketRight" parent="." instance=ExtResource("4")]
+
+[node name="PocketLeft" parent="." instance=ExtResource("5")]
+visible = false
+
+[node name="Leaf" type="Node3D" parent="."]
+
+[node name="Panel" parent="Leaf" instance=ExtResource("6")]
+
+[node name="HandleAnchor" type="Node3D" parent="Leaf"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0.067)
+
+[node name="Grab" type="StaticBody3D" parent="Leaf"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Leaf/Grab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0.051)
+shape = SubResource("grab_handle")
+
+[node name="Latch" type="Node3D" parent="." node_paths=PackedStringArray("pivot")]
+script = ExtResource("7")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.1, 0.715, 0.039)
+swing_deg = 70
+pivot = NodePath("Pivot")
+noise_profile = SubResource("noise")
+label = "LATCH"
+
+[node name="Body" parent="Latch" instance=ExtResource("8")]
+
+[node name="Pivot" type="Node3D" parent="Latch"]
+
+[node name="Arm" parent="Latch/Pivot" instance=ExtResource("9")]
+
+[node name="Grab" type="StaticBody3D" parent="Latch"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Latch/Grab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, 0, 0.05)
+shape = SubResource("grab_latch")
+
+[node name="ClosedLamp" parent="." instance=ExtResource("10")]
+transform = Transform3D(0, -1, 0, 1.75, 0, 0, 0, 0, 1, -0.105, 0.715, 0.042)
+
+[node name="OpenLamp" parent="." instance=ExtResource("11")]
+transform = Transform3D(0, -1, 0, 1.75, 0, 0, 0, 0, 1, -0.075, 0.715, 0.042)
+
+[node name="Clank" type="Node" parent="."]
+script = ExtResource("13")
+sound_type = ExtResource("12")
+
+[node name="OperatorEye" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0.5)

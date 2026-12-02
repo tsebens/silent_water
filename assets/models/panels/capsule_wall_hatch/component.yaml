@@ -1,0 +1,111 @@
+slug: capsule_wall_hatch
+group: panels
+kind: panel
+summary: 'Capsule hinged wall hatch: an upright 0.60 x 1.20 m capsule opening in a heavy grey collar, closed by
+  a matching leaf on two side hinges that swings away from the operator into the room (-Z, 100 degrees). The leaf
+  carries the orange prime lever and an orange grab handle; a green lamp (shut) and a red strip (open) sit on a
+  plate beside the frame. Root is HingedHatch. Two scenes, hinge on the operator''s left or right.'
+tags:
+- panel
+- hatch
+- door
+- wall hatch
+- capsule
+- hinged
+- bulkhead
+- lever
+- ladder
+scene: res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn
+variants:
+  left: res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn
+  right: res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn
+behaviour:
+  script: HingedHatch
+  wire:
+    root: 'HingedHatch: `leaf`=Leaf, `lever`=Leaf/PrimeLever, `closed_lamp`=ClosedLamp, `open_lamp`=OpenLamp, `emitter`=Clank
+      (hatch_clank.tres); starts unlatched so one lever pull opens it; gate() is the ladder hand-off'
+    left: 'capsule_wall_hatch_left: hinges at X < 0 (the operator''s left), hinge_side 1'
+    right: 'capsule_wall_hatch_right: hinges at X > 0, hinge_side -1'
+    handle: 'Leaf/Handle/Grab (layer 2) is the grab handle: a click throws the hatch once unlatched'
+    eye: OperatorEye (standing or on the ladder, 0.5 m out, 0.35 m above the opening's centre)
+footprint_mm:
+- 890.0
+- 1360.0
+stand_out_mm: 279.2
+depth_mm:
+  behind_origin: 653.6
+  in_front_of_origin: 279.2
+mount: bulkhead face on Z=0, centred on the opening (X, Y); the room, where the leaf swings, toward -Z
+clear_opening_mm:
+- 600.0
+- 1200.0
+sill_above_deck_mm: 250.0
+operator_eye_m:
+- 0.0
+- 0.35
+- 0.5
+reach_m: 1.1
+mounts:
+- anchor: PrimeLever
+  scene: prime_lever
+  offset_mm: 2.0
+  host_face: leaf face plate
+- anchor: ClosedLamp
+  scene: indicator_lamp
+  offset_mm: 2.0
+  host_face: lamp plate
+- anchor: OpenLamp
+  scene: led_strip_alarm
+  offset_mm: 2.0
+  host_face: lamp plate
+uses:
+- prime_lever
+- indicator_lamp
+- led_strip_alarm
+triangles: 1996
+triangle_budget: 4000
+triangles_by_part:
+  left:
+    frame: 876
+    leaf: 668
+    total: 1996
+  right:
+    frame: 876
+    leaf: 668
+    total: 1996
+checks:
+  width_mm: 890.0
+  height_mm: 1360.0
+  clear_opening_mm:
+  - 600.0
+  - 1200.0
+  closed_front_mm: 279.2
+  swept_behind_mm: 653.6
+  open_deg: 100.0
+  intrusion_open_mm: 239.3
+  reach_mm:
+    lever_up: 510.1
+    lever_down: 310.9
+    lever_pivot: 565.1
+    handle_top: 450.7
+    handle_mid: 474.6
+    handle_bottom: 530.2
+    ClosedLamp: 684.2
+    OpenLamp: 649.3
+  reach_limit_mm: 1100.0
+  deck_y_mm: -850.0
+  frame_x_mm:
+  - -380.0
+  - 510.0
+  frame_depth_mm: 82.0
+built_by: tools/cadkit/scenes/capsule_wall_hatch.py
+files:
+- capsule_wall_hatch_left.tscn
+- capsule_wall_hatch_left_frame.glb
+- capsule_wall_hatch_left_leaf.glb
+- capsule_wall_hatch_right.tscn
+- capsule_wall_hatch_right_frame.glb
+- capsule_wall_hatch_right_leaf.glb
+- component.yaml
+- review/.gdignore
+- review/cameras.json
