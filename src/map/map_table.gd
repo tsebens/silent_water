@@ -92,7 +92,8 @@ func _ready() -> void:
 	if execute_button != null and execute_button.has_signal(&"pressed"):
 		execute_button.connect(&"pressed", execute_number.bind(1))
 	_update_lamp()
-	Net.peer_joined.connect(_on_peer_joined)
+	if not Net.peer_joined.is_connected(_on_peer_joined):
+		Net.peer_joined.connect(_on_peer_joined)
 
 
 func station_name() -> String:
