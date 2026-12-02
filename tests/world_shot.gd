@@ -4,12 +4,15 @@ extends Node
 ## tools/shot.sh, which wraps this). Single player, no networking, no input; it quits on its own.
 ##   godot --path . res://tests/world_shot.tscn -- <camera> [--depth <m>] [--light day|night] [--out <png>]
 ##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures] [--lamps on|off] [--seed <n>] [--banks]
+##       [--floor [<m>]]
 ## Cameras: the program's cameras by id (assets/models/vehicles/sub_interior/program.yaml, via layout.json),
 ## `pilot_eye` (seated at the helm, level) and `outside_<dir>` (dir: bow, stern, port, starboard, top, bottom).
 ## `bank_top` and `bank_edge` are world cameras on the shallowest bank of the terrain (use with `--banks` and a seed
 ## that has banks, e.g. `--seed 11`): 3 m over the bank's highest ground looking down its slope, and 3 m over the
 ## ground where it falls below BANK_EDGE_DEPTH_M looking back up. They ignore --depth (the sub sits 30 m behind).
 ## `--banks` keeps the shallow banks that the dive map leaves out (DiveTerrain.with_banks); `--seed` picks the terrain.
+## `--floor [<m>]` sits the sub <m> metres (default 4) over the seabed, at the terrain sample nearest the start whose
+## ground is at each --depth (so a sheet of depths shows each band's floor); without it the sub floats in open water.
 ## Depth is metres below the physical surface (0). `--sheet` tiles one shot per depth, with captions, into --out.
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
@@ -23,6 +26,7 @@ const BANK_EYE_M: float = 3.0
 const BANK_EDGE_DEPTH_M: float = 50.0
 const BANK_LOOK_M: float = 40.0
 const BANK_SUB_BEHIND_M: float = 30.0
+const FLOOR_DEFAULT_HEIGHT_M: float = 4.0
 
 var _game: Game
 var _cam: Camera3D
@@ -30,13 +34,15 @@ var _depth: float = 0.0
 var _bank_sub: Vector3 = Vector3.ZERO
 var _bank_look: Vector3 = Vector3.ZERO
 var _banked: bool = false
+var _floor_height: float = -1.0
+var _floor_out: TerrainOutput
 
 
 ## Parsed command line. `errors` is empty when the arguments are usable.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {
 		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "lamps": "", "out": "",
-		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "banks": false, "seed": -1, "errors": [] as Array[String],
+		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "banks": false, "seed": -1, "floor": -1.0, "errors": [] as Array[String],
 	}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
@@ -89,6 +95,18 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 				if took_next:
 					i -= 1
 				out["banks"] = true
+			"--floor":
+				# The height is optional: a following option or camera name is not its value.
+				if took_next and not val.is_valid_float():
+					i -= 1
+					out["floor"] = FLOOR_DEFAULT_HEIGHT_M
+				elif took_next or val.is_valid_float():
+					if float(val) <= 0.0:
+						errors.append("--floor needs a positive height in metres, got '%s'" % val)
+					else:
+						out["floor"] = float(val)
+				else:
+					out["floor"] = FLOOR_DEFAULT_HEIGHT_M
 			"--seed":
 				if not val.is_valid_int():
 					errors.append("--seed needs an integer, got '%s'" % val)
@@ -160,6 +178,24 @@ static func camera_names() -> PackedStringArray:
 	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom", "up"]:
 		out.append("outside_" + d)
 	return out
+
+
+## Where to sit the sub for `--floor`: the sample point whose ground is closest to [param depth] metres down (ties go to
+## the one nearest [param near]), with the sub [param height] metres over it. {pos: Vector3, ground: float}.
+static func floor_view(out: TerrainOutput, depth: float, height: float, near: Vector3 = Vector3.ZERO) -> Dictionary:
+	var h: TerrainGrid = out.height
+	var best: Vector2i = Vector2i.ZERO
+	var best_score: float = INF
+	for j: int in range(h.nz):
+		for i: int in range(h.nx):
+			var w: Vector2 = h.cell_to_world(i, j)
+			var score: float = absf(h.get_cell(i, j) + depth) + 0.0001 * Vector2(w.x - near.x, w.y - near.z).length()
+			if score < best_score:
+				best_score = score
+				best = Vector2i(i, j)
+	var at: Vector2 = h.cell_to_world(best.x, best.y)
+	var ground: float = h.sample(at.x, at.y)
+	return {"pos": Vector3(at.x, ground + height, at.y), "ground": ground}
 
 
 ## World-space view of the shallowest bank in [param out]: {pos, look, found}. `top` stands over the highest ground and
@@ -287,6 +323,13 @@ func _run(cfg: Dictionary) -> void:
 			get_tree().quit(1)
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
+	if float(cfg["floor"]) > 0.0:
+		_floor_height = float(cfg["floor"])
+		_floor_out = DiveTerrain.output(_game.site_seed)
+		if _floor_out == null:
+			printerr("[shot] no terrain for seed %d (--floor)" % _game.site_seed)
+			get_tree().quit(1)
+			return
 	var pos: Vector3 = spec["pos"]
 	_cam.fov = float(spec["fov"])
 	_cam.near = 0.02
@@ -299,6 +342,11 @@ func _run(cfg: Dictionary) -> void:
 	var t0: int = Time.get_ticks_msec()
 	for d: Variant in depths:
 		_depth = float(d)
+		if _floor_out != null:
+			var f: Dictionary = floor_view(_floor_out, _depth, _floor_height, DiveTerrain.sub_start(_floor_out))
+			_bank_sub = f["pos"]
+			_banked = true
+			print("[shot] floor at depth %.0f m: ground %.1f m, sub at x=%.0f z=%.0f" % [_depth, -float(f["ground"]), _bank_sub.x, _bank_sub.z])
 		for i: int in range(int(cfg["frames"])):
 			_pin()
 			await RenderingServer.frame_post_draw
