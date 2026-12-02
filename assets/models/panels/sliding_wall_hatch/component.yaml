@@ -1,0 +1,83 @@
+slug: sliding_wall_hatch
+group: panels
+kind: panel
+summary: 'Sliding wall hatch: a rounded-rectangle frame with a 0.61 x 1.11 m opening on the bulkhead face, rails,
+  a rubber seal, bolts, and a leaf that slides 0.635 m along X into a pocket cover beside the frame. A latch boss
+  above carries the orange lever latch and the green (shut) and red (open) lamp strips; the leaf has an orange recessed
+  grab handle. SlidingHatch on the root: unlatch with the lever, then drag or click the handle. Built for both hands.'
+tags:
+- panel
+- hatch
+- sliding
+- wall hatch
+- door
+- leaf
+- lever
+- latch
+- sub hatch family
+scene: res://assets/models/panels/sliding_wall_hatch/sliding_wall_hatch.tscn
+behaviour:
+  script: SlidingHatch
+  values: 0 shut .. 1 open (the leaf slides 0.635 m along X)
+  signal: value_changed; hatch_opened, hatch_closed, clanked, latched_changed
+  wire:
+    leaf: Leaf (own GLB, slide axis through its origin on X)
+    latch: Latch (SwitchLever; down is latched, up unlatched) is the `latch_lever`
+    lamps: ClosedLamp (green) and OpenLamp (red) are the `closed_lamp` and `open_lamp`
+    sound: Clank (SoundEmitter of hatch_clank.tres) is the `emitter`
+    ladder: gate() / is_open() for ClimbTransit.gate
+    eye: OperatorEye (0.5 m out, 0.35 m up); HandleAnchor on the leaf
+footprint_mm:
+- 1980.0
+- 1435.0
+stand_out_mm: 89.0
+mount: back on Z=0 against the bulkhead, centred on the opening (X, Y); operator toward +Z; the pocket cover stands
+  beside the frame (right by default, `PocketLeft` for the other hand); needs 0.665 m of wall beside the opening
+set_on_instance:
+  handedness: 1 (leaf slides to +X, pocket right) or -1 (left)
+  PocketRight.visible / PocketLeft.visible: show the pocket on the side the leaf slides to; hide the other
+  start_latched: true by default
+operator_eye_m:
+- 0.0
+- 0.35
+- 0.5
+reach_m: 1.1
+mounts:
+- anchor: ClosedLamp
+  scene: led_strip
+  offset_mm: 2.0
+  host_face: latch boss
+- anchor: OpenLamp
+  scene: led_strip_alarm
+  offset_mm: 2.0
+  host_face: latch boss
+uses:
+- led_strip
+- led_strip_alarm
+triangles: 1516
+triangle_budget: 4000
+checks:
+  clear_opening_mm:
+  - 610.0
+  - 1110.0
+  pocket_room_mm: 665.0
+  stand_out_mm: 89.0
+  reach_mm:
+    lever_latched: 707.8
+    lever_unlatched: 801.3
+    handle_shut: 461.6
+    handle_open_right: 785.1
+    handle_open_left: 785.1
+  reach_limit_mm: 1100.0
+built_by: tools/cadkit/scenes/sliding_wall_hatch.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- sliding_wall_hatch.tscn
+- sliding_wall_hatch_frame.glb
+- sliding_wall_hatch_latch_arm.glb
+- sliding_wall_hatch_latch_body.glb
+- sliding_wall_hatch_leaf.glb
+- sliding_wall_hatch_pocket_left.glb
+- sliding_wall_hatch_pocket_right.glb

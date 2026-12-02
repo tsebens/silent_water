@@ -26,11 +26,31 @@ static func is_active() -> bool:
 	return _active
 
 
-## Records that the step called [param step] has just ended.
-static func mark(step: String) -> void:
+## Records that the step called [param step] has just ended. [param waiting] marks a step that was spent waiting
+## on a worker (frames kept running), so [method longest_step_ms] leaves it out.
+static func mark(step: String, waiting: bool = false) -> void:
 	if not _active:
 		return
-	_marks.append([step, Time.get_ticks_msec()])
+	_marks.append([step, Time.get_ticks_msec(), waiting])
+
+
+## Forgets the run in progress, if any, so the next [method begin] starts a new one (tests).
+static func reset() -> void:
+	_active = false
+	_marks = []
+	_details = []
+
+
+## The longest main-thread step so far, in ms: the biggest gap between marks, not counting engine boot or marks
+## flagged as waiting. 0 when nothing is recorded. This is the longest the window could have frozen.
+static func longest_step_ms() -> int:
+	var longest: int = 0
+	for i: int in range(1, _marks.size()):
+		var m: Array = _marks[i]
+		if m.size() > 2 and m[2] as bool:
+			continue
+		longest = maxi(longest, (m[1] as int) - ((_marks[i - 1] as Array)[1] as int))
+	return longest
 
 
 ## A detail line under the table (not summed), e.g. one terrain stage.

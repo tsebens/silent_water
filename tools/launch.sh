@@ -9,6 +9,8 @@
 #   GAME_ARGS extra game arguments for every instance (e.g. "--tilt-test")
 #   WAIT_ALL  set to 1 to wait for every instance to exit (default: stop all
 #             when the first one exits)
+#   HOST_LOG  file for the host's output; when set, clients start only once it says the session is up
+#             (HOST_WAIT seconds at most, default 240), since a host that is still loading can't take a join.
 # Ctrl+C stops every instance.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,8 +31,17 @@ window_args() { # index -> godot window args
 }
 
 # shellcheck disable=SC2046
-"$GODOT" --path . $(window_args 0) "$@" -- --host --port "$PORT" --name "Crew1" ${GAME_ARGS:-} & pids+=($!)
-sleep 1
+if [ -n "${HOST_LOG:-}" ]; then
+  "$GODOT" --path . $(window_args 0) "$@" -- --host --port "$PORT" --name "Crew1" ${GAME_ARGS:-} >"$HOST_LOG" 2>&1 & pids+=($!)
+  for (( w = 0; w < ${HOST_WAIT:-240}; w++ )); do
+    grep -q "session up as host" "$HOST_LOG" 2>/dev/null && break
+    kill -0 "${pids[0]}" 2>/dev/null || break
+    sleep 1
+  done
+else
+  "$GODOT" --path . $(window_args 0) "$@" -- --host --port "$PORT" --name "Crew1" ${GAME_ARGS:-} & pids+=($!)
+  sleep 1
+fi
 for (( i = 1; i < N; i++ )); do
   # shellcheck disable=SC2046
   "$GODOT" --path . $(window_args "$i") "$@" -- --join --port "$PORT" --name "Crew$((i + 1))" ${GAME_ARGS:-} & pids+=($!)

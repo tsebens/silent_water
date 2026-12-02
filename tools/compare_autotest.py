@@ -4,6 +4,7 @@
 Usage: compare_autotest.py <log> <expected_instances>
 """
 import json
+import re
 import sys
 
 
@@ -14,16 +15,40 @@ def near(a, b, tol):
     return abs(a - b) <= tol
 
 
+def missing_reports(log_text, reports, expected):
+    """Names which instances never started or never reported, from the AUTOTEST_STARTED / AUTOTEST_JOINED lines."""
+    started = set(re.findall(r"^AUTOTEST_STARTED (\S+)", log_text, re.M))
+    reported = {r["role"] for r in reports}
+    roles = [f"Crew{i + 1}" for i in range(expected)]
+    out = []
+    for role in roles:
+        if role not in started:
+            out.append(f"{role} never started the scenario (no AUTOTEST_STARTED: it did not finish loading or never joined)")
+        elif role not in reported:
+            out.append(f"{role} started but never reported")
+    return out
+
+
 def main() -> int:
     log_path, expected = sys.argv[1], int(sys.argv[2])
     reports = []
+    log_lines = []
     with open(log_path, encoding="utf-8", errors="replace") as f:
         for line in f:
+            log_lines.append(line)
             if line.startswith("AUTOTEST_REPORT "):
                 reports.append(json.loads(line[len("AUTOTEST_REPORT "):]))
+    log_text = "".join(log_lines)
     errors = []
     if len(reports) != expected:
         errors.append(f"expected {expected} reports, got {len(reports)}")
+        errors.extend(missing_reports(log_text, reports, expected))
+    for r in reports:
+        for what in r.get("missing", []):
+            if what == "peers":
+                errors.append(f"{r['role']} never saw every client join")
+            else:
+                errors.append(f"{r['role']} {what} never replicated (awaited state did not arrive before the report)")
     by_role = {r["role"]: r for r in reports}
     for r in reports:
         who = r["role"]
