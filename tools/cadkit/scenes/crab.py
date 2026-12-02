@@ -3,7 +3,7 @@
 Concept #772: assets/models/organics/crab/concept/. A broad oval carapace, an underside plate, two bone claws held
 forward (arm segments, palm, fixed and moving finger, built once and mirrored), eight jointed walking legs in two
 groups of four (one leg built as a segment chain per slot, mirrored), two eye stalks. Faceted, flat-shaded.
-Two palette roles: creature_shell (carapace and legs, rust) and creature_bone (claws, underside, collars, eye stalks).
+Roles (M28.14, per asset, shell family): crab_carapace (smooth), crab_leg (rust), crab_claw (claws, underside, collars, eye stalks).
 Rigged (M20.33): a carapace root, a 4-bone chain per leg, per claw two arm bones, a palm and a moving finger, a bone per
 eye stalk; every solid is bound rigidly or along its leg chain. No script, no behaviour.
 
@@ -34,7 +34,8 @@ MAX_BIND_MM = 60.0
 POSE = ["legR0_0=0,-25,35", "legR1_0=0,-15,30", "legR2_0=0,15,20", "legR3_0=0,25,15", "legR0_1=0,0,-20",
         "clawR_arm0=-35,0,0", "clawR_finger=0,35,0", "clawL_arm0=-20,0,0", "clawL_finger=0,-20,0"]
 SPAN = 200.0                                    # across the legs, X
-SHELL, BONE = "creature_shell", "creature_bone"
+SHELL, BONE = "crab_leg", "crab_claw"
+CARAPACE = "crab_carapace"
 
 CARA_X, CARA_Z, CARA_SIDES = 56.0, 44.0, 16     # carapace semi-axes and facets round it
 CARA_RINGS = [(28.0, 0.86), (34.0, 1.0), (46.0, 0.9), (55.0, 0.6), (59.0, 0.28)]    # (height, scale)
@@ -206,7 +207,7 @@ def solids() -> tuple[list[Solid], list[Solid], Skeleton, dict]:
     tip = skel.bone(leg_names(1, 0)[-1]).tail
     expect(abs(tip[1]) <= 0.5, f"leg chain ends on the floor, y {tip[1]:.2f}")
 
-    items: list[tuple[bd.Shape, str, object]] = [(carapace, SHELL, Rigid("carapace")), (under, BONE, Rigid("carapace"))]
+    items: list[tuple[bd.Shape, str, object]] = [(carapace, CARAPACE, Rigid("carapace")), (under, BONE, Rigid("carapace"))]
     for s, sgn, k in legs:
         items.append((move(s), SHELL, Chain(leg_names(sgn, k))))
     for s, sgn, k in collars:
@@ -217,7 +218,8 @@ def solids() -> tuple[list[Solid], list[Solid], Skeleton, dict]:
                   (move(c["fixed"]), BONE, Rigid(f"{n}_palm")), (move(c["moving"]), BONE, Rigid(f"{n}_finger"))]
     for e, sgn in eyes:
         items.append((move(e), BONE, Rigid(f"eye{side_name(sgn)}")))
-    return ([Solid(s, r, b) for s, r, b in items], [Solid(s, r) for s, r, _ in items], skel,
+    shade = lambda r: "smooth" if r == CARAPACE else "flat"     # the carapace is smooth; legs, claws and underside stay crisp
+    return ([Solid(s, r, b, shading=shade(r)) for s, r, b in items], [Solid(s, r, shading=shade(r)) for s, r, _ in items], skel,
             {"bbox": (lo, hi), "legs": len(legs), "claws": len(claws)})
 
 

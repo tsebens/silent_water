@@ -44,8 +44,8 @@ func test_two_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	expect(names.has("anemone_column"), "column role surface: %s" % [names])
-	expect(names.has("anemone_tentacle"), "tentacle role surface: %s" % [names])
+	expect(names.has("sea_anemone_column"), "column role surface: %s" % [names])
+	expect(names.has("sea_anemone_tentacle"), "tentacle role surface: %s" % [names])
 	a.queue_free()
 
 
@@ -175,3 +175,53 @@ func test_boundary_tentacles_blend_both_sectors() -> void:
 	expect(even > 0, "ring 1 tentacles on a sector boundary take both bones evenly")
 	expect(uneven > 0, "ring 1 tentacles off the boundary lean toward their own sector")
 	s.queue_free()
+
+
+const ROLES: Array[String] = ["sea_anemone_column", "sea_anemone_tentacle"]
+
+
+## Every surface's role carries the gelatinous family (M28.18).
+func test_every_surface_role_is_gelatinous() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _skinned_mesh(a).mesh
+	for i: int in mesh.get_surface_count():
+		var mat: Material = mesh.surface_get_material(i)
+		var role: String = mat.resource_name if mat != null else ""
+		expect(ROLES.has(role), "surface %d role %s is a sea anemone role" % [i, role])
+	for r: String in ROLES:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null and m.surface != null, "%s has a surface" % r)
+		if m == null or m.surface == null:
+			continue
+		var s: RoleSurface = m.surface
+		expect(s.detail != null and s.detail.resource_path.contains("/gelatinous/"), "%s is the gelatinous family" % r)
+		expect(s.tiling > 0.0 and s.tiling <= 1.0, "%s tiling in 0..1" % r)
+		expect(s.detail_strength >= 0.0 and s.detail_strength <= 1.0, "%s detail strength in 0..1" % r)
+		expect(s.normal_strength >= 0.0 and s.normal_strength <= 1.0, "%s normal strength in 0..1" % r)
+		expect(s.roughness_strength >= 0.0 and s.roughness_strength <= 1.0, "%s roughness strength in 0..1" % r)
+	a.queue_free()
+
+
+## Smooth-shaded: the built mesh shares normals between facets, so it has far fewer distinct normals per
+## triangle than a flat model (which has exactly one per triangle).
+func test_mesh_is_smooth_shaded() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _skinned_mesh(a).mesh
+	var tris: int = 0
+	var smooth_corners: int = 0
+	var corners: int = 0
+	for si: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(si)
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+		tris += idx.size() / 3
+		for t: int in idx.size() / 3:
+			var n0: Vector3 = normals[idx[t * 3]]
+			var n1: Vector3 = normals[idx[t * 3 + 1]]
+			var n2: Vector3 = normals[idx[t * 3 + 2]]
+			corners += 1
+			if n0.dot(n1) < 0.9999 or n0.dot(n2) < 0.9999:
+				smooth_corners += 1
+	expect_eq(tris, 2716)
+	expect(smooth_corners > corners / 2, "most triangles carry varying normals: %d of %d" % [smooth_corners, corners])
+	a.queue_free()

@@ -5,8 +5,12 @@ and wear are float-heavy, and the last bits depend on the CPU and the math libra
 therefore compare structurally instead of byte for byte:
 
 - GLBs: the node tree, names, mesh and primitive counts, material (palette role) names, attribute sets, skin joint names
-  and hierarchy, vertex and index counts, joint indices and index buffers are **exact**. Every float accessor and every
-  float in the JSON (node transforms, material factors) is compared element by element within the tolerance below.
+  and hierarchy and the inverse bind matrices are **exact** (matrices within tolerance). Every float in the JSON (node
+  transforms, material factors) is compared within the tolerance below. Mesh geometry is compared **by surface**
+  (#2044), independent of vertex order and of how the surface is triangulated: per primitive, the triangle count
+  (within a small grace), surface area and bounding box, then the distance between area-weighted surface samples of one
+  triangle set and the nearest point on the other (both ways), and every vertex attribute (normals, texture
+  coordinates, colour, skin weights per joint name) as a field interpolated at those sample points.
 - `component.yaml`: parsed. Strings, lists, keys, integers (`triangles`) and booleans are exact; floats are within
   `YAML_FLOAT_TOL`.
 - Everything else (`.tscn`, `.md`, ...): exact text.
@@ -42,6 +46,26 @@ COLOR_TOL = 1e-3
 # Node rotations (quaternion components), scales, matrices, and the rotation part of the inverse bind matrices:
 # unitless, so 5e-5 is about 0.006 degrees, far below what a pose or an attachment can show.
 TRANSFORM_TOL = 5e-5
+# Surface compare (#2044). Triangle count: a re-tessellation may add or drop a few triangles.
+TRIANGLE_GRACE = 2
+TRIANGLE_GRACE_REL = 0.005
+# Surface area, relative; bounding box, metres.
+AREA_REL_TOL = 2e-3
+BBOX_TOL_M = 3e-4
+# Distance from a surface sample to the other surface: the largest and the mean (metres). A few tenths of a millimetre.
+SURFACE_MAX_TOL_M = 3e-4
+SURFACE_MEAN_TOL_M = 5e-5
+# Distances beyond this are not measured exactly (reported as "at least").
+SURFACE_CAP_M = 5e-3
+# Fields at sample points (looser than the per-entry limits above, since the sample sits up to SURFACE_MAX_TOL_M off).
+NORMAL_ANGLE_DEG = 2.0
+WEIGHT_FIELD_TOL = 2e-3
+UV_FIELD_REL_TOL = 1e-3
+COLOR_FIELD_TOL = 5e-3
+SAMPLES_PER_PRIM = 2048
+# Fields are compared only at samples at least this far (metres) from the edges of their triangle: at a crease or a UV
+# seam the nearest triangle on the other mesh is a coin toss, and each side has a different, correct, value.
+FIELD_EDGE_MARGIN_M = 5e-4
 # Any other float accessor we have no reason to loosen.
 DEFAULT_TOL = 1e-6
 # Floats in component.yaml (extents, sizes, offsets in mm): 0.05 mm, the same as a position.
@@ -217,6 +241,242 @@ def _compare_array(a: np.ndarray, b: np.ndarray, path: list, doc: dict, out: lis
                    f"worst at entry {row} ({_label(path)})")
 
 
+class _Prim:
+    """One triangle-list primitive: its triangles and its vertex attributes as fields to interpolate."""
+
+    def __init__(self, pos: np.ndarray, idx: np.ndarray | None, fields: dict[str, np.ndarray]):
+        self.pos = pos.astype(float)
+        flat = np.arange(len(pos)) if idx is None else idx.astype(np.int64)
+        self.tri = flat[: len(flat) // 3 * 3].reshape(-1, 3)
+        self.fields = fields
+        corner = self.pos[self.tri]
+        cross = np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0])
+        self.area_each = 0.5 * np.linalg.norm(cross, axis=1)
+        self.area = float(self.area_each.sum())
+        self.lo = corner.min(axis=1)
+        self.hi = corner.max(axis=1)
+
+
+def _is_float(arr) -> bool:
+    return isinstance(arr, np.ndarray) and np.issubdtype(arr.dtype, np.floating)
+
+
+def _skin_joint_names(doc: dict, mesh_index: int) -> list[str]:
+    for node in doc.get("nodes", []):
+        if node.get("mesh") == mesh_index and "skin" in node:
+            skin = doc.get("skins", [])[node["skin"]]
+            return [doc["nodes"][j].get("name", f"#{j}") for j in skin.get("joints", [])]
+    return []
+
+
+def _extract_geometry(res: dict) -> dict[tuple[int, int], _Prim]:
+    """Pull each mesh primitive's buffers out of the resolved JSON into surface data, leaving behind a description of
+    what the primitive has (attribute names, types, whether indexed, material role) that the tree compare keeps exact."""
+    prims: dict[tuple[int, int], _Prim] = {}
+    materials = res.get("materials", [])
+    for mi, mesh in enumerate(res.get("meshes", [])):
+        names = _skin_joint_names(res, mi)
+        order = sorted(range(len(names)), key=lambda j: names[j])
+        for pi, prim in enumerate(mesh.get("primitives", [])):
+            attrs = prim.get("attributes", {})
+            indices = prim.pop("indices", None)
+            prim["indexed"] = indices is not None
+            mat = prim.get("material")
+            if isinstance(mat, int) and mat < len(materials):
+                prim["material"] = materials[mat].get("name", mat)
+            prim["attributes"] = {k: (f"{v.dtype}x{v.shape[1] if v.ndim > 1 else 1}" if isinstance(v, np.ndarray) else v)
+                                  for k, v in attrs.items()}
+            if prim.get("mode", 4) != 4 or not isinstance(attrs.get("POSITION"), np.ndarray):
+                continue
+            fields: dict[str, np.ndarray] = {}
+            for k, v in attrs.items():
+                if k == "POSITION" or not _is_float(v) or k.startswith("WEIGHTS"):
+                    continue
+                fields[k] = v.astype(float).reshape(len(v), -1)
+            if names:
+                dense = np.zeros((len(attrs["POSITION"]), len(names)))
+                for n in range(8):
+                    j, w = attrs.get(f"JOINTS_{n}"), attrs.get(f"WEIGHTS_{n}")
+                    if not (isinstance(j, np.ndarray) and _is_float(w)):
+                        break
+                    rows = np.repeat(np.arange(len(j)), j.shape[1])
+                    np.add.at(dense, (rows, np.minimum(j.reshape(-1).astype(int), len(names) - 1)), w.reshape(-1).astype(float))
+                fields["weights"] = dense[:, order]         # columns by joint name, so the order of the joints is moot
+            prims[(mi, pi)] = _Prim(attrs["POSITION"], indices, fields)
+    return prims
+
+
+def _closest(points: np.ndarray, prim: _Prim, cap: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """For each point, its distance to the nearest triangle of `prim` (capped), that triangle and the barycentric
+    coordinates of the nearest point on it. Triangle -1 and distance `cap` where nothing is within `cap`."""
+    n = len(points)
+    dist = np.full(n, cap)
+    tri_id = np.full(n, -1, dtype=np.int64)
+    bary = np.zeros((n, 3))
+    if not len(prim.tri):
+        return dist, tri_id, bary
+    corner = prim.pos[prim.tri]
+    for s in range(0, n, 256):
+        p = points[s:s + 256]
+        near = ((p[:, None, :] >= prim.lo[None] - cap) & (p[:, None, :] <= prim.hi[None] + cap)).all(axis=2)
+        pi, ti = np.nonzero(near)
+        if not len(pi):
+            continue
+        d, b = _point_triangle(p[pi], corner[ti])
+        order = np.lexsort((d, pi))                                  # by point, then by distance
+        first = order[np.r_[True, pi[order][1:] != pi[order][:-1]]]
+        best = d[first] < cap
+        rows = s + pi[first][best]
+        dist[rows], tri_id[rows], bary[rows] = d[first][best], ti[first][best], b[first][best]
+    return dist, tri_id, bary
+
+
+def _point_triangle(p: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Distance from each point to its triangle (corners t[:, 0..2]) and barycentric coordinates of the closest point
+    (Ericson, Real-Time Collision Detection, 5.1.5, vectorised)."""
+    a, b, c = t[:, 0], t[:, 1], t[:, 2]
+    ab, ac, ap = b - a, c - a, p - a
+    d1, d2 = (ab * ap).sum(1), (ac * ap).sum(1)
+    bp = p - b
+    d3, d4 = (ab * bp).sum(1), (ac * bp).sum(1)
+    cp = p - c
+    d5, d6 = (ab * cp).sum(1), (ac * cp).sum(1)
+    vc, vb, va = d1 * d4 - d3 * d2, d5 * d2 - d1 * d6, d3 * d6 - d5 * d4
+    with np.errstate(divide="ignore", invalid="ignore"):
+        # interior of the face
+        denom = va + vb + vc
+        v_f, w_f = vb / denom, vc / denom
+        # edges
+        v_ab, w_bc = d1 / (d1 - d3), (d4 - d3) / ((d4 - d3) + (d5 - d6))
+        w_ac = d2 / (d2 - d6)
+    n = len(p)
+    u = np.zeros(n); v = np.zeros(n); w = np.zeros(n)
+    face = np.ones(n, dtype=bool)
+
+    def put(mask, uu, vv, ww):
+        m = mask & face
+        u[m], v[m], w[m] = uu[m], vv[m], ww[m]
+        face[m] = False
+
+    zero, one = np.zeros(n), np.ones(n)
+    put((d1 <= 0) & (d2 <= 0), one, zero, zero)                                   # corner a
+    put((d3 >= 0) & (d4 <= d3), zero, one, zero)                                  # corner b
+    put((vc <= 0) & (d1 >= 0) & (d3 <= 0), 1 - v_ab, v_ab, zero)                  # edge ab
+    put((d6 >= 0) & (d5 <= d6), zero, zero, one)                                  # corner c
+    put((vb <= 0) & (d2 >= 0) & (d6 <= 0), 1 - w_ac, zero, w_ac)                  # edge ac
+    put((va <= 0) & ((d4 - d3) >= 0) & ((d5 - d6) >= 0), zero, 1 - w_bc, w_bc)     # edge bc
+    u[face], v[face], w[face] = (1 - v_f - w_f)[face], v_f[face], w_f[face]
+    q = u[:, None] * a + v[:, None] * b + w[:, None] * c
+    return np.linalg.norm(p - q, axis=1), np.stack([u, v, w], axis=1)
+
+
+def _samples(prim: _Prim, seed: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Area-weighted points on the surface, plus the used vertices (up to the same number again): positions, triangle
+    ids and barycentric coordinates. The seed is fixed so a run is repeatable."""
+    if not len(prim.tri) or prim.area <= 0:
+        return np.zeros((0, 3)), np.zeros(0, dtype=np.int64), np.zeros((0, 3))
+    rng = np.random.default_rng(seed)
+    tid = rng.choice(len(prim.tri), SAMPLES_PER_PRIM, p=prim.area_each / prim.area)
+    r1, r2 = np.sqrt(rng.random(SAMPLES_PER_PRIM)), rng.random(SAMPLES_PER_PRIM)
+    bary = np.stack([1 - r1, r1 * (1 - r2), r1 * r2], axis=1)
+    count = min(len(prim.tri), SAMPLES_PER_PRIM)
+    vt = np.unique(rng.integers(0, len(prim.tri), count))
+    vb = np.zeros((len(vt), 3)); vb[:, 0] = 1.0                            # one corner of each chosen triangle
+    tid, bary = np.concatenate([tid, vt]), np.concatenate([bary, vb])
+    pts = (bary[:, :, None] * prim.pos[prim.tri[tid]]).sum(1)
+    return pts, tid, bary
+
+
+def _interp(prim: _Prim, name: str, tid: np.ndarray, bary: np.ndarray) -> np.ndarray:
+    f = prim.fields[name][prim.tri[tid]]                                    # (n, 3, k)
+    return (bary[:, :, None] * f).sum(1)
+
+
+def _field_tol(name: str, a: np.ndarray, b: np.ndarray) -> tuple[float, str]:
+    if name.startswith("TEXCOORD"):
+        rng = float(max(a.max() - a.min(), b.max() - b.min())) if a.size and b.size else 0.0
+        return UV_FIELD_REL_TOL * max(rng, 1.0), ""
+    if name.startswith("COLOR"):
+        return COLOR_FIELD_TOL, ""
+    if name == "weights":
+        return WEIGHT_FIELD_TOL, ""
+    return DEFAULT_TOL, ""
+
+
+# A callback `(label, {measure: value})` for tooling that wants the sizes seen, not just the verdict (the PR records them).
+observer = None
+
+
+def _prim_problems(a: _Prim, b: _Prim, label: str, seed: int) -> list[str]:
+    """Surface compare of one primitive pair; `label` names it ('mesh body primitive 0 (trim_black)')."""
+    out: list[str] = []
+    grace = max(TRIANGLE_GRACE, int(TRIANGLE_GRACE_REL * max(len(a.tri), len(b.tri))))
+    if abs(len(a.tri) - len(b.tri)) > grace:
+        out.append(f"{label}: triangle count differs ({len(a.tri)} committed, {len(b.tri)} rebuilt), grace {grace}")
+    if abs(a.area - b.area) > AREA_REL_TOL * max(a.area, b.area, 1e-12):
+        out.append(f"{label}: surface area differs ({a.area * 1e4:.5g} cm2 committed, {b.area * 1e4:.5g} cm2 rebuilt), "
+                   f"limit {AREA_REL_TOL * 100:.2g}%")
+    if len(a.pos) and len(b.pos):
+        lo = np.abs(a.pos[a.tri].reshape(-1, 3).min(0) - b.pos[b.tri].reshape(-1, 3).min(0)) if len(a.tri) and len(b.tri) else np.zeros(3)
+        hi = np.abs(a.pos[a.tri].reshape(-1, 3).max(0) - b.pos[b.tri].reshape(-1, 3).max(0)) if len(a.tri) and len(b.tri) else np.zeros(3)
+        box = float(max(lo.max(), hi.max()))
+        if box > BBOX_TOL_M:
+            out.append(f"{label}: bounding box differs by up to {box * 1000:.4g} mm, limit {BBOX_TOL_M * 1000:.4g} mm")
+    if not len(a.tri) or not len(b.tri):
+        return out
+    worst_d, mean_d, worst_f = 0.0, 0.0, {}
+    for (src, dst, tag) in ((a, b, "committed"), (b, a, "rebuilt")):
+        pts, tid, bary = _samples(src, seed)
+        dist, dtid, dbary = _closest(pts, dst, SURFACE_CAP_M)
+        worst_d = max(worst_d, float(dist.max(initial=0.0)))
+        mean_d = max(mean_d, float(dist.mean()) if len(dist) else 0.0)
+        corner = src.pos[src.tri[tid]]
+        opposite = np.stack([np.linalg.norm(corner[:, 2] - corner[:, 1], axis=1),
+                             np.linalg.norm(corner[:, 0] - corner[:, 2], axis=1),
+                             np.linalg.norm(corner[:, 1] - corner[:, 0], axis=1)], axis=1)
+        height = bary * 2 * src.area_each[tid][:, None] / np.maximum(opposite, 1e-12)
+        hit = (dtid >= 0) & (height.min(axis=1) >= FIELD_EDGE_MARGIN_M)
+        for name in src.fields:
+            if name not in dst.fields or not hit.any():
+                continue
+            va = _interp(src, name, tid[hit], bary[hit])
+            vb = _interp(dst, name, dtid[hit], dbary[hit])
+            if va.shape != vb.shape:
+                continue
+            if name == "NORMAL":
+                na = va / np.maximum(np.linalg.norm(va, axis=1, keepdims=True), 1e-12)
+                nb = vb / np.maximum(np.linalg.norm(vb, axis=1, keepdims=True), 1e-12)
+                err = np.degrees(np.arccos(np.clip((na * nb).sum(1), -1.0, 1.0)))
+                tol = NORMAL_ANGLE_DEG
+            else:
+                err = np.abs(va - vb).max(axis=1)
+                tol, _ = _field_tol(name, src.fields[name], dst.fields[name])
+            e = float(err.max(initial=0.0))
+            if e > worst_f.get(name, (0.0, tol))[0]:
+                worst_f[name] = (e, tol)
+    if observer is not None:
+        observer(label, {"surface_max_mm": worst_d * 1000, "surface_mean_mm": mean_d * 1000,
+                         "area_rel": abs(a.area - b.area) / max(a.area, b.area, 1e-12),
+                         **{f"field:{k}": e for k, (e, _) in worst_f.items()}})
+    cap_note = "at least " if worst_d >= SURFACE_CAP_M else ""
+    if worst_d > SURFACE_MAX_TOL_M:
+        out.append(f"{label}: surface differs by {cap_note}{worst_d * 1000:.4g} mm at the worst point, limit "
+                   f"{SURFACE_MAX_TOL_M * 1000:.4g} mm")
+    if mean_d > SURFACE_MEAN_TOL_M:
+        out.append(f"{label}: surface differs by {mean_d * 1000:.4g} mm on average, limit {SURFACE_MEAN_TOL_M * 1000:.4g} mm")
+    for name, (e, tol) in sorted(worst_f.items()):
+        if e > tol:
+            if name == "weights":
+                what = "skin weights (per joint name)"
+            elif name == "NORMAL":
+                what = "shading normals"
+            else:
+                what = name
+            unit = " degrees" if name == "NORMAL" else ""
+            out.append(f"{label}: {what} differ by up to {e:.4g}{unit} at surface points, limit {tol:.4g}{unit}")
+    return out
+
+
 def glb_problems(committed: bytes, rebuilt: bytes) -> list[str]:
     """What differs between two GLBs beyond the drift tolerances. Empty when they match within them."""
     if committed == rebuilt:
@@ -225,10 +485,19 @@ def glb_problems(committed: bytes, rebuilt: bytes) -> list[str]:
         doc_a, blob_a = _parse(committed)
         doc_b, blob_b = _parse(rebuilt)
         res_a, res_b = _resolve(doc_a, blob_a), _resolve(doc_b, blob_b)
+        geo_a, geo_b = _extract_geometry(res_a), _extract_geometry(res_b)
     except (ValueError, KeyError, IndexError, struct.error) as e:
         return [f"cannot be read as a GLB ({e}); compared as bytes and they differ"]
     out: list[str] = []
     _compare(res_a, res_b, [], doc_a, out)
+    for (mi, pi), pa in geo_a.items():
+        pb = geo_b.get((mi, pi))
+        if pb is None:
+            continue
+        mesh = res_a["meshes"][mi]
+        role = mesh["primitives"][pi].get("material", "no material")
+        label = f"mesh {mesh.get('name', mi)} primitive {pi} ({role})"
+        out += _prim_problems(pa, pb, label, 1000 * mi + pi)
     return out
 
 
