@@ -84,6 +84,10 @@ fi
 
 if part autotest; then
   # Multi-instance session: 1 host + 2 clients run scripted bots and compare state.
+  # Warm the per-seed terrain cache with one instance first: a cold terrain build blocks the host
+  # for tens of seconds, long enough for the clients' connection attempts to time out.
+  HEADLESS=1 WAIT_ALL=1 PORT=$(( 25000 + RANDOM % 5000 )) GAME_ARGS=--autotest GODOT="$GODOT" \
+    timeout 150 tools/launch.sh 1 >"$LOG_DIR/autotest_warm.log" 2>&1 || true
   PORT=$(( 25000 + RANDOM % 5000 ))
   # The host's output goes to its own file so the clients start only once it is listening (a host still generating terrain
   # can't take a join); the whole run is bounded by a wall clock that covers two terrain generations.
