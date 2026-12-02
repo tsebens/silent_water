@@ -9,7 +9,8 @@ extends Node
 ##   Crew2 walks forward for 1.5 s.
 ##   At 3.6 Crew3 takes the helm and holds
 ##     W (throttle ahead) and A (rudder to port) from 4.0.
-##   Crew1 (host) opens the flood valve about 1.5 turns between 2.0 and 3.0 (half the 3-turn wheel).
+##   Crew1 (host) opens the flood valve about 1.5 turns (half the 3-turn wheel) over FLOOD_TURN_TIME, starting FLOOD_AFTER_JOIN after the last client joined (#1993).
+##   Crew3 holds W and A only while it holds the seat. A report waits for flood, rudder and throttle to arrive (STATE_MAX_HOLD at most) and lists any that did not under `missing`.
 ##   Crew2 "talks" at 75 dB from 4.0 on (simulated mic level) and puts on
 ##   the sonar headset at 4.5 (it's on the starboard side; the cord check
 ##   uses distance, so Crew2 is moved next to it first).
@@ -55,6 +56,22 @@ const RESCUE_MAX_HOLD: float = 3.0
 const SETTLE_WINDOW: float = 0.3
 ## Longest an instance holds its report waiting for that (s).
 const SETTLE_MAX: float = 2.0
+## The state the comparison needs (#1993): the flood wheel about half turned, the rudder hard to port, the throttle ahead, every client in.
+## Crew1 starts the flood turn FLOOD_AFTER_JOIN after the last client joined (and not before FLOOD_AT), and turns for FLOOD_TURN_TIME.
+## Crew3 holds the helm keys only while it holds the seat, from HELM_HOLD_AT.
+const FLOOD_AT: float = 2.0
+const FLOOD_AFTER_JOIN: float = 0.5
+const FLOOD_TURN_TIME: float = 1.0
+const HELM_HOLD_AT: float = 4.0
+const FLOOD_GOAL: float = 0.5
+const FLOOD_WAIT_TOL: float = 0.05
+const RUDDER_GOAL: float = -0.8
+const THROTTLE_GOAL: float = 0.9
+## Longest an instance holds its report for that state to arrive (s). After it, the report names what is missing.
+const STATE_MAX_HOLD: float = 6.0
+## Longest the host holds its report waiting for every client to join (s, past REPORT_AT): a client loads its own terrain first,
+## which can take a minute on a slow machine.
+const JOIN_MAX_HOLD: float = 180.0
 ## How far a value may move from where the window started and still count as unchanged.
 ## Each is the resolution the report rounds to (or a little over): the comparison's own tolerances are in tools/compare_autotest.py.
 const SETTLE_TOL: Dictionary = {
@@ -79,6 +96,7 @@ var _last_join: float = 0.0
 var _seen_collapse: Dictionary = {}
 var _told_collapse: bool = false
 var _collapsed_at: float = -1.0
+var _flood_start: float = -1.0
 
 
 func setup(game: Game, player_name: String) -> void:
@@ -86,11 +104,14 @@ func setup(game: Game, player_name: String) -> void:
 	role = player_name
 	Net.hosting_started.connect(_begin)
 	Net.connected_to_host.connect(_begin)
-	multiplayer.peer_connected.connect(func(_peer: int) -> void: _last_join = maxf(_t, 0.0))
+	multiplayer.peer_connected.connect(func(peer: int) -> void:
+		_last_join = maxf(_t, 0.0)
+		print("AUTOTEST_JOINED " + str(peer)))
 
 
 func _begin() -> void:
 	_t = 0.0
+	print("AUTOTEST_STARTED " + role)
 
 
 func _node(path: String) -> Node:
@@ -120,15 +141,19 @@ func _physics_process(delta: float) -> void:
 		"Crew3":
 			if me != null:
 				_once("sit", 3.6, func() -> void: me.sit_in(seat))
-				me.bot_move = Vector2(-1, -1) if _t > 4.0 else Vector2.ZERO
+				var seated: bool = seat.state.holder == Net.local_id()
+				me.bot_move = Vector2(-1, -1) if helm_hold_due(_t, seated) else Vector2.ZERO
 		"Crew1":
-			_once("grab", 2.0, func() -> void: flood.begin_interaction())
-			if _t > 2.0 and _t < 3.0:
+			if _flood_start < 0.0 and flood_due(_t, multiplayer.get_peers().size(), _last_join):
+				_flood_start = _t
+				flood.begin_interaction()
+			if _flood_start >= 0.0 and _t > _flood_start and _t < _flood_start + FLOOD_TURN_TIME:
 				# Clockwise circle, 1.5 turns over the second.
-				var a: float = (_t - 2.0) * TAU * 1.5
+				var a: float = (_t - _flood_start) * TAU * 1.5
 				var r: float = 120.0
 				flood.drag(Vector2(-sin(a), cos(a)) * r * TAU * 1.5 * delta)
-			_once("release", 3.0, func() -> void: flood.end_interaction())
+			if _flood_start >= 0.0:
+				_once("release", _flood_start + FLOOD_TURN_TIME, func() -> void: flood.end_interaction())
 			if collapse_due(_t, multiplayer.get_peers().size(), _last_join):
 				_once("collapse", 0.0, func() -> void:
 					_collapsed_at = _t
@@ -145,7 +170,7 @@ func _physics_process(delta: float) -> void:
 		var ages: Array[float] = []
 		for peer: int in multiplayer.get_peers():
 			ages.append(Acoustics.voice_age(peer))
-		if report_due(_t, ages, _last_join):
+		if report_due(_t, ages, _last_join) and state_wait_over(_t - REPORT_AT - _last_join, _missing_now()):
 			_rpc_report.rpc()
 	if _done.has("report") and not _done.has("reported"):
 		_settle_step(delta)
@@ -162,9 +187,20 @@ func _settle_step(delta: float) -> void:
 		_stable = 0.0
 	else:
 		_stable += delta
-	if settle_due(_held, _stable):
+	if settle_step_due(_held, _stable, _missing_now()):
 		_done.append("reported")
 		_report()
+
+
+## What this instance is still waiting for (see [method missing_state]); the host also counts its clients.
+func _missing_now() -> PackedStringArray:
+	var controller: SubController = _game.get_node("SubController") as SubController
+	var values: Dictionary = {
+		"flood": (_node("Ballast/Panel/FloodWheel") as Interactable).get_value(),
+		"rudder": (_node("Pilot/Rudder") as Interactable).get_value(),
+		"throttle": (_node("Pilot/Throttle") as Interactable).get_value(),
+	}
+	return missing_state(values, multiplayer.get_peers().size() if Net.is_host() else -1)
 
 
 ## The values tools/compare_autotest.py compares across instances, flattened for the settle check.
@@ -205,6 +241,46 @@ static func values_changed(ref: Dictionary, now: Dictionary) -> bool:
 		elif a != b:
 			return true
 	return false
+
+
+## Names of the awaited state that has not arrived: "peers" (host only, [param peer_count] below [constant EXPECTED_PEERS]; pass
+## -1 to skip), "flood", "rudder", "throttle". Empty when everything the comparison needs is here.
+static func missing_state(values: Dictionary, peer_count: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if peer_count >= 0 and peer_count < EXPECTED_PEERS:
+		out.append("peers")
+	if absf(float(values.get("flood", 0.0)) - FLOOD_GOAL) > FLOOD_WAIT_TOL:
+		out.append("flood")
+	if float(values.get("rudder", 0.0)) > RUDDER_GOAL:
+		out.append("rudder")
+	if float(values.get("throttle", 0.0)) < THROTTLE_GOAL:
+		out.append("throttle")
+	return out
+
+
+## Whether Crew1 starts turning the flood wheel: FLOOD_AT has passed and every expected client joined at least FLOOD_AFTER_JOIN ago.
+static func flood_due(t: float, peer_count: int, joined_at: float) -> bool:
+	return t >= FLOOD_AT and peer_count >= EXPECTED_PEERS and t >= joined_at + FLOOD_AFTER_JOIN
+
+
+## Whether Crew3 holds the helm keys: HELM_HOLD_AT has passed and it holds the seat.
+static func helm_hold_due(t: float, seated: bool) -> bool:
+	return seated and t > HELM_HOLD_AT
+
+
+## Whether the wait for [param missing] state is over: nothing is missing, or [param waited] seconds past the report time has
+## reached STATE_MAX_HOLD, or JOIN_MAX_HOLD while a client has not joined (the report then names what never arrived).
+static func state_wait_over(waited: float, missing: PackedStringArray) -> bool:
+	if missing.is_empty():
+		return true
+	return waited >= (JOIN_MAX_HOLD if missing.has("peers") else STATE_MAX_HOLD)
+
+
+## [method settle_due] that also waits for the awaited state, up to STATE_MAX_HOLD of holding.
+static func settle_step_due(held: float, stable: float, missing: PackedStringArray) -> bool:
+	if missing.is_empty():
+		return settle_due(held, stable)
+	return held >= STATE_MAX_HOLD
 
 
 ## Whether to report: the values have been stable for the window, or the hold has reached the bound.
@@ -346,6 +422,7 @@ func _report() -> void:
 		"saw_collapse": _saw_collapse,
 		"saw_rescue": _saw_rescue,
 		"crew1_down": _crew1() != null and _crew1().is_down(),
+		"missing": Array(_missing_now()),
 	}
 	if Net.is_host():
 		var voices: Dictionary = {}

@@ -75,6 +75,11 @@ func finished_count() -> int:
 	return _released
 
 
+## Start-area tiles released so far (never more than [member start_count]).
+func start_released() -> int:
+	return mini(_released, start_count)
+
+
 func is_done() -> bool:
 	return _started and _released >= order.size()
 
