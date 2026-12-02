@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `herring_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -206,10 +206,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | Role | Swatches | For |
 | --- | --- | --- |
 | `organic_ochre` | `star_ochre` | Upper side of cadkit organics (the sea star). |
+| `sea_star_top`, `sea_star_under`, `brittle_star_dark`, `brittle_star_light`, `urchin_body`, `cucumber_body`, `cucumber_tentacle`, `cucumber_mouth`, `feather_star_body`, `feather_star_dark` | `star_ochre`, `organic_umber`, `octopus_umber`, `creature_bone`, `urchin_purple`, `creature_rust`, `star_ochre`, `floor_rock_black`, `star_ochre`, `floor_rock_black` | Per-asset roles on the spiny family (M28.20); the bodies pattern toward `polyp_cream`, `creature_bone`, `creature_lilac` or `star_ochre` at the tips |
+| `tube_worm_tube`, `tube_worm_band`, `tube_worm_plume` | `fish_white`, `creature_bone`, `life_coral` | Tube worms, on the smooth-skin family (M28.20) |
 | `organic_umber` | `organic_umber` | Undersides of cadkit organics, and the anglerfish body. |
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
+| `sea_anemone_column` | `env_teal` | The sea anemone's column, base and oral disc, on the gelatinous surface (M28.18) |
+| `sea_anemone_tentacle` | `flora_sage` | The sea anemone's tentacles, on the gelatinous surface (M28.18) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `stipe_brown` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
@@ -219,6 +223,11 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
 | `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
+| `crab_carapace`, `crab_leg`, `crab_claw` | `creature_rust` / `creature_bone` (pattern: the other) | The crab (M28.14): smooth-shaded carapace, crisp legs, claws, underside, collars and eye stalks. Family `shell`, speckle and worn-edge masks. The legacy `creature_shell` and `creature_bone` roles stay as they were |
+| `hermit_shell`, `hermit_body` | `creature_bone`, `creature_rust` | The hermit crab's borrowed shell, and its body, legs and claws. Family `shell`. Eyes keep `octopus_eye` (documented exception) |
+| `yeti_crab_shell`, `yeti_crab_bristle` | `fish_white` (pattern `polyp_cream`), `creature_bone` (pattern `coral_tan`) | The yeti crab's carapace, abdomen and legs (`shell`); its arms, claws and bristles (`fibrous`) |
+| `giant_isopod_shell` | `creature_lilac` (pattern `creature_bone`) | The giant isopod's plates, legs and antennae. Family `shell`. Eyes keep `creature_isopod_eye` (documented exception). The legacy `creature_isopod_shell` stays |
+| `mussel_shell`, `mussel_old`, `mussel_interior`, `mussel_rock` | `mussel_shell`, `organic_umber`, `polyp_cream`, `floor_rock_black` | The vent mussel bed's live and old valves, valve interiors (`shell`) and the rock (`porous`) |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
 | `squid_skin` | `squid_rose` | The squid's pale reddish mantle, head, arms and tentacle stalks |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
@@ -289,3 +298,5 @@ A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd
 A surface's `orientation` (`NONE`, or ±X, ±Y, ±Z in rest-pose space) makes the directional pattern run along an axis: on each projection plane the shader rotates the maps' coordinates (and the normal map's slopes) so the texture's +V follows the axis projected onto that plane, for the detail, normal, roughness and mask alike. No extra samples. `NONE` projects as before; a plane the axis is perpendicular to is left unrotated.
 
 A role's `pattern` names a second swatch. A mask value in 0..1 blends the role's `swatch` toward it, after the stripe and before absorption, so colour still comes only from swatches and a swatch edit reaches the pattern. `mask_mode` picks the mask: `TEXTURE` (the surface's `mask`, triplanar in rest-pose space, 3 samples), `GRADIENT` (a smoothstep along `gradient_axis` in rest-pose metres, with `gradient_offset` and `gradient_softness`; no samples, so countershading needs no surface) or `PRODUCT` (both multiplied). `pattern_contrast` and `pattern_threshold` shape the mask: `clamp((mask - threshold) * contrast + 0.5, 0, 1)`; low contrast is soft mottling, high is hard spots. A texture mode with no surface mask turns the pattern off. A role without `pattern` sets no pattern parameters. Cost: a pattern adds at most 3 samples (one mask), so surface plus pattern is 12 per fragment; each further mask would add 3.
+
+The herring swim demo (`tests/herring_swim_demo.tscn`) shows the pattern sticking to a skinned body: press `T` (or set `test_surface`) to swap the body between its role and a `TestSurface` material with a dot-mask pattern. `tests/herring_swim_shot.tscn -- out.png pair` renders it at two swim phases; `tests/unit/test_herring_surface_demo.gd` checks that a marked vertex's pattern coordinate (its rest position) is unchanged while its skinned position follows the bones.

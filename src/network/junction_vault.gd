@@ -1,85 +1,90 @@
 class_name JunctionVault
 extends Node3D
-## Greybox vault of one junction of the seabed network, sized from its layout program
-## (`assets/models/facilities/{field,trunk,hub}_junction/program.yaml`) and facing as the record says. Local frame:
-## y up from the seabed, the front (bays, readout, hard dock) toward -z. It holds a [BreakerBay] per outgoing line,
-## a [JunctionReadout], a [JunctionHum], and either a [JunctionDock] (hub, trunk) or a [LeadSocket] (field).
-## Built by [NetworkSite], which seats it on the ground.
+## One junction of the seabed network: an instance of its size's facility scene
+## (`assets/models/facilities/{field,trunk,hub}_junction/`), turned to the facing the record gives it, with the
+## network's working parts placed on the scene's anchors:
+## - a [BreakerBay] per outgoing line in a row inside the `breaker_bay` hatch, ordered like the glands;
+## - the [JunctionReadout] on `readout`, the [JunctionHum] on `vault`;
+## - a [JunctionDock] (trunk, hub, a plain node: the scene's `sub_dock` anchor is where the sub settles) or a
+##   [LeadSocket] on `lead_socket` (field);
+## - the mast's strobe on `beacon` is part of the scene.
+## The scene's exterior carries a collision box so the sub and divers cannot pass through. Built by [NetworkSite],
+## which seats it on the ground. The scene carries no cables or route markers: the site lays those.
 
 const BAY_SCENE: PackedScene = preload("res://src/network/breaker_bay.tscn")
 const READOUT_SCENE: PackedScene = preload("res://src/network/junction_readout.tscn")
+## Scene per [enum NetworkJunction.Size].
+const SCENES: Array[PackedScene] = [
+	preload("res://assets/models/facilities/field_junction/field_junction.tscn"),
+	preload("res://assets/models/facilities/trunk_junction/trunk_junction.tscn"),
+	preload("res://assets/models/facilities/hub_junction/hub_junction.tscn"),
+]
 ## Interactables are found on this physics layer.
 const GRAB_LAYER: int = 2
-const BAY_HEIGHT_M: float = 0.7
+## The world's solid layer, shared with the terrain ([constant TerrainTile.LAYER_EXTERIOR]).
+const WORLD_LAYER: int = 1 << 3
+## Width of the hatch the breakers sit in, and the widest step between two of them (m).
+const HATCH_WIDTH_M: float = 0.8
 const BAY_SPACING_M: float = 0.5
 const BAY_GRAB_M: float = 0.2
-
-## Per size: footprint [half width x, half depth z], height proud of the seabed, depth sunk below it (from the programs).
-const DIMENSIONS: Dictionary = {
-	NetworkJunction.Size.FIELD: {"half": Vector2(2.0, 1.5), "proud": 1.4, "sunk": 0.8},
-	NetworkJunction.Size.TRUNK: {"half": Vector2(3.0, 2.0), "proud": 1.6, "sunk": 1.0},
-	NetworkJunction.Size.HUB: {"half": Vector2(5.0, 3.0), "proud": 2.0, "sunk": 1.2},
-}
+## How far in front of the hatch face the switches sit (m, toward the vault's front, -z).
+const BAY_PROUD_M: float = 0.05
 
 var junction: NetworkJunction = null
+## The instanced facility scene.
+var scene: Node3D = null
 var readout: JunctionReadout = null
 var hum: JunctionHum = null
 var dock: JunctionDock = null
 var socket: LeadSocket = null
+var body: StaticBody3D = null
 var _bays: Dictionary = {}  # line id -> BreakerBay
 
 
-## Footprint half extents (x, z) of a vault of [param size].
-static func half_extents(size: int) -> Vector2:
-	return (DIMENSIONS[size] as Dictionary)["half"] as Vector2
-
-
-func build(j: NetworkJunction, system: Node, trunk: LockoutTrunk, material: Material) -> void:
+func build(j: NetworkJunction, system: Node, trunk: LockoutTrunk) -> void:
 	junction = j
 	name = "Vault_%d" % j.id
 	rotation.y = j.facing
-	var d: Dictionary = DIMENSIONS[j.size] as Dictionary
-	var half: Vector2 = d["half"] as Vector2
-	var proud: float = d["proud"] as float
-	var sunk: float = d["sunk"] as float
-	var body: MeshInstance3D = MeshInstance3D.new()
-	body.name = "Body"
-	var box: BoxMesh = BoxMesh.new()
-	box.size = Vector3(half.x * 2.0, proud + sunk, half.y * 2.0)
-	body.mesh = box
-	body.position = Vector3(0.0, (proud - sunk) * 0.5, 0.0)
-	body.material_override = material
-	add_child(body)
-	var front: float = -half.y - 0.03
+	scene = SCENES[j.size].instantiate() as Node3D
+	scene.name = "Scene"
+	add_child(scene)
+	_add_body()
+	var hatch: Vector3 = anchor(&"breaker_bay").position
 	var n: int = j.line_ids.size()
-	var step: float = minf(BAY_SPACING_M, (half.x * 2.0 - 0.6) / maxf(n, 1))
+	var step: float = minf(BAY_SPACING_M, HATCH_WIDTH_M / maxf(n, 1))
+	# Gland order: the line on gland g sits g-th from the left; the feed gland's line is first.
+	var order: Array[int] = []
 	for k: int in range(n):
+		order.append(k)
+	order.sort_custom(func(a: int, b: int) -> bool: return _gland_of(j, a) < _gland_of(j, b))
+	for slot: int in range(n):
+		var k: int = order[slot]
 		var bay: BreakerBay = BAY_SCENE.instantiate() as BreakerBay
 		bay.name = "Bay_%d" % j.line_ids[k]
 		bay.line_id = j.line_ids[k]
 		bay.system = system
-		bay.position = Vector3((k - (n - 1) * 0.5) * step, BAY_HEIGHT_M, front)
-		_add_grab(bay)
+		bay.position = Vector3(hatch.x + (slot - (n - 1) * 0.5) * step, hatch.y, hatch.z - BAY_PROUD_M)
+		_add_grab(bay, minf(BAY_GRAB_M, step))
 		add_child(bay)
 		_bays[j.line_ids[k]] = bay
 	readout = READOUT_SCENE.instantiate() as JunctionReadout
 	readout.name = "Readout"
 	readout.junction_id = j.id
 	readout.system = system
-	readout.position = Vector3(0.0, proud - 0.3, front)
+	readout.position = anchor(&"readout").position + Vector3(0.0, 0.0, -BAY_PROUD_M)
 	readout.rotation.y = PI
 	add_child(readout)
 	hum = JunctionHum.new()
 	hum.name = "Hum"
 	hum.junction_id = j.id
 	hum.system = system
-	hum.position = Vector3(0.0, proud, 0.0)
+	hum.position = anchor(&"vault").position
 	add_child(hum)
 	if j.size == NetworkJunction.Size.FIELD:
 		socket = LeadSocket.new()
 		socket.name = "LeadSocket"
 		socket.junction = j
-		socket.position = Vector3(half.x + 0.05, BAY_HEIGHT_M, 0.0)
+		socket.position = anchor(&"lead_socket").position
 		add_child(socket)
 	else:
 		dock = JunctionDock.new()
@@ -90,18 +95,65 @@ func build(j: NetworkJunction, system: Node, trunk: LockoutTrunk, material: Mate
 		add_child(dock)
 
 
-## A box on the interaction layer so the bay can be clicked.
-func _add_grab(bay: BreakerBay) -> void:
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "Grab"
-	body.collision_layer = GRAB_LAYER
+## Gland index of the line at [param k] in the junction's line list (the list order when the record has none).
+static func _gland_of(j: NetworkJunction, k: int) -> int:
+	return j.gland_ids[k] if k < j.gland_ids.size() else k
+
+
+## The scene's anchor [param anchor_name], in the vault's frame (the scene sits at the vault's origin).
+func anchor(anchor_name: StringName) -> Marker3D:
+	return scene.get_node(NodePath(String(anchor_name))) as Marker3D
+
+
+## A box round the exterior's mesh on the world layer.
+func _add_body() -> void:
+	var box: AABB = _mesh_bounds(scene.get_node("Exterior"), Transform3D.IDENTITY)
+	body = StaticBody3D.new()
+	body.name = "Body"
+	body.collision_layer = WORLD_LAYER
 	body.collision_mask = 0
 	var shape: CollisionShape3D = CollisionShape3D.new()
-	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3.ONE * BAY_GRAB_M
-	shape.shape = box
+	var bs: BoxShape3D = BoxShape3D.new()
+	bs.size = box.size
+	shape.shape = bs
+	shape.position = box.get_center()
 	body.add_child(shape)
-	bay.add_child(body)
+	add_child(body)
+
+
+static func _mesh_bounds(n: Node, to_root: Transform3D) -> AABB:
+	var out: AABB = AABB()
+	var first: bool = true
+	var stack: Array = [[n, to_root]]
+	while not stack.is_empty():
+		var item: Array = stack.pop_back()
+		var node: Node = item[0]
+		var t: Transform3D = item[1]
+		var n3: Node3D = node as Node3D
+		if n3 != null and node != n:
+			t = t * n3.transform
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi != null and mi.mesh != null:
+			var b: AABB = t * mi.mesh.get_aabb()
+			out = b if first else out.merge(b)
+			first = false
+		for c: Node in node.get_children():
+			stack.append([c, t])
+	return out
+
+
+## A box on the interaction layer so the bay can be clicked.
+func _add_grab(bay: BreakerBay, size: float) -> void:
+	var grab: StaticBody3D = StaticBody3D.new()
+	grab.name = "Grab"
+	grab.collision_layer = GRAB_LAYER
+	grab.collision_mask = 0
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3.ONE * size
+	shape.shape = box
+	grab.add_child(shape)
+	bay.add_child(grab)
 
 
 func bay(line_id: int) -> BreakerBay:

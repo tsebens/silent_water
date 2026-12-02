@@ -2,7 +2,7 @@ extends TestCase
 ## The generated yeti crab: a static GLB (no script), about 15 cm long, centred on X/Z, legs on Y=0, claws toward +Z, palette roles only, within the 8,000 triangle budget.
 
 const PATH: String = "res://assets/models/organics/yeti_crab/yeti_crab.tscn"
-const ROLES: Array[String] = ["fish_white", "creature_bone"]
+const ROLES: Array[String] = ["yeti_crab_shell", "yeti_crab_bristle"]
 
 
 func _make() -> Node3D:
@@ -120,3 +120,18 @@ func test_skin_moves_the_mesh_with_its_bone() -> void:
 	expect(bones.size() >= verts.size() * 4 and weights.size() >= verts.size() * 4, "every vertex is skinned")
 	expect(sk.find_bone("clawR_arm0") >= 0 and mi.skin != null, "mesh has a skin")
 	s.queue_free()
+
+
+## Every surface's role carries a family surface, except the documented eye roles (a small glossy eye is not a shell).
+const EYE_ROLES: Array[String] = []
+
+
+func test_every_role_has_a_family_surface() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	for i: int in mesh.get_surface_count():
+		var mat: WorldRoleMaterial = mesh.surface_get_material(i) as WorldRoleMaterial
+		expect(mat != null, "surface %d is a world role material" % i)
+		if mat != null and not EYE_ROLES.has(mat.resource_name):
+			expect(mat.surface != null, "%s has a family surface" % mat.resource_name)
+	a.queue_free()

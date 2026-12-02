@@ -44,7 +44,7 @@ func test_surfaces_named_for_roles() -> void:
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
 	expect_eq(mesh.get_surface_count(), 2)
-	for role: String in ["creature_isopod_shell", "creature_isopod_eye"]:
+	for role: String in ["giant_isopod_shell", "creature_isopod_eye"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
 
@@ -117,3 +117,18 @@ func test_moving_a_leg_bone_moves_the_leg() -> void:
 
 func test_moving_an_antenna_bone_moves_the_antenna() -> void:
 	_bone_moves_part("antennaR_0", Vector3(0.0, 0.0, 1.0), "antennaR_2")
+
+
+## Every surface's role carries a family surface, except the documented eye roles (a small glossy eye is not a shell).
+const EYE_ROLES: Array[String] = ["creature_isopod_eye"]
+
+
+func test_every_role_has_a_family_surface() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	for i: int in mesh.get_surface_count():
+		var mat: WorldRoleMaterial = mesh.surface_get_material(i) as WorldRoleMaterial
+		expect(mat != null, "surface %d is a world role material" % i)
+		if mat != null and not EYE_ROLES.has(mat.resource_name):
+			expect(mat.surface != null, "%s has a family surface" % mat.resource_name)
+	a.queue_free()
