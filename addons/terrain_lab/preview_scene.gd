@@ -8,8 +8,8 @@ extends Node3D
 ## builder. The detail pass is not run. No autoload is needed, and nothing in the game refers to this scene.
 
 const FOV_DEG: float = 70.0
-const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Home resets, N day/night, B decorations, Esc quits"
-const HINT_FLY: String = "Fly: WASD moves, Q/E down/up, Shift fast, hold right mouse to look, Tab orbits, Home resets, N day/night, B decorations, Esc quits"
+const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Home resets, N day/night, B decorations, G Lab/full water, [ ] fog, - = darkening, Esc quits"
+const HINT_FLY: String = "Fly: WASD moves, Q/E down/up, Shift fast, hold right mouse to look, Tab orbits, Home resets, N day/night, B decorations, G Lab/full water, [ ] fog, - = darkening, Esc quits"
 const SKY_SHADER: Shader = preload("res://src/world/sky.gdshader")
 
 ## Handoff file to read; the launcher's by default.
@@ -27,6 +27,7 @@ var world: Node3D
 var sub_frame: SubFrame
 var lighting: SurfaceLighting
 var water_path: WaterPath
+var water: TerrainLabWaterSettings = TerrainLabWaterSettings.new()
 ## Decoration is placed within this of the camera's focus (the start point) (m).
 const DECORATION_RADIUS_M: float = 100.0
 ## Whether the decorated tile is shown; B toggles it.
@@ -114,6 +115,7 @@ func build(c: TerrainConfiguration) -> void:
 		restore_camera()
 	else:
 		snap_camera()
+	water.apply()
 	_update_hint()
 	set_decorations(c.decorations)
 
@@ -220,12 +222,25 @@ func set_pivot_at(pos: Vector2) -> bool:
 
 func _update_hint() -> void:
 	if hint_label != null:
-		hint_label.text = HINT_ORBIT if orbit_mode else HINT_FLY
+		hint_label.text = (HINT_ORBIT if orbit_mode else HINT_FLY) + " [" + water.summary() + "]"
 
 
 ## Switches between the game's day and night presets.
 func toggle_night() -> void:
 	DevSettings.night = not DevSettings.night
+
+
+## Changes the water settings with `change` (a call on the model), then writes them to the globals and the hint.
+func change_water(change: Callable) -> void:
+	change.call()
+	water.apply()
+	_update_hint()
+
+
+func _exit_tree() -> void:
+	# The globals are the game's own: leave them at 1.0 when the preview goes.
+	RenderingServer.global_shader_parameter_set(&"water_view_strength", 1.0)
+	RenderingServer.global_shader_parameter_set(&"water_absorb_strength", 1.0)
 
 
 func _apply_camera() -> void:
@@ -274,6 +289,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_night()
 		elif k.keycode == KEY_B:
 			set_decorations(not decorations_on)
+		elif k.keycode == KEY_G:
+			change_water(water.cycle)
+		elif k.keycode == KEY_BRACKETLEFT:
+			change_water(water.step_fog.bind(-1))
+		elif k.keycode == KEY_BRACKETRIGHT:
+			change_water(water.step_fog.bind(1))
+		elif k.keycode == KEY_MINUS:
+			change_water(water.step_darken.bind(-1))
+		elif k.keycode == KEY_EQUAL:
+			change_water(water.step_darken.bind(1))
 		elif k.keycode == KEY_TAB:
 			toggle_camera_mode()
 		elif k.keycode == KEY_F and orbit_mode:
