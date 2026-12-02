@@ -33,6 +33,11 @@ uniform float contour_strength = 0.35;
 uniform bool stipple_on = false;
 uniform float stipple_spacing = 25.0;
 uniform float stipple_strength = 0.5;
+// Cut wall only (0 leaves every other surface untouched): a slightly brighter line where the wall meets the
+// terrain. The mesh carries the wall's top height in UV.x (display metres, as h below); the line spans
+// rim_width below it.
+uniform float rim_strength = 0.0;
+uniform float rim_width = 0.01;
 
 const float MAJOR_WIDTH_FRAC = 0.08;
 const float MINOR_WEIGHT = 0.5;
@@ -47,10 +52,13 @@ const float BASE_TOLERANCE_FRAC = 0.002;
 varying vec3 world_pos;
 // Mesh-local x, z: the terrain mesh is built in world metres.
 varying vec2 map_xz;
+// Display height of the wall's top edge at this point (UV.x); only read when rim_strength > 0.
+varying float wall_top;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	map_xz = VERTEX.xz;
+	wall_top = UV.x;
 }
 
 void fragment() {
@@ -89,6 +97,9 @@ void fragment() {
 		float r = max(STIPPLE_RADIUS_FRAC * stipple_spacing, STIPPLE_MIN_RADIUS_PX * w);
 		float sdist = length(c) * stipple_spacing;
 		contour += (1.0 - smoothstep(0.5 * r, r, sdist)) * sfade * stipple_strength;
+	}
+	if (rim_strength > 0.0) {
+		contour += smoothstep(wall_top - rim_width, wall_top, h) * rim_strength;
 	}
 	// Fade toward the top of the volume so the hologram reads as projected.
 	float fade = 1.0 - top_fade * smoothstep(0.75, 1.0, h / clip_height);

@@ -76,9 +76,18 @@ func test_holo_maps_have_walls_that_follow_the_view() -> void:
 		var m: ShaderMaterial = wall.material_override as ShaderMaterial
 		var vs: float = h.height / h.relief_depth_m
 		expect(m != null and m.shader == (h._shader as Shader), "uses the hologram shader")
-		expect_near(float(m.get_shader_parameter(&"contour_major")), h.contour_major_m * vs, 0.00001, "major contour interval")
-		expect_near(float(m.get_shader_parameter(&"contour_minor")), h.contour_minor_m * vs, 0.00001, "minor contour interval")
-		expect_near(float(m.get_shader_parameter(&"contour_offset")), h.relief_floor_y * vs, 0.00001, "contour offset")
+		expect_near(float(m.get_shader_parameter(&"contour_major")), 0.0, 0.00001, "wall: no major contours")
+		expect_near(float(m.get_shader_parameter(&"contour_minor")), 0.0, 0.00001, "wall: no minor contours")
+		expect(not bool(m.get_shader_parameter(&"stipple_on")), "wall: no stipple")
+		expect(float(m.get_shader_parameter(&"alpha")) > 0.0, "wall: has its own alpha")
+		expect(float(m.get_shader_parameter(&"rim_strength")) > 0.0, "wall: edge highlight on")
+		expect_near(float(m.get_shader_parameter(&"alpha")), HoloMap.WALL_ALPHA, 0.00001, "wall alpha")
+		expect(m.get_shader_parameter(&"holo_color") == HoloMap.readout_color(), "wall colour is a palette role")
+		expect(wall.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] != null, "wall carries its top height")
+		expect(h._wall_material() != null, "material builds")
+		var terrain: ShaderMaterial = h._terrain_material()
+		expect_near(float(terrain.get_shader_parameter(&"contour_major")), h.contour_major_m * vs, 0.00001, "terrain major interval unchanged")
+		expect(terrain.get_shader_parameter(&"rim_strength") == null or float(terrain.get_shader_parameter(&"rim_strength")) == 0.0, "terrain has no edge highlight")
 	# The table does not follow the sub; panning rebuilds, standing still does not.
 	table_holo.follow_sub = false
 	await _frames(2)
@@ -102,3 +111,66 @@ func test_no_wall_without_relief() -> void:
 	runner.add_child(h)
 	expect(h.cut_wall() == null, "no wall for the tall volume")
 	h.free()
+
+
+func _inside_convex(poly: PackedVector2Array, p: Vector2) -> bool:
+	var sign_f: float = 1.0 if HoloCutWall._signed_area(poly) >= 0.0 else -1.0
+	for k: int in range(poly.size()):
+		var a: Vector2 = poly[k]
+		var b: Vector2 = poly[(k + 1) % poly.size()]
+		if sign_f * (b - a).cross(p - a) < -0.0001:
+			return false
+	return true
+
+
+func _rect(x0: float, z0: float, x1: float, z1: float) -> PackedVector2Array:
+	return PackedVector2Array([Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1), Vector2(x0, z1)])
+
+
+func test_side_outline_follows_the_map_edge() -> void:
+	var disp: PackedVector2Array = HoloMap.outline(0.5, 0.4, false, -0.55, 96)
+	var map: PackedVector2Array = _rect(-0.2, -1.0, 1.0, 0.1)
+	var o: PackedVector2Array = HoloCutWall.side_outline(disp, map, 0.05)
+	expect(o.size() >= 3, "outline exists")
+	var on_x_edge: int = 0
+	var on_z_edge: int = 0
+	for p: Vector2 in o:
+		expect(_inside_convex(map, p), "inside the map")
+		expect(_inside_convex(disp, p), "inside the display")
+		if absf(p.x + 0.2) < 0.0001:
+			on_x_edge += 1
+		if absf(p.y - 0.1) < 0.0001:
+			on_z_edge += 1
+	expect(on_x_edge >= 3 and on_z_edge >= 3, "points along the map edge (corner inside the display)")
+	_check_wall(o, "clipped")
+
+
+func test_side_outline_whole_display_is_unchanged() -> void:
+	var disp: PackedVector2Array = HoloMap.outline(0.6, 0.36, true, -0.55, 48)
+	var o: PackedVector2Array = HoloCutWall.side_outline(disp, _rect(-5, -5, 5, 5), 0.0)
+	expect_eq(o.size(), disp.size(), "same point count")
+	for i: int in range(disp.size()):
+		expect(o[i].is_equal_approx(disp[i]), "same point")
+	expect_eq(HoloCutWall.side_outline(disp, _rect(3, 3, 4, 4), 0.0).size(), 0, "no overlap, no wall")
+
+
+func test_side_outline_handles_clockwise_map() -> void:
+	var disp: PackedVector2Array = HoloMap.outline(0.5, 0.4, false, -0.55, 96)
+	var map: PackedVector2Array = _rect(-0.2, -1.0, 1.0, 0.1)
+	map.reverse()
+	var o: PackedVector2Array = HoloCutWall.side_outline(disp, map, 0.05)
+	expect(o.size() >= 3, "clockwise map clips too")
+	for p: Vector2 in o:
+		expect(_inside_convex(map, p), "inside the map")
+
+
+func test_walls_stay_inside_the_map_bounds_in_game() -> void:
+	await _frames(4)
+	for h: HoloMap in [table_holo, pilot_holo]:
+		var poly: PackedVector2Array = h._map_poly_in_display()
+		var wall: HoloCutWall = h.cut_wall()
+		var v: PackedVector3Array = wall.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		if poly.size() == 0:
+			continue
+		for i: int in range(v.size()):
+			expect(_inside_convex(poly, Vector2(v[i].x, v[i].z)), "wall vertex inside the map bounds")
