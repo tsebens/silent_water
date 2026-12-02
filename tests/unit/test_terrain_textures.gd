@@ -68,6 +68,24 @@ func test_normal_textures_size_unit_length_and_tiling() -> void:
 		_expect_tiles(img, layer + " normal")
 
 
+## Sand and mud are calm layers: their mean normal tilt must stay low so they neither stripe nor shimmer at distance.
+## (Before the soften arc the values were about 0.41 mud, 0.56 sand.)
+func test_sand_and_mud_normals_are_soft() -> void:
+	for layer: String in ["sand", "mud"]:
+		var img: Image = _load(layer + "_normal.png")
+		if img == null or img.is_empty():
+			continue
+		var total: float = 0.0
+		var count: int = 0
+		for y: int in range(0, SIZE, 2):
+			for x: int in range(0, SIZE, 2):
+				var c: Color = img.get_pixel(x, y)
+				total += Vector2(c.r * 2.0 - 1.0, c.g * 2.0 - 1.0).length()
+				count += 1
+		var mean_tilt: float = total / float(count)
+		expect(mean_tilt < 0.3, "%s normals' mean tilt is below 0.3 (%f)" % [layer, mean_tilt])
+
+
 func test_macro_variation_size_and_tiling() -> void:
 	var img: Image = _load("macro_variation.png")
 	if img == null or img.is_empty():
