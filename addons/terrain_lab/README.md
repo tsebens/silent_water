@@ -8,7 +8,7 @@ An editor plugin for tuning the generated dive-site terrain. It adds a **Terrain
 - **Centre:** the map view with the layer toggles above it and a hover readout below it.
 - **Right:** the results panel for the last run.
 
-In the map view, WASD moves, Q and E go down and up, Shift is fast, and holding the right mouse button looks around. A new run resets the camera; the previous map stays, marked stale, until the new one arrives. Hovering the map reads out depth, slope, sediment, territory membership and the distance to each feature.
+In the map view the camera orbits by default: middle-drag orbits around a pivot, Shift+middle-drag pans, the wheel zooms toward the pivot, and F or a double-click puts the pivot on the terrain under the cursor. **Tab** swaps to the fly camera (WASD moves, Q and E go down and up, Shift is fast, holding the right mouse button looks around) and back, keeping the view where it is. A new run keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the new one arrives. Hovering the map reads out depth, slope, sediment, territory membership and the distance to each feature.
 
 ## Hotkeys
 
@@ -53,4 +53,4 @@ Toggles are remembered per machine.
 
 ## Preview
 
-**Preview** (Alt+P) writes the current configuration and seed to a handoff file and runs the preview scene in a separate window: the same map with the game's water pass, absorption, light presets and palette, and a free camera (WASD, Q/E, Shift, hold right mouse to look; **N** switches day and night; **Escape** quits). The detail pass is not run, so fine rock and scree are absent.
+**Preview** (Alt+P) writes the current configuration and seed to a handoff file and runs the preview scene in a separate window: the same map with the game's water pass, absorption, light presets and palette, and an orbit camera like the map view's (middle-drag, Shift+middle-drag, wheel, F or double-click for the pivot; **Tab** swaps to the fly camera: WASD, Q/E, Shift, hold right mouse to look; **Home** resets, and the preview reopens where you left it when the configuration is unchanged; **N** switches day and night; the preview draws only 5 % of the game's water fog and 10 % of its depth darkening, so deep terrain stays readable: **G** cycles between those Lab defaults and the game's full values (100 % and 100 %), **[** and **]** step the fog, **-** and **=** step the darkening, and the hint line shows the current values; **Escape** quits). The detail pass is not run, so fine rock and scree are absent.

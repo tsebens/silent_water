@@ -15,6 +15,13 @@ const MAX_ANGULAR: float = 0.07
 const ANIM_SPEED: float = 0.5
 
 var sharks: Array[SharkSwimmer] = []
+## How this species reacts to the sub. Switch per species by assigning another tuning.
+@export var avoidance_tuning: AvoidanceTuning = preload("res://src/creature/avoidance_curious_tuning.tres"):
+	set(value):
+		avoidance_tuning = value
+		_avoidance.tuning = value
+		_avoidance.reset()
+var _avoidance: SwimmerAvoidance = SwimmerAvoidance.new(avoidance_tuning)
 var roam_radius: float = 20.0
 var _orbit: PackedFloat32Array = PackedFloat32Array()
 var _omega: PackedFloat32Array = PackedFloat32Array()
@@ -61,21 +68,25 @@ func position_at(i: int, t: float) -> Vector3:
 	return Vector3(cos(a) * _orbit[i], h, sin(a) * _orbit[i])
 
 
-func _place(i: int, t: float) -> void:
-	var p: Vector3 = position_at(i, t)
-	var ahead: Vector3 = position_at(i, t + 1.0)
+func _place(i: int, t: float, dt: float = 0.0) -> void:
+	var nat: Vector3 = position_at(i, t)
+	var av: Dictionary = _avoidance.displace(self, i, nat, dt)
+	var p: Vector3 = av["position"] as Vector3
+	var ahead: Vector3 = position_at(i, t + 1.0) - nat + p + (av["velocity"] as Vector3)
 	var s: SharkSwimmer = sharks[i]
 	s.position = p
 	var d: Vector3 = ahead - p
+	s.set_speed(ANIM_SPEED * (av["speed"] as float))
 	if d.length_squared() > 0.000001:
 		s.look_at_from_position(p, p + d, Vector3.UP, true)
+		s.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 
 
 ## Advances every shark by [param delta] seconds.
 func step(delta: float) -> void:
 	_time += delta
 	for i: int in range(sharks.size()):
-		_place(i, _time)
+		_place(i, _time, delta)
 
 
 func _process(delta: float) -> void:

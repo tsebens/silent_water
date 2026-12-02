@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -65,6 +65,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_white` | `fish_white` | A clownfish's white bands |
 | `fish_blue` | `fish_blue` | An angelfish's blue bands and fin edges (new swatch, a mid blue clear of the information cyan) |
 | `fish_yellow` | `tang_yellow` | An angelfish's yellow body and fins |
+
+**Reef fish roles (M28.11, #1767).** The angelfish, blue tang, clownfish and herring each have their own `<asset>_<part>` roles on the shared swatches above, so their patterns tune per asset; the `fish_*` roles stay for the other fish. Body roles use the scales family (tailward, -Z, tiling 0.035 to 0.05 m): `herring_body`, `angelfish_body`, `angelfish_band`, `blue_tang_body`, `blue_tang_marking` (`organic_black`), `clownfish_body`, `clownfish_band_white`, `clownfish_band_edge` (`organic_black`). `herring_body` is silver with a `fish_slate` gradient mask from belly to back (countershading); the herring's back and flank are one role. Fins and eyes are plain: `*_fin`, `*_fin_blue`, `*_fin_yellow`, `*_fin_white/black/orange`, `angelfish_eye`, `herring_eye`.
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -152,6 +154,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `hull_metal` | `infra_metal` | The sub's bare metal, inside and out |
 | `interior_panel` | `sub_grey` | Painted interior panels, console bodies, seats |
 | `interior_dark` | `sub_grey_dark` | Dark panels, recesses, control base plates |
+| `deck` | `sub_grey_dark` | Deck floors and the cockpit step |
+| `upholstery` | `sub_grey` | Seat cushions and backs |
 | `trim_black` | `sub_black` | Trim, bezels, bolts, rings, fixings |
 | `control_interface` | `sub_orange` | Interaction: frames around controls, guards, lockers, anything a player can use |
 | `lever` | `sub_yellow` | Large levers |
@@ -200,10 +204,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | Role | Swatches | For |
 | --- | --- | --- |
 | `organic_ochre` | `star_ochre` | Upper side of cadkit organics (the sea star). |
+| `sea_star_top`, `sea_star_under`, `brittle_star_dark`, `brittle_star_light`, `urchin_body`, `cucumber_body`, `cucumber_tentacle`, `cucumber_mouth`, `feather_star_body`, `feather_star_dark` | `star_ochre`, `organic_umber`, `octopus_umber`, `creature_bone`, `urchin_purple`, `creature_rust`, `star_ochre`, `floor_rock_black`, `star_ochre`, `floor_rock_black` | Per-asset roles on the spiny family (M28.20); the bodies pattern toward `polyp_cream`, `creature_bone`, `creature_lilac` or `star_ochre` at the tips |
+| `tube_worm_tube`, `tube_worm_band`, `tube_worm_plume` | `fish_white`, `creature_bone`, `life_coral` | Tube worms, on the smooth-skin family (M28.20) |
 | `organic_umber` | `organic_umber` | Undersides of cadkit organics, and the anglerfish body. |
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
+| `sea_anemone_column` | `env_teal` | The sea anemone's column, base and oral disc, on the gelatinous surface (M28.18) |
+| `sea_anemone_tentacle` | `flora_sage` | The sea anemone's tentacles, on the gelatinous surface (M28.18) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `stipe_brown` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
@@ -213,6 +221,11 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
 | `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
+| `crab_carapace`, `crab_leg`, `crab_claw` | `creature_rust` / `creature_bone` (pattern: the other) | The crab (M28.14): smooth-shaded carapace, crisp legs, claws, underside, collars and eye stalks. Family `shell`, speckle and worn-edge masks. The legacy `creature_shell` and `creature_bone` roles stay as they were |
+| `hermit_shell`, `hermit_body` | `creature_bone`, `creature_rust` | The hermit crab's borrowed shell, and its body, legs and claws. Family `shell`. Eyes keep `octopus_eye` (documented exception) |
+| `yeti_crab_shell`, `yeti_crab_bristle` | `fish_white` (pattern `polyp_cream`), `creature_bone` (pattern `coral_tan`) | The yeti crab's carapace, abdomen and legs (`shell`); its arms, claws and bristles (`fibrous`) |
+| `giant_isopod_shell` | `creature_lilac` (pattern `creature_bone`) | The giant isopod's plates, legs and antennae. Family `shell`. Eyes keep `creature_isopod_eye` (documented exception). The legacy `creature_isopod_shell` stays |
+| `mussel_shell`, `mussel_old`, `mussel_interior`, `mussel_rock` | `mussel_shell`, `organic_umber`, `polyp_cream`, `floor_rock_black` | The vent mussel bed's live and old valves, valve interiors (`shell`) and the rock (`porous`) |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
 | `squid_skin` | `squid_rose` | The squid's pale reddish mantle, head, arms and tentacle stalks |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
@@ -229,6 +242,23 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).
+
+### Textured roles
+
+A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_material.gd`, a `ShaderMaterial`) takes its colour from a swatch like any [interior role](#roles) and adds the greyscale detail, normal and roughness maps from `assets/interior_textures/` (made by `tools/interior_textures`). `textured_role.gdshader` projects them triplanar in **world** space at the role's `grain_scale` (metres per repeat), so meshes need no UVs. `wear` (0..1, per role) blends every map toward the worn variant (polished, smoother, shinier); it is the fallback for meshes without a baked wear weight (see [Wear](#wear)). Glow, opacity and palette changes behave as in `RoleMaterial`; the colour never lives in the shader or the textures, and the information cyan stays reserved. Cost: 18 texture samples per fragment at most (3 planes x 3 maps x base and worn).
+
+`RoleMaterial.lookup(role)` and the post-import script return the textured material for such a role, so code that reads a role's swatch asks `lookup(role).get(&"swatch")` and does not cast to `RoleMaterial`. Seven roles are textured: `hull_metal` (`hull_plate`), `interior_panel` (`matte_panel`), `deck` (`tread_plate`), `interior_dark` (`dark_paint`), `upholstery` (`vinyl`), `trim_black` (`powder_coat`) and `control_interface` (`orange_paint`). Uniform wear is highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
+
+
+### Wear
+
+The interior is **worn, but well maintained** (concept #1678): paint is worn through to polished metal where hands and boots touch, and the worn metal is smoother and shinier than the paint around it. The wear **rule**:
+
+- Wear sits on convex corners and edges, near controls (handles, levers, switches, the orange interaction frames, seat edges, hatch rims) and along the deck's walkways. Open faces stay mostly intact.
+- **Never** rust, grime, corrosion or missing parts. Worn is only smoother and shinier: the worn maps carry no stain, and wear never changes the swatch, so a role's colour is the palette's alone and the information cyan is untouched. A light under stealth red stays as dim as before, since only roughness and the greyscale detail change.
+- The amount differs by role: `control_interface` the most (`wear_gain` 1.0, edge term 0.5), `deck` full along walkways (1.0), `hull_metal` the least (0.5), the rest default to 1.0 with the edge term off.
+
+How it is delivered (path B of #1686). `textured_role.gdshader` reads a **baked weight** from a mesh's `COLOR_0` where the mesh has one: weight in red, alpha 0 as the "baked" flag (an unbaked mesh reads opaque white), scaled by the role's `wear_gain`. Where `COLOR_0` is absent the role's uniform `wear` applies (`TexturedRoleMaterial.wear_at` states the rule). On top, a **shader-side edge term** raises the wear on creases of meshes with smooth normals, by `edge_wear`; flat-shaded generated meshes get their edge wear from the build script's bake or from a chamfer, not from it. No generated cadkit GLB is baked (the triangle cost, `docs/asset_process.md` 8.1); the baked weight is the hull's: `tools/build_sub_hull.py` writes it for the deck (the walkway down the centreline, 0.3 m either side at full wear, fading to the floor weight over 0.25 m), the step's ends, the bulkhead's margin round the hatch opening, the hatch frame and the dome rim; hull walls and tower carry the floor weight (0.05). It cuts the deck, step and bulkhead triangles along the few planes where the weight bends (about 5,400 triangles more than before).
 
 ## Swatch sheets
 
@@ -266,3 +296,5 @@ A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd
 A surface's `orientation` (`NONE`, or ±X, ±Y, ±Z in rest-pose space) makes the directional pattern run along an axis: on each projection plane the shader rotates the maps' coordinates (and the normal map's slopes) so the texture's +V follows the axis projected onto that plane, for the detail, normal, roughness and mask alike. No extra samples. `NONE` projects as before; a plane the axis is perpendicular to is left unrotated.
 
 A role's `pattern` names a second swatch. A mask value in 0..1 blends the role's `swatch` toward it, after the stripe and before absorption, so colour still comes only from swatches and a swatch edit reaches the pattern. `mask_mode` picks the mask: `TEXTURE` (the surface's `mask`, triplanar in rest-pose space, 3 samples), `GRADIENT` (a smoothstep along `gradient_axis` in rest-pose metres, with `gradient_offset` and `gradient_softness`; no samples, so countershading needs no surface) or `PRODUCT` (both multiplied). `pattern_contrast` and `pattern_threshold` shape the mask: `clamp((mask - threshold) * contrast + 0.5, 0, 1)`; low contrast is soft mottling, high is hard spots. A texture mode with no surface mask turns the pattern off. A role without `pattern` sets no pattern parameters. Cost: a pattern adds at most 3 samples (one mask), so surface plus pattern is 12 per fragment; each further mask would add 3.
+
+The herring swim demo (`tests/herring_swim_demo.tscn`) shows the pattern sticking to a skinned body: press `T` (or set `test_surface`) to swap the body between its role and a `TestSurface` material with a dot-mask pattern. `tests/herring_swim_shot.tscn -- out.png pair` renders it at two swim phases; `tests/unit/test_herring_surface_demo.gd` checks that a marked vertex's pattern coordinate (its rest position) is unchanged while its skinned position follows the bones.

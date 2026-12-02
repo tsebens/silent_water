@@ -22,6 +22,8 @@ class State extends RefCounted:
 	var guide_phase_radius: Vector3 = Vector3.ZERO
 	var guide_phase_height: Vector3 = Vector3.ZERO
 	var guide_phase_speed: Vector3 = Vector3.ZERO
+	## True while the school as a whole is fleeing the sub.
+	var fleeing: bool = false
 
 	func count() -> int:
 		return positions.size()
@@ -109,13 +111,23 @@ static func advance(accum: float, frame_dt: float) -> Dictionary:
 	return {"steps": steps, "accum": rest, "alpha": clampf(rest * STEP_HZ, 0.0, 0.999999)}
 
 
-static func step(state: State, tuning: SchoolTuning, dt: float) -> void:
+## `hull`, `sub_xf` and `sub_vel` describe the sub in the school's own space; with no hull, or no
+## `tuning.avoidance`, the school ignores the sub and the step is unchanged.
+static func step(state: State, tuning: SchoolTuning, dt: float, hull: SubObstacle = null,
+		sub_xf: Transform3D = Transform3D.IDENTITY) -> void:
 	var n: int = state.positions.size()
 	# Guide first, so fish steer toward where it is now.
 	var speed_scale: float = 1.0 + tuning.speed_noise_amplitude * smooth_noise(state.guide_phase_speed, state.time, tuning.speed_noise_rate)
 	state.guide_angle += TAU / tuning.lap_time * speed_scale * dt
 	state.time += dt
 	var guide: Vector3 = guide_position(state, tuning)
+	var away: Vector3 = Vector3.ZERO
+	var speed_mult: float = 1.0
+	var avoid: AvoidanceTuning = tuning.avoidance if hull != null else null
+	if avoid != null:
+		away = _update_flee(state, avoid, hull, sub_xf, guide)
+		if state.fleeing:
+			speed_mult = avoid.flee_speed_multiplier
 
 	var new_vel: PackedVector3Array = state.velocities.duplicate()
 	var cos_blind: float = cos(PI - deg_to_rad(tuning.blind_angle_deg) * 0.5)
@@ -177,7 +189,7 @@ static func step(state: State, tuning: SchoolTuning, dt: float) -> void:
 			# Guide pull and wander yield to repulsion; otherwise they add in.
 			var to_guide: Vector3 = guide - p
 			var gd: float = to_guide.length()
-			if gd > 0.0001:
+			if gd > 0.0001 and not state.fleeing:
 				heading += to_guide / gd * tuning.guide_weight * clampf(gd / tuning.attraction_radius, 0.0, 1.0)
 			var ph: Vector3 = state.wander_phase[i]
 			heading += Vector3(
@@ -186,15 +198,17 @@ static func step(state: State, tuning: SchoolTuning, dt: float) -> void:
 				smooth_noise(Vector3(ph.z, ph.x, ph.y), state.time, tuning.wander_rate)) * tuning.wander_strength
 			# Keep cruising when nothing pulls on the fish.
 			heading += fwd * 0.5
+		if state.fleeing:
+			heading += away * tuning.flee_weight
 		var desired: Vector3 = v
 		if heading.length_squared() > 0.000001:
-			desired = heading.normalized() * state.pref_speed[i]
+			desired = heading.normalized() * state.pref_speed[i] * speed_mult
 		var eased: Vector3 = v.lerp(desired, smooth)
-		var dv: Vector3 = (eased - v).limit_length(tuning.max_force * dt)
+		var dv: Vector3 = (eased - v).limit_length(tuning.max_force * speed_mult * dt)
 		var nv: Vector3 = v + dv
 		var speed: float = nv.length()
-		if speed > tuning.max_speed:
-			nv = nv / speed * tuning.max_speed
+		if speed > tuning.max_speed * speed_mult:
+			nv = nv / speed * tuning.max_speed * speed_mult
 		elif speed < tuning.min_speed:
 			nv = (nv / speed if speed > 0.0001 else fwd) * tuning.min_speed
 		new_vel[i] = nv
@@ -211,3 +225,29 @@ static func step(state: State, tuning: SchoolTuning, dt: float) -> void:
 				var v: Vector3 = state.velocities[i]
 				v.y = 0.0
 				state.velocities[i] = v
+	if avoid != null:
+		_push_out_of_hull(state, avoid, hull, sub_xf)
+
+
+## Tests the school's centroid and guide against the sub and updates `state.fleeing`.
+## Returns the unit direction away from the hull, from the centroid.
+static func _update_flee(state: State, avoid: AvoidanceTuning, hull: SubObstacle, sub_xf: Transform3D, guide: Vector3) -> Vector3:
+	var c: Vector3 = centroid(state)
+	var near_c: Vector3 = hull.axis_point(sub_xf, c)
+	var near_g: Vector3 = hull.axis_point(sub_xf, guide)
+	var gap_c: float = c.distance_to(near_c) - hull.hull_radius
+	var gap_g: float = guide.distance_to(near_g) - hull.hull_radius
+	state.fleeing = minf(gap_c, gap_g) < avoid.trigger_radius
+	var d: Vector3 = c - near_c
+	if d.length_squared() < 1e-8:
+		return sub_xf.basis.y
+	return d.normalized()
+
+
+## Moves every fish that is inside the padded hull to the nearest point outside it.
+static func _push_out_of_hull(state: State, avoid: AvoidanceTuning, hull: SubObstacle, sub_xf: Transform3D) -> void:
+	var reach: float = hull.bounding_radius() + avoid.body_radius
+	for i: int in range(state.positions.size()):
+		var p: Vector3 = state.positions[i]
+		if p.distance_to(sub_xf.origin) <= reach:
+			state.positions[i] = hull.push_out(sub_xf, p, avoid.body_radius)

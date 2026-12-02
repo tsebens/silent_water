@@ -118,3 +118,71 @@ func test_settle_sequence() -> void:
 			break
 	expect(released_at > 0.5, "held while sub_db was still moving")
 	expect(released_at < Autotest.SETTLE_MAX, "released once stable, before the bound")
+
+
+func test_collapse_waits_for_the_late_joiner() -> void:
+	expect(not Autotest.collapse_due(Autotest.COLLAPSE_AT, 1, 0.0), "only one of two clients is in")
+	expect(not Autotest.collapse_due(11.0, 2, 10.5), "joined half a second ago")
+	expect(Autotest.collapse_due(11.6, 2, 10.5), "both in, a moment ago")
+	expect(not Autotest.collapse_due(Autotest.COLLAPSE_AT - 0.1, 2, 0.0), "not before its time")
+	expect(Autotest.collapse_due(Autotest.COLLAPSE_AT, 2, 0.0), "the normal case keeps the fixed time")
+
+
+func test_rescue_waits_for_every_peer_to_see_the_collapse() -> void:
+	var peers: PackedInt32Array = PackedInt32Array([2, 3])
+	var c: float = 8.0
+	var after: float = c + Autotest.RESCUE_AT - Autotest.COLLAPSE_AT
+	expect(not Autotest.rescue_due(after, c, peers, {2: true}), "one peer has not seen it")
+	expect(Autotest.rescue_due(after, c, peers, {2: true, 3: true}), "all have")
+	expect(not Autotest.rescue_due(c + 0.1, c, peers, {2: true, 3: true}), "it stays down a moment first")
+
+
+func test_rescue_is_bounded() -> void:
+	var c: float = 8.0
+	expect(Autotest.rescue_due(c + Autotest.RESCUE_MAX_HOLD, c, PackedInt32Array([2]), {}), "a peer that never sees it can't hold the host forever")
+	expect(Autotest.COLLAPSE_AFTER_JOIN + Autotest.RESCUE_MAX_HOLD < Autotest.REPORT_AT, "the rescue lands before the earliest report")
+
+
+func test_missing_state_names_what_has_not_arrived() -> void:
+	var ok: Dictionary = {"flood": 0.5, "rudder": -1.0, "throttle": 1.0}
+	expect(Autotest.missing_state(ok, 2).is_empty())
+	expect(Autotest.missing_state(ok, -1).is_empty(), "a client does not count peers")
+	expect_eq(Array(Autotest.missing_state(ok, 1)), ["peers"])
+	expect_eq(Array(Autotest.missing_state({"flood": 0.0, "rudder": -0.173, "throttle": 1.0}, 2)), ["flood", "rudder"])
+	expect_eq(Array(Autotest.missing_state({}, 2)), ["flood", "rudder", "throttle"])
+
+
+func test_flood_waits_for_every_client() -> void:
+	expect(not Autotest.flood_due(Autotest.FLOOD_AT - 0.1, 2, 0.0))
+	expect(not Autotest.flood_due(5.0, 1, 1.0), "one client still missing")
+	expect(not Autotest.flood_due(5.0, 2, 4.8), "the last client only just joined")
+	expect(Autotest.flood_due(5.0, 2, 4.0))
+	expect(Autotest.flood_due(Autotest.FLOOD_AT, 2, 0.0))
+
+
+func test_helm_hold_needs_the_seat() -> void:
+	expect(not Autotest.helm_hold_due(9.0, false), "no seat, no keys")
+	expect(not Autotest.helm_hold_due(Autotest.HELM_HOLD_AT, true))
+	expect(Autotest.helm_hold_due(Autotest.HELM_HOLD_AT + 0.1, true))
+
+
+func test_state_wait_ends_when_state_arrives_or_the_bound_passes() -> void:
+	var none: PackedStringArray = PackedStringArray()
+	var flood: PackedStringArray = PackedStringArray(["flood"])
+	expect(Autotest.state_wait_over(0.0, none))
+	expect(not Autotest.state_wait_over(Autotest.STATE_MAX_HOLD - 0.1, flood))
+	expect(Autotest.state_wait_over(Autotest.STATE_MAX_HOLD, flood), "state that never arrives is reported, not waited on forever")
+
+
+func test_settle_waits_for_state_but_not_forever() -> void:
+	var none: PackedStringArray = PackedStringArray()
+	var rudder: PackedStringArray = PackedStringArray(["rudder"])
+	expect(Autotest.settle_step_due(0.5, Autotest.SETTLE_WINDOW, none))
+	expect(not Autotest.settle_step_due(Autotest.SETTLE_MAX, Autotest.SETTLE_WINDOW, rudder), "stable but the state is missing")
+	expect(Autotest.settle_step_due(Autotest.STATE_MAX_HOLD, 0.0, rudder), "the bound still reports")
+
+
+func test_host_waits_longer_for_a_client_that_has_not_joined() -> void:
+	var peers: PackedStringArray = PackedStringArray(["peers"])
+	expect(not Autotest.state_wait_over(Autotest.STATE_MAX_HOLD + 1.0, peers), "a loading client is not a missing replication")
+	expect(Autotest.state_wait_over(Autotest.JOIN_MAX_HOLD, peers), "but a client that never joins is still reported")

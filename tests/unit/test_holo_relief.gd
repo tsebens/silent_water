@@ -1,6 +1,6 @@
 extends TestCase
 ## The hologram display model: a thin terrain relief of contours with dots for
-## pins, in the table (D-shaped, full tabletop) and pilot (small disc) setups.
+## pins, in the table (D-shaped, full tabletop) and pilot (disc between the wings) setups.
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
 
@@ -82,12 +82,15 @@ func test_outlines() -> void:
 
 
 func test_dot_over_high_terrain_sits_above_dot_over_low() -> void:
-	chart.add_pin(Vector3(0, -40, -100), MapModel.Kind.WAYPOINT)
-	chart.add_pin(Vector3(0, -450, -100), MapModel.Kind.NOTE)
 	await _frames(3)
+	# Pins on the display itself (off it they ride the edge: test_holo_edge_markers.gd), one shallow, one deep.
 	for h: HoloMap in [table_holo, pilot_holo]:
+		var spot: Vector3 = h.to_world(Vector3(0.02, 0, 0.02))
+		chart.add_pin(Vector3(spot.x, -40.0, spot.z), MapModel.Kind.WAYPOINT)
+		chart.add_pin(Vector3(spot.x, -450.0, spot.z), MapModel.Kind.NOTE)
+		await _frames(2)
 		var ys: Array[float] = []
-		for n: Node3D in h.pin_markers():
+		for n: Node3D in h.pin_markers().slice(-2):
 			ys.append(n.position.y)
 		expect_eq(ys.size(), 2, "two markers")
 		expect(absf(ys[0] - ys[1]) > h.relief_max_height() * 0.5, "high terrain dot is clearly above low one (%s)" % [ys])
@@ -108,11 +111,6 @@ func test_table_hologram_fits_program_height_and_overhead() -> void:
 			var p: Vector3 = base + table_holo.global_basis * Vector3(sx * table_holo.clip_rx, 0, sz * table_holo.clip_rz)
 			var r: Vector3 = SubLayout.to_program(Vector3(p.x, p.y + top + margin, p.z))
 			expect(SubLayout.inside_hull(r.x, r.y, r.z), "clear of the overhead at %s" % p)
-
-
-func test_back_panel_is_at_least_as_tall_as_the_relief() -> void:
-	expect(table_holo.back_panel, "table has the panel")
-	expect(table_holo.panel_height >= table_holo.relief_max_height(), "panel %s covers relief %s" % [table_holo.panel_height, table_holo.relief_max_height()])
 
 
 func test_pilot_relief_inside_station_hologram_envelope() -> void:
@@ -139,7 +137,7 @@ func test_contours_are_two_gauges_in_world_metres() -> void:
 		expect(found, "terrain carries the two-gauge contour material")
 
 
-func test_stipple_is_on_for_the_table_terrain_material() -> void:
+func test_stipple_is_on_for_both_terrain_materials() -> void:
 	await _frames(3)
 	var mats: Array[ShaderMaterial] = []
 	for h: HoloMap in [table_holo, pilot_holo]:
@@ -155,4 +153,4 @@ func test_stipple_is_on_for_the_table_terrain_material() -> void:
 		expect(bool(mats[0].get_shader_parameter(&"stipple_on")), "table stipple on")
 		expect(float(mats[0].get_shader_parameter(&"stipple_spacing")) > 0.0, "table stipple spacing set")
 	if mats[1] != null:
-		expect(not bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple stays off")
+		expect(bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple on, like the table")

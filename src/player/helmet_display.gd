@@ -19,6 +19,7 @@ var warning: int = DiveSuitModel.WARN_NONE
 var _camera: Node3D
 var _player: Player
 var _o2_label: Label3D
+var _map: HelmetMap
 
 
 ## Swatch for the readout at a warning [param level].
@@ -35,6 +36,7 @@ func _ready() -> void:
 	_camera = get_node_or_null(camera_path) as Node3D
 	_player = get_node_or_null(player_path) as Player
 	_o2_label = get_node_or_null("O2") as Label3D
+	_map = get_node_or_null("Map") as HelmetMap
 	_apply(null)
 
 

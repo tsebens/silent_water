@@ -43,8 +43,8 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	expect(names.has("organic_ochre"), "yellow role surface: %s" % [names])
-	expect(names.has("organic_cavity"), "black role surface: %s" % [names])
+	expect(names.has("feather_star_body"), "yellow role surface: %s" % [names])
+	expect(names.has("feather_star_dark"), "black role surface: %s" % [names])
 	a.queue_free()
 
 
@@ -122,4 +122,39 @@ func test_moving_a_bone_moves_its_arm_only() -> void:
 	var arm3_after: Vector3 = _skinned_mean(mi, sk, "a3_")
 	expect((arm3_after - arm3_before).length() > 0.003, "bending a3_1 moves arm 3: %s -> %s" % [arm3_before, arm3_after])
 	expect((_skinned_mean(mi, sk, "a7_") - arm7_before).length() < 1e-5, "arm 7 stays put")
+	a.queue_free()
+
+
+const ROLES: Array[String] = ["feather_star_body", "feather_star_dark"]
+
+
+func _all_meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(n as MeshInstance3D)
+	return out
+
+
+## Every surface's role carries the spiny family (M28.20); every role is used.
+func test_every_surface_role_is_spiny() -> void:
+	var a: Node3D = _make()
+	var used: Dictionary = {}
+	for mi: MeshInstance3D in _all_meshes(a):
+		for i: int in mi.mesh.get_surface_count():
+			var mat: Material = mi.mesh.surface_get_material(i)
+			var role: String = mat.resource_name if mat != null else ""
+			used[role] = true
+			expect(ROLES.has(role), "surface role %s is one of this asset's roles" % role)
+	for r: String in ROLES:
+		expect(used.has(r), "%s is used" % r)
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null and m.surface != null, "%s has a surface" % r)
+		if m == null or m.surface == null:
+			continue
+		var sf: RoleSurface = m.surface
+		expect(sf.detail != null and sf.detail.resource_path.contains("/spiny/"), "%s is the spiny family" % r)
+		expect(sf.tiling > 0.0 and sf.tiling <= 1.0, "%s tiling in 0..1" % r)
+		expect(sf.detail_strength >= 0.0 and sf.detail_strength <= 1.0, "%s detail strength in 0..1" % r)
+		expect(sf.normal_strength >= 0.0 and sf.normal_strength <= 1.0, "%s normal strength in 0..1" % r)
+		expect(sf.roughness_strength >= 0.0 and sf.roughness_strength <= 1.0, "%s roughness strength in 0..1" % r)
 	a.queue_free()

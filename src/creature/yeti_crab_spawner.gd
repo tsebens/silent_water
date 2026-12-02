@@ -18,6 +18,8 @@ var roam_radius: float = 3.0
 var _freq: PackedVector2Array = PackedVector2Array()
 var _phase: PackedVector2Array = PackedVector2Array()
 var _time: float = 0.0
+## Hull push-out (#1952). No sub in the scene: no effect.
+var avoidance: CrawlerAvoidance = CrawlerAvoidance.new(false)
 
 
 ## Builds the crabs for [param def], seeded by [param seed_value]. Call once, before adding to the tree.
@@ -58,10 +60,13 @@ func _place(i: int, t: float) -> void:
 	var p: Vector3 = position_at(i, t)
 	var ahead: Vector3 = position_at(i, t + 0.5)
 	var c: CrabWalker = crabs[i]
-	c.position = p
 	var d: Vector3 = ahead - p
+	if is_inside_tree():
+		p = to_local(avoidance.push_out(get_tree(), to_global(p)))
+	c.position = p
 	if d.length_squared() > 0.000001:
 		c.look_at_from_position(p, p + d, Vector3.UP, true)
+		c.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 
 
 ## Advances every crab by [param delta] seconds.

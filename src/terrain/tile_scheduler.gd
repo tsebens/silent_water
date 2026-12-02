@@ -75,6 +75,11 @@ func finished_count() -> int:
 	return _released
 
 
+## Start-area tiles released so far (never more than [member start_count]).
+func start_released() -> int:
+	return mini(_released, start_count)
+
+
 func is_done() -> bool:
 	return _started and _released >= order.size()
 
@@ -83,16 +88,31 @@ func is_start_ready() -> bool:
 	return _start_fired
 
 
-## Prepare the shared macro fields (on this thread) and queue every tile.
-func begin() -> void:
+## Prepare the shared macro fields (on this thread) and, with [param queue_all], queue every tile. Without it the
+## owner queues tiles one at a time with [method queue_next], in [member order] order, as each tile exists (#1805).
+func begin(queue_all: bool = true) -> void:
 	if _started:
 		return
 	_started = true
 	_context = TerrainDetailTile.prepare(_out, _stations, _preset, _rules)
-	for k: int in range(order.size()):
-		_tasks.append(WorkerThreadPool.add_task(_run.bind(k), false, "terrain detail tile"))
+	if queue_all:
+		while queue_next():
+			pass
 	if order.is_empty():
 		_start_fired = true
+
+
+## Queue the next tile of [member order]. Returns false when every tile is already queued.
+func queue_next() -> bool:
+	var k: int = _tasks.size()
+	if not _started or k >= order.size():
+		return false
+	_tasks.append(WorkerThreadPool.add_task(_run.bind(k), false, "terrain detail tile"))
+	return true
+
+
+func queued_count() -> int:
+	return _tasks.size()
 
 
 func _run(k: int) -> void:
@@ -103,7 +123,7 @@ func _run(k: int) -> void:
 ## Release the tiles finished so far, in order. Returns how many were released.
 func poll() -> int:
 	var n: int = 0
-	while _released < order.size() and WorkerThreadPool.is_task_completed(_tasks[_released]):
+	while _released < _tasks.size() and WorkerThreadPool.is_task_completed(_tasks[_released]):
 		_release()
 		n += 1
 	return n
@@ -112,6 +132,8 @@ func poll() -> int:
 ## Block until every tile is finished and released.
 func wait_all() -> void:
 	while _released < order.size():
+		if _released >= _tasks.size():
+			queue_next()
 		_release()
 
 

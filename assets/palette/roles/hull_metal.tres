@@ -1,10 +1,26 @@
-[gd_resource type="StandardMaterial3D" script_class="RoleMaterial" format=3]
+[gd_resource type="ShaderMaterial" script_class="TexturedRoleMaterial" format=3]
 
-[ext_resource type="Script" path="res://src/palette/role_material.gd" id="1_5tx6p"]
+[ext_resource type="Script" path="res://src/palette/textured_role_material.gd" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_detail.png" id="2_d"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_normal.png" id="3_n"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_roughness.png" id="4_r"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_worn_detail.png" id="5_wd"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_worn_normal.png" id="6_wn"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/hull_plate_worn_roughness.png" id="7_wr"]
 
 [resource]
 resource_name = "hull_metal"
-metallic = 0.6
-roughness = 0.45
-script = ExtResource("1_5tx6p")
+script = ExtResource("1_tex")
 swatch = &"infra_metal"
+roughness = 0.45
+metallic = 0.6
+grain_scale = 1.0
+wear = 0.25
+wear_gain = 0.5
+edge_wear = 0.3
+detail = ExtResource("2_d")
+normal = ExtResource("3_n")
+roughness_map = ExtResource("4_r")
+worn_detail = ExtResource("5_wd")
+worn_normal = ExtResource("6_wn")
+worn_roughness_map = ExtResource("7_wr")

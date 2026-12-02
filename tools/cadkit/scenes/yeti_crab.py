@@ -8,8 +8,8 @@ Rigged (M27.37): the bones CrabModifier expects (see `raw_skeleton`): a `carapac
 per leg, per arm `arm0`, `arm1`, `palm` and a moving `finger`, bristles bound to the bone of their arm segment, no eye bones.
 
 Frame: Y up, front (the claws) toward +Z, the legs' tips on Y=0, the bounds centred on X and Z. Everything is a small ruled
-loft that runs into its neighbour (nothing is boolean-unioned). Roles, all existing, no new swatch: fish_white (carapace,
-abdomen, legs), creature_bone (arms, claws, bristles). No script.
+loft that runs into its neighbour (nothing is boolean-unioned). Roles (M28.14): yeti_crab_shell (carapace,
+abdomen, legs), yeti_crab_bristle (arms, claws, bristles). No script.
 """
 import json
 import math
@@ -30,7 +30,7 @@ TOL = 0.10
 BUDGET = 8000
 EXPECTED_BONES = 1 + 6 * 4 + 2 * 4       # carapace, six 4-bone legs, two arms of four (arm0, arm1, palm, finger); no eyes
 MAX_BIND_MM = 100.0                      # the abdomen and tail are rigid to the carapace and reach back from it
-SHELL, BRISTLE = "fish_white", "creature_bone"
+SHELL, BRISTLE = "yeti_crab_shell", "yeti_crab_bristle"
 CREASE = 50.0
 
 LEG_SLOTS = [(14.0, 12.0), (2.0, 2.0), (-10.0, -12.0)]      # (root z, Z travel of the leg), front to back

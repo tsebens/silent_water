@@ -24,7 +24,7 @@ func test_is_a_non_colliding_spawner_with_a_scene() -> void:
 	expect(not d.collides, "does not collide")
 	expect(d.scene != null, "has the spawner scene")
 	expect(d.creature_count > 0, "a few cucumbers")
-	expect(d.density <= 0.01, "low density")
+	expect(d.density <= 0.05, "low density")
 
 
 func test_biomes_exist_under_assets_biomes() -> void:

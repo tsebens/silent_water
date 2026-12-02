@@ -1,0 +1,48 @@
+# Brief for the capsule hinged wall hatch (concept #2005, arc #2024), from the concept issue.
+station: capsule_wall_hatch
+
+concept:
+  images:
+    - path: assets/models/concepts/sub/hatches/concept/hatch_round_wall.png
+      role: primary
+      view: a wall hatch beside the ladder rungs, closed and open into a lit room. NOTE the art is round; build it CAPSULE-shaped (an upright stadium), keeping the frame, hinges, dogs and wheel language
+      camera: concept_front_three_quarter
+    - path: assets/models/concepts/sub/hatches/concept/hatch_family_sheet.png
+      role: context
+      view: family sheet; the upper-left item shows the lever-operated version in front view
+      camera: concept_front
+  compare_on:
+    - an upright capsule (stadium) opening in a heavy frame, and a matching leaf on two side hinges
+    - the operable parts (lever or wheel, latch, grab handle) in the interaction role; the body in the hull grey
+    - the leaf swinging away from the operator's side (into the room)
+    - the sealed or open lamp beside the frame
+  ignore:
+    - that the art's opening is round
+    - the room seen through it, the ladder, pipes, lighting mood
+    - the number of dogs and bolts
+
+functions:
+  - id: open_close
+    control: the lever (one pull unlatches and swings the leaf; the reverse closes it)
+    binds: a new hatch behaviour (DorsalHatch, src/sub/dorsal_hatch.gd, is the pattern for host-authoritative open state)
+    status: control only, the function is not implemented yet
+  - id: seal_lamp
+    display: the lamp, green when shut and red when open
+    binds: the hatch behaviour's open state
+    status: control only, the function is not implemented yet
+  - id: clank
+    display: one clank per move, louder when rushed
+    binds: SoundEmitter with src/noise/sound_types/hatch_clank.tres
+    status: implemented (the sound type exists; the hatch must emit it)
+  - id: ladder_handoff
+    control: the leaf, used by a climber on the adjoining ladder; this moves them off the ladder and through the hatch
+    binds: a hook the ladder will call (the ladder asset is not built yet, #1998)
+    status: control only, the function is not implemented yet
+
+constraints:
+  kind: panel
+  frame: bulkhead face on Z=0, centred on the opening, the room side (where the leaf swings) toward -Z, the operator side toward +Z; the leaf is its own GLB with its hinge axis through its origin; a handedness option (hinge left or right)
+  operator_eye_m: [0.0, 0.35, 0.5]    # standing, or on the ladder beside it
+  reach_m: 1.1
+  size: clear opening about 0.60 m wide by 1.20 m tall, sill about 0.25 m above the deck; leaf opening angle at least 95 degrees
+  triangle_budget: 4000

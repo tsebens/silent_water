@@ -29,7 +29,7 @@ NU, NV = 6, 4                   # valve grid: segments along the length, across 
 ROCK_R_MM = 470.0
 ROCK_H_MM = 70.0
 HINGE_R_MM = 390.0              # farthest hinge from the centre
-SHELL, SHELL_OLD, INTERIOR, ROCK = "organic_ochre", "organic_umber", "organic_cavity", "organic_cavity"
+SHELL, SHELL_OLD, INTERIOR, ROCK = "mussel_shell", "mussel_old", "mussel_interior", "mussel_rock"
 
 
 def _unit(v: np.ndarray) -> np.ndarray:

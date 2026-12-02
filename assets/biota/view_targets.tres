@@ -78,6 +78,7 @@ max_count = -1
 script = ExtResource("2_t")
 label = "brittle stars and cucumbers"
 band = &"dark"
+metric = 1
 entries = Array[StringName]([&"brittle_star", &"sea_cucumber"])
 min_count = 5
 max_count = -1

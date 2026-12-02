@@ -14,6 +14,13 @@ const MAX_FREQ: float = 0.45
 const ANIM_SPEED: float = 0.3
 
 var fish: Array[MorayEelSwimmer] = []
+## How this species reacts to the sub. Switch per species by assigning another tuning.
+@export var avoidance_tuning: AvoidanceTuning = preload("res://src/creature/avoidance_flee_tuning.tres"):
+	set(value):
+		avoidance_tuning = value
+		_avoidance.tuning = value
+		_avoidance.reset()
+var _avoidance: SwimmerAvoidance = SwimmerAvoidance.new(avoidance_tuning)
 var roam_radius: float = 4.0
 var _freq: PackedVector3Array = PackedVector3Array()
 var _phase: PackedVector3Array = PackedVector3Array()
@@ -57,21 +64,25 @@ func position_at(i: int, t: float) -> Vector3:
 		h * sin(p.z + w.z * t))
 
 
-func _place(i: int, t: float) -> void:
-	var p: Vector3 = position_at(i, t)
-	var ahead: Vector3 = position_at(i, t + 0.5)
+func _place(i: int, t: float, dt: float = 0.0) -> void:
+	var nat: Vector3 = position_at(i, t)
+	var av: Dictionary = _avoidance.displace(self, i, nat, dt)
+	var p: Vector3 = av["position"] as Vector3
+	var ahead: Vector3 = position_at(i, t + 0.5) - nat + p + (av["velocity"] as Vector3)
 	var f: MorayEelSwimmer = fish[i]
 	f.position = p
 	var d: Vector3 = ahead - p
+	f.set_speed(ANIM_SPEED * (av["speed"] as float))
 	if d.length_squared() > 0.000001:
 		f.look_at_from_position(p, p + d, Vector3.UP, true)
+		f.position = p  # look_at_from_position moves in world space; keep the spawner-local place
 
 
 ## Advances every fish by [param delta] seconds.
 func step(delta: float) -> void:
 	_time += delta
 	for i: int in range(fish.size()):
-		_place(i, _time)
+		_place(i, _time, delta)
 
 
 func _process(delta: float) -> void:

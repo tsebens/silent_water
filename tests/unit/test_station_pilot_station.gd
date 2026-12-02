@@ -15,6 +15,8 @@ const ALSO_RIGHT: Array[String] = ["BilgeLamp", "Co2Lamp", "LowO2Lamp"]
 const SWITCHES: Array[String] = ["ExternalLightSwitch", "ExternalColourSwitch", "CabinLightSwitch", "CabinColourSwitch"]
 const FORWARD_DEG: float = 70.0
 const FORWARD: Array[String] = ["DepthFinder", "HologramAnchor", "Navball", "Multidisplay"]
+const HOLO_RELIEF_M: float = 0.06
+const EMITTERS: Array[String] = ["EmitterLeft", "EmitterRight"]
 
 
 func _make() -> Node3D:
@@ -48,14 +50,14 @@ func test_seat_resolves() -> void:
 
 func test_every_anchor_exists_and_faces_the_eye() -> void:
 	var st: Node3D = _make()
-	for name: String in LEFT + RIGHT + ALSO_LEFT + ALSO_RIGHT + SWITCHES + ["HologramAnchor"]:
+	for name: String in LEFT + RIGHT + ALSO_LEFT + ALSO_RIGHT + SWITCHES + ["HologramAnchor"] + EMITTERS:
 		var a: Node3D = _anchor(st, name)
 		if a == null:
 			continue
 		var out: Vector3 = a.global_transform.basis.z
 		expect(out.is_equal_approx(out.normalized()), "%s has a unit +Z" % name)
-		if name == "HologramAnchor":
-			expect(a.global_transform.basis.y.dot(Vector3.UP) > 0.99, "the hologram anchor stands up")
+		if name == "HologramAnchor" or EMITTERS.has(name):
+			expect(a.global_transform.basis.y.dot(Vector3.UP) > 0.99, "%s's Y axis is up" % name)
 			continue
 		expect(out.dot(Vector3.UP) > 0.5, "%s faces up" % name)
 		# the lamps sit on the right wing's top ledge, which is flatter than the fascia
@@ -80,10 +82,22 @@ func test_wings_run_from_the_gap_outward_in_order() -> void:
 		expect(a.global_position.x > 0.0, "%s is on the right wing" % name)
 		expect(a.global_position.x > last - 0.0001, "%s is no nearer the gap than the one before" % name)
 		last = a.global_position.x
+	st.queue_free()
+
+
+func test_hologram_disc_sits_in_the_gap_between_emitters() -> void:
+	var st: Node3D = _make()
 	var holo: Node3D = _anchor(st, "HologramAnchor")
-	var df: Node3D = _anchor(st, "DepthFinder")
-	expect(holo.global_position.y > df.global_position.y + 0.1, "the hologram stands above the depth finder")
-	expect(absf(holo.global_position.x - df.global_position.x) < 0.15, "the hologram is over the depth finder")
+	var el: Node3D = _anchor(st, "EmitterLeft")
+	var er: Node3D = _anchor(st, "EmitterRight")
+	expect_near(holo.global_position.x, 0.0, 0.001, "the hologram is centred in the apex gap")
+	expect_near(holo.global_position.y, el.global_position.y, 0.001, "the hologram is at the left emitter's height")
+	expect_near(holo.global_position.y, er.global_position.y, 0.001, "the hologram is at the right emitter's height")
+	expect(holo.global_position.y > 0.6 and holo.global_position.y < 0.9, "the hologram is at wing-top height")
+	expect(el.global_position.x < -GAP_M * 0.5 and er.global_position.x > GAP_M * 0.5, "the emitters stand on the wings, either side of the gap")
+	expect_near(el.global_position.x, -er.global_position.x, 0.01, "the emitters are mirror images across the centreline")
+	expect(holo.global_transform.basis.y.dot(Vector3.UP) > 0.99, "the disc lies parallel to the deck")
+	expect(st.get_node_or_null("Anchors/HologramPad") == null, "there is no hologram pad")
 	st.queue_free()
 
 
@@ -101,7 +115,7 @@ func test_nothing_crosses_the_gap_or_rises_above_the_hologram() -> void:
 	var meshes: Array[MeshInstance3D] = []
 	_meshes(st.get_node("Strip"), meshes)
 	expect(not meshes.is_empty(), "the strip has meshes")
-	var holo_top: float = (_anchor(st, "HologramAnchor").global_position.y) + 0.2
+	var holo_top: float = (_anchor(st, "HologramAnchor").global_position.y) + HOLO_RELIEF_M
 	for m: MeshInstance3D in meshes:
 		var box: AABB = m.global_transform * m.get_aabb()
 		expect(box.size.y > 0.0, "the strip mesh has a size")

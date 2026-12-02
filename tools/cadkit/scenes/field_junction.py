@@ -2,15 +2,14 @@
 
 A low concrete vault half-sunk in the seabed (1.4 m proud), three `cable_gland` instances (feed in at the back, out
 west and out east), the breaker hatch (`service_hatch`) and the readout (`readout_housing`, field size) on the front
-toward -z, a lead socket on the east face, a `marker_mast` with its strobe on the roof, nine `route_marker` posts along
-the lines (amber, except the two past the break on `out_e`, which are dead-red) and the armoured cables, cut at the
-program's `break_at`. The layout is the program's (`cadkit.site.load`); where the concept art disagrees, the program
-wins. Static; no script; anchors only.
+toward -z, a lead socket on the east face and a `marker_mast` with its strobe on the roof. No cable runs and no route
+markers: the network draws those. The layout is the program's (`cadkit.site.load`); where the concept art disagrees, the
+program wins. Static; no script; anchors only.
 
-Frame (site, `facilities`): the program's, metres, ground at Y=0, front toward -z. The exterior and the cables are
-separate GLBs (spec 10.1). CAD dimensions are in millimetres; the scene is in metres.
-Anchors: `breaker_bay`, `readout` (facing -z), `lead_socket` (facing +x), `vault` (the roof's centre), `sub_hover` (the
-sub's keel) and one `marker_*` per route marker (at its foot, the marker instanced under it).
+Frame (site, `facilities`): the program's, metres, ground at Y=0, front toward -z. CAD dimensions are in millimetres;
+the scene is in metres.
+Anchors: `breaker_bay`, `readout` (facing -z), `lead_socket` (facing +x), `vault` (the roof's centre), `beacon` (the
+strobe's top) and `sub_hover` (the sub's keel).
 """
 import json
 import math
@@ -26,7 +25,7 @@ from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "field_junction", "facilities"
-USES: list[str] = ["cable_gland", "service_hatch", "readout_housing", "marker_mast", "route_marker"]
+USES: list[str] = ["cable_gland", "service_hatch", "readout_housing", "marker_mast"]
 PROGRAM = REPO / "assets" / "models" / "facilities" / "field_junction" / "program.yaml"
 
 CHAMFER = 60.0
@@ -37,9 +36,7 @@ HATCH_W, HATCH_H = 1000.0, 800.0             # service_hatch footprint
 HATCH_OUT = 10.0                             # a part stands this far proud of the wall it is set in
 SOCKET_R, SOCKET_D = 175.0, 90.0             # the lead socket: octagonal housing, corner radius (0.35 m across) and depth
 SOCKET_RING_R = 120.0                        # its dark bore ring
-CABLE_GAP = 900.0                            # the cut in out_e
 FRONT_DEPTH = 1500.0                         # clear water in front of a service point
-MARKER_H, MARKER_R = 1300.0, 250.0           # route_marker
 GLAND_H = 1000.0
 BUDGET = 60000
 FACE_DIR = {"south": (0.0, -1.0), "north": (0.0, 1.0), "east": (1.0, 0.0), "west": (-1.0, 0.0)}
@@ -148,41 +145,6 @@ def vault_parts(L: Layout) -> dict[str, tuple[bd.Shape, str]]:
     return out
 
 
-def segment(a: tuple[float, float], b: tuple[float, float], r: float) -> bd.Shape:
-    """One armoured cable run lying on the ground from a to b (mm in plan)."""
-    length = math.dist(a, b)
-    theta = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
-    return at(at(prism(6, r, length, rotation_deg=0.0), ry=theta), a[0], r * math.sqrt(3) / 2, a[1])
-
-
-def lerp(a: tuple[float, float], b: tuple[float, float], t: float) -> tuple[float, float]:
-    return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-
-
-def cable_runs(c: dict) -> list[list[tuple[float, float]]]:
-    """The cable's polyline in mm: one run, or two with the cut centred on the program's `break_at`."""
-    pts = [(mm(x), mm(z)) for x, z in c["path"]]
-    if "break_at" not in c:
-        return [pts]
-    bp = (mm(c["break_at"][0]), mm(c["break_at"][1]))
-    best = min(range(len(pts) - 1), key=lambda i: site_mod.seg_dist(bp, pts[i], pts[i + 1]))
-    a, b = pts[best], pts[best + 1]
-    d = math.dist(a, b)
-    t = ((bp[0] - a[0]) * (b[0] - a[0]) + (bp[1] - a[1]) * (b[1] - a[1])) / d ** 2
-    lo, hi = lerp(a, b, t - CABLE_GAP / 2 / d), lerp(a, b, t + CABLE_GAP / 2 / d)
-    return [pts[:best + 1] + [lo], [hi] + pts[best + 1:]]
-
-
-def cables(L: Layout) -> tuple[dict[str, list[bd.Shape]], dict[str, list[list[tuple[float, float]]]]]:
-    shapes: dict[str, list[bd.Shape]] = {}
-    runs: dict[str, list[list[tuple[float, float]]]] = {}
-    for c in L.p["cables"]:
-        r = mm(c["gauge_m"]) / 2
-        runs[c["id"]] = cable_runs(c)
-        shapes[c["id"]] = [segment(a, b, r) for run in runs[c["id"]] for a, b in zip(run, run[1:])]
-    return shapes, runs
-
-
 def hits(obstacles: dict[str, bd.Shape], volume: bd.Shape) -> list[str]:
     vlo, vhi = bbox_mm(volume)
     out = []
@@ -211,7 +173,7 @@ def place(sp: dict, dy: float = 0.0) -> Xform:
     return Xform(rot_y(FACE_YAW[sp["faces"]]), (sp["at"][0], sp["y"] + dy, sp["at"][1]))
 
 
-def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, list[bd.Shape]], runs: dict) -> None:
+def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]]) -> None:
     """Every geometric constraint of the brief and the arc, measured on what was built. """
     expect(not L.failures, f"cadkit site reports problems on the program: {L.failures}")
     s = {k: v[0] for k, v in parts.items()}
@@ -225,7 +187,6 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, lis
         glands[gid] = column(16, r, 0.0, GLAND_H, x, z)
     mx, mz, mr, mb, _ = L.cyl("marker_mast")
     mast = column(8, mr, mb, mb + 3500.0, mx, mz)
-    markers = {i: column(8, MARKER_R, 0.0, MARKER_H, mm(L.el[i].at[0]), mm(L.el[i].at[1])) for i in L.ids("marker")}
 
     # the vault: 1.4 m proud, half sunk, the program's footprint
     x0, x1, y0, y1, z0, z1 = L.box("vault")
@@ -237,8 +198,6 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, lis
     expect_grounded(mast, "marker mast, standing on the vault's roof", ground_y=y1)
     for gid, g in glands.items():
         expect_grounded(g, f"gland {gid}")
-    for mid, m in markers.items():
-        expect_grounded(m, f"route marker {mid}")
 
     # service points: working height, clear water in front (measured on the built solids), hatch/readout/socket fit
     lo_m, hi_m = (mm(v) for v in L.p["clearances"]["service_height_m"])
@@ -249,7 +208,7 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, lis
     hy = mm(hb["y"])
     expect(y0 < hy - HATCH_H / 2 and hy + HATCH_H / 2 <= y1, f"the hatch ({hy - HATCH_H / 2:.0f}-{hy + HATCH_H / 2:.0f} mm) fits the vault's proud height")
     expect(abs(hatch_e["footprint_mm"][0] - HATCH_W) <= 1 and abs(hatch_e["footprint_mm"][1] - HATCH_H) <= 1, "service_hatch is 1.0 x 0.8 m")
-    obstacles = {**s, **{f"gland {k}": v for k, v in glands.items()}, "mast": mast, **{f"marker {k}": v for k, v in markers.items()}}
+    obstacles = {**s, **{f"gland {k}": v for k, v in glands.items()}, "mast": mast}
     wall = fuse(list(obstacles.values()))
     centre = (mm(hb["at"][0]), hy, mm(hb["at"][1]) - FRONT_DEPTH / 2)
     expect_opening(wall, "breaker hatch", centre, "x", HATCH_W, HATCH_H, sill_y=0.0)
@@ -271,27 +230,6 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, lis
     slo, shi = bbox_mm(s["socket"])
     expect(shi[1] - slo[1] >= mm(ls["size"][0]) * 0.92 - 1.0 and shi[2] - slo[2] >= mm(ls["size"][0]) * 0.92 - 1.0,
            f"the lead socket is {shi[2] - slo[2]:.0f} mm across; the program's is {mm(ls['size'][0]):.0f}")
-    # glands and cables: each run starts on its gland's axis, inside the flange, and the cut is on the break
-    for c in L.p["cables"]:
-        start = runs[c["id"]][0][0]
-        g = glands[c["from"]]
-        x, z, r, _, _ = L.cyl(c["from"])
-        expect(math.dist(start, (x, z)) <= 1.0, f"cable {c['id']} starts {math.dist(start, (x, z)):.0f} mm from gland {c['from']}'s axis")
-        expect(cab[c["id"]][0].distance_to(g) <= 1.0, f"cable {c['id']}'s end meets gland {c['from']}")
-    cut = runs["out_e"]
-    expect(len(cut) == 2, "out_e is cut")
-    gap = math.dist(cut[0][-1], cut[1][0])
-    expect(abs(gap - CABLE_GAP) <= 1.0, f"out_e's cut is {gap:.0f} mm wide, the break is {CABLE_GAP:.0f}")
-    bk = (mm(L.p["cables"][2]["break_at"][0]), mm(L.p["cables"][2]["break_at"][1]))
-    mid = ((cut[0][-1][0] + cut[1][0][0]) / 2, (cut[0][-1][1] + cut[1][0][1]) / 2)
-    expect(math.dist(mid, bk) <= 200.0, f"out_e's cut is {math.dist(mid, bk):.0f} mm from the program's break_at")
-    # live and dead markers: the two past the break are dead, the rest live, and each sits on its run
-    dead = [i for i in markers if "dead" in L.el[i].tags]
-    expect(len(markers) == 9 and len(dead) == 2, f"{len(markers)} route markers, {len(dead)} dead; the brief says 9 and 2")
-    bkm = tuple(L.p["cables"][2]["break_at"])
-    for i in markers:
-        past = math.dist(L.el[i].at, (0.0, 0.0)) > math.dist(bkm, (0.0, 0.0)) and i.startswith("marker_out_e")
-        expect(past == (i in dead), f"{i}: dead exactly when it lies past out_e's break")
     # keel clearance under the sub's hover: whatever stands or lies under the hovering sub leaves the program's clearance
     hx, hz = (mm(v) for v in L.p["sub_hover"]["at"])
     sub = L.p["site"]["sub"]
@@ -299,9 +237,8 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]], cab: dict[str, lis
     foot = bx(hx - half_l, hx + half_l, 0.0, 30000.0, hz - half_w, hz + half_w) if L.p["sub_hover"].get("heading", "x") == "x" \
         else bx(hx - half_w, hx + half_w, 0.0, 30000.0, hz - half_l, hz + half_l)
     keel = mm(L.keel_m)
-    allo = {**obstacles, **{f"cable {k}#{i}": sh for k, v in cab.items() for i, sh in enumerate(v)}}
-    under = hits(allo, foot)
-    top = max((bbox_mm(allo[k].intersect(foot))[1][1] for k in under), default=0.0)
+    under = hits(obstacles, foot)
+    top = max((bbox_mm(obstacles[k].intersect(foot))[1][1] for k in under), default=0.0)
     clear = mm(L.p["clearances"]["hover_clear_m"])
     expect(keel - top >= clear - 0.01, f"the sub's keel at {keel:.0f} mm has {keel - top:.0f} mm under it ({under}); the program needs {clear:.0f}")
 
@@ -319,26 +256,22 @@ def build() -> dict:
     L = Layout()
     d = out_dir(GROUP, SLUG)
     gland, hatch, readout = entry("cable_gland"), entry("service_hatch"), entry("readout_housing")
-    mast, marker = entry("marker_mast"), entry("route_marker")
+    mast = entry("marker_mast")
     parts = vault_parts(L)
-    cab, runs = cables(L)
-    checks(L, parts, cab, runs)
+    checks(L, parts)
 
     ext = export_solids_glb([Solid(shape, role) for shape, role in parts.values()], d / f"{SLUG}_exterior.glb", "FieldJunctionExterior")
     lo, hi = ext["bbox_m"]
     L.site.run()
     pad = L.site.pad
     expect(lo[0] >= pad[0] and hi[0] <= pad[1] and lo[2] >= pad[2] and hi[2] <= pad[3], "the exterior stands inside the program's pad")
-    cab_glb = export_solids_glb([Solid(fuse([sh for v in cab.values() for sh in v]), "infra_metal")], d / f"{SLUG}_cables.glb", "FieldJunctionCables")
-    n_mark = len(L.ids("marker"))
     n_gl = len(L.ids("cable_bay"))
-    tris = (ext["triangles"] + cab_glb["triangles"] + n_gl * gland["sizes"]["field"]["triangles"] + hatch["triangles"]
-            + 72 + mast["triangles"] + n_mark * marker["triangles"])
+    tris = (ext["triangles"] + n_gl * gland["sizes"]["field"]["triangles"] + hatch["triangles"]
+            + 72 + mast["triangles"])
     expect(tris <= BUDGET, f"{tris} triangles including the instanced parts; the facilities budget is {BUDGET}")
 
     s = Scene("FieldJunction", script=None)
     s.node("Exterior", instance=ext["glb"])
-    s.node("Cables", instance=cab_glb["glb"])
     for gid in L.ids("cable_bay"):
         e = L.el[gid]
         s.node("Gland_" + gid.removeprefix("gland_"), instance=gland["sizes"]["field"]["scene"],
@@ -354,11 +287,8 @@ def build() -> dict:
     s.node("lead_socket", type_="Marker3D", props={"transform": place(ls)})
     vx0, vx1, _, vy1, vz0, vz1 = (v / 1000.0 for v in L.box("vault"))
     s.node("vault", type_="Marker3D", props={"transform": Xform(origin=((vx0 + vx1) / 2, vy1, (vz0 + vz1) / 2))})
+    s.node("beacon", type_="Marker3D", props={"transform": Xform(origin=(mx / 1000.0, L.el["strobe"].top, mz / 1000.0))})
     s.node("sub_hover", type_="Marker3D", props={"transform": Xform(origin=(L.p["sub_hover"]["at"][0], L.keel_m, L.p["sub_hover"]["at"][1]))})
-    for mid in L.ids("marker"):
-        e = L.el[mid]
-        s.node(mid, type_="Marker3D", props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
-        s.node("Post", parent=mid, instance=marker["variants"]["red" if "dead" in e.tags else "amber"])
     s.write(d / f"{SLUG}.tscn")
 
     review = d / "review"
@@ -371,12 +301,12 @@ def build() -> dict:
         "kind": "facility",
         "summary": "Field junction (unmanned): a low concrete vault half-sunk in the seabed (1.4 m proud) with three cable_gland instances, "
                    "the breaker hatch (service_hatch) and readout (readout_housing field) on the front toward -z, a lead socket on the east "
-                   "face, a marker_mast with strobe, nine route_marker posts (the two past the break on out_e dead-red) and armoured cables "
-                   "cut at the break. Static; anchors only (breaker_bay, readout, lead_socket, vault, sub_hover, marker_*).",
-        "tags": ["facility", "junction", "field junction", "unmanned", "site", "vault", "gland", "cable", "marker", "readout", "socket", "raindrop"],
+                   "face, a marker_mast with strobe. No cable runs or route markers (the network draws those). "
+                   "Static; anchors only (breaker_bay, readout, lead_socket, vault, beacon, sub_hover).",
+        "tags": ["facility", "junction", "field junction", "unmanned", "site", "vault", "gland", "readout", "socket", "raindrop"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
-        "anchors": sorted(["breaker_bay", "readout", "lead_socket", "vault", "sub_hover"] + L.ids("marker")),
+        "anchors": sorted(["breaker_bay", "readout", "lead_socket", "vault", "beacon", "sub_hover"]),
         "footprint_mm": [4000.0, 3000.0],
         "mount": "the program's site frame: ground at Y=0, front toward -z; needs the flat pad `cadkit site` reports",
         "uses": USES,

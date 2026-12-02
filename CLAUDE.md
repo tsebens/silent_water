@@ -31,12 +31,12 @@ The same server carries the `labels` toolset (`list_label`, `get_label`, `label_
 
 ## Session names (interactive sessions)
 
-Tristan runs several interactive sessions on this repo at once; their titles are how he tells them apart (#1810). Pipeline roles (GitHub Actions, headless) have no session title and skip this.
+Tristan runs several interactive sessions on this repo at once; their titles are how he tells them apart (#1810). Pipeline roles (GitHub Actions, headless) have no session title and skip this, as does any session without the session tools (`list_sessions`, `set_session_title`).
 
-- **Pick one name and keep it.** On your first turn, choose the name of a **Titan from Greek mythology** that no other active silent_water session is using: list Tristan's sessions (`list_sessions`, `mine: true`) and check their titles. **Active** means any session that is not archived, idle ones included. Only silent_water sessions count: titles in his other projects follow their own rules and never block a name here. The twelve elder Titans come first: Oceanus, Tethys, Hyperion, Theia, Coeus, Phoebe, Crius, Iapetus, Mnemosyne, Themis, Cronus, Rhea; if all are taken, use a younger Titan (Atlas, Prometheus, Epimetheus, Helios, Selene, Eos, Leto, Asteria, Astraeus, Pallas, Perses, Metis). Keep that name for the life of the session.
+- **Pick one name and keep it.** On your first turn (or, for a session that started before this rule, on your next turn after Tristan writes), choose the name of a **Titan from Greek mythology** that no other active silent_water session is using: list Tristan's sessions (`list_sessions`, `mine: true`) and check their titles. **Active** means any session that is not archived, idle ones included. Only silent_water sessions count: titles in his other projects follow their own rules and never block a name here. The twelve elder Titans come first: Oceanus, Tethys, Hyperion, Theia, Coeus, Phoebe, Crius, Iapetus, Mnemosyne, Themis, Cronus, Rhea; if all are taken, use a younger Titan (Atlas, Prometheus, Epimetheus, Helios, Selene, Eos, Leto, Asteria, Astraeus, Pallas, Perses, Metis). Keep that name for the life of the session.
 - **Re-check after naming.** Two sessions started together can pick the same name. After setting your title, list the sessions again. If another active silent_water session has the same name and was created earlier than yours, take the next free Titan.
 - **Title format:** `<Name> - <work subject>`, for example `Oceanus - seabed network concepts`. The work subject is brief: aim for 6 words or fewer, never more than 10.
-- **Check it every turn.** The first thing to do on every message is to check whether the title's work subject still describes what you are working on. If it does not, update it (`set_session_title` on your own session) before anything else. The name never changes; only the subject does.
+- **Check it on each of Tristan's messages.** When Tristan writes, the first thing to do (after reading any queued notifications) is to check whether the title's work subject still describes what you are working on. If it does not, update it (`set_session_title` on your own session) before anything else. Automated turns (PR events, scheduled check-ins, subagent reports) skip the check and change the subject only if their work changed it. The name never changes; only the subject does.
 
 ## Assets
 
@@ -46,6 +46,11 @@ Tristan runs several interactive sessions on this repo at once; their titles are
 - **Scan the asset library before designing or reusing anything:** `cadkit catalogue`. It changes with every merge.
 - **Organic assets** (creatures, plants, corals) are also built by cadkit: one build script per asset in `tools/cadkit/scenes/` (the `organics` group), which writes the mesh, its skeleton and skin weights. A behaviour in `src/creature/`, tuned by a Resource, drives the motion. Each asset folder has a hand-made `<asset>_rig_demo.tscn` using the shared demo camera (`src/lab/demo_camera.tscn`). It is not a generated file, so it is not listed under `files`.
 - **Terrain** is generated at runtime by `src/terrain/` and tuned in the Terrain Lab editor plugin (`addons/terrain_lab/`).
+- **Concept art: explore on Nano Banana 2.1, finish on Nano Banana Pro** (#1000; [`docs/asset_pipeline.md`](docs/asset_pipeline.md), "Which image model").
+  - **On 2.1** (`asset concept --image-provider google`): every iterative round. That includes variations, first paint-overs of a greybox, refines and experiments.
+  - **On Pro** (`--image-provider google-pro`): only the final production images, the ones to be locked and committed as concept art. Make them once a round on 2.1 has confirmed the basic structure.
+  - **Re-making a variant on Pro:** refine it with `--image-provider google-pro`, which re-passes the same greybox.
+  - **Why:** Pro costs about four times as much per image.
 - The image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)) stays for anything cadkit can't model. The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
 
 ## Tech

@@ -12,6 +12,8 @@ const START_FRACTION: float = 0.8
 const CRAWL: float = 0.5
 
 var stars: Array[SeaStarCrawler] = []
+## Hull push-out (#1952). No sub in the scene: no effect.
+var avoidance: CrawlerAvoidance = CrawlerAvoidance.new(false)
 var roam_radius: float = 20.0
 var _phases: PackedFloat32Array = PackedFloat32Array()
 
@@ -57,6 +59,8 @@ func step(_delta: float) -> void:
 		if flat.length() > roam_radius:
 			var p: Vector3 = flat.normalized() * roam_radius
 			s.position = Vector3(p.x, s.position.y, p.z)
+		if is_inside_tree():
+			s.position = to_local(avoidance.push_out(get_tree(), to_global(s.position)))
 
 
 func _process(delta: float) -> void:

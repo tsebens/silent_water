@@ -25,3 +25,19 @@ At each sample point the census places everything the `Decorator` would place ar
 ## How to read it
 
 The first half of the output is per sample point: its position, seabed depth, band and biome, then each target that applies with the count, the wanted range and `met` or `missed`. The second half is per target: the mean count over the sample points in that band and biome, how many of those points were in range, and the verdict `MET` or `MISSED` (mean in range). `no sample` means no sample point had that band and biome, which on a seed whose seabed starts at 64 m includes everything sunlit. Raise `--extent` or try another seed to reach it.
+
+## Dim and dark tuning (#1740)
+
+Densities are points per 100 m² (`PlacementSampler`), so a 100 m view (about 314 units) holds `density × 314` places before the biome and slope gates. The brittle star and sea cucumber densities were set far too low (0.0006, 0.0005: one group in five views); they are now 0.04 and 0.03. The "brittle stars and cucumbers" target counts **groups** (they are spawners), not props. Lanternfish and anglerfish were raised a little (0.005, 0.002). Viable seeds measured: 31 (default), 11 and 2; `tests/unit/test_biota_deep_bands.gd` guards the default seed.
+
+## Sunlit and twilight tuning (#1741)
+
+The reef biome began at 60 m, so no sunlit ground was ever reef and the sunlit targets had "no sample". `assets/biomes/reef.tres` now starts at 3 m, which also widens twilight reef (more fish groups there). Coral densities were cut and clustered harder (brain 0.25, staghorn 0.2, table and pillar 0.1; clustering 0.65 to 0.75) so cover comes in patches rather than the 250 props in view the old densities gave on a wide bank; the clownfish rose to 0.008 to reach three to five fish groups. Measured with `--extent=1400 --step=60`:
+
+| Seed | Sunlit reef points | Coral cover | Fish groups | Turtle or shark | Twilight fish groups |
+| --- | --- | --- | --- | --- | --- |
+| 31 (default) | 1 to 3 | 15 | 0 (missed) | 0 | 3.9 (met) |
+| 11 | 37 | 165 | 3.6 | 0.0 | 2.6 |
+| 17 | 22 | 110 | 3.9 | 0.2 | 2.8 |
+
+The default seed's shallows are a thin sliver, with one to three reef sample points: coral cover is met but the fish groups there are not, and tuning the fish up to catch them breaks seeds 11 and 17. `tests/unit/test_biota_shallow_bands.gd` guards the sunlit targets on seeds 11 and 17 (which have real banks) and the twilight targets on all three. Shots: `docs/shots/m25_41/`.

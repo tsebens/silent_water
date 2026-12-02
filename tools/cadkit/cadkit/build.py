@@ -3,7 +3,7 @@
 One build script per scene, `tools/cadkit/scenes/<slug>.py`, each declaring:
 
     SLUG   the scene's name (the file's name)
-    GROUP  kit | furniture | panels | stations | organics | facility_parts | facilities
+    GROUP  kit | furniture | panels | stations | organics | equipment | facility_parts | facilities
     USES   slugs of generated scenes it instances or reads (its dependencies)
     build() -> dict   make the solids, check them (cadkit.solids.expect), write GLBs, the .tscn and the entry
 
@@ -12,7 +12,7 @@ There is no list of scenes anywhere: adding a scene adds files and edits none. T
 A build is all or nothing. The whole tree is always built, into a staging folder; a scene's checks against the scenes
 it uses read their entries as just rebuilt. Files reach the repository only if every scene passes, so a change to a
 shared part that breaks one of its users is never written. It takes a few seconds, and unchanged scenes come out
-byte-identical.
+the same; `verify` and the promotion step compare GLBs and `component.yaml` within the drift tolerances of `cadkit.drift`.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from cadkit import facility_checks, library, mount
+from cadkit import drift, facility_checks, library, mount
 from cadkit.solids import GeometryError
 
 SCENES_DIR = Path(__file__).resolve().parents[1] / "scenes"
@@ -156,7 +156,7 @@ def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
                     changed.append(stale)
         for rel in files:
             src, dst = staging / rel, models / rel
-            if not dst.is_file() or dst.read_bytes() != src.read_bytes():
+            if not dst.is_file() or (dst.read_bytes() != src.read_bytes() and drift.file_problems(dst, src)):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
                 changed.append(rel)
@@ -164,41 +164,6 @@ def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
             if imp_src.is_file() and not imp_dst.is_file():      # Godot owns an import file once it exists
                 shutil.copyfile(imp_src, imp_dst)
     return sorted(set(changed))
-
-
-# The tessellator's output is not identical on every CPU: a build on another machine can come out a triangle or two
-# different on a surface of thousands (giant_kelp, hermit_crab). The sync check allows that much and no more, so it
-# still catches a stale or hand-edited file. A real change to a build script moves a surface by far more than this.
-TRIANGLE_GRACE = 0.005   # of a surface's triangle count
-TRIANGLE_GRACE_MIN = 2   # triangles, so small surfaces get the same two-triangle allowance
-
-
-def _within_grace(a: int, b: int) -> bool:
-    return abs(a - b) <= max(TRIANGLE_GRACE_MIN, int(TRIANGLE_GRACE * max(a, b)))
-
-
-def _same_mesh(a: Path, b: Path) -> bool:
-    """Two GLBs that are the same model: equal bytes, or the same surfaces with triangle counts within the grace and
-    the same bounds."""
-    if a.read_bytes() == b.read_bytes():
-        return True
-    import numpy as np
-    from cadkit.solids import read_glb
-    ra, rb = read_glb(a), read_glb(b)
-    sa, sb = ra["surfaces"], rb["surfaces"]
-    return (sa.keys() == sb.keys() and all(_within_grace(sa[k], sb[k]) for k in sa)
-            and np.allclose(ra["bounds"], rb["bounds"], atol=1e-5))
-
-
-def _same_entry(a: Path, b: Path) -> bool:
-    """Two component.yaml entries that are the same: equal text, or equal but for triangle counts within the grace."""
-    if a.read_text() == b.read_text():
-        return True
-    da, db = yaml.safe_load(a.read_text()), yaml.safe_load(b.read_text())
-    if not (isinstance(da, dict) and isinstance(db, dict)):
-        return False
-    ta, tb = da.pop("triangles", None), db.pop("triangles", None)
-    return da == db and isinstance(ta, int) and isinstance(tb, int) and _within_grace(ta, tb)
 
 
 def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[str]:
@@ -210,11 +175,12 @@ def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
             src, dst = staging / rel, models / rel
             if not dst.is_file():
                 problems.append(f"{rel}: missing; run `cadkit build`")
-            elif src.suffix == ".glb":
-                if not _same_mesh(src, dst):
-                    problems.append(f"{rel}: differs from what its build script makes")
-            elif not (_same_entry(src, dst) if src.name == "component.yaml" else dst.read_text() == src.read_text()):
-                problems.append(f"{rel}: differs from what its build script makes (generated files are never edited by hand)")
+            else:
+                found = drift.file_problems(dst, src)
+                if found:
+                    shown = "; ".join(found[:3]) + (f"; and {len(found) - 3} more" if len(found) > 3 else "")
+                    problems.append(f"{rel}: differs from what its build script makes: {shown}"
+                                    " (generated files are never edited by hand)")
         for stale in sorted(_previous_files(models, group, slug) - set(files)):
             problems.append(f"{stale}: no longer generated; run `cadkit build`")
     for entry in sorted(models.glob("*/*/component.yaml")):

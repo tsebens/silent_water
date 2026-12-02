@@ -2,7 +2,7 @@ extends TestCase
 ## World roles absorb the sun by the depth of the surface they light; interior roles don't (#875, docs/palette.md).
 ## The static functions in WorldRoleMaterial mirror world_role.gdshader, which is what is checked here.
 
-const WORLD_PREFIXES: PackedStringArray = ["fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_", "seagrass_", "squid_"]
+const WORLD_PREFIXES: PackedStringArray = ["fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_", "seagrass_", "squid_", "herring_", "angelfish_", "blue_tang_", "clownfish_", "crab_", "yeti_crab_", "giant_isopod_", "hermit_", "mussel_", "brain_coral_", "pillar_coral_", "staghorn_coral_", "table_coral_", "whip_coral_", "sea_star_", "brittle_star_", "urchin_", "cucumber_", "feather_star_", "tube_worm_", "sea_anemone_"]
 const SUN: Vector3 = Vector3(1.2, 1.2, 1.2)
 
 
@@ -72,7 +72,7 @@ func test_world_roles_are_world_materials_and_interior_roles_are_not() -> void:
 			expect(WorldRoleMaterial.lookup(role) == m, "%s is found by WorldRoleMaterial.lookup" % role)
 			expect(RoleMaterial.lookup(role) == null, "%s is not an interior role" % role)
 		else:
-			expect(m is RoleMaterial, "%s is a RoleMaterial" % role)
+			expect(m is RoleMaterial or m is TexturedRoleMaterial, "%s is an interior role material" % role)
 			expect(WorldRoleMaterial.lookup(role) == null, "%s is not a world role" % role)
 	expect(worlds >= 20, "world roles found (%d)" % worlds)
 

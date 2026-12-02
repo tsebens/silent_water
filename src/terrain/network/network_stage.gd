@@ -7,6 +7,8 @@ extends RefCounted
 ## the same record.
 
 const _SEED_SALT: int = 0x4E57A6E1
+## Sample spacing of a gland lead, metres.
+const LEAD_STEP_M: float = 2.0
 
 
 ## The network sub-seed for a terrain seed.
@@ -30,9 +32,7 @@ static func run(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, fea
 	var cliff: TerrainGrid = features.get(&"cliff") as TerrainGrid
 	var router: LineRouter = LineRouter.new(heights, chasm, cliff, tuning)
 	for l: NetworkLine in rec.lines:
-		var a: Vector3 = rec.junction(l.from_junction).position
-		var b: Vector3 = _far_end(rec, l)
-		l.polyline = router.route(Vector2(a.x, a.z), Vector2(b.x, b.z))
+		l.polyline = _assemble(rec, l, router, heights, tuning)
 		l.markers = router.markers_for(l.polyline)
 	NetworkState.apply(layout, sites, plants, requests, needed_sites, tuning, sub)
 	return rec
@@ -46,3 +46,65 @@ static func _far_end(rec: NetworkRecord, l: NetworkLine) -> Vector3:
 		if s.kind == &"external" and s.junction_id == l.from_junction:
 			return s.position
 	return rec.junction(l.from_junction).position
+
+
+## World position of gland [param index] on [param j]: the local gland point turned by the junction's facing.
+static func gland_position(j: NetworkJunction, index: int) -> Vector3:
+	return j.position + GlandTable.position_of(j.size, index).rotated(Vector3.UP, j.facing)
+
+
+## Plan direction (x, z) out of gland [param index] on [param j], in world space.
+static func gland_axis(j: NetworkJunction, index: int) -> Vector2:
+	var h: float = GlandTable.heading_of(j.size, index) + j.facing
+	return Vector2(sin(h), cos(h))
+
+
+## Where the routed part of a line meets the lead of gland [param index] on [param j]: out along the gland axis
+## past the straight run, by one bend radius more.
+static func gland_exit_point(j: NetworkJunction, index: int, tuning: NetworkTuning) -> Vector2:
+	var p: Vector3 = gland_position(j, index)
+	return Vector2(p.x, p.z) + gland_axis(j, index) * (tuning.gland_exit_m + tuning.min_bend_radius_m)
+
+
+## A line's whole polyline: start lead, the route between the two gland exit points, end lead reversed. An
+## off-map line has no end gland and runs on to its source.
+static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, heights: TerrainGrid,
+		tuning: NetworkTuning) -> PackedVector3Array:
+	var ja: NetworkJunction = rec.junction(l.from_junction)
+	var ga: int = ja.gland_ids[ja.line_ids.find(l.id)]
+	var a: Vector2 = gland_exit_point(ja, ga, tuning)
+	var jb: NetworkJunction = rec.junction(l.to_junction) if l.to_junction >= 0 else null
+	var gb: int = -1
+	var b: Vector2
+	if jb != null:
+		gb = jb.gland_ids[jb.line_ids.find(l.id)]
+		b = gland_exit_point(jb, gb, tuning)
+	else:
+		var far: Vector3 = _far_end(rec, l)
+		b = Vector2(far.x, far.z)
+	var route: PackedVector3Array = router.route(a, b)
+	var out: PackedVector3Array = GlandLead.build(gland_position(ja, ga), gland_axis(ja, ga), a,
+			_heading_into(route, false), heights, tuning, LEAD_STEP_M)
+	out[0] = gland_position(ja, ga)
+	out.resize(out.size() - 1)
+	out.append_array(route)
+	if jb != null:
+		var lead: PackedVector3Array = GlandLead.build(gland_position(jb, gb), gland_axis(jb, gb), b,
+				_heading_into(route, true), heights, tuning, LEAD_STEP_M)
+		lead[0] = gland_position(jb, gb)
+		out.resize(out.size() - 1)
+		for k: int in range(lead.size() - 1, -1, -1):
+			out.append(lead[k])
+	return out
+
+
+## Plan direction the lead at one end of [param route] must arrive with: along the route, away from that end.
+static func _heading_into(route: PackedVector3Array, at_end: bool) -> Vector2:
+	var n: int = route.size()
+	var base: Vector3 = route[n - 1] if at_end else route[0]
+	for k: int in range(1, n):
+		var q: Vector3 = route[n - 1 - k] if at_end else route[k]
+		var d: Vector2 = Vector2(q.x - base.x, q.z - base.z)
+		if d.length() >= 2.0:
+			return d
+	return Vector2.ZERO

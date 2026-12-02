@@ -16,6 +16,8 @@ const PLACEMENTS: StringName = &"placements"
 const MARKERS: StringName = &"markers"
 const LANDFORM: StringName = &"landform"
 const BIOME: StringName = &"biome"
+## The shallow band (ground within the rules' band depth): the largest bank bright, other patches dim.
+const SHALLOW: StringName = &"shallow"
 ## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
 const DECORATIONS: StringName = &"decorations"
 ## Per-layer terrain weight overlays (mud, sand, gravel, rock, cliff rock), in [TerrainLayerWeights] order.
@@ -23,11 +25,11 @@ const WEIGHT_LAYERS: Array[StringName] = [&"weight_mud", &"weight_sand", &"weigh
 ## Palette swatch each weight overlay is drawn in.
 const WEIGHT_SWATCHES: Array[StringName] = [&"floor_silt", &"floor_sand", &"flora_sage", &"floor_rock_light", &"sub_orange"]
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
-const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave",
+const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave",
 		&"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS,
 		PLACEMENTS, MARKERS, DECORATIONS]
 ## Layers drawn into the texture (the rest are line geometry).
-const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
+const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
 
 ## Distance at and beyond which a feature heat map fades to nothing (m).
 const HEAT_RANGE_M: float = 300.0
@@ -111,6 +113,15 @@ func cell_colors(layer: StringName, out: TerrainOutput, candidate_mask: PackedBy
 				for j: int in mini(bm.nz, out.height.nz):
 					for i: int in mini(bm.nx, out.height.nx):
 						cols[out.height.index(i, j)] = Color(Palette.main().color(biome_swatch(bm.dominant_slot(i, j))), OVERLAY_ALPHA)
+		SHALLOW:
+			var rules: ShallowRules = ShallowRules.new()
+			var gate: ShallowGate.Result = ShallowGate.check(out.height, rules)
+			var bank: Color = Palette.main().color(&"light_ok")
+			var other: Color = Palette.main().color(&"light_warn")
+			for q: int in n:
+				if out.height.data[q] >= -rules.band_m:
+					var in_bank: bool = q < gate.largest_mask.size() and gate.largest_mask[q] != 0
+					cols[q] = Color(bank if in_bank else other, OVERLAY_ALPHA)
 		TERRITORY:
 			var c: Color = Palette.main().color(&"light_ok")
 			for q: int in mini(n, out.territory.size()):

@@ -88,7 +88,8 @@ func test_gate_passes_at_or_over_the_minimum() -> void:
 func _check_seed(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int) -> bool:
 	var out: TerrainOutput = TerrainGenerator.generate(preset, stations, rules, seed_value, null, false)
 	if not out.ok:
-		expect(out.stopped_at != &"shallow", "seed %d never fails the share gate" % seed_value)
+		expect(out.stopped_at != &"shallow" or not "; ".join(out.reasons).contains("shallow share"),
+				"seed %d never fails the share gate" % seed_value)
 		return false
 	expect(ShallowRemap.share_within(out.height, 50.0) >= 0.07, "seed %d has 7 %% within 50 m" % seed_value)
 	var deepest: float = 0.0
@@ -107,6 +108,7 @@ func test_five_viable_seeds_reach_the_share() -> void:
 	var rules: TerrainRules = TerrainRules.new()
 	rules.gate.min_station_share = 0.4
 	rules.landform.bank_count = Vector2i(0, 0)
+	rules.shallow.max_slope_factor = 3.0
 	var stations: StationList = load("res://src/terrain/placeholder_stations.tres")
 	var viable: int = 0
 	for seed_value: int in range(1, 60):

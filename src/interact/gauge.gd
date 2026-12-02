@@ -267,7 +267,7 @@ func _make_needle(z: float, node_name: String) -> Node3D:
 	var needle: Node3D = NEEDLE.instantiate() as Node3D
 	var k: float = radius / SOLID_RADIUS
 	needle.scale = Vector3(k, k, 1.0)
-	var mat: RoleMaterial = RoleMaterial.lookup(INK_ROLE)
+	var mat: Material = RoleMaterial.lookup(INK_ROLE)
 	for child: Node in needle.get_children():
 		var mi: MeshInstance3D = child as MeshInstance3D
 		if mi != null:

@@ -236,14 +236,15 @@ func test_pilot_holo_framing_follows_sub_closer_and_narrower() -> void:
 	await runner.get_tree().process_frame
 	expect(pilot.follow_sub, "pilot hologram follows the sub")
 	expect(pilot.meters_per_unit >= pilot.min_meters_per_unit and pilot.meters_per_unit <= pilot.max_meters_per_unit, "scale inside its own zoom exports")
-	expect(pilot.max_meters_per_unit < table.max_meters_per_unit, "pilot zoom range stays closer than the table's")
+	expect_near(pilot.min_meters_per_unit, table.min_meters_per_unit, 0.0001, "same zoom floor as the table")
+	expect_near(pilot.max_meters_per_unit, table.max_meters_per_unit, 0.0001, "same zoom ceiling as the table")
 	var pilot_scope: float = pilot.meters_per_unit * pilot.clip_rx
 	var table_scope: float = table.meters_per_unit * table.clip_rx
 	expect(pilot_scope < table_scope, "pilot scope (%s m) narrower than the table's (%s m)" % [pilot_scope, table_scope])
 	var sub_pos: Vector3 = game.sub_frame.sub_transform.origin
 	var d: Vector3 = pilot.to_display(sub_pos)
 	expect(Vector2(d.x, d.z).length() < 0.001, "sub sits at the centre of the pilot hologram")
-	expect(not pilot.back_panel and pilot.command_card_label() == null, "no command card on the pilot hologram")
+	expect(pilot.readout_label() == null and pilot.command_card_label() == null, "no command card on the pilot hologram")
 	var script: Script = pilot.get_script() as Script
 	var names: Array[String] = []
 	for m: Dictionary in script.get_script_method_list():

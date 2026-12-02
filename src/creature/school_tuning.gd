@@ -69,3 +69,10 @@ extends Resource
 @export var radius_noise_rate: float = 0.037
 @export var height_noise_rate: float = 0.029
 @export var speed_noise_rate: float = 0.043
+
+@export_group("Avoidance")
+## How the whole school reacts to the sub: its trigger radius, speed-up and hull padding come from here.
+## Null means the school ignores the sub. Only read when the sim is given a sub to step against.
+@export var avoidance: AvoidanceTuning = null
+## Weight of the turn away from the sub, against a unit zone heading, while the school flees.
+@export var flee_weight: float = 3.0

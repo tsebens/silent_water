@@ -2,12 +2,19 @@
 class_name TerrainLabMapView
 extends SubViewportContainer
 ## The Terrain Lab's centre 3D viewport: the macro grid as a plainly lit mesh with a depth tint, no water fog or
-## colour. Fly camera: WASD to move (Q/E down/up, Shift for speed), hold the right mouse button to look. A new
-## output resets the camera to the default view; the previous map stays, marked stale, until the next arrives.
+## colour. Orbit camera by default (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets
+## the pivot); Tab swaps to the fly camera (WASD to move, Q/E down/up, Shift for speed, hold the right mouse button
+## to look) and back, keeping the view. A new output keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the next arrives.
 
 const FOV_DEG: float = 60.0
 
+const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Alt+Home resets"
+const HINT_FLY: String = "Fly: WASD moves, Q/E down/up, Shift fast, hold right mouse to look, Tab orbits, Alt+Home resets"
+
 var camera_model: TerrainLabFlyCamera = TerrainLabFlyCamera.new()
+var orbit_model: TerrainLabOrbitCamera = TerrainLabOrbitCamera.new()
+## True while the orbit camera drives the view; false for the fly camera.
+var orbit_mode: bool = true
 var stale: bool = false
 var layers: TerrainLabLayerModel = TerrainLabLayerModel.new()
 ## Fired with the readout text as the cursor moves over the map (or "" when it leaves).
@@ -19,7 +26,11 @@ var _viewport: SubViewport
 var _camera: Camera3D
 var _mesh_instance: MeshInstance3D
 var _stale_label: Label
+var _hint_label: Label
+var _drag: bool = false
 var _grid: TerrainGrid = null
+## World size (m) of the map last shown.
+var _shown_size: Vector2 = Vector2.ZERO
 var _out: TerrainOutput = null
 var _overlay: MeshInstance3D
 var _overlay_mat: StandardMaterial3D
@@ -79,6 +90,12 @@ func _init() -> void:
 	_stale_label.visible = false
 	_stale_label.position = Vector2(8, 8)
 	add_child(_stale_label)
+	_hint_label = Label.new()
+	_hint_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_hint_label.position += Vector2(8, -28)
+	add_child(_hint_label)
+	_update_hint()
 	_legend = VBoxContainer.new()
 	_legend.position = Vector2(8, 32)
 	_legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,17 +103,22 @@ func _init() -> void:
 	_apply_camera()
 
 
-## Shows a finished output: the map is replaced, it is no longer stale, and the camera snaps to the default view.
+## Shows a finished output: the map is replaced and it is no longer stale. The camera stays where it is, except for
+## the first map and a map of a different size, which snap it to the default view.
 func show_output(out: TerrainOutput) -> void:
 	if out == null or out.height == null:
 		return
+	var map_size: Vector2 = Vector2(out.height.width_m(), out.height.length_m())
+	var snap: bool = _grid == null or not map_size.is_equal_approx(_shown_size)
+	_shown_size = map_size
 	_grid = out.height
 	_out = out
 	_mesh_instance.mesh = TerrainLabMesh.build(_grid)
 	_overlay.mesh = _mesh_instance.mesh
 	refresh_layers()
 	set_stale(false)
-	snap_to_default()
+	if snap:
+		snap_to_default()
 
 
 ## Redraws the overlay texture and line layers from the layer toggles. Call after a toggle or a new mask.
@@ -193,8 +215,37 @@ func snap_to_default() -> void:
 	for v: float in _grid.data:
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
-	camera_model.snap_default(_grid.width_m(), _grid.length_m(), lo, hi, FOV_DEG, _aspect())
+	var view: Dictionary = TerrainLabFlyCamera.default_view(_grid.width_m(), _grid.length_m(), lo, hi, FOV_DEG, _aspect())
+	orbit_model.look_from(view["position"] as Vector3, view["target"] as Vector3)
+	orbit_model.apply_to(camera_model)
 	_apply_camera()
+
+
+## Swaps between the orbit and fly cameras; the view stays where it is.
+func toggle_camera_mode() -> void:
+	if orbit_mode:
+		orbit_model.apply_to(camera_model)
+	else:
+		orbit_model.adopt(camera_model)
+	orbit_mode = not orbit_mode
+	_update_hint()
+	_apply_camera()
+
+
+## Puts the orbit pivot on the terrain under a viewport position. False when the ray misses the map.
+func set_pivot_at(pos: Vector2) -> bool:
+	if _grid == null:
+		return false
+	var hit: Variant = TerrainLabHoverModel.pick(_grid, _camera.project_ray_origin(pos), _camera.project_ray_normal(pos))
+	if hit == null:
+		return false
+	orbit_model.set_pivot(hit as Vector3)
+	_apply_camera()
+	return true
+
+
+func _update_hint() -> void:
+	_hint_label.text = HINT_ORBIT if orbit_mode else HINT_FLY
 
 
 func _aspect() -> float:
@@ -203,17 +254,47 @@ func _aspect() -> float:
 
 
 func _apply_camera() -> void:
-	_camera.transform = camera_model.transform()
+	_camera.transform = orbit_model.transform() if orbit_mode else camera_model.transform()
 
 
 func _gui_input(event: InputEvent) -> void:
+	var k: InputEventKey = event as InputEventKey
+	if k != null and k.pressed and not k.echo:
+		if k.keycode == KEY_TAB:
+			toggle_camera_mode()
+			accept_event()
+		elif k.keycode == KEY_F and orbit_mode:
+			set_pivot_at(get_local_mouse_position())
+			accept_event()
 	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
+	if mb != null and orbit_mode:
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_drag = mb.pressed
+			accept_event()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			orbit_model.zoom(1.0)
+			_apply_camera()
+			accept_event()
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			orbit_model.zoom(-1.0)
+			_apply_camera()
+			accept_event()
+		elif mb.pressed and mb.double_click and mb.button_index == MOUSE_BUTTON_LEFT:
+			set_pivot_at(mb.position)
+			accept_event()
+	elif mb != null and mb.button_index == MOUSE_BUTTON_RIGHT:
 		camera_model.set_look_held(mb.pressed)
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mb.pressed else Input.MOUSE_MODE_VISIBLE
 		accept_event()
 	var mm: InputEventMouseMotion = event as InputEventMouseMotion
-	if mm != null and camera_model.look_held:
+	if mm != null and orbit_mode and _drag:
+		if mm.shift_pressed:
+			orbit_model.pan(mm.relative, FOV_DEG, size.y)
+		else:
+			orbit_model.orbit(mm.relative)
+		_apply_camera()
+		accept_event()
+	elif mm != null and not orbit_mode and camera_model.look_held:
 		camera_model.look(mm.relative)
 		_apply_camera()
 		accept_event()
@@ -222,7 +303,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not camera_model.look_held:
+	if orbit_mode or not camera_model.look_held:
 		return
 	var move: Vector3 = Vector3(
 		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),

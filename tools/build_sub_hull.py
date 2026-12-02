@@ -13,11 +13,11 @@ Parts (node names; "-col" nodes become StaticBody3D trimesh collision on import)
     hull_shell-col      the cabin wall, from the dome's ring to the stern cap, from inside (hull_metal)
     dome_glass-col      the cockpit bubble: a true sphere (layout.json "dome"), smooth normals (glass)
     dome_rim            the steel ring where the dome meets the cabin                  (trim_black)
-    deck_cockpit-col    the pilot's floor, one step down: a disc inside the dome, then the cabin floor (interior_dark)
-    deck_midships-col   the main deck from the step to the bulkhead                    (interior_dark)
-    deck_bulkhead-col   the deck through the bulkhead's thickness, the hatch sill      (interior_dark)
-    deck_engineering-col  the deck aft of the bulkhead                                (interior_dark)
-    cockpit_step-col    the way up from the cockpit floor to the main deck: a 0.25 m ramp, 0.2 m rise (interior_dark)
+    deck_cockpit-col    the pilot's floor, one step down: a disc inside the dome, then the cabin floor (deck)
+    deck_midships-col   the main deck from the step to the bulkhead                    (deck)
+    deck_bulkhead-col   the deck through the bulkhead's thickness, the hatch sill      (deck)
+    deck_engineering-col  the deck aft of the bulkhead                                (deck)
+    cockpit_step-col    the way up from the cockpit floor to the main deck: a 0.25 m ramp, 0.2 m rise (deck)
     bulkhead-col        the watertight bulkhead with its 0.75 x 1.7 m hatch opening   (interior_panel)
     hatch_frame         the coaming round the hatch opening                           (trim_black)
     tower               the conning tower on the hull's roof, with its top hatch      (hull_metal)
@@ -52,6 +52,16 @@ SHAFT_LIP = 0.10           # how far the collar plate sits below the roof's crow
 SHAFT_COLLAR = 0.95        # the collar plate's outer radius: past every cut quad's corner
 HATCH_FRAME = 0.06         # coaming width round the hatch opening
 
+# Wear (docs/palette.md, "Wear"): a weight in 0..1 per vertex, baked to COLOR_0 as (weight, 0, 0, 0). Alpha 0 tells
+# the role shader the weight is baked; a mesh without COLOR_0 gets the role's uniform wear instead. The weight is a
+# function of position, bent only at a few planes, so the triangles are cut along those and stay as they were elsewhere.
+WEAR_WALK_HALF = 0.30      # the walkway: full wear out to this far from the centreline ...
+WEAR_WALK_FADE = 0.25      # ... falling to the floor weight over this much more
+WEAR_WALK = 0.85
+WEAR_FLOOR = 0.05          # open deck away from the walkway, and the walls
+WEAR_RIM = 0.9             # hatch and dome rims, step edges: what hands and boots touch
+WEAR_HATCH_REACH = 0.12    # the bulkhead plate's worn margin round the hatch opening
+
 
 class Part:
     """One mesh: triangles with a palette-role material. Faces wind counter-clockwise seen from the front."""
@@ -60,6 +70,9 @@ class Part:
         self.name, self.role = name, role
         self.tris: list[tuple[tuple[float, float, float], ...]] = []
         self.vnormals: list[tuple] | None = None     # per-vertex normals, three per triangle, for a smooth part
+        self.wear_cuts: list[tuple[int, float]] = []   # planes (axis, value) the triangles are cut along, where the weight bends
+        self.top_only = False                         # split for wear only the faces that look up (floors)
+        self.wear = None                              # None, or a function of a point (interior frame) giving its wear weight
 
     def tri(self, a, b, c) -> None:
         a, b, c = (tuple(float(v) for v in p) for p in (a, b, c))
@@ -205,7 +218,7 @@ def build(layout: dict) -> list[Part]:
     for fid in ("cockpit", "midships", "bulkhead", "engineering"):
         f = floors[fid]
         y = float(f["y"])
-        plate = Part(f"deck_{fid}-col", "interior_dark")
+        plate = Part(f"deck_{fid}-col", "deck")
         out = [(float(z), float(hw)) for z, hw in f["outline"]]
         z_lo, z_hi = out[0][0], out[-1][0]
         if fid == "cockpit":
@@ -221,7 +234,7 @@ def build(layout: dict) -> list[Part]:
     step_z0 = step_z1 - STEP_RUN
     mid_out = [(float(z), float(hw)) for z, hw in floors["midships"]["outline"]]
     hw0, hw1 = _hw_at(mid_out, step_z0), _hw_at(mid_out, step_z1)
-    ramp = Part("cockpit_step-col", "interior_dark")
+    ramp = Part("cockpit_step-col", "deck")
     lo = cock_y - DECK_THICKNESS
     top = [(-hw0, cock_y, step_z0), (hw0, cock_y, step_z0), (hw1, deck_y, step_z1), (-hw1, deck_y, step_z1)]
     bot = [(-hw0, lo, step_z0), (hw0, lo, step_z0), (hw1, lo, step_z1), (-hw1, lo, step_z1)]
@@ -295,7 +308,90 @@ def build(layout: dict) -> list[Part]:
     # --- to the interior frame --------------------------------------------------------------------------
     for part in parts:
         part.tris = [tuple((x, y - deck_y, z) for x, y, z in t) for t in part.tris]
+    _assign_wear(parts, bz0, bz1, hw, hh, cockpit_end)
     return parts
+
+
+def _smooth(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _walkway(x: float) -> float:
+    """Wear across a floor: the walkway down the centreline, the floor weight out at the sides."""
+    return WEAR_FLOOR + (WEAR_WALK - WEAR_FLOOR) * (1.0 - _smooth((abs(x) - WEAR_WALK_HALF) / WEAR_WALK_FADE))
+
+
+def _assign_wear(parts: list[Part], bz0: float, bz1: float, hw: float, hh: float, step_z1: float) -> None:
+    """Give each part its wear function (interior frame, y up from the main deck): tread worn along the walkway and
+    at the hatch and step, rims worn all round, walls the least."""
+    def deck(p) -> float:
+        return _walkway(p[0])
+
+    def step(p) -> float:
+        ends = 1.0 - _smooth((min(abs(p[2] - step_z1), abs(p[2] - (step_z1 - STEP_RUN))) - 0.02) / 0.06)
+        return max(_walkway(p[0]) * 0.8, WEAR_RIM * ends)
+
+    def bulkhead(p) -> float:
+        if p[1] > hh + WEAR_HATCH_REACH or abs(p[0]) > hw + WEAR_HATCH_REACH or p[1] < -0.05:
+            return WEAR_FLOOR
+        return WEAR_RIM * (1.0 - _smooth((max(abs(p[0]) - hw, p[1] - hh, 0.0) - 0.02) / (WEAR_HATCH_REACH - 0.02)))
+
+    fns = {
+        "hull_shell-col": lambda p: WEAR_FLOOR, "tower": lambda p: WEAR_FLOOR, "tower_shaft-col": lambda p: WEAR_FLOOR,
+        "dome_rim": lambda p: WEAR_RIM, "hatch_frame": lambda p: WEAR_RIM, "tower_hatch": lambda p: WEAR_RIM * 0.7,
+        "deck_cockpit-col": deck, "deck_midships-col": deck, "deck_bulkhead-col": deck, "deck_engineering-col": deck,
+        "cockpit_step-col": step, "bulkhead-col": bulkhead,
+    }
+    for part in parts:
+        part.top_only = part.name.startswith(("deck_", "cockpit_step"))
+        walk = [(0, sg * (WEAR_WALK_HALF + f * WEAR_WALK_FADE)) for sg in (-1, 1) for f in (0.0, 0.5, 1.0)]
+        if part.name.startswith("deck_") or part.name == "cockpit_step-col":
+            part.wear_cuts = list(walk)
+        if part.name == "cockpit_step-col":
+            part.wear_cuts += [(2, z) for e in (step_z1, step_z1 - STEP_RUN) for z in (e - 0.08, e - 0.05, e - 0.02, e + 0.02, e + 0.05, e + 0.08)]
+        if part.name == "bulkhead-col":
+            r = WEAR_HATCH_REACH
+            part.wear_cuts = [(0, sg * (hw + f * r)) for sg in (-1, 1) for f in (0.0, 0.5, 1.0)] + [(1, hh + f * r) for f in (0.0, 0.5, 1.0)]
+        part.wear = fns.get(part.name)             # the glass has none: it is not a textured role
+
+
+def _clip(tri: tuple, axis: int, value: float) -> list[tuple]:
+    """A triangle cut by the plane axis = value into the triangles on either side of it (one if it does not cross)."""
+    d = [float(v[axis]) - value for v in tri]
+    if all(x >= -1e-9 for x in d) or all(x <= 1e-9 for x in d):
+        return [tri]
+    # one corner alone on its side of the plane: it and the two crossing points make one triangle, the rest a quad
+    lone = next(i for i in range(3) if (d[i] > 0) != (d[(i + 1) % 3] > 0) and (d[i] > 0) != (d[(i + 2) % 3] > 0))
+    a, b, c = tri[lone], tri[(lone + 1) % 3], tri[(lone + 2) % 3]
+
+    def cross(p, q):
+        t = (value - p[axis]) / (q[axis] - p[axis])
+        return tuple(p[k] + (q[k] - p[k]) * t for k in range(3))
+
+    ab, ac = cross(a, b), cross(a, c)
+    return [(a, ab, ac), (ab, b, c), (ab, c, ac)]
+
+
+def wear_vertices(part: Part) -> tuple[list, list[float]]:
+    """The part's triangles cut along its `wear_cuts` (planes (axis, value), where the weight bends), and the weight
+    at each of their corners, three per triangle. Floors cut only the faces that look up. A part without a wear
+    function returns its triangles and []."""
+    fn = part.wear
+    if fn is None:
+        return part.tris, []
+    tris = [tuple(tuple(v) for v in t) for t in part.tris]
+    for axis, value in part.wear_cuts:
+        nxt: list = []
+        for t in tris:
+            n = np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0]))
+            if part.top_only and n[1] <= 0.5 * np.linalg.norm(n):
+                nxt.append(t)
+            else:
+                nxt.extend(_clip(t, axis, value))
+        tris = nxt
+    tris = [t for t in tris if np.linalg.norm(np.cross(np.subtract(t[1], t[0]), np.subtract(t[2], t[0]))) > 1e-10]
+    return tris, [float(fn(np.array(v))) for t in tris for v in t]
 
 
 def _cockpit_outline(out: list[tuple[float, float]], dome: dict) -> list[tuple[float, float]]:
@@ -455,6 +551,9 @@ def write_glb(parts: list[Part], path: Path) -> None:
     for part in parts:
         if not part.tris:
             raise SystemExit(f"part {part.name} is empty")
+        tris_list, weights = wear_vertices(part)
+        if weights:
+            part.tris = tris_list
         tris = np.array(part.tris, dtype=np.float32)            # (T, 3, 3)
         a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
         nrm = np.cross(b - a, c - a)
@@ -470,7 +569,13 @@ def write_glb(parts: list[Part], path: Path) -> None:
             materials.append({"name": part.role, "pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 1.0},
                               "doubleSided": False})
         refs = []
-        for arr, target, kind, extra in ((pos, 34962, "VEC3", True), (normals, 34962, "VEC3", False), (idx, 34963, "SCALAR", False)):
+        streams = [(pos, 34962, "VEC3", True), (normals, 34962, "VEC3", False)]
+        if weights:
+            col = np.zeros((len(pos), 4), dtype=np.float32)      # (weight, 0, 0, 0): alpha 0 marks it baked
+            col[:, 0] = weights
+            streams.append((col, 34962, "VEC4", False))
+        streams.append((idx, 34963, "SCALAR", False))
+        for arr, target, kind, extra in streams:
             while len(buf) % 4:
                 buf.append(0)
             data = arr.tobytes()
@@ -482,8 +587,11 @@ def write_glb(parts: list[Part], path: Path) -> None:
                 acc["min"], acc["max"] = [float(v) for v in arr.min(axis=0)], [float(v) for v in arr.max(axis=0)]
             accessors.append(acc)
             refs.append(len(accessors) - 1)
-        meshes.append({"name": part.name, "primitives": [{"attributes": {"POSITION": refs[0], "NORMAL": refs[1]},
-                                                          "indices": refs[2], "material": mat_index[part.role]}]})
+        attrs = {"POSITION": refs[0], "NORMAL": refs[1]}
+        if weights:
+            attrs["COLOR_0"] = refs[2]
+        meshes.append({"name": part.name, "primitives": [{"attributes": attrs, "indices": refs[-1],
+                                                          "material": mat_index[part.role]}]})
         nodes.append({"name": part.name, "mesh": len(meshes) - 1})
     doc = {
         "asset": {"version": "2.0", "generator": "tools/build_sub_hull.py"},

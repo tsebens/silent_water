@@ -24,6 +24,9 @@ const SONAR_CONE_RANGE_M: float = 300.0
 const SONAR_CONE_HALF_ANGLE_DEG: float = 30.0
 ## Vertical squash of the listening cone (a horizontal fan).
 const CONE_FLATTEN: float = 0.25
+## Heights of the table's floating text above the display base (display metres).
+const READOUT_Y: float = 0.945
+const CARD_Y: float = 0.665
 ## Room above the relief for dots, display metres.
 const RELIEF_MARGIN: float = 0.02
 const OUTLINE_SEGMENTS: int = 48
@@ -62,20 +65,6 @@ const OUTLINE_SEGMENTS: int = 48
 @export var table_rotation_deg: float = 0.0
 ## Centre on the sub; otherwise centre on [member focus].
 @export var follow_sub: bool = true
-## Stand a translucent curved panel of light along the back edge (table only).
-## Plain backdrop; instruments can later mount on [member BackPanel] "Surface".
-@export var back_panel: bool = false
-## Radius of the panel's curve (display metres); its centre lies toward the viewer.
-@export var panel_radius: float = 3.0
-## Chord width of the panel (display metres).
-@export var panel_width: float = 0.9
-## Height of the panel above the display's base (display metres).
-@export var panel_height: float = 0.4
-## Gap between the back edge of the outline and the panel's centre line.
-@export var panel_gap: float = 0.03
-## Opacity of the panel's glow.
-@export var panel_alpha: float = 0.12
-## Scale of markers (display metres).
 @export var marker_size: float = 0.03
 ## Draw the seabed network (traces, junction cubes, site glyphs) on the relief; see [NetworkBaseLayer].
 @export var show_network: bool = true
@@ -83,6 +72,16 @@ const OUTLINE_SEGMENTS: int = 48
 @export var show_marks: bool = false
 ## Blob radius for sonar marks (display metres).
 @export var mark_blob_size: float = 0.035
+
+## Off-map marker numbers: offset from the edge, glyph size, dimness.
+@export var edge_tuning: EdgeMarkerTuning = preload("res://src/map/edge_marker_tuning.tres")
+
+## Bind to the DISPLAYS power circuit. A suit display runs from the suit and turns this off.
+@export var uses_display_power: bool = true
+
+## When valid, returns the world point to centre on (a [Vector3]); takes precedence over
+## [member follow_sub] and [member focus]. Unset (the default) leaves both unchanged.
+var follow_world: Callable = Callable()
 
 ## World position at the centre of the display when not following the sub.
 var focus: Vector3 = Vector3(0, -110, -200)
@@ -105,6 +104,12 @@ var _objective: MeshInstance3D
 var _cone: MeshInstance3D
 var _map_model: MapModel
 var _base: MeshInstance3D
+const WALL_ALPHA: float = 0.22
+const WALL_RIM_STRENGTH: float = 0.45
+var _cut_wall: HoloCutWall
+var _map_bounds: Rect2 = Rect2()
+var _bounds_output: Object = null
+var _edge_mesh: Mesh
 var _shader: Shader = preload("res://src/map/holo.gdshader")
 
 
@@ -114,7 +119,8 @@ func set_powered(on: bool) -> void:
 
 
 func _ready() -> void:
-	PowerSink.bind(self, PowerSystem.Circuit.DISPLAYS, set_powered)
+	if uses_display_power:
+		PowerSink.bind(self, PowerSystem.Circuit.DISPLAYS, set_powered)
 	if game == null:
 		var n: Node = get_parent()
 		while n != null and not (n is Game):
@@ -133,6 +139,7 @@ func _ready() -> void:
 	_markers.add_child(_marks_root)
 	if relief:
 		_build_base()
+		_build_cut_wall()
 	if show_network:
 		_network_layer = NetworkBaseLayer.new()
 		_network_layer.name = "NetworkBaseLayer"
@@ -142,8 +149,8 @@ func _ready() -> void:
 		_contacts_layer.name = "NetworkContactsLayer"
 		_contacts_layer.material_factory = func(c: Color) -> Material: return _holo_material(c, 0.9 if relief else 0.55, 0.0)
 		add_child(_contacts_layer)
-	if back_panel:
-		_build_back_panel()
+	if d_shaped:
+		_build_readouts()
 	_sub_arrow = _marker(_arrow_mesh(), readout_color().lightened(0.5), 0.5)
 	_objective = _marker(_diamond_mesh(), Palette.main().color(&"light_marker"), 0.45)
 	_cone = _marker(null, readout_color(), 0.05)
@@ -202,46 +209,83 @@ func _build_base() -> void:
 	add_child(_base)
 
 
-## The back panel: a curved sheet of faint light standing behind the relief,
-## concave toward the viewer. Its "Surface" child is a clear mount point at the
-## panel's centre, facing the viewer (+Z), for content added later.
-func _build_back_panel() -> void:
-	var half: float = clampf(panel_width * 0.5, 0.01, panel_radius * 0.99)
-	var half_angle: float = asin(half / panel_radius)
-	var back_z: float = (d_flat_z if d_shaped else -1.0) * clip_rz - panel_gap
-	# Circle centre sits toward the viewer so the apex touches back_z.
-	var centre_z: float = back_z + panel_radius
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs: int = 24
-	for i: int in range(segs):
-		var a0: float = lerpf(-half_angle, half_angle, float(i) / float(segs))
-		var a1: float = lerpf(-half_angle, half_angle, float(i + 1) / float(segs))
-		var p0: Vector3 = Vector3(sin(a0) * panel_radius, 0.0, centre_z - cos(a0) * panel_radius)
-		var p1: Vector3 = Vector3(sin(a1) * panel_radius, 0.0, centre_z - cos(a1) * panel_radius)
-		var up: Vector3 = Vector3(0, panel_height, 0)
-		st.set_normal(Vector3(0, 0, 1))
-		for v: Vector3 in [p0, p0 + up, p1, p1, p0 + up, p1 + up]:
-			st.add_vertex(v)
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	var c: Color = readout_color()
-	c.a = panel_alpha
-	mat.albedo_color = c
-	var panel: MeshInstance3D = MeshInstance3D.new()
-	panel.name = "BackPanel"
-	panel.mesh = st.commit()
-	panel.material_override = mat
-	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(panel)
-	var surface: Node3D = Node3D.new()
-	surface.name = "Surface"
-	surface.position = Vector3(0, panel_height * 0.5, back_z)
-	panel.add_child(surface)
+## The relief's cut edge, or null when [member relief] is off.
+func cut_wall() -> HoloCutWall:
+	return _cut_wall
+
+
+func _build_cut_wall() -> void:
+	_cut_wall = HoloCutWall.new()
+	_cut_wall.name = "CutWall"
+	_cut_wall.material_override = _wall_material()
+	_cut_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_cut_wall)
+
+
+## Display height of the relief above the terrain at display-local XZ [param p], from the site's height_at.
+func _relief_height_at(p: Vector2) -> float:
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or not site.has_method(&"height_at") or site.get(&"output") == null:
+		return 0.0
+	var w: Vector3 = to_world(Vector3(p.x, 0.0, p.y))
+	var wy: float = float(site.call(&"height_at", w.x, w.z))
+	return (wy - relief_floor_y) * _vertical_scale()
+
+
+## Whether display-local XZ [param p] lies inside the display's outline.
+func in_outline(p: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(p, outline(clip_rx, clip_rz, d_shaped, d_flat_z))
+
+
+## Display height of the displayed relief surface at display-local XZ [param p] (display metres above the base),
+## or NAN where there is no relief to show: relief off, no generated site yet, or [param p] outside the outline.
+func relief_surface_height(p: Vector2) -> float:
+	if not relief or not in_outline(p):
+		return NAN
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or not site.has_method(&"height_at") or site.get(&"output") == null:
+		return NAN
+	return _relief_height_at(p)
+
+
+## Rebuilds the cut wall when the view centre, zoom or rotation moved (all of them are in the content transform).
+func _sync_cut_wall() -> void:
+	if _cut_wall == null or not _terrain_built:
+		return
+	if _cut_wall.is_current(_content.transform):
+		return
+	var pts: PackedVector2Array = outline(clip_rx * HoloCutWall.INSET, clip_rz * HoloCutWall.INSET, d_shaped, d_flat_z, HoloCutWall.SEGMENTS)
+	pts = HoloCutWall.side_outline(pts, _map_poly_in_display(), clip_rx * HoloCutWall.INSET * TAU / float(HoloCutWall.SEGMENTS))
+	_cut_wall.sync(_content.transform, pts, _relief_height_at)
+
+
+## The map's bounds (the site's territory, cached per generated site) as a loop of display-local XZ points;
+## empty when the site has no territory, which leaves the wall on the display outline.
+func _map_poly_in_display() -> PackedVector2Array:
+	var poly: PackedVector2Array = PackedVector2Array()
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or site.get(&"output") == null or not site.has_method(&"territory_bounds"):
+		return poly
+	var out: Object = site.get(&"output") as Object
+	if out != _bounds_output:
+		_bounds_output = out
+		_map_bounds = site.call(&"territory_bounds") as Rect2
+	if _map_bounds.size.x <= 0.0 or _map_bounds.size.y <= 0.0:
+		return poly
+	var r: Rect2 = _map_bounds
+	for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		var d: Vector3 = to_display(Vector3(c.x, 0.0, c.y))
+		poly.append(Vector2(d.x, d.z))
+	return poly
+
+
+## The table's floating text: the network readout and the command card, on a
+## plain node along the back edge of the relief. Built for the D-shaped table only.
+func _build_readouts() -> void:
+	var anchor: Node3D = Node3D.new()
+	anchor.name = "Readouts"
+	anchor.position = Vector3(0, 0, d_flat_z * clip_rz)
+	add_child(anchor)
 	_readout_label = Label3D.new()
 	_readout_label.name = "NetworkReadout"
 	_readout_label.pixel_size = 0.0008
@@ -249,8 +293,8 @@ func _build_back_panel() -> void:
 	_readout_label.modulate = readout_color()
 	_readout_label.shaded = false
 	_readout_label.text = ""
-	_readout_label.position = Vector3(0, panel_height * 0.85, 0)
-	surface.add_child(_readout_label)
+	_readout_label.position = Vector3(0, READOUT_Y, 0)
+	anchor.add_child(_readout_label)
 	_card_label = Label3D.new()
 	_card_label.name = "CommandCard"
 	_card_label.pixel_size = 0.0006
@@ -258,8 +302,8 @@ func _build_back_panel() -> void:
 	_card_label.modulate = readout_color()
 	_card_label.shaded = false
 	_card_label.text = ""
-	_card_label.position = Vector3(0, panel_height * 0.45, 0)
-	surface.add_child(_card_label)
+	_card_label.position = Vector3(0, CARD_Y, 0)
+	anchor.add_child(_card_label)
 
 
 ## World metres represented by one display metre, clamped to the zoom range.
@@ -298,7 +342,7 @@ func _process(_delta: float) -> void:
 			_rebuild_marks()
 			_rebuild_pins()
 	var sub_pos: Vector3 = game.sub_frame.sub_transform.origin
-	var center: Vector3 = sub_pos if follow_sub else focus
+	var center: Vector3 = view_center(sub_pos)
 	var s: float = 1.0 / meters_per_unit
 	var b: Basis = display_basis()
 	if relief:
@@ -308,9 +352,17 @@ func _process(_delta: float) -> void:
 		_content.transform = Transform3D(b.scaled(Vector3(s, vs, s)), Vector3(0, -relief_floor_y * vs, 0) - (b * flat) * s)
 	else:
 		_content.transform = Transform3D(b.scaled(Vector3.ONE * s), Vector3(0, height * 0.5, 0) - (b * center) * s)
+	_sync_cut_wall()
 	_sync_network()
 	_update_clip()
 	_update_markers(sub_pos)
+
+
+## World point at the centre of the display this frame.
+func view_center(sub_pos: Vector3) -> Vector3:
+	if follow_world.is_valid():
+		return follow_world.call() as Vector3
+	return sub_pos if follow_sub else focus
 
 
 ## The network layer, or null when [member show_network] is off.
@@ -338,12 +390,12 @@ func contacts_layer() -> NetworkContactsLayer:
 	return _contacts_layer
 
 
-## The back panel's network readout label, or null (no panel).
+## The network readout label, or null (pilot disc).
 func readout_label() -> Label3D:
 	return _readout_label
 
 
-## The back panel's command card label, or null (no panel).
+## The command card label, or null (pilot disc).
 func command_card_label() -> Label3D:
 	return _card_label
 
@@ -376,9 +428,55 @@ func _update_markers(sub_pos: Vector3) -> void:
 		_objective.position = to_display(target.position) + Vector3(0, marker_size * 1.5, 0)
 	for pin_node: Node in _pins_root.get_children():
 		var n3: Node3D = pin_node as Node3D
-		n3.position = to_display(n3.get_meta(&"world") as Vector3)
+		_place_pin(n3 as MeshInstance3D)
 	_update_marks()
 	_update_cone(sub_pos)
+
+
+## Placement of a world point on this display: [code]inside[/code], display-local [code]pos[/code] (with y) and
+## outward [code]dir[/code] (XZ). Outside the outline it sits on the edge, at the relief height there ([EdgeMarker]).
+func edge_placement(world_p: Vector3) -> Dictionary:
+	var d: Vector3 = to_display(world_p)
+	var r: Dictionary = EdgeMarker.place(clip_rx, clip_rz, d_shaped, d_flat_z, Vector2(d.x, d.z), edge_tuning.offset_m)
+	if bool(r["inside"]):
+		return {"inside": true, "pos": d, "dir": r["dir"]}
+	var xz: Vector2 = r["pos"] as Vector2
+	var edge: Vector2 = EdgeMarker.crossing(clip_rx, clip_rz, d_shaped, d_flat_z, Vector2(d.x, d.z))
+	var y: float
+	if relief:
+		y = _relief_height_at(edge) + RELIEF_MARGIN * edge_tuning.lift
+	else:
+		y = clampf(d.y, 0.0, height)
+	return {"inside": false, "pos": Vector3(xz.x, y, xz.y), "dir": r["dir"]}
+
+
+## Positions a pin marker: at its spot, or on the edge with the chevron glyph pointing outward.
+func _place_pin(mi: MeshInstance3D) -> void:
+	var r: Dictionary = edge_placement(mi.get_meta(&"world") as Vector3)
+	var edge: bool = not bool(r["inside"])
+	mi.position = r["pos"] as Vector3
+	if bool(mi.get_meta(&"edge", false)) != edge:
+		mi.set_meta(&"edge", edge)
+		var mat: ShaderMaterial = mi.material_override as ShaderMaterial
+		var a: float = float(mi.get_meta(&"alpha"))
+		if edge:
+			mi.mesh = _edge_glyph()
+			mat.set_shader_parameter(&"alpha", a * edge_tuning.dim)
+		else:
+			mi.mesh = mi.get_meta(&"normal_mesh") as Mesh
+			mat.set_shader_parameter(&"alpha", a)
+	if edge:
+		var dir: Vector2 = r["dir"] as Vector2
+		# The glyph's point is -Z; turn it to face along dir.
+		mi.basis = Basis(Vector3.UP, atan2(-dir.x, -dir.y)).scaled(mi.scale)
+	else:
+		mi.basis = Basis.IDENTITY.scaled(mi.scale)
+
+
+func _edge_glyph() -> Mesh:
+	if _edge_mesh == null:
+		_edge_mesh = EdgeMarker.chevron_mesh(edge_tuning.glyph_length_m, edge_tuning.glyph_width_m)
+	return _edge_mesh
 
 
 func _rebuild_marks() -> void:
@@ -465,7 +563,8 @@ func _update_clip() -> void:
 ## Copies the dive site's visible geometry, plus a faint water surface.
 func _build_terrain() -> void:
 	var site: Node3D = game.get_node_or_null("World/Site") as Node3D
-	if site == null:
+	# Not yet generated (the loading screen is up): try again next time.
+	if site == null or site.get(&"output") == null:
 		return
 	_terrain_built = true
 	var mat: ShaderMaterial = _terrain_material()
@@ -518,7 +617,10 @@ func _rebuild_pins() -> void:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.scale = Vector3.ONE * marker_size / 0.03
-		mi.material_override = _holo_material(MapModel.kind_color(kind), 0.9 if relief else 0.55, 0.0)
+		var alpha: float = 0.9 if relief else 0.55
+		mi.material_override = _holo_material(MapModel.kind_color(kind), alpha, 0.0)
+		mi.set_meta(&"alpha", alpha)
+		mi.set_meta(&"normal_mesh", mesh)
 		mi.set_meta(&"world", p["pos"] as Vector3)
 		mi.set_meta(&"pin_id", int(p["id"]))
 		_pins_root.add_child(mi)
@@ -555,6 +657,18 @@ func _terrain_material() -> ShaderMaterial:
 	m.set_shader_parameter(&"stipple_spacing", stipple_spacing_m)
 	m.set_shader_parameter(&"stipple_strength", stipple_strength)
 	m.set_shader_parameter(&"edge_boost", 0.0)
+	return m
+
+
+## The cut wall's glass: a smooth translucent sheet in the readout colour, no contours or stipple, with a
+## slightly brighter line where it meets the terrain.
+func _wall_material() -> ShaderMaterial:
+	var m: ShaderMaterial = _holo_material(readout_color(), WALL_ALPHA, 0.0)
+	m.set_shader_parameter(&"contour_minor", 0.0)
+	m.set_shader_parameter(&"stipple_on", false)
+	m.set_shader_parameter(&"edge_boost", 0.0)
+	m.set_shader_parameter(&"rim_strength", WALL_RIM_STRENGTH)
+	m.set_shader_parameter(&"rim_width", maxf(height * 0.04, 0.002))
 	return m
 
 
