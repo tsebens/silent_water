@@ -232,6 +232,22 @@ func _relief_height_at(p: Vector2) -> float:
 	return (wy - relief_floor_y) * _vertical_scale()
 
 
+## Whether display-local XZ [param p] lies inside the display's outline.
+func in_outline(p: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(p, outline(clip_rx, clip_rz, d_shaped, d_flat_z))
+
+
+## Display height of the displayed relief surface at display-local XZ [param p] (display metres above the base),
+## or NAN where there is no relief to show: relief off, no generated site yet, or [param p] outside the outline.
+func relief_surface_height(p: Vector2) -> float:
+	if not relief or not in_outline(p):
+		return NAN
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or not site.has_method(&"height_at") or site.get(&"output") == null:
+		return NAN
+	return _relief_height_at(p)
+
+
 ## Rebuilds the cut wall when the view centre, zoom or rotation moved (all of them are in the content transform).
 func _sync_cut_wall() -> void:
 	if _cut_wall == null or not _terrain_built:
