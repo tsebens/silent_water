@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/interact/hinged_hatch.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right_frame.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right_leaf.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/prime_lever/prime_lever.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/indicator_lamp/indicator_lamp.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/led_strip_alarm/led_strip_alarm.tscn" id="6"]
+[ext_resource type="Resource" path="res://src/noise/sound_types/hatch_clank.tres" id="7"]
+[ext_resource type="Script" path="res://src/noise/sound_emitter.gd" id="8"]
+[ext_resource type="Script" path="res://src/interact/noise_profile.gd" id="9"]
+
+[sub_resource type="BoxShape3D" id="grab"]
+size = Vector3(0.07, 0.29, 0.11)
+
+[sub_resource type="Resource" id="noise"]
+script = ExtResource("9")
+idle_intensity = 0
+max_intensity = 0.02
+clank_rate = 1
+exponent = 2
+
+[node name="CapsuleWallHatch" type="Node3D" node_paths=PackedStringArray("leaf", "lever", "closed_lamp", "open_lamp", "emitter")]
+script = ExtResource("1")
+leaf = NodePath("Leaf")
+lever = NodePath("Leaf/PrimeLever")
+closed_lamp = NodePath("ClosedLamp")
+open_lamp = NodePath("OpenLamp")
+emitter = NodePath("Clank")
+hinge_side = -1
+open_angle_deg = 100
+start_latched = false
+label = "HATCH"
+noise_profile = SubResource("noise")
+
+[node name="Frame" parent="." instance=ExtResource("2")]
+
+[node name="Leaf" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.32, 0, -0.012)
+
+[node name="Body" parent="Leaf" instance=ExtResource("3")]
+
+[node name="PrimeLever" parent="Leaf" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.2, 0.33, 0.01)
+
+[node name="Handle" type="Node3D" parent="Leaf"]
+
+[node name="Grab" type="StaticBody3D" parent="Leaf/Handle"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Leaf/Handle/Grab"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.44, -0.05, 0.043)
+shape = SubResource("grab")
+
+[node name="ClosedLamp" parent="." instance=ExtResource("5")]
+transform = Transform3D(2, 0, 0, 0, 2, 0, 0, 0, 2, -0.445, 0.33, 0.034)
+
+[node name="OpenLamp" parent="." instance=ExtResource("6")]
+transform = Transform3D(1.5, 0, 0, 0, 1.5, 0, 0, 0, 1.5, -0.445, 0.18, 0.034)
+
+[node name="Clank" type="Node" parent="."]
+script = ExtResource("8")
+sound_type = ExtResource("7")
+
+[node name="OperatorEye" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.35, 0.5)
