@@ -638,6 +638,7 @@ Crisp, clean rendering that reads easily: neither low-poly nor high realism, con
 - **Python tools exception (#220):** game code and the Godot editor plugin are typed GDScript, but tooling under `tools/` may be Python, run with `uv`.
 - **Asset pipeline:** `tools/asset_pipeline/` is a Python backend (`uv run asset <command>`) that takes an asset from concept art to a game-ready model: one command per stage, a manifest (`assets/models/<slug>/asset.yaml`) with provenance and lineage, and image, 3D and prompt-writer providers selected in `providers.yaml`. A Godot editor plugin (`addons/asset_studio/`) is its interface. Rejected variants and raw provider meshes stay in the git-ignored `.asset_work/`.
 - **Export:** the Asset Studio plugin and the Python backend are development tools and are excluded from game exports.
+- **Start-up runs behind a loading screen.** A dive opens on a full-screen screen that names the stage (terrain, erosion, network, placing sites, building the seabed near the start) and shows one bar. Terrain generation runs on a worker thread so the window never freezes, and the result is kept in a per-machine terrain cache keyed by seed, input digest and generator version, so a repeat start of the same seed skips the generator. Each peer generates its own terrain and shows its own screen; a peer is placed into the dive only when the ground around its start is built, and the host never waits for clients. Headless runs (tests, the autotest) generate synchronously.
 
 ### Networking
 
