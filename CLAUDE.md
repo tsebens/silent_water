@@ -46,6 +46,11 @@ Tristan runs several interactive sessions on this repo at once; their titles are
 - **Scan the asset library before designing or reusing anything:** `cadkit catalogue`. It changes with every merge.
 - **Organic assets** (creatures, plants, corals) are also built by cadkit: one build script per asset in `tools/cadkit/scenes/` (the `organics` group), which writes the mesh, its skeleton and skin weights. A behaviour in `src/creature/`, tuned by a Resource, drives the motion. Each asset folder has a hand-made `<asset>_rig_demo.tscn` using the shared demo camera (`src/lab/demo_camera.tscn`). It is not a generated file, so it is not listed under `files`.
 - **Terrain** is generated at runtime by `src/terrain/` and tuned in the Terrain Lab editor plugin (`addons/terrain_lab/`).
+- **Concept art: explore on Nano Banana 2.1, finish on Nano Banana Pro** (#1000; [`docs/asset_pipeline.md`](docs/asset_pipeline.md), "Which image model").
+  - **On 2.1** (`asset concept --image-provider google`): every iterative round. That includes variations, first paint-overs of a greybox, refines and experiments.
+  - **On Pro** (`--image-provider google-pro`): only the final production images, the ones to be locked and committed as concept art. Make them once a round on 2.1 has confirmed the basic structure.
+  - **Re-making a variant on Pro:** refine it with `--image-provider google-pro`, which re-passes the same greybox.
+  - **Why:** Pro costs about four times as much per image.
 - The image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)) stays for anything cadkit can't model. The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
 
 ## Tech
