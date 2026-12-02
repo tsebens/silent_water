@@ -22,6 +22,9 @@ func _ready() -> void:
 		_depth = float(args[2])
 	DevSettings.no_creatures = true
 	_game = GAME_SCENE.instantiate() as Game
+	# Build the terrain on this thread, as headless runs do: a rendered run would otherwise start it on a worker
+	# behind the loading screen (#1808), and the shot would capture the loading screen, or quit mid-job and abort.
+	_game.async_start = false
 	add_child(_game)
 	_game.start_session()
 	(_game.get_node("World/Apex") as ApexMonster).set_active(false)
