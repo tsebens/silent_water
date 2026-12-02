@@ -4,7 +4,9 @@ extends Node3D
 ## spawning and replication exist on every peer before a session starts.
 ## The host spawns one Player per peer, named after the peer id.
 
-const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
+## Loaded on first spawn, not preloaded: Player -> PilotSeat/HoloMap -> Game would otherwise be a load cycle
+## that leaves the scene empty when player.tscn is the first of them to load.
+const PLAYER_SCENE_PATH: String = "res://src/player/player.tscn"
 ## Spawn points in the midships aisle, sub-local: between the map table (port) and the sonar desk and seat
 ## (starboard), forward of the lock-out trunk. tests/unit/test_spawn_points.gd checks them against SubLayout.
 const SPAWN_POINTS: Array[Vector3] = [
@@ -208,7 +210,7 @@ func _on_peer_left(peer_id: int) -> void:
 func _spawn_player(peer_id: int) -> void:
 	if players.has_node(str(peer_id)):
 		return
-	var p: Player = PLAYER_SCENE.instantiate() as Player
+	var p: Player = (load(PLAYER_SCENE_PATH) as PackedScene).instantiate() as Player
 	p.name = str(peer_id)
 	p.position = SPAWN_POINTS[players.get_child_count() % SPAWN_POINTS.size()]
 	players.add_child(p, true)
