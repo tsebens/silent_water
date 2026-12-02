@@ -4,7 +4,7 @@ extends SubViewportContainer
 ## The Terrain Lab's centre 3D viewport: the macro grid as a plainly lit mesh with a depth tint, no water fog or
 ## colour. Orbit camera by default (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets
 ## the pivot); Tab swaps to the fly camera (WASD to move, Q/E down/up, Shift for speed, hold the right mouse button
-## to look) and back, keeping the view. A new output resets the camera to the default view; the previous map stays, marked stale, until the next arrives.
+## to look) and back, keeping the view. A new output keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the next arrives.
 
 const FOV_DEG: float = 60.0
 
@@ -29,6 +29,8 @@ var _stale_label: Label
 var _hint_label: Label
 var _drag: bool = false
 var _grid: TerrainGrid = null
+## World size (m) of the map last shown.
+var _shown_size: Vector2 = Vector2.ZERO
 var _out: TerrainOutput = null
 var _overlay: MeshInstance3D
 var _overlay_mat: StandardMaterial3D
@@ -101,17 +103,22 @@ func _init() -> void:
 	_apply_camera()
 
 
-## Shows a finished output: the map is replaced, it is no longer stale, and the camera snaps to the default view.
+## Shows a finished output: the map is replaced and it is no longer stale. The camera stays where it is, except for
+## the first map and a map of a different size, which snap it to the default view.
 func show_output(out: TerrainOutput) -> void:
 	if out == null or out.height == null:
 		return
+	var map_size: Vector2 = Vector2(out.height.width_m(), out.height.length_m())
+	var snap: bool = _grid == null or not map_size.is_equal_approx(_shown_size)
+	_shown_size = map_size
 	_grid = out.height
 	_out = out
 	_mesh_instance.mesh = TerrainLabMesh.build(_grid)
 	_overlay.mesh = _mesh_instance.mesh
 	refresh_layers()
 	set_stale(false)
-	snap_to_default()
+	if snap:
+		snap_to_default()
 
 
 ## Redraws the overlay texture and line layers from the layer toggles. Call after a toggle or a new mask.

@@ -68,3 +68,10 @@ def test_cliff_rock_has_no_strata():
 def test_committed_pngs_are_default_seed_output(tmp_path):
     for p in mt.write(tmp_path, mt.DEFAULT_SEED):
         assert (ASSETS / p.name).read_bytes() == p.read_bytes(), p.name
+
+
+def test_sand_and_mud_normals_stay_soft():
+    """Calm seabed layers: mean tilt (length of the normal's xy) is low, so no stripe or shimmer at distance."""
+    for layer in ("sand", "mud"):
+        n = np.asarray(mt.generate(mt.DEFAULT_SEED)[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
+        assert np.hypot(n[..., 0], n[..., 1]).mean() < 0.3, layer

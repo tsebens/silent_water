@@ -137,3 +137,31 @@ func test_dive_rules_banks_switch() -> void:
 	DiveTerrain.with_banks = true
 	expect(DiveTerrain.dive_rules().landform.bank_count != Vector2i(0, 0), "banks kept")
 	DiveTerrain.with_banks = saved
+
+
+func test_floor_option() -> void:
+	expect_eq(float(_args(["outside_bow"])["floor"]), -1.0)
+	expect_eq(float(_args(["outside_bow", "--floor", "6"])["floor"]), 6.0)
+	expect_eq(float(_args(["outside_bow", "--floor=2.5"])["floor"]), 2.5)
+	var a: Dictionary = _args(["--floor", "outside_bow", "--depth", "200"])
+	expect_eq(a["errors"].size(), 0)
+	expect_eq(float(a["floor"]), WorldShot.FLOOR_DEFAULT_HEIGHT_M)
+	expect_eq(a["camera"], "outside_bow")
+	var b: Dictionary = _args(["outside_bow", "--floor", "--sheet", "100,200"])
+	expect_eq(b["errors"].size(), 0)
+	expect_eq(float(b["floor"]), WorldShot.FLOOR_DEFAULT_HEIGHT_M)
+	expect_eq(b["depths"], [100.0, 200.0])
+	expect(_args(["outside_bow", "--floor", "-3"])["errors"].size() > 0, "negative height")
+
+
+func test_floor_view_finds_ground_at_depth() -> void:
+	var out: TerrainOutput = TerrainOutput.new()
+	var g: TerrainGrid = TerrainGrid.create(8, 8, 10.0, -50.0)
+	g.set_cell(5, 3, -200.0)
+	out.height = g
+	var v: Dictionary = WorldShot.floor_view(out, 200.0, 4.0)
+	expect_eq(float(v["ground"]), -200.0)
+	expect_eq((v["pos"] as Vector3).y, -196.0)
+	var w: Vector2 = g.cell_to_world(5, 3)
+	expect_eq((v["pos"] as Vector3).x, w.x)
+	expect_eq((v["pos"] as Vector3).z, w.y)

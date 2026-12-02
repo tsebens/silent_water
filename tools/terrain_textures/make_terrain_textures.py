@@ -26,7 +26,7 @@ SIZE = 256
 MACRO_SIZE = 512
 LAYERS = ("mud", "sand", "gravel", "rock", "cliff_rock")
 # Normal strength: height 0..1 spans this many texel widths of relief when computing slopes.
-NORMAL_STRENGTH = {"mud": 3.0, "sand": 3.0, "gravel": 5.0, "rock": 6.0, "cliff_rock": 8.0}
+NORMAL_STRENGTH = {"mud": 1.0, "sand": 0.8, "gravel": 5.0, "rock": 6.0, "cliff_rock": 8.0}
 
 
 def _smooth(t: np.ndarray) -> np.ndarray:
@@ -100,16 +100,19 @@ def _layer_height(layer: str, rng: np.random.Generator) -> np.ndarray:
         base = fbm(rng, s, 4, 4)
         warp = fbm(rng, s, 4, 2) * 2.0 - 1.0
         x = np.arange(s)[None, :] / s
-        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (6 * x + 0.35 * warp))
+        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (3 * x + 0.5 * warp))
         grain = fbm(rng, s, 64, 2)
-        h = 0.55 * base + 0.25 * ripples * fbm(rng, s, 3, 2) + 0.2 * grain
+        h = 0.55 * base + 0.1 * ripples * fbm(rng, s, 3, 2) + 0.35 * grain
     elif layer == "sand":
-        # Fine grain over low, soft wind ripples.
+        # Fine grain (the dominant term) over faint, low-frequency ripples whose phase is warped on both axes, so
+        # they never read as a regular stripe (and do not shimmer at distance).
         grain = fbm(rng, s, 64, 3, 0.6)
         warp = fbm(rng, s, 4, 3) * 2.0 - 1.0
+        warp2 = fbm(rng, s, 3, 3) * 2.0 - 1.0
         y = np.arange(s)[:, None] / s
-        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (10 * y + 0.5 * warp))
-        h = 0.45 * grain + 0.35 * ripples + 0.2 * fbm(rng, s, 4, 3)
+        x = np.arange(s)[None, :] / s
+        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (4 * y + 1 * x + 0.9 * warp + 0.4 * warp2))
+        h = 0.6 * grain + 0.1 * ripples + 0.3 * fbm(rng, s, 4, 3)
     elif layer == "gravel":
         # Rounded pebbles: domed cells with dark gaps, grit on top.
         d1, d2 = cellular(rng, s, 14)
