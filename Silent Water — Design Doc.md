@@ -54,8 +54,8 @@ One descent, the objectives, and an ascent to the expedition ship. A dive ends w
 
 ### Losing the sub
 
-- **Default: the sub is recovered.** It comes back more damaged than when it was lost. The crew loses that dive and everything aboard. If the sub is too wrecked to dive, the expedition ends and the ship's cargo comes home.
-- **Fallback to test if that fails:** a fixed pool of three subs per expedition, like lives.
+- **A lost hull is gone** (Tristan, 2026-12-02, #2093). Hulls are **bought** at the hub, so losing one costs something real: the crew loses the dive, everything aboard, the hull and **the upgrades fitted to it**. The crew carries on in another hull they own, or buys one. Free replacement hulls were rejected because they would make deliberately sinking a battered sub the cheapest repair.
+- If the crew has no hull fit to dive, the expedition ends and the ship's cargo comes home.
 
 ### Hub and progression
 
@@ -71,6 +71,30 @@ One descent, the objectives, and an ascent to the expedition ship. A dive ends w
 ## The sub and crew
 
 The target crew is four. Three should be able to run the same sub at a lower difficulty; two is not a design target. Difficulty scales the world, never the sub, following Helldivers 2 rather than Sea of Thieves.
+
+### Sub classes
+
+Agreed 2026-12-02 with Tristan (#1915; the scout's layout is #1998). Three hulls, each crewed by four (three viable). No class is strictly better: the mission mix and the map decide the pick. Hulls are **bought at the hub** (data unlocks a class, points buy a hull); the crew starts with the workhorse and takes **one sub per expedition**. **Modules move between hulls** of matching mount size; **upgrades stay with the hull** and are lost with it.
+
+| | **Scout** | **Workhorse** (today's sub) | **Heavy** |
+| --- | --- | --- | --- |
+| Identity | Quiet, nimble, carries little | The all-rounder | Loud, tough, hauls and does industry |
+| Mounts | 1 major (or 2 minor) | 1 major + 2 minor | 2 major + 2 minor |
+| Speed | Fastest, and quickest to turn | Medium | Slowest at everything |
+| Noise | Lowest | Medium | Highest |
+| Robustness | Lowest | Medium | Highest |
+| Survivor seats | 1 | 2 | 4 |
+| Cargo | Small | Medium | Large |
+
+- **The main trade-offs are speed, noise and robustness.** Every class can reach every depth for now; whether hulls should differ in depth is open (#2048).
+- **Robustness** is the hull's damage capacity and how often hits cause leaks or trip breakers. Armour is a module.
+- **One power system for all.** Every class uses the battery and fuel generator; classes vary its size, power and weight, not its type, so the three feel like they come from the same place. The scout leaves out the generator for a bigger battery (#1998). A small reactor is shelved for a future family of subs (#2081).
+- **Fight the small, flee the big, per class:** the scout flees best and fights worst; the workhorse's one major mount is the work tool or the countermeasures; the heavy can't flee well, so it is the only class that can fit a work tool and countermeasures or armour together.
+- **The heavy's own systems** come from what it is, not from wanting more work:
+  - **Watertight compartments.** Bulkhead doors split the hull. A breach floods one compartment, and someone shuts its doors to contain it; open doors let the flood spread, shut doors cut the crew's routes. This is how the heavy survives what would sink the workhorse.
+  - **Cargo trim.** In its long hull, where heavy salvage is stowed tilts the sub. The pilot fights the trim until the load is moved or the trim tanks are pumped.
+- **How divers leave each class** (open hatch or lock-out cycle, and a two-diver chamber for the heavy) is open (#2049).
+- Three classes for now; more may come later.
 
 ### Stations
 
@@ -783,7 +807,7 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 - What the drop-weight release costs
 - ~~Whether charts stays its own station~~ Decided in M7: the map table is a shared holographic chart anyone can use; the pilot has a heading-up copy.
 - Whether to lock out crews of two. The lean is no lock, but no design effort goes toward two-person crews: target four, keep three viable.
-- Distinct sub types and hardware variants
+- ~~Distinct sub types~~ (three classes, see *Sub classes*); hardware variants and sub families
 - Life support: ~~what happens at incapacitating CO2~~ (incapacitation and rescue; the sub is lost when everyone
   is down), ~~whether CO2 vents when the sub surfaces or docks~~ (it vents at the surface in about 30 s),
   ~~whether O2 depletion and low-O2 effects are modelled~~ (empty tank leads to the impairment ladder, faster),
