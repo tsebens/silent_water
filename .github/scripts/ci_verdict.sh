@@ -72,7 +72,7 @@ Run: ${RUN_URL} (head ${HEAD_SHA}).
 Failed jobs, same job red on dev:
 ${list}
 
-Every failed job is also failing on the latest completed \`dev\` push run, so this PR cannot fix it and no rework run was started. Once \`dev\` is green, re-run CI on this PR (not automated here)." || return 1
+Every failed job is also failing on the latest completed \`dev\` push run, so this PR cannot fix it and no rework run was started. Once \`dev\` is green again, the failed jobs of this run are re-run once automatically (ci_dev_recovery.sh)." || return 1
     return 1
   fi
   list=$(printf '%s' "$failed" | sed 's/^/- `/; s/: /`: /')
