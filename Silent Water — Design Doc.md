@@ -11,7 +11,7 @@ Silent Water is a first-person co-op submarine stealth game for a crew of four, 
 ### Design pillars
 
 1. **Communication is the danger.** Control is split across stations so no one can run the sub alone. Coordinating means talking, and talking makes noise.
-2. **No fighting back.** The crew has no offensive capability against anything that matters. They survive by hiding, running and outthinking.
+2. **Fight the small, flee the big** (Tristan, 2026-12-01, #1915; was "No fighting back"). Most of a dive is busy, manageable work with friction the crew can push against, including creatures they can genuinely fight off. Threats ramp up from there to ones that can only be deterred or dodged, and at the top to the apex, which can only be hidden from or outrun. The original dread is the far end of that scale, the dessert rather than the meal: players seek it out for what it pays.
 3. **Physical over abstract.** Information comes from in-world instruments, and controls are worked by hand, wherever practical.
 4. **Fair dread.** Death can be sudden but never unannounced. Every threat telegraphs its escalation.
 5. **Decisions cost at every level.** A choice inside a dive affects the expedition, and expedition choices shape every dive.
@@ -32,7 +32,7 @@ Something opened on the ocean floor, and it broke the world. Humanity survives, 
 
 ## Game structure
 
-Play is three nested loops: a dive of about 30 minutes, an expedition of 2–5 dives (about 1.5–2.5 hours), and the hub between expeditions. A fourth, outer loop is possible but deferred until dives play well.
+Play is three nested loops: a dive of about 30 minutes (a baseline, low-difficulty mission; harder missions run up to 60 to 70 minutes, Tristan, 2026-12-01, #1915), an expedition of 2–5 dives (about 1.5–2.5 hours), and the hub between expeditions. A fourth, outer loop is possible but deferred until dives play well.
 
 &#91;embedded content: Nested loops · hub, expedition, dive\]
 
@@ -54,8 +54,8 @@ One descent, the objectives, and an ascent to the expedition ship. A dive ends w
 
 ### Losing the sub
 
-- **Default: the sub is recovered.** It comes back more damaged than when it was lost. The crew loses that dive and everything aboard. If the sub is too wrecked to dive, the expedition ends and the ship's cargo comes home.
-- **Fallback to test if that fails:** a fixed pool of three subs per expedition, like lives.
+- **A lost hull is gone** (Tristan, 2026-12-02, #2093). Hulls are **bought** at the hub, so losing one costs something real: the crew loses the dive, everything aboard, the hull and **the upgrades fitted to it**. The crew carries on in another hull they own, or buys one. Free replacement hulls were rejected because they would make deliberately sinking a battered sub the cheapest repair.
+- If the crew has no hull fit to dive, the expedition ends and the ship's cargo comes home.
 
 ### Hub and progression
 
@@ -65,11 +65,36 @@ One descent, the objectives, and an ascent to the expedition ship. A dive ends w
 - **No hard locks.** Every region is open from the start; gear decides what is reachable. Hard limits are the hull's pressure rating and the ship's range. Soft limits are air, fuel and engine efficiency.
 - Sub upgrades include engines, air tanks, ballast, lights, sonar, and mounts like a drone clamp or capture net. Ship upgrades cover cargo, range and speed.
 - **Every upgrade costs noise, space, power or weight.** Limited mounting points force a loadout choice. Gear can make the sub quieter, but nothing makes noise stop mattering.
-- **Challenge scales with depth.** Better gear reaches deeper water, and deeper water is harder, which avoids the late-game ease of games like Dredge. Distinct sub types with trade-offs are a later goal.
+- **Challenge scales with depth.** Better gear reaches deeper water, and deeper water is harder, which avoids the late-game ease of games like Dredge.
+- **Variety over a fixed experience** (Tristan, 2026-12-01, #1915). Missions sit on an **intensity ladder**, from routine work through harassed and demanding dives to extreme ones in the apex's territory, with reward rising with risk; types and modifiers vary them. **Each diver chooses their own loadout**: a suit with a depth rating (the trunk will not open below it, and a suit pushed past it fails fast) and a few tools. **Sub classes** trade speed, cargo, depth rating, noise and mount points (a fast scout, today's workhorse, a slow heavy hauler), and **every class carries a crew of four**. Each of these is its own design thread.
 
 ## The sub and crew
 
 The target crew is four. Three should be able to run the same sub at a lower difficulty; two is not a design target. Difficulty scales the world, never the sub, following Helldivers 2 rather than Sea of Thieves.
+
+### Sub classes
+
+Agreed 2026-12-02 with Tristan (#1915; the scout's layout is #1998). Three hulls, each crewed by four (three viable). No class is strictly better: the mission mix and the map decide the pick. Hulls are **bought at the hub** (data unlocks a class, points buy a hull); the crew starts with the workhorse and takes **one sub per expedition**. **Modules move between hulls** of matching mount size; **upgrades stay with the hull** and are lost with it.
+
+| | **Scout** | **Workhorse** (today's sub) | **Heavy** |
+| --- | --- | --- | --- |
+| Identity | Quiet, nimble, carries little | The all-rounder | Loud, tough, hauls and does industry |
+| Mounts | 1 major (or 2 minor) | 1 major + 2 minor | 2 major + 2 minor |
+| Speed | Fastest, and quickest to turn | Medium | Slowest at everything |
+| Noise | Lowest | Medium | Highest |
+| Robustness | Lowest | Medium | Highest |
+| Survivor seats | 1 | 2 | 4 |
+| Cargo | Small | Medium | Large |
+
+- **The main trade-offs are speed, noise and robustness.** Every class can reach every depth for now; whether hulls should differ in depth is open (#2048).
+- **Robustness** is the hull's damage capacity and how often hits cause leaks or trip breakers. Armour is a module.
+- **One power system for all.** Every class uses the battery and fuel generator; classes vary its size, power and weight, not its type, so the three feel like they come from the same place. The scout leaves out the generator for a bigger battery (#1998). A small reactor is shelved for a future family of subs (#2081).
+- **Fight the small, flee the big, per class:** the scout flees best and fights worst; the workhorse's one major mount is the work tool or the countermeasures; the heavy can't flee well, so it is the only class that can fit a work tool and countermeasures or armour together.
+- **The heavy's own systems** come from what it is, not from wanting more work:
+  - **Watertight compartments.** Bulkhead doors split the hull. A breach floods one compartment, and someone shuts its doors to contain it; open doors let the flood spread, shut doors cut the crew's routes. This is how the heavy survives what would sink the workhorse.
+  - **Cargo trim.** In its long hull, where heavy salvage is stowed tilts the sub. The pilot fights the trim until the load is moved or the trim tanks are pumped.
+- **How divers leave each class** (open hatch or lock-out cycle, and a two-diver chamber for the heavy) is open (#2049).
+- Three classes for now; more may come later.
 
 ### Stations
 
@@ -336,7 +361,7 @@ Keep the roster small: a few carefully designed creatures, each needing a differ
 | Mid | A squid about 10 ft long | Divers | Survivable if warned and equipped; drive it off or escape |
 | Nuisance | Cat-sized isopods, small squid | Divers | Shoo off with a knife, spear or light |
 
-Nothing that matters can be killed. Diver tools are defensive.
+**Fightable tiers** (Tristan, 2026-12-01, #1915): the nuisance and mid tiers can be fought off with the crew's tools; the sub-threat tier can be deterred or dodged; the apex is untouchable. Tools and combat are a design thread of their own.
 
 ### The apex monster
 
@@ -380,6 +405,7 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 ### Maps
 
 - **Wide sites, deep range.** Each dive is a generated site about 1.7 x 2.75 km (the golden ratio) spanning a preset depth range, currently ground from 60 m to about 500 m down (the preset floor is 520 m, so the deepest point of a viable map lands at 500 m ± 30 m; the lowest stations sit in 405 m to 520 m, the mid-deep group in 270 m to 410 m), apart from one to three **shallow banks** whose flat tops lie between 5 m and 50 m below the surface. The map is wider than it is deep in plan, and deep in range: the vertical spaces are **chasms, pits and terraces**, with shelves, plains, seamounts and channels between them.
+- **Map size follows difficulty** (Tristan, 2026-12-01, #1915): sites are smaller and denser at the easy end, with the first job close to the start, and larger at the hard end; if that does not play well, maps freeze at one consistent scale.
 - **The start is over the shallowest ground,** so the seabed appears soon after the descent begins and dives start fast. The start is always outside the apex's territory.
 - **The apex keeps to a territory of deep ground.** Its territory is seeded in the deepest ground and is one body of deep water, flooded upward through a minimum passage width (no gully narrower than that counts) until its pool holds a set share of the map's water volume. A map whose pool falls short of the minimum volume share fails the late gate. Past its edge the apex loses interest quickly, a behavioural edge rather than a wall, so the crew chooses when to enter the threat. Most stations lie inside the territory.
 - Deeper ground brings more pressure, breakdowns, danger and reward. The deeper the crew works, the longer and riskier the climb back out.
@@ -618,6 +644,7 @@ There is no music. Ambient sound is the backbone of the game, and its absence ma
 
 Crisp, clean rendering that reads easily: neither low-poly nor high realism, conveying a lot of detail without heavy meshes (decision #1153). Triangle budgets are a performance tool, not a style: surface detail comes from materials (textures for pattern and relief, shaders for slope and curvature blending, triplanar projection on steep and organic surfaces, smooth normals where a surface is organic), and colours come from the palette. Architecture and machines stay hard-edged because they are built that way. No grain, static, dither or fuzzy filters. Lighting and atmosphere carry the mood.
 
+- **Render style: dim, specular, smooth** (#2073, 2026-12-02). Surfaces are smooth and satin to glossy, so in low light they read by crisp highlights along edges and curves. Scenes stay dim with deep shadows, lit by one key or rim light and a few small glowing practical lights, with haze for depth. Exterior and cinematic views take a **mild** tilt-shift or miniature depth of field. Full write-up in [Render style](docs/render_style.md).
 - **Volumetric fog** gives underwater light beams real shape and a short reach. It is built into Godot 4.
 - **Marine snow** drifting through the lights reads instantly as deep ocean. It does not glow: a flake shows only where light reaches it (the sun near the surface, the headlights at depth), and it is densest at 200 m, where the sunlight is gone.
 - **Strong silhouettes.** With little visible detail, creatures and structures are recognized by shape, so shape matters more than texture. Restrained surface treatment is welcome where it supports silhouette and never competes with it: the sub interior's worn industrial metal has low-contrast panel lines and light wear, and no grain or noise filter.
@@ -625,7 +652,7 @@ Crisp, clean rendering that reads easily: neither low-poly nor high realism, con
 - **Infrastructure looks overbuilt:** rivets, heavy hatches, clear labels, backup systems, maintenance logs. Industrial, never sleek. The feel (industrial, utilitarian, competent) matters more than any specific detail.
 - **Brutalist architecture:** Raindrop builds in smooth, angular concrete and steel. Its stations have massive stacked slabs, cantilevered tiers, splayed struts, repeated ribs, and deep-set ribbon windows. Hard angular structures stand against soft, sloping organic terrain.
 - **Soft neon on the architecture:** amber, yellow and red light in lines, slots and windows, fading quickly into the dark. It sets the infrastructure apart from nature and shows how vast and isolating the ocean is. The sub's working lights stay white or red.
-- **The sub is modern and utilitarian (M7).** A near-future research sub: matte, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`.
+- **The sub is modern and utilitarian (M7).** A near-future research sub: satin, muted surfaces, backlit gauges, hidden cove lighting (lights behind fascias at the top of the walls, so light spills down the surfaces) with occasional point sources, holographic map displays, a glass dome over the pilot. Cabin lights dim so the crew can see out. The hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by `tools/build_sub_hull.py`.
 - **The water surface and surfacing light (M9).** The surface at depth 0 is a crisp low-poly wave plane, translucent and rippled: from below it transmits the sky (sun disc or bright patch), from above it reflects it; it is never drawn inside the hull. The sun is constant and the water absorbs it by depth (zones 0 to 3 below), so the approach to the surface is visible before the gauge shows it as colour and brightness returning: strong by day, faint at night. Day and night are Resource presets (sky, light colour, intensity, surface colours), dives always start in day and `--night` selects night, no cycle. The sky is drawn with a sun disc (`sky_day`) and fades behind the depth fog as the sub descends.
 - **Terrain reads as real seabed.** Dive sites are continuous heightfields generated from a seed, never stacked boxes. Shelves, terraces and plains at several depths; fault cliffs; chasms with tributaries; collapse pits; seamounts; shallow banks (flat-topped platforms with a steep flank, 5–50 m below the surface, the only ground shallower than 60 m); channels cut by flow with sediment fans at their mouths; mudflats in basins; sand waves on soft ground; and crags, strata ledges and scree on rock. Erosion makes the large forms look carved by water and slumping rather than drawn: flow routing, incision, slump and transport-limited sediment routing run on the coarse grid, and the fine detail (rock against sediment, crags, strata, rugosity, scree, boulders) is added per tile. Station pads are levelled into the ground so a facility sits on a believable shelf. Ground is drawn on the world role material, so depth absorption and fog treat it like everything else, and the fog hides tiles before they pop in. The look reference is the renders of `tools/terrain_sketch/`. Terrain is tuned in the Terrain Lab editor plugin (`addons/terrain_lab/`; see its README), which runs the game's generator on the same input Resources and saves named configurations.
 - Full detail and references are in [Art direction](docs/art_direction.md).
@@ -780,7 +807,7 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 - What the drop-weight release costs
 - ~~Whether charts stays its own station~~ Decided in M7: the map table is a shared holographic chart anyone can use; the pilot has a heading-up copy.
 - Whether to lock out crews of two. The lean is no lock, but no design effort goes toward two-person crews: target four, keep three viable.
-- Distinct sub types and hardware variants
+- ~~Distinct sub types~~ (three classes, see *Sub classes*); hardware variants and sub families
 - Life support: ~~what happens at incapacitating CO2~~ (incapacitation and rescue; the sub is lost when everyone
   is down), ~~whether CO2 vents when the sub surfaces or docks~~ (it vents at the surface in about 30 s),
   ~~whether O2 depletion and low-O2 effects are modelled~~ (empty tank leads to the impairment ladder, faster),
