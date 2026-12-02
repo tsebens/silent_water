@@ -27,6 +27,19 @@ decide() {
   return 0
 }
 
+# Jobs red on the latest completed push run of ci.yml on dev, one name per line (empty if none are). DEV_JOBS, if set
+# (even empty), is used as-is, for tests. Returns 1 when the lookup fails or finds no run, so callers fall back to rework.
+dev_red_jobs() {
+  if [ -n "${DEV_JOBS+x}" ]; then printf '%s' "$DEV_JOBS"; return 0; fi
+  local run
+  run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch dev --event push --status completed \
+    --limit 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null) || return 1
+  [ -n "$run" ] || return 1
+  gh run view "$run" --repo "$GITHUB_REPOSITORY" --json jobs \
+    --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled" or .conclusion == "timed_out") | .name' \
+    2>/dev/null || return 1
+}
+
 apply() {
   local failed rc
   failed=$(decide); rc=$?
@@ -39,8 +52,36 @@ apply() {
   case "${HEAD_REF:-}" in
     arc/*) if ! grep -qv ': cancelled$' <<<"$failed"; then echo "cancelled only: left to ci_recovery.sh"; return 1; fi ;;
   esac
+  # Jobs that are also red on dev: if every failed job is, the PR cannot fix it, so no rework run.
+  local dev_red dev_list="" own_list="" line job
+  if dev_red=$(dev_red_jobs); then
+    while IFS= read -r line; do
+      job=${line%%: *}
+      if grep -qxF -- "$job" <<<"$dev_red"; then dev_list+="${line}"$'\n'; else own_list+="${line}"$'\n'; fi
+    done <<<"$failed"
+  else
+    own_list="$failed"
+  fi
   local list
-  list=$(printf '%s\n' "$failed" | sed 's/^/- `/; s/: /`: /')
+  if [ -n "$dev_list" ] && [ -z "$own_list" ]; then
+    list=$(printf '%s' "$dev_list" | sed 's/^/- `/; s/: /`: /')
+    gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "## CI failed
+
+Run: ${RUN_URL} (head ${HEAD_SHA}).
+
+Failed jobs, same job red on dev:
+${list}
+
+Every failed job is also failing on the latest completed \`dev\` push run, so this PR cannot fix it and no rework run was started. Once \`dev\` is green, re-run CI on this PR (not automated here)." || return 1
+    return 1
+  fi
+  list=$(printf '%s' "$failed" | sed 's/^/- `/; s/: /`: /')
+  if [ -n "$dev_list" ]; then
+    list=$(printf '%s' "$own_list" | sed 's/^/- `/; s/: /`: /')"
+
+Also red on dev (not caused by this PR):
+$(printf '%s' "$dev_list" | sed 's/^/- `/; s/: /`: /')"
+  fi
   gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body "## CI failed
 
 Run: ${RUN_URL} (head ${HEAD_SHA}).
