@@ -42,6 +42,7 @@
 [ext_resource type="PackedScene" path="res://src/interact/lever.tscn" id="trunk_lever"]
 [ext_resource type="Material" path="res://assets/palette/roles/hull_metal.tres" id="trunk_hatch_mat"]
 [ext_resource type="Material" path="res://assets/palette/roles/interior_panel.tres" id="trunk_post_mat"]
+[ext_resource type="Script" path="res://src/map/pilot_hologram.gd" id="pilot_hologram"]
 
 [sub_resource type="CylinderMesh" id="hose_drop"]
 top_radius = 0.018
@@ -266,14 +267,13 @@ follow = {
 "../Maps/PilotHolo": "Anchors/HologramAnchor"
 }
 
-[node name="Seat" parent="Stations/Pilot" node_paths=PackedStringArray("throttle", "rudder", "planes", "flood_valve", "blow_valve", "holo", "switches", "sit_point")]
+[node name="Seat" parent="Stations/Pilot" node_paths=PackedStringArray("throttle", "rudder", "planes", "flood_valve", "blow_valve", "switches", "sit_point")]
 script = ExtResource("4")
 throttle = NodePath("../Throttle")
 rudder = NodePath("../Rudder")
 planes = NodePath("../Planes")
 flood_valve = NodePath("../../Ballast/Panel/FloodWheel")
 blow_valve = NodePath("../../Ballast/Panel/BlowWheel")
-holo = NodePath("../../Maps/PilotHolo")
 switches = [NodePath("../Anchors/ExternalLightSwitch"), NodePath("../Anchors/ExternalColourSwitch"), NodePath("../Anchors/CabinLightSwitch"), NodePath("../Anchors/CabinColourSwitch")]
 sit_point = NodePath("SitPoint")
 eye_height = 1.15
@@ -487,20 +487,19 @@ heading_up = true
 follow_sub = true
 meters_per_unit = 120.0
 min_meters_per_unit = 60.0
-max_meters_per_unit = 240.0
-clip_rx = 0.1
-clip_rz = 0.1
+max_meters_per_unit = 1700.0
+stipple = true
+clip_rx = 0.264
+clip_rz = 0.264
 height = 0.06
-marker_size = 0.012
+marker_size = 0.015
 
-[node name="PilotProjector" type="OmniLight3D" parent="Stations/Maps/PilotHolo"]
-position = Vector3(0, 0.05, 0)
-light_energy = 0.25
-omni_range = 1.2
-
-[node name="PaletteLight" type="Node" parent="Stations/Maps/PilotHolo/PilotProjector"]
-script = ExtResource("palette_light")
-swatch = &"light_readout"
+[node name="PilotHologram" type="Node3D" parent="Stations/Maps" node_paths=PackedStringArray("holo", "seat", "zoom_limits", "emitters")]
+script = ExtResource("pilot_hologram")
+holo = NodePath("../PilotHolo")
+seat = NodePath("../../Pilot/Seat")
+zoom_limits = NodePath("../MapTable/TableHolo")
+emitters = [NodePath("../../Pilot/Anchors/EmitterLeft"), NodePath("../../Pilot/Anchors/EmitterRight")]
 
 [node name="MapTablePlacement" type="Node3D" parent="Stations"]
 script = ExtResource("station_placement")
