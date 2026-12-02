@@ -20,6 +20,10 @@
 #      MILESTONE_QUIET_HOURS (a milestone still receiving arcs is not closed between two of them)
 #   4. project labels onto the board (agents touch labels only; this is the one writer of Status)
 #   5. log anomalies (stale changes-requested PRs; open arcs closed-then-reopened or closed by a merged PR)
+#   5b. backstop CI verdicts: an open, non-draft PR into dev with none of changes-requested/needs-human, quiet for
+#      BACKSTOP_MINUTES, whose head has no CI run gets CI started once (close and reopen); whose head passed CI with no
+#      `## Review:` naming the head gets `ci-green` re-added (remove, then add). A running or failed run is left alone.
+#      Each recovery is logged as an anomaly.
 #   Board writes for any status but Done re-read the issue state fresh and skip a closed issue.
 #
 # Runs on label changes and closes (the primary clock) and a 30-minute cron (recovery).
@@ -39,6 +43,7 @@ ORPHAN_GRACE_MINUTES="${ORPHAN_GRACE_MINUTES:-15}"
 DEVELOPMENT_WORKFLOW="${DEVELOPMENT_WORKFLOW:-role-development.yml}"
 MILESTONE_QUIET_HOURS="${MILESTONE_QUIET_HOURS:-24}"
 STALL_MINUTES="${STALL_MINUTES:-45}"
+BACKSTOP_MINUTES="${BACKSTOP_MINUTES:-60}"
 DRY_RUN="${DRY_RUN:-false}"
 
 # Shared-but-safe prefixes. Arcs routinely add a new test file or docs page, so naming the whole directory in
@@ -289,6 +294,43 @@ recover_stalled_reviews() {
 $STALL_MARKER" >/dev/null
       act gh pr edit "$pr" --repo "$REPO" --add-label needs-human --add-assignee tsebens >/dev/null
     fi
+  done < <(jq -c '.[]' <<<"$1")
+}
+
+# ---------------------------------------------------------------------------
+# Step 5b: every PR gets a CI verdict on its current head.
+# $1 = JSON [{number, sha, labels, draft, updated_at, texts: [comment and review bodies]}], $2 = now (epoch).
+# ---------------------------------------------------------------------------
+
+backstop_ci_verdicts() {
+  local row pr sha updated run rid status concl age l skip limit=$((BACKSTOP_MINUTES * 60))
+  while IFS= read -r row; do
+    [ -z "$row" ] && continue
+    pr=$(jq -r .number <<<"$row"); sha=$(jq -r .sha <<<"$row"); updated=$(jq -r .updated_at <<<"$row")
+    [ "$(jq -r .draft <<<"$row")" = "true" ] && continue
+    skip=false
+    for l in changes-requested needs-human; do jq -e --arg l "$l" '.labels | index($l) != null' <<<"$row" >/dev/null && skip=true; done
+    [ "$skip" = true ] && continue
+    age=$(( $2 - $(date -u -d "$updated" +%s) ))
+    [ "$age" -lt "$limit" ] && continue
+    run=$(gh api "repos/$REPO/actions/runs?head_sha=$sha&per_page=100" \
+      --jq '[.workflow_runs[] | select(.name == "CI" and .event == "pull_request")] | sort_by(.created_at) | last // empty
+            | "\(.id) \(.status) \(.conclusion // "-")"' 2>/dev/null) \
+      || { log "  PR #$pr: CI run lookup failed; leaving alone"; continue; }
+    if [ -z "$run" ]; then
+      log "  anomaly: PR #$pr head ${sha:0:7} has no CI run; starting CI (close and reopen)"
+      act gh pr close "$pr" --repo "$REPO" >/dev/null && act gh pr reopen "$pr" --repo "$REPO" >/dev/null \
+        || log "    could not restart CI for PR #$pr; continuing"
+      continue
+    fi
+    read -r rid status concl <<<"$run"
+    [ "$status" = "completed" ] && [ "$concl" = "success" ] || continue
+    if jq -e --arg s "${sha:0:7}" '[.texts[] | select(startswith("## Review:") and contains($s))] | length > 0' <<<"$row" >/dev/null; then
+      continue
+    fi
+    log "  anomaly: PR #$pr head ${sha:0:7} passed CI (run $rid) with no review naming it; re-adding ci-green"
+    act gh pr edit "$pr" --repo "$REPO" --remove-label ci-green >/dev/null || true
+    act gh pr edit "$pr" --repo "$REPO" --add-label ci-green >/dev/null || log "    adding ci-green to PR #$pr failed; continuing"
   done < <(jq -c '.[]' <<<"$1")
 }
 
@@ -837,6 +879,13 @@ for pr in $(gh api --paginate "repos/$REPO/pulls?state=open&base=dev&per_page=10
     log "  PR #$pr has had changes-requested since $applied with no rework run clearing it; check the rework workflow's runs"
   fi
 done
+
+log "5b. Backstop CI verdicts"
+BACKSTOP_PRS=$(gh pr list --repo "$REPO" --base dev --state open --limit 100 \
+  --json number,headRefOid,labels,isDraft,updatedAt,comments,reviews \
+  --jq '[.[] | {number, sha: .headRefOid, labels: [.labels[].name], draft: .isDraft, updated_at: .updatedAt,
+        texts: ([.comments[].body] + [.reviews[].body])}]' 2>/dev/null || echo "[]")
+backstop_ci_verdicts "$BACKSTOP_PRS" "$(date -u +%s)"
 
 for n in $(echo "$ARCS" | jq -r '.[].number'); do
   log_arc_anomalies "$n" "$(arc_timeline "$n")"
