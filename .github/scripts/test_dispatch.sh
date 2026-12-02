@@ -650,6 +650,41 @@ ARCS="$SAVED_ARCS"; PROJECT_ITEMS="$SAVED_ITEMS"
 unset -f parent_of blockers_of issue_is_closed open_blockers_of swap_label comment start_development
 rm -f "$CALLS" "$CALLS.log"
 
+# Step 5b: backstop CI verdicts.
+NOW=$(date -u -d 2026-11-30T12:00:00Z +%s)
+OLD=2026-11-30T10:00:00Z; YOUNG=2026-11-30T11:50:00Z
+mkbp() { # number labels-json draft updated texts-json
+  printf '{"number":%s,"sha":"abcdef%s0","labels":%s,"draft":%s,"updated_at":"%s","texts":%s}' "$1" "$1" "$2" "$3" "$4" "$5"; }
+declare -A RUNLINE
+gh() {
+  if [[ "$*" == "api repos/"*"actions/runs?head_sha="* ]]; then
+    local sha=${2##*head_sha=}; sha=${sha%%&*}; [ -n "${RUNLINE[$sha]:-}" ] && echo "${RUNLINE[$sha]}"; return 0
+  fi
+  echo "gh $*" >>"$CALLS"
+}
+RUNLINE[abcdef100]="1 completed success"          # passed, no review: re-add
+RUNLINE[abcdef200]="2 completed success"          # passed, review names head: leave
+RUNLINE[abcdef300]="3 completed success"          # draft
+RUNLINE[abcdef400]="4 completed success"          # needs-human
+RUNLINE[abcdef500]="5 completed success"          # changes-requested
+RUNLINE[abcdef600]="6 in_progress -"              # running
+RUNLINE[abcdef700]="7 completed failure"          # failed: verdict owns it
+RUNLINE[abcdef800]="8 completed success"          # young
+BPRS="[$(mkbp 10 '["ci-green"]' false $OLD '["hi"]'),$(mkbp 11 '[]' false $OLD '[]'),$(mkbp 20 '[]' false $OLD '["## Review: accepted\nhead abcdef2"]'),$(mkbp 30 '[]' true $OLD '[]'),$(mkbp 40 '["needs-human"]' false $OLD '[]'),$(mkbp 50 '["changes-requested"]' false $OLD '[]'),$(mkbp 60 '[]' false $OLD '[]'),$(mkbp 70 '[]' false $OLD '[]'),$(mkbp 80 '[]' false $YOUNG '[]')]"
+: >"$CALLS"
+out=$(backstop_ci_verdicts "$BPRS" "$NOW")
+EXPECT="gh pr edit 10 --repo $REPO --remove-label ci-green
+gh pr edit 10 --repo $REPO --add-label ci-green
+gh pr close 11 --repo $REPO
+gh pr reopen 11 --repo $REPO"
+check "backstop: re-add ci-green once, restart CI once; draft/needs-human/changes-requested/running/failed/reviewed/young left alone" "$EXPECT" "$(cat "$CALLS")"
+check "backstop: anomaly lines logged" 2 "$(grep -c '^  anomaly: PR #' <<<"$out")"
+RUNLINE[abcdef110]="9 queued -"
+BPRS="[$(mkbp 10 '["ci-green"]' false $OLD '["## Review: accepted abcdef1"]'),$(mkbp 11 '[]' false $OLD '[]')]"
+: >"$CALLS"
+backstop_ci_verdicts "$BPRS" "$NOW" >/dev/null
+check "backstop: second pass (review now names head, run exists after restart) makes no calls" "" "$(cat "$CALLS")"
+
 # Retry: the real wrapper against a stub gh binary that fails with HTTP 504 a set number of times.
 BIN=$(mktemp -d); COUNT="$BIN/count"
 cat >"$BIN/gh" <<'STUB'
