@@ -4,11 +4,12 @@ extends TestCase
 
 const SCENE: String = "res://src/lab/lookdev/lookdev.tscn"
 const GAME: String = "res://src/game/game.tscn"
+## The two colours are left out: SurfaceLighting sets them at runtime on the game's shared Environment.
 const SAME: PackedStringArray = ["background_mode", "ambient_light_source", "ambient_light_energy", "tonemap_mode",
 	"glow_enabled", "glow_intensity", "glow_strength", "glow_bloom", "glow_hdr_threshold", "fog_enabled",
-	"fog_density", "fog_light_color", "fog_light_energy", "fog_sun_scatter", "fog_height", "fog_height_density",
+	"fog_density", "fog_light_energy", "fog_sun_scatter", "fog_height", "fog_height_density",
 	"tonemap_exposure", "tonemap_white", "adjustment_enabled", "ssao_enabled", "ssil_enabled", "sdfgi_enabled",
-	"ambient_light_color", "ambient_light_sky_contribution"]
+	"ambient_light_sky_contribution"]
 
 
 func _env_of(path: String) -> Environment:
