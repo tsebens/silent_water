@@ -60,6 +60,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: .github
+          # Do not leave GITHUB_TOKEN in git config: a push made with it starts no workflows, so a
+          # rework push would not start ci.yml. claude-role's own checkout sets the PAT.
+          persist-credentials: false
 
       - name: Run context
         id: ctx

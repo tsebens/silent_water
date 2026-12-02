@@ -43,8 +43,8 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	expect(names.has("fish_white"), "tube role surface: %s" % [names])
-	expect(names.has("squid_fin"), "plume role surface: %s" % [names])
+	expect(names.has("tube_worm_tube"), "tube role surface: %s" % [names])
+	expect(names.has("tube_worm_plume"), "plume role surface: %s" % [names])
 	a.queue_free()
 
 
@@ -111,4 +111,39 @@ func test_moving_a_bone_moves_its_part() -> void:
 	sk.set_bone_pose_rotation(sk.find_bone("s0_1"), Quaternion(Vector3(0.0, 0.0, 1.0), -0.5))
 	var after: float = _skinned_top_x(mi, sk)
 	expect(absf(after - before) > 0.005, "bending s0_1 moves the tube and plume: %f -> %f" % [before, after])
+	a.queue_free()
+
+
+const ROLES: Array[String] = ["tube_worm_tube", "tube_worm_band", "tube_worm_plume"]
+
+
+func _all_meshes(root: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(n as MeshInstance3D)
+	return out
+
+
+## Every surface's role carries the smooth_skin family (M28.20); every role is used.
+func test_every_surface_role_is_smooth_skin() -> void:
+	var a: Node3D = _make()
+	var used: Dictionary = {}
+	for mi: MeshInstance3D in _all_meshes(a):
+		for i: int in mi.mesh.get_surface_count():
+			var mat: Material = mi.mesh.surface_get_material(i)
+			var role: String = mat.resource_name if mat != null else ""
+			used[role] = true
+			expect(ROLES.has(role), "surface role %s is one of this asset's roles" % role)
+	for r: String in ROLES:
+		expect(used.has(r), "%s is used" % r)
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null and m.surface != null, "%s has a surface" % r)
+		if m == null or m.surface == null:
+			continue
+		var sf: RoleSurface = m.surface
+		expect(sf.detail != null and sf.detail.resource_path.contains("/smooth_skin/"), "%s is the smooth_skin family" % r)
+		expect(sf.tiling > 0.0 and sf.tiling <= 1.0, "%s tiling in 0..1" % r)
+		expect(sf.detail_strength >= 0.0 and sf.detail_strength <= 1.0, "%s detail strength in 0..1" % r)
+		expect(sf.normal_strength >= 0.0 and sf.normal_strength <= 1.0, "%s normal strength in 0..1" % r)
+		expect(sf.roughness_strength >= 0.0 and sf.roughness_strength <= 1.0, "%s roughness strength in 0..1" % r)
 	a.queue_free()
