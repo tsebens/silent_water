@@ -3,21 +3,17 @@ extends StationSeat
 ## The pilot's chair. Sitting in it (E) locks the player to [member sit_point]
 ## and gives them the helm: W/S throttle, A/D rudder, R/F dive planes. The
 ## pilot also has the ballast keys: Numpad 8 blows and Numpad 2 floods while
-## held (Decision #445). The mouse wheel zooms the pilot hologram.
+## held (Decision #445).
 ## Only one pilot at a time (the Interactable grab lock).
 
 ## How fast held ballast keys open the valves (fraction per second).
 const BALLAST_KEY_RATE: float = 2.0
-## Hologram scale change per wheel step.
-const ZOOM_STEP: float = 1.15
 
 @export var throttle: SpringAxis
 @export var rudder: SpringAxis
 @export var planes: SpringAxis
 @export var flood_valve: Interactable
 @export var blow_valve: Interactable
-## The pilot hologram the mouse wheel zooms.
-@export var holo: HoloMap
 ## The light switches within reach of the seat: the only controls besides the
 ## helm a seated pilot may grab.
 @export var switches: Array[Interactable] = []
@@ -90,25 +86,6 @@ func drive(throttle_dir: float, rudder_dir: float, planes_dir: float, ballast_di
 		flood_valve.drive_to(move_toward(flood_valve.get_normalized(), 1.0 if ballast_dir < 0.0 else 0.0, step), true)
 
 
-## One wheel step: up zooms in (smaller scale), down zooms out. Only the
-## local pilot, and only with a hologram. Returns whether it zoomed.
-func zoom_wheel(up: bool) -> bool:
-	if not is_held_locally() or holo == null:
-		return false
-	holo.set_zoom(holo.meters_per_unit / ZOOM_STEP if up else holo.meters_per_unit * ZOOM_STEP)
-	return true
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	var mb: InputEventMouseButton = event as InputEventMouseButton
-	if mb == null or not mb.pressed:
-		return
-	if mb.button_index != MOUSE_BUTTON_WHEEL_UP and mb.button_index != MOUSE_BUTTON_WHEEL_DOWN:
-		return
-	if zoom_wheel(mb.button_index == MOUSE_BUTTON_WHEEL_UP):
-		get_viewport().set_input_as_handled()
-
-
 func allow_grab(node: Interactable) -> bool:
 	return node != null and switches.has(node)
 
@@ -127,7 +104,7 @@ func seated_hint() -> String:
 
 ## Controls hint shown while seated.
 static func helm_hint() -> String:
-	return "W/S throttle · A/D rudder · R/F planes · Num8/PgUp blow · Num2/PgDn flood · wheel zoom · click light switches · E to stand"
+	return "W/S throttle · A/D rudder · R/F planes · Num8/PgUp blow · Num2/PgDn flood · Q hologram · wheel zoom · click light switches · E to stand"
 
 
 func _helm() -> Array[Interactable]:
