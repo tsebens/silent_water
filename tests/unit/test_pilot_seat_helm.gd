@@ -1,6 +1,6 @@
 extends TestCase
 ## PilotSeat helm behaviours: ballast keys without single-player mode, wheel
-## zoom, and the JoystickIndicator.
+## and the JoystickIndicator. The wheel zoom moved to PilotHologram (#1944).
 
 
 func _axis() -> SpringAxis:
@@ -18,9 +18,7 @@ func _seat() -> PilotSeat:
 	runner.add_child(seat.blow_valve)
 	seat.flood_valve = Interactable.new()
 	runner.add_child(seat.flood_valve)
-	seat.holo = HoloMap.new()
 	runner.add_child(seat)
-	runner.add_child(seat.holo)
 	return seat
 
 
@@ -42,23 +40,14 @@ func test_hint_always_lists_ballast_keys() -> void:
 	expect(not _seat().station_name().contains("SINGLE"), "title has no single-player tag")
 
 
-func test_wheel_zooms_within_limits_only_when_seated() -> void:
+func test_seat_has_no_wheel_zoom() -> void:
 	var seat: PilotSeat = _seat()
-	var start: float = seat.holo.meters_per_unit
-	expect(not seat.zoom_wheel(true), "ignored while not seated")
-	expect_near(seat.holo.meters_per_unit, start)
-	seat._local_grabbing = true
-	seat.zoom_wheel(true)
-	expect(seat.holo.meters_per_unit < start, "wheel up zooms in")
-	seat.zoom_wheel(false)
-	expect_near(seat.holo.meters_per_unit, start, 0.001)
-	for i: int in range(100):
-		seat.zoom_wheel(true)
-	expect_near(seat.holo.meters_per_unit, seat.holo.min_meters_per_unit)
-	for i: int in range(100):
-		seat.zoom_wheel(false)
-	expect_near(seat.holo.meters_per_unit, seat.holo.max_meters_per_unit)
-	seat._local_grabbing = false
+	expect(not seat.has_method(&"zoom_wheel"), "zoom moved to PilotHologram")
+	expect(not ("holo" in seat), "no holo export")
+	var names: Array[String] = []
+	for m: Dictionary in (seat.get_script() as Script).get_script_method_list():
+		names.append(str(m["name"]))
+	expect(not names.has("_unhandled_input"), "the seat takes no wheel input")
 
 
 func test_joystick_tilts_in_proportion_to_each_axis() -> void:

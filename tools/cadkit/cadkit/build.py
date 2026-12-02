@@ -12,7 +12,7 @@ There is no list of scenes anywhere: adding a scene adds files and edits none. T
 A build is all or nothing. The whole tree is always built, into a staging folder; a scene's checks against the scenes
 it uses read their entries as just rebuilt. Files reach the repository only if every scene passes, so a change to a
 shared part that breaks one of its users is never written. It takes a few seconds, and unchanged scenes come out
-byte-identical.
+the same; `verify` and the promotion step compare GLBs and `component.yaml` within the drift tolerances of `cadkit.drift`.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from cadkit import facility_checks, library, mount
+from cadkit import drift, facility_checks, library, mount
 from cadkit.solids import GeometryError
 
 SCENES_DIR = Path(__file__).resolve().parents[1] / "scenes"
@@ -156,7 +156,7 @@ def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
                     changed.append(stale)
         for rel in files:
             src, dst = staging / rel, models / rel
-            if not dst.is_file() or dst.read_bytes() != src.read_bytes():
+            if not dst.is_file() or (dst.read_bytes() != src.read_bytes() and drift.file_problems(dst, src)):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
                 changed.append(rel)
@@ -175,11 +175,12 @@ def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
             src, dst = staging / rel, models / rel
             if not dst.is_file():
                 problems.append(f"{rel}: missing; run `cadkit build`")
-            elif src.suffix == ".glb":
-                if src.read_bytes() != dst.read_bytes():
-                    problems.append(f"{rel}: differs from what its build script makes")
-            elif dst.read_text() != src.read_text():
-                problems.append(f"{rel}: differs from what its build script makes (generated files are never edited by hand)")
+            else:
+                found = drift.file_problems(dst, src)
+                if found:
+                    shown = "; ".join(found[:3]) + (f"; and {len(found) - 3} more" if len(found) > 3 else "")
+                    problems.append(f"{rel}: differs from what its build script makes: {shown}"
+                                    " (generated files are never edited by hand)")
         for stale in sorted(_previous_files(models, group, slug) - set(files)):
             problems.append(f"{stale}: no longer generated; run `cadkit build`")
     for entry in sorted(models.glob("*/*/component.yaml")):
