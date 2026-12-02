@@ -129,3 +129,50 @@ func test_preview_starts_in_orbit_and_tab_swaps() -> void:
 	scene.toggle_camera_mode()
 	expect(scene.orbit_mode, "tab orbits")
 	scene.free()
+
+
+func _scene_from(c: TerrainConfiguration) -> TerrainLabPreviewScene:
+	TerrainLabPreviewLauncher.write_handoff(c, TMP)
+	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
+	scene.handoff_path = TMP
+	runner.add_child(scene)
+	return scene
+
+
+func test_camera_round_trips_through_the_handoff() -> void:
+	var first: TerrainLabPreviewScene = _scene_from(_config(7))
+	var home: Vector3 = first.orbit_model.position()
+	first.orbit_model.pivot += Vector3(11, 3, -7)
+	first.orbit_model.yaw += 0.5
+	first.toggle_camera_mode()
+	first.camera_model.position += Vector3(1, 2, 3)
+	var mode: bool = first.orbit_mode
+	var pivot: Vector3 = first.orbit_model.pivot
+	var yaw: float = first.orbit_model.yaw
+	var fly: Vector3 = first.camera_model.position
+	expect_eq(first.save_camera(), OK)
+	first.free()
+	# the lab writes the same configuration again: the camera survives
+	var second: TerrainLabPreviewScene = _scene_from(_config(7))
+	expect_eq(second.orbit_mode, mode)
+	expect_eq(second.orbit_model.pivot, pivot)
+	expect_near(second.orbit_model.yaw, yaw, 0.0001)
+	expect_eq(second.camera_model.position, fly)
+	expect(second.orbit_model.position() != home, "not the default view")
+	second.free()
+
+
+func test_changed_configuration_reopens_at_the_default_view() -> void:
+	var first: TerrainLabPreviewScene = _scene_from(_config(7))
+	var home: Vector3 = first.orbit_model.position()
+	first.orbit_model.pivot += Vector3(11, 3, -7)
+	first.save_camera()
+	first.free()
+	var other: TerrainLabPreviewScene = _scene_from(_config(8))
+	expect(not other.config.has_camera, "camera dropped with the changed seed")
+	var fresh: TerrainLabPreviewScene = _scene_from(_config(8))
+	expect_eq(other.orbit_model.position(), fresh.orbit_model.position())
+	expect(other.orbit_mode, "orbit mode")
+	other.free()
+	fresh.free()
+	expect(home != Vector3.ZERO, "sanity")

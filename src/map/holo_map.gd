@@ -73,6 +73,9 @@ const OUTLINE_SEGMENTS: int = 48
 ## Blob radius for sonar marks (display metres).
 @export var mark_blob_size: float = 0.035
 
+## Off-map marker numbers: offset from the edge, glyph size, dimness.
+@export var edge_tuning: EdgeMarkerTuning = preload("res://src/map/edge_marker_tuning.tres")
+
 ## Bind to the DISPLAYS power circuit. A suit display runs from the suit and turns this off.
 @export var uses_display_power: bool = true
 
@@ -102,6 +105,7 @@ var _cone: MeshInstance3D
 var _map_model: MapModel
 var _base: MeshInstance3D
 var _cut_wall: HoloCutWall
+var _edge_mesh: Mesh
 var _shader: Shader = preload("res://src/map/holo.gdshader")
 
 
@@ -381,9 +385,55 @@ func _update_markers(sub_pos: Vector3) -> void:
 		_objective.position = to_display(target.position) + Vector3(0, marker_size * 1.5, 0)
 	for pin_node: Node in _pins_root.get_children():
 		var n3: Node3D = pin_node as Node3D
-		n3.position = to_display(n3.get_meta(&"world") as Vector3)
+		_place_pin(n3 as MeshInstance3D)
 	_update_marks()
 	_update_cone(sub_pos)
+
+
+## Placement of a world point on this display: [code]inside[/code], display-local [code]pos[/code] (with y) and
+## outward [code]dir[/code] (XZ). Outside the outline it sits on the edge, at the relief height there ([EdgeMarker]).
+func edge_placement(world_p: Vector3) -> Dictionary:
+	var d: Vector3 = to_display(world_p)
+	var r: Dictionary = EdgeMarker.place(clip_rx, clip_rz, d_shaped, d_flat_z, Vector2(d.x, d.z), edge_tuning.offset_m)
+	if bool(r["inside"]):
+		return {"inside": true, "pos": d, "dir": r["dir"]}
+	var xz: Vector2 = r["pos"] as Vector2
+	var edge: Vector2 = EdgeMarker.crossing(clip_rx, clip_rz, d_shaped, d_flat_z, Vector2(d.x, d.z))
+	var y: float
+	if relief:
+		y = _relief_height_at(edge) + RELIEF_MARGIN * edge_tuning.lift
+	else:
+		y = clampf(d.y, 0.0, height)
+	return {"inside": false, "pos": Vector3(xz.x, y, xz.y), "dir": r["dir"]}
+
+
+## Positions a pin marker: at its spot, or on the edge with the chevron glyph pointing outward.
+func _place_pin(mi: MeshInstance3D) -> void:
+	var r: Dictionary = edge_placement(mi.get_meta(&"world") as Vector3)
+	var edge: bool = not bool(r["inside"])
+	mi.position = r["pos"] as Vector3
+	if bool(mi.get_meta(&"edge", false)) != edge:
+		mi.set_meta(&"edge", edge)
+		var mat: ShaderMaterial = mi.material_override as ShaderMaterial
+		var a: float = float(mi.get_meta(&"alpha"))
+		if edge:
+			mi.mesh = _edge_glyph()
+			mat.set_shader_parameter(&"alpha", a * edge_tuning.dim)
+		else:
+			mi.mesh = mi.get_meta(&"normal_mesh") as Mesh
+			mat.set_shader_parameter(&"alpha", a)
+	if edge:
+		var dir: Vector2 = r["dir"] as Vector2
+		# The glyph's point is -Z; turn it to face along dir.
+		mi.basis = Basis(Vector3.UP, atan2(-dir.x, -dir.y)).scaled(mi.scale)
+	else:
+		mi.basis = Basis.IDENTITY.scaled(mi.scale)
+
+
+func _edge_glyph() -> Mesh:
+	if _edge_mesh == null:
+		_edge_mesh = EdgeMarker.chevron_mesh(edge_tuning.glyph_length_m, edge_tuning.glyph_width_m)
+	return _edge_mesh
 
 
 func _rebuild_marks() -> void:
@@ -524,7 +574,10 @@ func _rebuild_pins() -> void:
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.scale = Vector3.ONE * marker_size / 0.03
-		mi.material_override = _holo_material(MapModel.kind_color(kind), 0.9 if relief else 0.55, 0.0)
+		var alpha: float = 0.9 if relief else 0.55
+		mi.material_override = _holo_material(MapModel.kind_color(kind), alpha, 0.0)
+		mi.set_meta(&"alpha", alpha)
+		mi.set_meta(&"normal_mesh", mesh)
 		mi.set_meta(&"world", p["pos"] as Vector3)
 		mi.set_meta(&"pin_id", int(p["id"]))
 		_pins_root.add_child(mi)
