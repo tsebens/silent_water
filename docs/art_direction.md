@@ -39,10 +39,20 @@ swatch or role, never by value.
 - **White and red light remain gameplay** (see the design doc). The sub's working lights are halogen white or a dim, rusty stealth red; the bright red is for alarms only.
 - **Sea life is bright and cool, near neon** (violet, magenta, coral, jade, peach), and flora adds muted greens and pale yellow. Neither uses the bright cyan reserved for information.
 
+## Render style
+
+How the image is rendered (light and surface, as distinct from what things are) is in [`render_style.md`](render_style.md), decided on 2026-12-02 (#2073). In short:
+- smooth, satin-glossy surfaces that catch crisp highlights;
+- dim, hazy light with deep shadows;
+- a few small glowing practical lights as accents;
+- a mild miniature or tilt-shift presentation.
+
+References are in `assets/media/render_style/`.
+
 ## The sub
 
 The sub is a different object from the stations. Per M7 it's a **modern, utilitarian near-future research sub**:
-- matte, muted surfaces
+- satin, muted surfaces: a powder coat with a soft sheen that catches highlights, not chalky ([`render_style.md`](render_style.md))
 - backlit gauges
 - hidden cove lighting at the top of the walls, with occasional point sources
 - holographic map displays
@@ -54,7 +64,7 @@ wheelhouse. Concept art and models should avoid the WW2 submarine look that the 
 
 | Use | Avoid |
 | --- | --- |
-| Welded and bolted steel and aluminium, powder-coated matte grey with safety-orange accents | Riveted plates, brass, bare rust |
+| Welded and bolted steel and aluminium, satin powder-coated grey with safety-orange accents | Riveted plates, brass, bare rust |
 | Guarded toggles, rocker switches and rotary selectors in clean modern panel layouts, LED indicator lamps | Rows of antique dials in brass bezels, valve hand-wheels as decoration |
 | Engraved label plates (shapes only, no legible text) | Stencilled lettering |
 | Braided cable looms, modern connectors, hex bolts | Cloth-wrapped wiring, exposed bare pipework as the main texture |
@@ -81,7 +91,7 @@ Interior surfaces (hull shell, deck, hatch and fittings) share one procedural ma
 
 ## Props and equipment
 
-Props inside the sub follow the sub. They're compact and purposeful, matching its matte finish and lighting, with heavy-duty modular parts and a clear function at a glance.
+Props inside the sub follow the sub. They're compact and purposeful, matching its satin finish and lighting, with heavy-duty modular parts and a clear function at a glance.
 
 Equipment that belongs to the network, such as sensor arrays, cable junctions, buoys and station hardware, follows the architecture: angular, slab-like, overbuilt.
 
