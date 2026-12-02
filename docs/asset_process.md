@@ -102,6 +102,15 @@ Make it a scene if **any** of these hold:
    it" is not enough: build it as a local solid and promote it on its second use. The controls catalogue (switches,
    keys, knobs, dials, trackballs, lamps) counts as used twice by default.
 3. **It is tunable content**, which the design doc wants as a Resource.
+4. **It is a distinct component with a clean seam** (#2091). It's built by a different construction from its parent
+   (a revolve against a loft, a duct against a hull), and it meets the parent at a simple interface: a planar face,
+   a ring or a flange. Part the asset out as an engineer would, with one Part Studio per component: on the scout, the
+   dome and its ring, the side thruster pods, the stern duct and prop, the roof insert, and the module interface
+   plate are each a component. This holds **whether or not anything reuses it**. Each component is a full scene, with
+   its own build script, `.tscn`, catalogue entry and review renders, so it can be viewed and reviewed alone. Its
+   catalogue entry records its **interface frame** (for example a ring's centre and axis, or a flange face), and the
+   parent places it by that frame. A piece that is a single trivial operation (a bolt, a lip, a chamfered rim) stays
+   local.
 
 Otherwise it is a **local solid** in its parent's GLB.
 
@@ -116,7 +125,8 @@ Refinements:
 - **A part needs nothing from its parent but a flat mount face.** Design it so (the trackball's ball rests on its ring
   rather than sinking into a panel hole). When that is impossible, the part declares the cutout in its entry and the
   parent's build reads it.
-- **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split.**
+- **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split**, along its
+  clean seams into component scenes (rule 4) rather than into more solids in the same script.
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
 12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
@@ -216,7 +226,11 @@ For each entry in `functions`, and for the station's structure, decide against a
 
 - **reuse**: a catalogue scene fits as it is, perhaps with instance settings (tier 1);
 - **variant**: a catalogue scene needs a build parameter or a named size (tier 2), which is its own arc;
-- **new scene**: by the rule in section 3. Recurse: what does that scene need?
+- **new scene**: by the rules in section 3. Recurse: what does that scene need?
+  - **Part the structure out, not just the functions.** List the asset's components as an engineer would part out a
+    design (rule 4): every distinct component along a clean seam is its own scene arc, even when nothing else uses it.
+  - Give each component's arc its interface frame, and block the assembly arc on all of them.
+  - Components that share nothing can run in parallel.
 - **new behaviour**: a script the catalogue's `behaviours` lacks, for a control or a display. This is an ordinary
   development arc (game code under `src/`), and it blocks the scene that needs it. An asset arc never adds
   behaviour. Several new behaviours for one brief may share one arc when they would be chained anyway (the same
