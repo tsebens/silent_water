@@ -23,7 +23,10 @@ Work through these and note each finding with file and line.
 3. **Conventions.** `CLAUDE.md`: type hints everywhere, small scenes, signals over hard references, no new autoloads beyond the allowed three, no HUD without an in-world screen, content in Resources, noise as intensity. Design-doc consistency.
 4. **Correctness.** Logic errors, host/client authority mistakes (the host simulates; clients send intents), sub-frame violations (player positions in sub-local space), network sync of new interactables.
 5. **Tests.** New behaviour has unit tests; changed behaviour has updated tests; nothing was skipped or weakened to get green.
-6. **Integration.** A stale base alone is not a reason to block, because the pipeline merges an arc every few minutes. Let `base=$(git merge-base origin/dev FETCH_HEAD)`. If `git merge-base --is-ancestor origin/dev FETCH_HEAD` holds, this passes. Otherwise request changes ("merge dev and re-run checks") only if (a) a trial merge (`git merge-tree --write-tree origin/dev FETCH_HEAD`) reports a conflict, or (b) the files the PR changed (`git diff --name-only $base FETCH_HEAD`) intersect the files `dev` changed since the merge base (`git diff --name-only $base origin/dev`); an intersection under `src/` or `tests/` always requires the merge, since CI must have run against the real base for code. If neither holds, the stale base is a non-blocking note in the review (say how many files `dev` moved and that none overlap). Never resolve it yourself.
+6. **Integration.** Run `.github/scripts/review_base.sh` (from the checkout, after `git fetch origin dev <head>`; it compares `FETCH_HEAD` with `origin/dev`). It prints one word:
+   - `merge`: the head contains the current `origin/dev`. This check passes.
+   - `conflict`: the head lacks `dev` and a trial merge (`git merge-tree --write-tree`) conflicts. Request changes ("merge dev and resolve conflicts, then re-run checks"). Never resolve it yourself.
+   - `update`: the head lacks `dev` and the trial merge is clean. CI has not run against the real base, so do not merge. Follow **Update the branch** below and end. File overlap is not a factor: a stale base alone is never merged, and never a "non-blocking note".
 7. **Docs.** `docs/*.md` and the design doc updated where behaviour they describe changed.
 8. **Pipeline files.** Changes under `.github/` or to `docs/process.md` are judged against the spec as it stands on `dev`. They may change the spec, but anything that weakens a guardrail (permissions, allowed tools, label gates, timeouts, what the reviewer may merge) needs an explicit reason in the PR body.
 
@@ -39,11 +42,23 @@ Exactly one of the following.
 
 All checks pass, or only have nits you would not block on (state them anyway).
 
-1. Post the review (`gh pr review N --comment`) with a body starting `## Review: accepted`, naming the head SHA you reviewed, and saying what the change does, what you verified, and any nits (including a stale-base note from check 6, if any).
-2. Labels: add `approved`; remove `changes-requested` if a previous round left it on.
-3. **Merge**: `gh pr merge N --squash --delete-branch`, subject = the PR title, body = the PR body's summary (for an arc, including `Closes #<n>`).
-4. For a station's assembly arc: comment on the concept issue with the review sheets (by commit permalink) and the findings you routed elsewhere, so Tristan sees the result in one place.
-5. For an arc PR: confirm the arc issue is closed (close it if the merge did not). If every arc of its concept is now closed, close the concept too (the dispatcher backstops this step on its next run, but do not rely on it). Leave the milestone alone: the dispatcher closes it once every sub-issue has been closed for a day.
+1. **Re-check the base.** `git fetch origin dev <head>` and run `.github/scripts/review_base.sh` again, immediately before you post anything. If it no longer prints `merge`, `dev` moved during review: follow **Update the branch** (or **Request changes** on `conflict`) instead and post no acceptance. Branch protection also refuses a merge whose head lacks current `dev`; treat that refusal the same way (remove `approved` if it was already added).
+2. Post the review (`gh pr review N --comment`) with a body starting `## Review: accepted`, naming the head SHA you reviewed, and saying what the change does, what you verified, and any nits.
+3. Labels: add `approved`; remove `changes-requested` if a previous round left it on.
+4. **Merge**, re-running `review_base.sh` one last time right before the command: `gh pr merge N --squash --delete-branch`, subject = the PR title, body = the PR body's summary (for an arc, including `Closes #<n>`).
+5. For a station's assembly arc: comment on the concept issue with the review sheets (by commit permalink) and the findings you routed elsewhere, so Tristan sees the result in one place.
+6. For an arc PR: confirm the arc issue is closed (close it if the merge did not). If every arc of its concept is now closed, close the concept too (the dispatcher backstops this step on its next run, but do not rely on it). Leave the milestone alone: the dispatcher closes it once every sub-issue has been closed for a day.
+
+End.
+
+### Update the branch
+
+`review_base.sh` printed `update` (check 6, or the re-check before merging). The head is correct but built on an old `dev`.
+
+1. `git checkout -B <head> FETCH_HEAD`, then `git merge --no-edit origin/dev`. Only a clean merge is acceptable: if it conflicts, `git merge --abort` and go to **Request changes** instead.
+2. `git push origin <head>` (no force). The token you hold can push to PR branches, `arc/*` and others.
+3. Comment on the PR under `## Review: base updated` with the old head SHA, the new one, and that CI will re-run and the next `ci-green` restarts review.
+4. No review verdict, no merge, no `approved`, no label change (the push makes `clear-green` drop `ci-green`, and green CI adds it again).
 
 End.
 

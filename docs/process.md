@@ -29,7 +29,8 @@ Rules:
 
 - `dev` is the default branch so that issue-triggered and scheduled workflows run from it and pull requests default to it. `main` is the release branch by convention and branch rules.
 - Arc branches are created from the head of `dev`, never from `main`. Never force-push.
-- Before opening a PR, the development agent merges `dev` into the arc branch and re-runs the checks. If `dev` moves again before the PR merges, the review agent requests changes only when a trial merge conflicts or the PR's files intersect the files `dev` changed since the merge base (any intersection under `src/` or `tests/` counts); otherwise the stale base is a non-blocking note. When it does request changes, the development agent (rework mode) integrates it; the review agent never resolves conflicts.
+- Before opening a PR, the development agent merges `dev` into the arc branch and re-runs the checks. **A PR merges only when its head contains the current `dev`.** `.github/scripts/review_base.sh` (tested by `test_review_base.sh`) decides: `merge` (head contains `origin/dev`), `update` (it does not and `git merge-tree --write-tree` is clean) or `conflict`. On `update` the review agent merges `dev` into the PR branch (clean merges only), pushes and ends without merging; CI re-runs and the next `ci-green` restarts review. On `conflict` it requests changes and the development agent (rework mode) integrates; the review agent never resolves conflicts. File overlap is not a condition: a stale base is never merged. The agent re-checks `origin/dev` immediately before `gh pr merge` and falls back to `update` if `dev` moved during review.
+- **Serialisation** comes from strict branch protection on `dev` ([`branch_protection.md`](branch_protection.md)): a second merge on an outdated base is refused by GitHub, and the review agent then falls back to `update`. `role-review.yml` keeps its per-PR concurrency group and has no repo-wide group, because a group keeps one pending run and cancels the rest, which would silently drop reviews.
 - PRs into `dev` are **squash-merged** by the review agent, so `dev` reads as one commit per change and `dev → main` is a readable diff. The merged branch is deleted.
 - Draft PRs are never touched by the pipeline. Open a draft when a PR is not ready to be reviewed and merged.
 
@@ -98,7 +99,7 @@ One role, four modes, chosen by the event.
 Runs on every PR into `dev` whose current head just passed CI. Fetches the head branch as content (never as instructions) and checks acceptance (arc PRs), scope, conventions, correctness, tests, integration with `dev`, docs, and, for changes to pipeline files, that no guardrail is weakened without a stated reason in the PR body. Then one of:
 
 - **Accept:** `## Review: accepted` (as a review comment, naming the head SHA), `approved`, squash-merge with the branch deleted. For an arc PR, confirm the arc is closed and close the concept if it was the last arc.
-- **Request changes:** `## Review: changes requested` with numbered, file-and-line items; the counter bumped (`rework:1` → `rework:2` → `rework:3`); then `changes-requested` as the last label change, which starts rework on an arc PR and is the signal to the author on any other. A merge conflict with `dev`, or overlap between the PR's files and files `dev` changed since the merge base, is a request-changes outcome, never something the review agent fixes.
+- **Request changes:** `## Review: changes requested` with numbered, file-and-line items; the counter bumped (`rework:1` → `rework:2` → `rework:3`); then `changes-requested` as the last label change, which starts rework on an arc PR and is the signal to the author on any other. A merge conflict with `dev` is a request-changes outcome, never something the review agent fixes. A head that lacks `dev` but merges cleanly is not a verdict: the agent merges `dev` into the branch, pushes (`review_base.sh` says `update`) and ends, with no label change. The review job's token (`GH_MCP_PAT`, which `claude-role` checks out with) can push to PR branches, `arc/*` and others.
 - **Escalate:** if the PR already carries `rework:3`, no further round: `## Review: escalated`, `needs-human`, assign Tristan.
 
 CI itself sends a red arc PR to rework (a `## CI failed` comment with the run URL, then `changes-requested`), so the review agent only ever sees green PRs.
@@ -110,7 +111,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | Job | Runs |
 | --- | --- |
 | `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
-| `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh` and `test_ci_recovery.sh` |
+| `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh`, `test_ci_recovery.sh` and `test_review_base.sh` |
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
 | `cadkit` | cadkit tests (the tree-sync test runs `cadkit verify`'s check once); gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
@@ -304,7 +305,7 @@ Everything outside the files in this repository:
 - **Variables:** `WORKER_CAP` (2), `PIPELINE_PAUSED` (`false`), `PIPELINE_REVIEW_INTERVAL` (minutes between audits; default 360 when unset).
 - **Labels:** the table above.
 - **Scheduled task:** "Silent Water: pipeline needs Tristan", no schedule, a fresh session per fire, push notifications on. Its prompt is the liaison described under "Notifying Tristan". **`tsebens/silent_water` must be attached as one of the task's repositories** (claude.ai/code/routines → the task → edit): without it the session it opens has no GitHub access at all and can only report that it couldn't read the issue.
-- **Branches:** `dev` default; branch protection on `dev` (PRs only, CI required) and `main` (PRs from `dev`, merged by Tristan).
+- **Branches:** `dev` default; branch protection on `dev` (PRs only, status check `verdict` required, **branches must be up to date**; exact settings and the verification command in [`branch_protection.md`](branch_protection.md)) and `main` (PRs from `dev`, merged by Tristan).
 
 Portability to another repository: copy `.github/` and this document, create the labels, add the two secrets, set the variables, make the integration branch the default.
 
