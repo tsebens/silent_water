@@ -8,8 +8,8 @@ short tentacles); `long_0`..`long_5` (a chain down the long trailing tentacle). 
 
 Built like the black sea nettle: hand-made triangle shells (surfaces of revolution and swept tubes), smooth-shaded
 where organic; the groove where the dome meets the crown band is a real crease, kept crisp by the crease angle.
-Modelled Z-up and turned Y-up at the end. Existing roles only (no new swatch): bell `squid_fin` (coral red),
-crown band and tentacles `creature_shell` (darker rust-red), the ring on top `fish_blue`.
+Per-asset roles on the gelatinous family (M28.17): bell `atolla_bell` (`atolla_red` with maroon radial streaks),
+crown band and tentacles `atolla_band`, the ring on top `atolla_ring`.
 """
 import json
 import math
@@ -37,7 +37,7 @@ LONG_LEN, LONG_R0, LONG_R1 = 330.0, 5.0, 1.6
 SEED = 5
 RIM_BONES, TENT_GROUPS, TENT_BONES, LONG_BONES = 6, 4, 3, 6   # bell sectors; tentacle groups and bones per group chain; long-tentacle chain
 MAX_BIND = 150.0     # far-binding limit (mm): a short tentacle skins to its quarter's chain, up to ~90 mm off it
-BELL, BAND, RING = "squid_fin", "creature_shell", "fish_blue"
+BELL, BAND, RING = "atolla_bell", "atolla_band", "atolla_ring"
 SMOOTH_TOL, SMOOTH_ANG = 1.0, 0.5
 
 
