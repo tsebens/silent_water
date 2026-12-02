@@ -169,6 +169,13 @@ func detail_progress() -> Vector2i:
 	return Vector2i(_scheduler.finished_count(), _scheduler.tile_total())
 
 
+## (start-area tiles finished, start-area tiles): the part of the detail fill a loading screen waits for.
+func start_progress() -> Vector2i:
+	if _scheduler == null:
+		return Vector2i.ZERO
+	return Vector2i(_scheduler.start_released(), _scheduler.start_count)
+
+
 func is_start_ready() -> bool:
 	return _scheduler != null and _scheduler.is_start_ready()
 

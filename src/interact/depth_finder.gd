@@ -79,7 +79,8 @@ func _process(_delta: float) -> void:
 func update_from_pose(pose: Transform3D) -> void:
 	var source: Callable = height_source
 	if not source.is_valid():
-		if _site == null:
+		# A site still being generated (behind the loading screen) has no ground to sample yet.
+		if _site == null or _site.get(&"output") == null:
 			return
 		source = Callable(_site, &"height_at")
 	sample(pose, source)
