@@ -1,6 +1,6 @@
 extends TestCase
 ## The hologram display model: a thin terrain relief of contours with dots for
-## pins, in the table (D-shaped, full tabletop) and pilot (small disc) setups.
+## pins, in the table (D-shaped, full tabletop) and pilot (disc between the wings) setups.
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
 
@@ -137,7 +137,7 @@ func test_contours_are_two_gauges_in_world_metres() -> void:
 		expect(found, "terrain carries the two-gauge contour material")
 
 
-func test_stipple_is_on_for_the_table_terrain_material() -> void:
+func test_stipple_is_on_for_both_terrain_materials() -> void:
 	await _frames(3)
 	var mats: Array[ShaderMaterial] = []
 	for h: HoloMap in [table_holo, pilot_holo]:
@@ -153,4 +153,4 @@ func test_stipple_is_on_for_the_table_terrain_material() -> void:
 		expect(bool(mats[0].get_shader_parameter(&"stipple_on")), "table stipple on")
 		expect(float(mats[0].get_shader_parameter(&"stipple_spacing")) > 0.0, "table stipple spacing set")
 	if mats[1] != null:
-		expect(not bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple stays off")
+		expect(bool(mats[1].get_shader_parameter(&"stipple_on")), "pilot stipple on, like the table")
