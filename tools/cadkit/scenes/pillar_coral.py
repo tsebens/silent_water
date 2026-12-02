@@ -6,7 +6,7 @@ asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z.
 The base is one polar shell with lobes spreading outward (open underneath: it sits on the floor). Twelve fingers are
 placed by seeded rejection sampling, tallest centre-back, shorter toward the front and edges; each is a ten-sided tube
 of horizontal rings with a slight lean and a hemispherical blunt tip. The fuzzy surface is a fine radial bump on every
-vertex, smooth-shaded, not extra geometry. One tan role throughout (organic_ochre), the base in organic_umber.
+vertex, smooth-shaded, not extra geometry. One tan role throughout (pillar_coral_body), the base in pillar_coral_base.
 """
 import json
 import math
@@ -27,7 +27,7 @@ SIDES = 10                      # sides of every finger
 RINGS = 7                       # rings up the shaft
 SEED = 5
 BUMP_MM = 2.5                   # the fuzz
-BODY, BASE = "organic_ochre", "organic_umber"
+BODY, BASE = "pillar_coral_body", "pillar_coral_base"
 
 
 def bump(p: np.ndarray) -> np.ndarray:

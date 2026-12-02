@@ -39,6 +39,11 @@ const LEAN_TOWARD: float = 0.15
 ## Longest gap between view updates while the operator is steering (s).
 const VIEW_SEND_INTERVAL: float = 1.0 / 30.0
 const PICK_RADIUS_PX: float = 24.0
+## Pick marching: samples along the ray inside the display volume, bisection rounds, and the radius (display
+## metres) around the hit point within which a pin or site glyph counts as picked.
+const PICK_STEPS: int = 160
+const PICK_BISECT: int = 24
+const HIT_RADIUS: float = 0.05
 ## Pin types offered on keys 1-4.
 const KEY_KINDS: Array[int] = [MapModel.Kind.WAYPOINT, MapModel.Kind.DANGER, MapModel.Kind.APEX, MapModel.Kind.NOTE]
 
@@ -145,6 +150,14 @@ func view_transform() -> Transform3D:
 	return view_transform_from(standing_eye())
 
 
+## Display-local point under a screen position on the relief, or null.
+func _pick_display(screen_pos: Vector2) -> Variant:
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return null
+	return pick_display_from_ray(cam.project_ray_origin(screen_pos), cam.project_ray_normal(screen_pos))
+
+
 ## Places a pin of [param kind] under a screen position, if it meets the display.
 func place_pin_at(screen_pos: Vector2, kind: int) -> void:
 	var p: Variant = pick_world(screen_pos)
@@ -154,7 +167,10 @@ func place_pin_at(screen_pos: Vector2, kind: int) -> void:
 
 ## Removes the pin nearest a screen position, if one is close enough.
 func remove_pin_at(screen_pos: Vector2) -> void:
-	var id: int = pin_near(screen_pos)
+	var hit: Variant = _pick_display(screen_pos)
+	if hit == null:
+		return
+	var id: int = pin_near_point(hit as Vector3)
 	if id != -1:
 		_model().remove_pin(id)
 
@@ -395,8 +411,7 @@ func _on_peer_joined(peer_id: int) -> void:
 		_send_view(peer_id, view_dict())
 
 
-## The world point under a screen position: the real terrain where the ray
-## through the hologram meets it, else the display's middle depth.
+## The world point under a screen position: where the camera ray first meets the displayed relief, or null.
 func pick_world(screen_pos: Vector2) -> Variant:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if cam == null:
@@ -406,36 +421,64 @@ func pick_world(screen_pos: Vector2) -> Variant:
 	return pick_world_from_ray(from_r, dir_r)
 
 
-## Same as [method pick_world] for a ray in render space (testable).
+## Same as [method pick_world] for a ray in render space (testable). Marches the ray in display space against
+## the relief height and bisects the first crossing; null when the ray misses the relief or the outline.
 func pick_world_from_ray(from_r: Vector3, dir_r: Vector3) -> Variant:
-	var to_local: Transform3D = holo.global_transform.affine_inverse()
-	var a_world: Vector3 = holo.to_world(to_local * from_r)
-	var b_world: Vector3 = holo.to_world(to_local * (from_r + dir_r * 5.0))
-	var dir_world: Vector3 = (b_world - a_world).normalized()
-	var frame: SubFrame = holo.game.sub_frame
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var render_from_world: Transform3D = frame.sub_transform.affine_inverse()
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
-		render_from_world * a_world, render_from_world * (a_world + dir_world * 4000.0), 1 << 3)
-	var hit: Dictionary = space.intersect_ray(q)
-	if not hit.is_empty():
-		return frame.sub_transform * (hit["position"] as Vector3)
-	# No terrain under the cursor: use the depth at the middle of the display.
-	var mid_y: float = holo.to_world(Vector3(0, holo.relief_max_height() * 0.5, 0)).y
-	if absf(dir_world.y) < 1e-4:
+	var d: Variant = pick_display_from_ray(from_r, dir_r)
+	return holo.to_world(d as Vector3) if d != null else null
+
+
+## The display-local point where a render-space ray first meets the relief surface, or null.
+func pick_display_from_ray(from_r: Vector3, dir_r: Vector3) -> Variant:
+	var o: Vector3 = holo.to_local(from_r)
+	var v: Vector3 = holo.to_local(from_r + dir_r) - o
+	# Clip the ray to the display's bounding box (outline extent, base to the top of the volume).
+	var lo: Vector3 = Vector3(-holo.clip_rx, -holo.height, -holo.clip_rz)
+	var hi: Vector3 = Vector3(holo.clip_rx, holo.height + HoloMap.RELIEF_MARGIN, holo.clip_rz)
+	var t0: float = 0.0
+	var t1: float = INF
+	for i: int in range(3):
+		if absf(v[i]) < 1e-9:
+			if o[i] < lo[i] or o[i] > hi[i]:
+				return null
+			continue
+		var ta: float = (lo[i] - o[i]) / v[i]
+		var tb: float = (hi[i] - o[i]) / v[i]
+		t0 = maxf(t0, minf(ta, tb))
+		t1 = minf(t1, maxf(ta, tb))
+	if t0 >= t1:
 		return null
-	var t: float = (mid_y - a_world.y) / dir_world.y
-	return a_world + dir_world * t if t > 0.0 else null
+	var prev_t: float = t0
+	for i: int in range(PICK_STEPS + 1):
+		var t: float = lerpf(t0, t1, float(i) / float(PICK_STEPS))
+		if _below_relief(o + v * t):
+			var a: float = prev_t
+			var b: float = t
+			for k: int in range(PICK_BISECT):
+				var m: float = (a + b) * 0.5
+				if _below_relief(o + v * m):
+					b = m
+				else:
+					a = m
+			var p: Vector3 = o + v * b
+			var h: float = holo.relief_surface_height(Vector2(p.x, p.z))
+			return Vector3(p.x, h, p.z) if not is_nan(h) else p
+		prev_t = t
+	return null
 
 
-## Id of the pin marker nearest a screen position, or -1.
-func pin_near(screen_pos: Vector2) -> int:
-	var cam: Camera3D = get_viewport().get_camera_3d()
+## Whether a display-local point is inside the outline and at or below the relief surface there.
+func _below_relief(p: Vector3) -> bool:
+	var h: float = holo.relief_surface_height(Vector2(p.x, p.z))
+	return not is_nan(h) and p.y <= h
+
+
+## Id of the pin marker nearest a display-local point within [constant HIT_RADIUS], or -1.
+func pin_near_point(display_p: Vector3) -> int:
 	var best: int = -1
-	var best_d: float = PICK_RADIUS_PX
+	var best_d: float = HIT_RADIUS
 	for m: Node3D in holo.pin_markers():
-		var sp: Vector2 = cam.unproject_position(m.global_position)
-		var d: float = sp.distance_to(screen_pos)
+		var d: float = holo.to_local(m.global_position).distance_to(display_p)
 		if d < best_d:
 			best_d = d
 			best = int(m.get_meta(&"pin_id"))
@@ -460,34 +503,48 @@ func _commands() -> NetworkCommands:
 	return get_tree().get_first_node_in_group(NetworkCommands.GROUP) as NetworkCommands
 
 
-## Screen positions of the network site glyphs: {site id: Vector2}.
+## Display-local positions of the network site glyphs: {site id: Vector3}.
 func _site_positions() -> Dictionary:
-	if site_screen_positions.is_valid():
-		return site_screen_positions.call() as Dictionary
 	var out: Dictionary = {}
-	var cam: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
-	if cam == null or holo == null or holo.network_layer() == null:
+	if holo == null or holo.network_layer() == null:
 		return out
 	for m: MeshInstance3D in holo.network_layer().site_markers():
-		out[m.get_meta(&"site_id")] = cam.unproject_position(m.global_position)
+		out[m.get_meta(&"site_id")] = holo.to_local(m.global_position)
 	return out
 
 
-## Id of the network site glyph nearest a screen position within [constant PICK_RADIUS_PX], or null.
-func site_near(screen_pos: Vector2) -> Variant:
+## Id of the network site glyph nearest a display-local point within [constant HIT_RADIUS], or null.
+func site_near_point(display_p: Vector3) -> Variant:
 	var best: Variant = null
-	var best_d: float = PICK_RADIUS_PX
+	var best_d: float = HIT_RADIUS
 	var positions: Dictionary = _site_positions()
 	for id: Variant in positions:
-		var d: float = (positions[id] as Vector2).distance_to(screen_pos)
+		var d: float = (positions[id] as Vector3).distance_to(display_p)
 		if d < best_d:
 			best_d = d
 			best = id
 	return best
 
 
+## Id of the site glyph nearest a screen position, or null. A [member site_screen_positions] override picks by
+## screen distance within [constant PICK_RADIUS_PX]; otherwise by the relief point under the cursor.
+func site_near(screen_pos: Vector2) -> Variant:
+	if site_screen_positions.is_valid():
+		var best: Variant = null
+		var best_d: float = PICK_RADIUS_PX
+		var positions: Dictionary = site_screen_positions.call() as Dictionary
+		for id: Variant in positions:
+			var d: float = (positions[id] as Vector2).distance_to(screen_pos)
+			if d < best_d:
+				best_d = d
+				best = id
+		return best
+	var hit: Variant = _pick_display(screen_pos)
+	return site_near_point(hit as Vector3) if hit != null else null
+
+
 ## Operator only: selects the site glyph under a screen position. Returns whether one was picked; a click
-## on empty space clears the selection and returns false.
+## on empty space (or off the relief) clears the selection and returns false.
 func select_site_at(screen_pos: Vector2) -> bool:
 	if not _is_local_operator():
 		return false

@@ -2,7 +2,7 @@ extends TestCase
 ## The generated hermit crab: a rigged GLB (no script), about 10 cm long, centred on X/Z, legs on Y=0, front toward +Z, palette roles only, within the 8,000 triangle budget.
 
 const PATH: String = "res://assets/models/organics/hermit_crab/hermit_crab.tscn"
-const ROLES: Array[String] = ["creature_bone", "creature_shell", "octopus_eye"]
+const ROLES: Array[String] = ["hermit_shell", "hermit_body", "octopus_eye"]
 
 
 func _make() -> Node3D:
@@ -134,3 +134,18 @@ func test_moving_the_finger_leaves_the_palm() -> void:
 	expect((sk.get_bone_global_pose(f) * Vector3(0, 0, 0.01) - before).length() > 0.002, "the finger swung")
 	expect_near((_pos(sk, "clawR_palm") - palm).length(), 0.0, 1e-5, "palm stayed")
 	s.queue_free()
+
+
+## Every surface's role carries a family surface, except the documented eye roles (a small glossy eye is not a shell).
+const EYE_ROLES: Array[String] = ["octopus_eye"]
+
+
+func test_every_role_has_a_family_surface() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	for i: int in mesh.get_surface_count():
+		var mat: WorldRoleMaterial = mesh.surface_get_material(i) as WorldRoleMaterial
+		expect(mat != null, "surface %d is a world role material" % i)
+		if mat != null and not EYE_ROLES.has(mat.resource_name):
+			expect(mat.surface != null, "%s has a family surface" % mat.resource_name)
+	a.queue_free()

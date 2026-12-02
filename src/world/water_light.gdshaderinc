@@ -6,8 +6,15 @@ const vec3 K_ABSORB_RGB = vec3(0.08, 0.025, 0.017);
 // View-path attenuation (1/m) per channel; the mean is the approved fog density 0.018.
 const vec3 K_VIEW_RGB = vec3(0.034, 0.012, 0.008);
 
+// Scales on the water's effect, 1.0 in the game. Only the Terrain Lab preview lowers them: absorb() reads the profile at
+// depth * water_absorb_strength (the exponent scales and the light-gone depth stretches with it), the view path's
+// K_VIEW_RGB is multiplied by water_view_strength. Mirrored by WaterLight's optional strength arguments.
+global uniform float water_absorb_strength;
+global uniform float water_view_strength;
+
 // Fraction of the surface light left at depth_m, per channel.
 vec3 absorb(float depth_m) {
+	depth_m *= water_absorb_strength;
 	float zero_depth = ABSORB_ZONES * ZONE_HEIGHT_M;
 	vec3 tail = exp(-K_ABSORB_RGB * zero_depth);
 	vec3 a = (exp(-K_ABSORB_RGB * max(depth_m, 0.0)) - tail) / (vec3(1.0) - tail);
@@ -62,7 +69,7 @@ float view_water_length(vec3 cam_r, vec3 frag_r, vec3 hull_center, vec3 hull_hal
 
 // Per-channel transmission over the water between the camera and a fragment.
 vec3 view_transmit(vec3 cam_r, vec3 frag_r, vec3 hull_center, vec3 hull_half) {
-	return exp(-K_VIEW_RGB * view_water_length(cam_r, frag_r, hull_center, hull_half));
+	return exp(-K_VIEW_RGB * water_view_strength * view_water_length(cam_r, frag_r, hull_center, hull_half));
 }
 
 // Depth (m) of the camera below the world's zero height (0 above it).
