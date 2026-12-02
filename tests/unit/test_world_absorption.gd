@@ -2,7 +2,7 @@ extends TestCase
 ## World roles absorb the sun by the depth of the surface they light; interior roles don't (#875, docs/palette.md).
 ## The static functions in WorldRoleMaterial mirror world_role.gdshader, which is what is checked here.
 
-const WORLD_PREFIXES: PackedStringArray = ["fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_", "seagrass_", "squid_", "herring_", "angelfish_", "blue_tang_", "clownfish_", "crab_", "yeti_crab_", "giant_isopod_", "hermit_", "mussel_", "brain_coral_", "pillar_coral_", "staghorn_coral_", "table_coral_", "whip_coral_", "sea_star_", "brittle_star_", "urchin_", "cucumber_", "feather_star_", "tube_worm_", "sea_anemone_"]
+const WORLD_PREFIXES: PackedStringArray = ["atolla_", "nettle_", "cauliflower_", "crystal_", "light_crystal", "lions_mane_", "moon_", "fish_", "octopus_", "anemone_", "creature_", "organic_", "concrete", "infra_", "seaweed_", "kelp_", "seagrass_", "squid_", "herring_", "angelfish_", "blue_tang_", "clownfish_", "crab_", "yeti_crab_", "giant_isopod_", "hermit_", "mussel_", "brain_coral_", "pillar_coral_", "staghorn_coral_", "table_coral_", "whip_coral_", "sea_star_", "brittle_star_", "urchin_", "cucumber_", "feather_star_", "tube_worm_", "sea_anemone_"]
 const SUN: Vector3 = Vector3(1.2, 1.2, 1.2)
 
 
@@ -85,7 +85,8 @@ func test_a_world_role_at_depth_zero_matches_its_old_role_material() -> void:
 		var old: RoleMaterial = w.equivalent()
 		expect(WaterLight.absorb(0.0).is_equal_approx(Vector3.ONE), "no absorption at depth 0")
 		var albedo: Color = w.get_shader_parameter(&"albedo")
-		expect(albedo.is_equal_approx(old.albedo_color), "%s albedo %s vs %s" % [role, albedo, old.albedo_color])
+		var expected: Color = Color(old.albedo_color.r * w.shade, old.albedo_color.g * w.shade, old.albedo_color.b * w.shade, old.albedo_color.a)
+		expect(albedo.is_equal_approx(expected), "%s albedo %s vs %s" % [role, albedo, expected])
 		expect(bool(w.get_shader_parameter(&"emissive")) == old.emission_enabled, "%s emission on" % role)
 		if old.emission_enabled:
 			var em: Color = w.get_shader_parameter(&"emission")

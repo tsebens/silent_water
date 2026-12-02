@@ -18,7 +18,6 @@ const EXCEPTIONS: Dictionary = {
 	"infra_metal": "the anglerfish's lure housing is infrastructure metal",
 	"concrete": "the anglerfish's lure housing is infrastructure concrete",
 	"glass": "clear glass over a bioluminescent body",
-	"indicator_ok": "a glowing green lamp on the crystal jelly; the glow is a light swatch",
 }
 
 
