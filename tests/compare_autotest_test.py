@@ -35,9 +35,9 @@ def good():
     return [report("Crew1", 1, True), report("Crew2", 2), report("Crew3", 3)]
 
 
-def run(reports):
+def run(reports, extra=""):
     with tempfile.NamedTemporaryFile("w", suffix=".log", delete=False) as f:
-        f.write("noise\n")
+        f.write("noise\n" + extra)
         for r in reports:
             f.write("AUTOTEST_REPORT " + json.dumps(r) + "\n")
         path = f.name
@@ -72,6 +72,16 @@ def main():
     rc, out = run(reports)
     if rc == 0 or "player 1 position disagrees" not in out:
         failures.append("a player 1 m apart should fail with 'position disagrees':\n" + out)
+
+    reports = good()
+    reports[1]["missing"] = ["flood"]
+    rc, out = run(reports)
+    if rc == 0 or "Crew2 flood never replicated" not in out:
+        failures.append("missing flood should be named with its instance:\n" + out)
+
+    rc, out = run([], "AUTOTEST_STARTED Crew1\nAUTOTEST_STARTED Crew3\n")
+    if rc == 0 or "got 0" not in out or "Crew2 never started" not in out or "Crew1 started but never reported" not in out:
+        failures.append("zero reports should name who never started or reported:\n" + out)
 
     for f in failures:
         print("FAIL " + f)
