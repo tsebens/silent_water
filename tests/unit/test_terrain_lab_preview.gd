@@ -176,3 +176,26 @@ func test_changed_configuration_reopens_at_the_default_view() -> void:
 	other.free()
 	fresh.free()
 	expect(home != Vector3.ZERO, "sanity")
+
+
+func test_water_settings_default_to_the_lab_values_and_cycle_to_full() -> void:
+	var w: TerrainLabWaterSettings = TerrainLabWaterSettings.new()
+	expect_near(w.fog, 0.05)
+	expect_near(w.darken, 0.10)
+	w.cycle()
+	expect_eq(w.fog, 1.0)
+	expect_eq(w.darken, 1.0)
+	w.cycle()
+	expect_near(w.fog, 0.05)
+	expect_near(w.darken, 0.10)
+	w.step_fog(1)
+	w.step_darken(-1)
+	expect_near(w.fog, 0.10)
+	expect_near(w.darken, 0.05)
+	w.cycle()
+	expect_near(w.fog, 0.05)
+
+
+func test_preview_hint_names_the_water_keys() -> void:
+	for h: String in [TerrainLabPreviewScene.HINT_ORBIT, TerrainLabPreviewScene.HINT_FLY]:
+		expect(h.contains("G Lab/full water") and h.contains("[ ] fog") and h.contains("- = darkening"), "hint names the water keys")
