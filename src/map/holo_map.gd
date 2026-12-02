@@ -104,7 +104,11 @@ var _objective: MeshInstance3D
 var _cone: MeshInstance3D
 var _map_model: MapModel
 var _base: MeshInstance3D
+const WALL_ALPHA: float = 0.22
+const WALL_RIM_STRENGTH: float = 0.45
 var _cut_wall: HoloCutWall
+var _map_bounds: Rect2 = Rect2()
+var _bounds_output: Object = null
 var _edge_mesh: Mesh
 var _shader: Shader = preload("res://src/map/holo.gdshader")
 
@@ -213,7 +217,7 @@ func cut_wall() -> HoloCutWall:
 func _build_cut_wall() -> void:
 	_cut_wall = HoloCutWall.new()
 	_cut_wall.name = "CutWall"
-	_cut_wall.material_override = _terrain_material()
+	_cut_wall.material_override = _wall_material()
 	_cut_wall.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_cut_wall)
 
@@ -228,12 +232,51 @@ func _relief_height_at(p: Vector2) -> float:
 	return (wy - relief_floor_y) * _vertical_scale()
 
 
+## Whether display-local XZ [param p] lies inside the display's outline.
+func in_outline(p: Vector2) -> bool:
+	return Geometry2D.is_point_in_polygon(p, outline(clip_rx, clip_rz, d_shaped, d_flat_z))
+
+
+## Display height of the displayed relief surface at display-local XZ [param p] (display metres above the base),
+## or NAN where there is no relief to show: relief off, no generated site yet, or [param p] outside the outline.
+func relief_surface_height(p: Vector2) -> float:
+	if not relief or not in_outline(p):
+		return NAN
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or not site.has_method(&"height_at") or site.get(&"output") == null:
+		return NAN
+	return _relief_height_at(p)
+
+
 ## Rebuilds the cut wall when the view centre, zoom or rotation moved (all of them are in the content transform).
 func _sync_cut_wall() -> void:
 	if _cut_wall == null or not _terrain_built:
 		return
+	if _cut_wall.is_current(_content.transform):
+		return
 	var pts: PackedVector2Array = outline(clip_rx * HoloCutWall.INSET, clip_rz * HoloCutWall.INSET, d_shaped, d_flat_z, HoloCutWall.SEGMENTS)
+	pts = HoloCutWall.side_outline(pts, _map_poly_in_display(), clip_rx * HoloCutWall.INSET * TAU / float(HoloCutWall.SEGMENTS))
 	_cut_wall.sync(_content.transform, pts, _relief_height_at)
+
+
+## The map's bounds (the site's territory, cached per generated site) as a loop of display-local XZ points;
+## empty when the site has no territory, which leaves the wall on the display outline.
+func _map_poly_in_display() -> PackedVector2Array:
+	var poly: PackedVector2Array = PackedVector2Array()
+	var site: Node = game.get_node_or_null("World/Site") if game != null else null
+	if site == null or site.get(&"output") == null or not site.has_method(&"territory_bounds"):
+		return poly
+	var out: Object = site.get(&"output") as Object
+	if out != _bounds_output:
+		_bounds_output = out
+		_map_bounds = site.call(&"territory_bounds") as Rect2
+	if _map_bounds.size.x <= 0.0 or _map_bounds.size.y <= 0.0:
+		return poly
+	var r: Rect2 = _map_bounds
+	for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]:
+		var d: Vector3 = to_display(Vector3(c.x, 0.0, c.y))
+		poly.append(Vector2(d.x, d.z))
+	return poly
 
 
 ## The table's floating text: the network readout and the command card, on a
@@ -614,6 +657,18 @@ func _terrain_material() -> ShaderMaterial:
 	m.set_shader_parameter(&"stipple_spacing", stipple_spacing_m)
 	m.set_shader_parameter(&"stipple_strength", stipple_strength)
 	m.set_shader_parameter(&"edge_boost", 0.0)
+	return m
+
+
+## The cut wall's glass: a smooth translucent sheet in the readout colour, no contours or stipple, with a
+## slightly brighter line where it meets the terrain.
+func _wall_material() -> ShaderMaterial:
+	var m: ShaderMaterial = _holo_material(readout_color(), WALL_ALPHA, 0.0)
+	m.set_shader_parameter(&"contour_minor", 0.0)
+	m.set_shader_parameter(&"stipple_on", false)
+	m.set_shader_parameter(&"edge_boost", 0.0)
+	m.set_shader_parameter(&"rim_strength", WALL_RIM_STRENGTH)
+	m.set_shader_parameter(&"rim_width", maxf(height * 0.04, 0.002))
 	return m
 
 

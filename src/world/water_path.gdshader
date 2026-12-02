@@ -76,7 +76,7 @@ void fragment() {
 	float overlap = bb > ba ? max(0.0, min(wb, bb) - max(wa, ba)) : 0.0;
 	float len = total * max((wb - wa) - overlap, 0.0);
 
-	vec3 t = exp(-K_VIEW_RGB * len);
+	vec3 t = exp(-K_VIEW_RGB * water_view_strength * len);
 	float cam_depth = max(-cam_w.y, 0.0);
 	if (sky && y0 < 0.0) {
 		// Sky pixels seen from underwater carry the sky's light, absorbed down to the camera's depth.

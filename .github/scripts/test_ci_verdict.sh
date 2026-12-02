@@ -56,5 +56,36 @@ check "apply arc cancelled-only: no gh calls" "0" "$(wc -l <"$CALLS")"
 : >"$CALLS"; NEEDS="$(j failure cancelled success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
 check "apply arc failure+cancelled: changes-requested" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
 
+# Dev-red handling. DEV_JOBS injects the dev lookup; unset it to exercise the gh path.
+: >"$CALLS"; DEV_JOBS="unit" NEEDS="$(j failure success success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "dev-red same job: rc" "1" "$rc"
+check "dev-red same job: note" "1" "$(grep -c -- 'same job red on dev' "$CALLS")"
+check "dev-red same job: no changes-requested" "0" "$(grep -c -- '--add-label' "$CALLS")"
+
+: >"$CALLS"; DEV_JOBS="unit" NEEDS="$(j success failure success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "green on dev: changes-requested" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
+check "green on dev: no dev note" "0" "$(grep -c -- 'same job red on dev' "$CALLS")"
+
+: >"$CALLS"; DEV_JOBS="unit" NEEDS="$(j failure failure success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "X red on dev, Y not: changes-requested" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
+check "X red on dev, Y not: dev-red noted" "1" "$(grep -c -- 'Also red on dev' "$CALLS")"
+check "X red on dev, Y not: no same-job note" "0" "$(grep -c -- 'same job red on dev' "$CALLS")"
+
+# gh lookup path: stub answers run list / run view from DEV_RUNS / DEV_NAMES.
+unset DEV_JOBS
+gh() {
+  echo "gh $*" >>"$CALLS"
+  case "$*" in
+    "run list"*) [ -n "${GH_FAIL:-}" ] && return 1; printf '%s' "${DEV_RUN:-}" ;;
+    "run view"*) printf '%s' "${DEV_NAMES:-}" ;;
+  esac
+}
+: >"$CALLS"; DEV_RUN=99 DEV_NAMES="unit" NEEDS="$(j failure success success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "lookup: same job red on dev" "0" "$(grep -c -- '--add-label' "$CALLS")"
+: >"$CALLS"; DEV_RUN="" NEEDS="$(j failure success success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "lookup finds no run: rework" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
+: >"$CALLS"; GH_FAIL=1 NEEDS="$(j failure success success)" SKIP_OK=cadkit HEAD_REF=arc/1-x apply; rc=$?
+check "lookup errors: rework" "1" "$(grep -c -- '--add-label changes-requested' "$CALLS")"
+
 rm -f "$CALLS"
 [ "$fails" -eq 0 ] && echo "all ci_verdict tests passed" || { echo "ci_verdict tests FAILED"; exit 1; }

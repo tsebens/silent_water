@@ -5,7 +5,7 @@ stalks poking out of the shell opening. Smooth-shaded.
 
 Frame: Y up, front toward +Z, the legs' tips on Y=0, the bounds centred on X and Z. The shell is one ruled loft along a
 logarithmic turbospiral (its apex up and back, its opening forward and down, where the body comes out); everything else
-is small ruled lofts that run into the body. Roles, all existing: creature_bone (shell), creature_shell (body, claws,
+is small ruled lofts that run into the body. Roles (M28.14): hermit_shell (shell), hermit_body (body, claws,
 legs, stalks), octopus_eye (eyes). No new swatch. Rigged (M26.32): the bones CrabModifier expects (see `raw_skeleton`); no script or behaviour.
 """
 import json
@@ -28,7 +28,7 @@ MAX_BIND_MM = 100.0   # the shell is rigid to the carapace and reaches back and 
 LENGTH = 100.0                 # overall Z extent, mm
 TOL = 0.10
 BUDGET = 8000
-SHELL, BODY, EYE = "creature_bone", "creature_shell", "octopus_eye"
+SHELL, BODY, EYE = "hermit_shell", "hermit_body", "octopus_eye"
 CREASE = 50.0
 
 TURNS, GROWTH_PER_TURN = 2.5, 2.3       # of the shell spiral; tube radius grows by this per turn

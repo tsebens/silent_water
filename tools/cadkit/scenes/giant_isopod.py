@@ -8,7 +8,7 @@ narrow tail plates. Each plate starts a little smaller than the one in front and
 every plate overhangs the next; the step between two plates is a near-vertical strip, which smooth shading keeps as a
 crisp fold (crease angle). Below are a flat belly, seven jointed legs per side, two antennae, two large triangular eyes
 and a five-bladed tail fan. Everything is built as triangles; the right-hand side of each part is mirrored to the left, so
-the model is exactly symmetric. Two roles: `creature_isopod_shell` (lilac-grey) and `creature_isopod_eye` (near black).
+the model is exactly symmetric. Two roles: `giant_isopod_shell` (lilac-grey) and `creature_isopod_eye` (near black).
 
 Rig: a root `body` bone for the back, belly and tail fan; per side and slot a 3-bone leg chain `leg<R|L><slot>_<0-2>` (hip to
 knee, knee to ankle, ankle to foot; slot 0 is the front pair), hung from `body`; a 3-bone `antenna<R|L>_<0-2>` chain each; and
@@ -31,7 +31,7 @@ USES: list[str] = []
 MAX_TRIANGLES = 8000
 LENGTH_MM = 300.0
 LEGS_PER_SIDE = 7
-ROLE_SHELL, ROLE_EYE = "creature_isopod_shell", "creature_isopod_eye"
+ROLE_SHELL, ROLE_EYE = "giant_isopod_shell", "creature_isopod_eye"
 
 # Back
 Y0 = 22.0                      # belly level
