@@ -25,7 +25,7 @@ SPAN_MM = 800.0                 # across, tips included
 SIDES = 8                       # sides of every branch tube
 SEED = 11
 DEPTH = 3                       # forks below the primaries
-BODY, TIP = "organic_ochre", "creature_bone"
+BODY, TIP = "staghorn_coral_body", "staghorn_coral_tip"
 
 
 def unit(v: np.ndarray) -> np.ndarray:

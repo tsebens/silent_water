@@ -89,21 +89,54 @@ func test_fly_camera_needs_the_look_button() -> void:
 	expect(m.pitch <= TerrainLabFlyCamera.MAX_PITCH, "pitch clamped")
 
 
-func test_new_output_resets_camera_stale_does_not() -> void:
+func _out(w: int, l: int) -> TerrainOutput:
+	var out: TerrainOutput = TerrainOutput.new()
+	out.height = TerrainGrid.create(w, l, 30.0, -100.0)
+	return out
+
+
+func test_first_output_snaps() -> void:
 	var view: TerrainLabMapView = TerrainLabMapView.new()
 	runner.add_child(view)
-	var out: TerrainOutput = TerrainOutput.new()
-	out.height = TerrainGrid.create(20, 20, 30.0, -100.0)
-	view.show_output(out)
-	var home: Vector3 = view.camera_model.position
-	view.camera_model.position += Vector3(5, 5, 5)
+	var before: Vector3 = view.camera_model.position
+	view.show_output(_out(20, 20))
+	expect(view.camera_model.position != before, "the first map snaps to the default view")
+	view.free()
+
+
+func test_second_output_of_the_same_size_keeps_the_camera() -> void:
+	var view: TerrainLabMapView = TerrainLabMapView.new()
+	runner.add_child(view)
+	view.show_output(_out(20, 20))
+	var home: Vector3 = view.orbit_model.position()
+	view.orbit_model.pivot += Vector3(5, 5, 5)
+	var moved: Vector3 = view.orbit_model.position()
 	view.set_stale(true)
 	expect(view.stale, "marked stale")
-	expect_eq(view.camera_model.position, home + Vector3(5, 5, 5))
-	view.show_output(out)
+	expect_eq(view.orbit_model.position(), moved)
+	view.show_output(_out(20, 20))
 	expect(not view.stale, "fresh again")
-	expect_eq(view.camera_model.position, home)
+	expect_eq(view.orbit_model.position(), moved)
+	expect(moved != home, "the camera had moved")
+	view.snap_to_default()
+	expect_eq(view.orbit_model.position(), home)
 	view.free()
+
+
+func test_output_of_a_different_size_snaps() -> void:
+	var view: TerrainLabMapView = TerrainLabMapView.new()
+	runner.add_child(view)
+	view.show_output(_out(20, 20))
+	var small: Vector3 = view.orbit_model.position()
+	view.orbit_model.pivot += Vector3(5, 5, 5)
+	view.show_output(_out(40, 40))
+	expect(view.orbit_model.position() != small and view.orbit_model.position() != small + Vector3(5, 5, 5), "snapped to the new map's default view")
+	var fresh: TerrainLabMapView = TerrainLabMapView.new()
+	runner.add_child(fresh)
+	fresh.show_output(_out(40, 40))
+	expect_eq(view.orbit_model.position(), fresh.orbit_model.position())
+	view.free()
+	fresh.free()
 
 
 func test_map_view_starts_in_orbit_and_tab_swaps_without_a_jump() -> void:

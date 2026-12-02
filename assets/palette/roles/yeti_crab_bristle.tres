@@ -1,0 +1,14 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_role"]
+[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/fibrous.tres" id="2_surf"]
+
+[resource]
+resource_name = "yeti_crab_bristle"
+script = ExtResource("1_role")
+roughness = 0.9
+swatch = &"creature_bone"
+surface = ExtResource("2_surf")
+pattern = &"coral_tan"
+pattern_contrast = 8.0
+pattern_threshold = 0.82

@@ -105,3 +105,18 @@ func test_deterministic() -> void:
 	expect_eq(a.size(), b.size())
 	for i: int in range(a.size()):
 		expect(a[i] == b[i], "differs at %d" % i)
+
+
+func test_lead_length_stays_bounded_when_bend_unreachable() -> void:
+	# Opposed headings with a near start: the bend limit cannot be met cheaply, the lead must not loop to kilometres.
+	var cases: Array = [
+		[Vector2(1.0, 0.0), Vector2(6.0, 1.0), Vector2(1.0, 0.0)],
+		[Vector2(1.0, 0.0), Vector2(3.0, 0.5), Vector2(-1.0, 0.0)],
+		[Vector2(1.0, 0.0), Vector2(-8.0, 0.0), Vector2(1.0, 0.0)],
+	]
+	for c: Array in cases:
+		var pl: PackedVector3Array = _lead(_flat(), c[0], c[1], c[2])
+		var run: float = 0.0
+		for i: int in range(1, pl.size()):
+			run += _plan(pl, i - 1).distance_to(_plan(pl, i))
+		expect(run < 400.0, "lead length %f for %s" % [run, str(c)])
