@@ -25,6 +25,9 @@ static var with_banks: bool = false
 static var cache_enabled: bool = true
 static var _cache: Dictionary = {}  # key: see _key
 static var _jobs: Dictionary = {}  # running jobs, same key
+## How many times [method output] ran the generator itself, on the calling thread (a cache miss). The async start
+## path keeps this from rising on the main thread (#1808).
+static var sync_generations: int = 0
 
 
 static func preset() -> MapPreset:
@@ -60,6 +63,7 @@ static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 	var cached: TerrainOutput = TerrainCache.load_entry(disk_key) if disk_key != "" else null
 	if cached != null:
 		return _finish(key, seed_value, cached, "")
+	sync_generations += 1
 	var out: TerrainOutput = TerrainGenerator.generate(pre, st, rules, seed_value, null, with_network)
 	return _finish(key, seed_value, out, disk_key)
 
@@ -83,7 +87,7 @@ static func begin_output(seed_value: int = DEFAULT_SEED) -> TerrainJob:
 	var job: TerrainJob = TerrainJob.start(pre, st, rules, seed_value, null, with_network)
 	job.on_done = func(out: TerrainOutput) -> void:
 		_jobs.erase(key)
-		_finish(key, seed_value, out, disk_key)
+		_finish(key, seed_value, out, disk_key, true)
 	_jobs[key] = job
 	return job
 
@@ -101,8 +105,9 @@ static func _key(seed_value: int) -> int:
 
 ## Log, trim and cache a finished run (on disk too when [param disk_key] is set). Null if it stopped before the
 ## territory stage.
-static func _finish(key: int, seed_value: int, out: TerrainOutput, disk_key: String) -> TerrainOutput:
-	StartupTimings.mark("terrain_generate")
+static func _finish(key: int, seed_value: int, out: TerrainOutput, disk_key: String,
+		waited: bool = false) -> TerrainOutput:
+	StartupTimings.mark("terrain_generate", waited)
 	for stage: Variant in out.timings_ms:
 		StartupTimings.detail("terrain " + str(stage), float(out.timings_ms[stage]))
 	if not out.ok:
