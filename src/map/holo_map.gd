@@ -217,7 +217,7 @@ func _build_cut_wall() -> void:
 ## Display height of the relief above the terrain at display-local XZ [param p], from the site's height_at.
 func _relief_height_at(p: Vector2) -> float:
 	var site: Node = game.get_node_or_null("World/Site") if game != null else null
-	if site == null or not site.has_method(&"height_at"):
+	if site == null or not site.has_method(&"height_at") or site.get(&"output") == null:
 		return 0.0
 	var w: Vector3 = to_world(Vector3(p.x, 0.0, p.y))
 	var wy: float = float(site.call(&"height_at", w.x, w.z))
@@ -470,7 +470,8 @@ func _update_clip() -> void:
 ## Copies the dive site's visible geometry, plus a faint water surface.
 func _build_terrain() -> void:
 	var site: Node3D = game.get_node_or_null("World/Site") as Node3D
-	if site == null:
+	# Not yet generated (the loading screen is up): try again next time.
+	if site == null or site.get(&"output") == null:
 		return
 	_terrain_built = true
 	var mat: ShaderMaterial = _terrain_material()

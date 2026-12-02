@@ -236,7 +236,8 @@ func test_pilot_holo_framing_follows_sub_closer_and_narrower() -> void:
 	await runner.get_tree().process_frame
 	expect(pilot.follow_sub, "pilot hologram follows the sub")
 	expect(pilot.meters_per_unit >= pilot.min_meters_per_unit and pilot.meters_per_unit <= pilot.max_meters_per_unit, "scale inside its own zoom exports")
-	expect(pilot.max_meters_per_unit < table.max_meters_per_unit, "pilot zoom range stays closer than the table's")
+	expect_near(pilot.min_meters_per_unit, table.min_meters_per_unit, 0.0001, "same zoom floor as the table")
+	expect_near(pilot.max_meters_per_unit, table.max_meters_per_unit, 0.0001, "same zoom ceiling as the table")
 	var pilot_scope: float = pilot.meters_per_unit * pilot.clip_rx
 	var table_scope: float = table.meters_per_unit * table.clip_rx
 	expect(pilot_scope < table_scope, "pilot scope (%s m) narrower than the table's (%s m)" % [pilot_scope, table_scope])
