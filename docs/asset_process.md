@@ -385,7 +385,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit catalogue [words] [--json]` | The library, read fresh |
 | `cadkit check` | Build everything in staging; write nothing; non-zero if a check fails |
 | `cadkit build` | The same, then write the result if every scene passed |
-| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte (CI runs it through `tests/test_tree.py`) |
+| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte; mesh geometry is compared by surface within tolerance, independent of vertex order and triangulation (CI runs it through `tests/test_tree.py`) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
@@ -515,10 +515,15 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
   steps (skin weights, rest-pose coordinates, crease normals) still differ in their last bits between CPUs. So
   `cadkit verify` (and `cadkit build`, before it rewrites a file) compares generated GLBs and `component.yaml`
   within the drift tolerances in `tools/cadkit/cadkit/drift.py`, not byte for byte: node tree, names, counts, material
-  roles, attribute sets, joint names and indices and index buffers are exact; positions are within 0.05 mm, normals
-  0.001, weights 0.0005, texture coordinates 1e-5 of their range, node transforms and inverse bind matrices 0.05 mm /
-  5e-5; in `component.yaml` strings, lists, keys and integers (`triangles`) are exact and floats are within 0.05.
-  A failure names the accessor or field and the size of the difference against the limit.
+  roles, attribute sets, joint names and hierarchy are exact; node transforms and inverse bind matrices are within
+  0.05 mm / 5e-5; in `component.yaml` strings, lists, keys and integers (`triangles`) are exact and floats are within 0.05.
+  **Mesh geometry is compared by surface, within tolerance, independent of vertex order and triangulation** (#2044):
+  per primitive (matched by mesh name, primitive index and palette role) the triangle count (a grace of 2 or 0.5%),
+  surface area (0.2%) and bounding box (0.3 mm), then the distance from area-weighted surface samples (and vertices) of
+  each triangle set to the nearest point on the other, both ways: at most 0.3 mm anywhere and 0.05 mm on average.
+  Vertex attributes are compared as fields interpolated at those sample points, away from triangle edges: shading
+  normals within 2 degrees, skin weights per joint *name* within 0.002, texture coordinates within 0.1% of their range,
+  colour within 0.005. A failure names the mesh, the primitive and its role, and the size of the difference against the limit.
 - Renders show a blank chart screen (it draws only in a running game) and no figure for scale.
 - The review agent judges the look from committed sheets; it does not re-render.
 - One station has been built with the process, by hand in one session. The first pipeline-built station is the test.
