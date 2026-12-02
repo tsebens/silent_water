@@ -9,7 +9,7 @@ asset_process.md section 1): Y up, base on Y=0, centred on X/Z, front toward +Z.
 
 Each stalk is a six-sided tube along a centreline: a wavy rise leaning outward, then (for the coiled ones) a planar
 spiral of falling radius in a vertical plane. Rings are carried by parallel transport. The polyps are a radial bump on
-selected rings, smooth-shaded, not extra geometry. Stalks in organic_ochre (the existing pale orange-tan role), the pad in organic_umber. No new swatch.
+selected rings, smooth-shaded, not extra geometry. Stalks in whip_coral_stalk, the pad in whip_coral_base.
 """
 import json
 import math
@@ -28,7 +28,7 @@ USES: list[str] = []
 MAX_TRIANGLES = 8000
 HEIGHT_MM = 1500.0              # tallest point
 SIDES = 6
-BODY, BASE = "organic_ochre", "organic_umber"
+BODY, BASE = "whip_coral_stalk", "whip_coral_base"
 
 # azimuth (deg) of the lean, rooted at (r, az); height of the straight rise; coil radius (0 = no coil); coil dir (deg)
 STALKS = [

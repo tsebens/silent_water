@@ -110,8 +110,11 @@ func build(c: TerrainConfiguration) -> void:
 	hint_label.position += Vector2(16, -32)
 	layer.add_child(hint_label)
 	add_child(layer)
+	if c.has_camera and c.camera_key == c.fingerprint():
+		restore_camera()
+	else:
+		snap_camera()
 	_update_hint()
-	snap_camera()
 	set_decorations(c.decorations)
 
 
@@ -154,6 +157,42 @@ func snap_camera() -> void:
 	orbit_model.look_from(view["position"] as Vector3, view["target"] as Vector3)
 	orbit_model.apply_to(camera_model)
 	_apply_camera()
+
+
+## Puts the camera where the handoff's stored camera left it (mode, pose and pivot).
+func restore_camera() -> void:
+	orbit_mode = config.camera_orbit
+	orbit_model.pivot = config.camera_pivot
+	orbit_model.yaw = config.camera_yaw
+	orbit_model.pitch = config.camera_pitch
+	orbit_model.distance = config.camera_distance
+	camera_model.position = config.camera_fly_position
+	camera_model.yaw = config.camera_fly_yaw
+	camera_model.pitch = config.camera_fly_pitch
+	_apply_camera()
+
+
+## Writes the current camera into the handoff file, keyed to the configuration, so the next launch of the same
+## configuration reopens here. OK, or an Error code.
+func save_camera() -> Error:
+	if config == null:
+		return ERR_UNCONFIGURED
+	config.has_camera = true
+	config.camera_key = config.fingerprint()
+	config.camera_orbit = orbit_mode
+	config.camera_pivot = orbit_model.pivot
+	config.camera_yaw = orbit_model.yaw
+	config.camera_pitch = orbit_model.pitch
+	config.camera_distance = orbit_model.distance
+	config.camera_fly_position = camera_model.position
+	config.camera_fly_yaw = camera_model.yaw
+	config.camera_fly_pitch = camera_model.pitch
+	return ResourceSaver.save(config, handoff_path)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_camera()
 
 
 ## Swaps between the orbit and fly cameras; the view stays where it is.
@@ -242,6 +281,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif k.keycode == KEY_HOME:
 			snap_camera()
 		elif k.keycode == KEY_ESCAPE:
+			save_camera()
 			get_tree().quit()
 
 
