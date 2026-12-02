@@ -1,0 +1,46 @@
+# Station brief for the sliding wall hatch (concept #2006), from the concept issue.
+station: sliding_wall_hatch
+
+concept:
+  images:
+    - path: assets/models/concepts/sub/hatches/concept/hatch_sliding.png
+      role: primary
+      view: beside ladder rungs in a shaft, closed and half open
+      camera: concept_front_three_quarter
+    - path: assets/models/concepts/sub/hatches/concept/hatch_family_sheet.png
+      role: context
+      view: family sheet; the upper-right item is this hatch in front view, with its rails and an open-state inset
+      camera: concept_front
+  compare_on:
+    - a rounded-rectangle opening and leaf, with rails above and below and a pocket to one side
+    - the operable parts (lever latch, grab handle) in the interaction role; the body in the hull grey
+    - the sealed or open lamp beside the frame
+  ignore:
+    - the art showing the leaf sliding over the wall face; it slides into a pocket (a slot in the wall's thickness)
+    - the shaft, ladder, pipes, lighting mood
+
+functions:
+  - id: open_close
+    control: the lever latch, then the grab handle slides the leaf (one interaction does both)
+    binds: a new hatch behaviour shared with the capsule hatch (the motion differs; the open state does not)
+    status: control only, the function is not implemented yet
+  - id: seal_lamp
+    display: the lamp, green when shut and red when open
+    binds: the hatch behaviour's open state
+    status: control only, the function is not implemented yet
+  - id: clank
+    display: one clank per move, louder when rushed
+    binds: SoundEmitter with src/noise/sound_types/hatch_clank.tres
+    status: implemented (the sound type exists; the hatch must emit it)
+  - id: ladder_handoff
+    control: the leaf, used by a climber on the adjoining ladder
+    binds: a hook the ladder will call (the ladder asset is not built yet, #1998)
+    status: control only, the function is not implemented yet
+
+constraints:
+  kind: panel
+  frame: bulkhead face on Z=0, centred on the opening, operator side toward +Z; the leaf is its own GLB moving along X; a handedness option (pocket left or right)
+  operator_eye_m: [0.0, 0.35, 0.5]
+  reach_m: 1.1
+  size: clear opening about 0.60 m wide by 1.10 m tall; the pocket needs a further 0.65 m of wall beside it
+  triangle_budget: 4000

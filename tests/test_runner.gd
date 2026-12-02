@@ -17,6 +17,7 @@ func _ready() -> void:
 		get_tree().quit(_list_shards(list_n))
 		return
 	DiveTerrain.with_network = false
+	DiveTerrain.cache_enabled = false
 	var failures: int = 0
 	if _shard_index() == 0:
 		failures += _check_scripts(SRC_DIR)
