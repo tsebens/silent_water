@@ -219,6 +219,11 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
 | `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
+| `crab_carapace`, `crab_leg`, `crab_claw` | `creature_rust` / `creature_bone` (pattern: the other) | The crab (M28.14): smooth-shaded carapace, crisp legs, claws, underside, collars and eye stalks. Family `shell`, speckle and worn-edge masks. The legacy `creature_shell` and `creature_bone` roles stay as they were |
+| `hermit_shell`, `hermit_body` | `creature_bone`, `creature_rust` | The hermit crab's borrowed shell, and its body, legs and claws. Family `shell`. Eyes keep `octopus_eye` (documented exception) |
+| `yeti_crab_shell`, `yeti_crab_bristle` | `fish_white` (pattern `polyp_cream`), `creature_bone` (pattern `coral_tan`) | The yeti crab's carapace, abdomen and legs (`shell`); its arms, claws and bristles (`fibrous`) |
+| `giant_isopod_shell` | `creature_lilac` (pattern `creature_bone`) | The giant isopod's plates, legs and antennae. Family `shell`. Eyes keep `creature_isopod_eye` (documented exception). The legacy `creature_isopod_shell` stays |
+| `mussel_shell`, `mussel_old`, `mussel_interior`, `mussel_rock` | `mussel_shell`, `organic_umber`, `polyp_cream`, `floor_rock_black` | The vent mussel bed's live and old valves, valve interiors (`shell`) and the rock (`porous`) |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
 | `squid_skin` | `squid_rose` | The squid's pale reddish mantle, head, arms and tentacle stalks |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |

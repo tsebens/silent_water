@@ -5,6 +5,8 @@
 #                      [--lamps on|off]   force the sub's headlight on or off (default: as the pilot switches have it)
 #                      [--seed <n>]       terrain seed (default: the dive's)
 #                      [--banks]          keep the shallow banks the dive map leaves out (needs a seed with banks, e.g. --seed 11)
+#                      [--floor [<m>]]    sit the sub <m> metres (default 4) over the seabed where the ground is at each --depth
+#                                         (for deep-band shots of sponge and sea pen fields); not with bank_top / bank_edge
 #                      [--no-creatures]   place no creature spawners (the CI world-shot job uses it: fish cost software rendering time)
 #          terrain_<mud|sediment|hard|cliff|reef|vent|ventfield|ventlib> draws the terrain material over a synthetic patch (tests/terrain_shot.gd);
 #          it takes --before <shader.gdshader> to draw with an older shader, --height <m> (eye height above the floor),
@@ -29,7 +31,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
     --out) out="${2:?--out needs a path}"; shift 2 ;;
     --size) size="${2:?--size needs WxH}"; args+=(--size "$size"); shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done

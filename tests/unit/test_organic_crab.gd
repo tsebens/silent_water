@@ -1,5 +1,5 @@
 extends TestCase
-## The generated crab: one static GLB, no script, about 0.2 m across the legs, standing on Y=0, two palette roles.
+## The generated crab: one static GLB, no script, about 0.2 m across the legs, standing on Y=0, three palette roles.
 
 const SCENE: String = "res://assets/models/organics/crab/crab.tscn"
 
@@ -42,8 +42,8 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	expect_eq(mesh.get_surface_count(), 2)
-	for role: String in ["creature_shell", "creature_bone"]:
+	expect_eq(mesh.get_surface_count(), 3)
+	for role: String in ["crab_carapace", "crab_leg", "crab_claw"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
 
@@ -117,3 +117,55 @@ func test_rotating_the_moving_finger_opens_the_claw() -> void:
 	expect((tip_after - tip_before).length() > 0.01, "the moving finger swung: %f" % (tip_after - tip_before).length())
 	expect_near((_tip(sk, "clawR_palm") - palm).length(), 0.0, 0.0001, "palm stayed")
 	s.queue_free()
+
+
+## Every surface's role carries a family surface. The crab has no eye role: its eye stalks are bone.
+func test_every_role_has_a_family_surface() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	for i: int in mesh.get_surface_count():
+		var mat: WorldRoleMaterial = mesh.surface_get_material(i) as WorldRoleMaterial
+		expect(mat != null and mat.surface != null, "surface %d has a family surface" % i)
+	a.queue_free()
+
+
+## Mean number of distinct normals per distinct position on a surface: 1 is fully smooth, 3 or more is faceted.
+func _normals_per_position(mesh: Mesh, role: String) -> float:
+	for i: int in mesh.get_surface_count():
+		if mesh.surface_get_material(i).resource_name != role:
+			continue
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var norms: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var seen: Dictionary = {}
+		for k: int in verts.size():
+			var key: Vector3i = Vector3i((verts[k] * 1e5).round())
+			var nk: Vector3i = Vector3i((norms[k] * 100.0).round())
+			if not seen.has(key):
+				seen[key] = {}
+			(seen[key] as Dictionary)[nk] = true
+		var total: int = 0
+		for key: Vector3i in seen:
+			total += (seen[key] as Dictionary).size()
+		return float(total) / float(seen.size())
+	return -1.0
+
+
+func test_carapace_is_smooth_and_legs_are_crisp() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	var carapace: float = _normals_per_position(mesh, "crab_carapace")
+	var legs: float = _normals_per_position(mesh, "crab_leg")
+	expect(carapace > 0.0 and carapace < 2.0 and carapace < legs - 1.0, "carapace normals per position %f" % carapace)
+	expect(legs >= 3.0, "legs stay crisp: %f normals per position" % legs)
+	a.queue_free()
+
+
+func test_triangle_count_unchanged() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	var tris: int = 0
+	for i: int in mesh.get_surface_count():
+		tris += (mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
+	expect_eq(tris, 1696)
+	a.queue_free()

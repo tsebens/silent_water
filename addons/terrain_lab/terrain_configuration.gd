@@ -13,6 +13,20 @@ extends Resource
 @export var sites_size: StringName = &"medium"
 ## The lab's decoration toggle, read by the preview scene.
 @export var decorations: bool = false
+## The preview's last camera, stored with the handoff. Valid only when `has_camera` is set and `camera_key` equals
+## [method fingerprint]: the same configuration reopens where it was left, any other opens at the default view.
+@export var has_camera: bool = false
+@export var camera_key: String = ""
+@export var camera_orbit: bool = true
+@export var camera_pivot: Vector3 = Vector3.ZERO
+@export var camera_yaw: float = 0.0
+@export var camera_pitch: float = 0.0
+@export var camera_distance: float = 100.0
+@export var camera_fly_position: Vector3 = Vector3.ZERO
+@export var camera_fly_yaw: float = 0.0
+@export var camera_fly_pitch: float = 0.0
+
+const _NOT_PART_OF_FINGERPRINT: Array[String] = ["decorations", "has_camera", "camera_key", "camera_orbit", "camera_pivot", "camera_yaw", "camera_pitch", "camera_distance", "camera_fly_position", "camera_fly_yaw", "camera_fly_pitch"]
 
 
 ## Snapshots the live inputs (deep copies; later edits to them do not change this).
@@ -68,3 +82,29 @@ static func _copy_value(v: Variant, current: Variant) -> Variant:
 			out[i] = _copy_value(out[i], null)
 		return out
 	return v
+
+
+## A string that changes whenever anything that shapes the map changes (the camera and the decoration toggle do not).
+func fingerprint() -> String:
+	return str(_describe(self)).md5_text()
+
+
+static func _describe(v: Variant) -> String:
+	if v is Resource:
+		var r: Resource = v as Resource
+		var parts: PackedStringArray = PackedStringArray()
+		for p: Dictionary in r.get_property_list():
+			var usage: int = p["usage"] as int
+			if not (usage & PROPERTY_USAGE_SCRIPT_VARIABLE) or not (usage & PROPERTY_USAGE_STORAGE):
+				continue
+			var pname: String = p["name"] as String
+			if r is TerrainConfiguration and _NOT_PART_OF_FINGERPRINT.has(pname):
+				continue
+			parts.append("%s=%s" % [pname, _describe(r.get(pname))])
+		return "{%s}" % ",".join(parts)
+	if v is Array:
+		var items: PackedStringArray = PackedStringArray()
+		for e: Variant in (v as Array):
+			items.append(_describe(e))
+		return "[%s]" % ",".join(items)
+	return var_to_str(v)

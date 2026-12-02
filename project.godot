@@ -46,6 +46,14 @@ world_depth_row={
 "type": "vec4",
 "value": Vector4(0, 1, 0, 0)
 }
+water_absorb_strength={
+"type": "float",
+"value": 1.0
+}
+water_view_strength={
+"type": "float",
+"value": 1.0
+}
 water_surface_y={
 "type": "float",
 "value": 0.0
