@@ -63,6 +63,7 @@ jobs:
       - name: Did generated assets or their scripts change?
         id: cad
         run: |
+          echo "run=true" >> "$GITHUB_OUTPUT"; exit 0  # TEMP: regenerate on the runner (Coeus)
           if [ "${{ github.event_name }}" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only HEAD^1 HEAD)
           if echo "$changed" | grep -qE '^(tools/cadkit/|assets/models/|assets/palette/|\.github/actions/setup-(cadkit|render)/)'; then
@@ -80,6 +81,18 @@ jobs:
         # The sync check is tests/test_tree.py (it calls the same build.run("verify") as `cadkit verify`),
         # so pytest runs it once; a separate `cadkit verify` here would repeat its ~80 s.
         run: uv run pytest -q
+      - name: TEMP regenerate generated files on the runner
+        if: always()
+        run: |
+          (cd tools/cadkit && uv run cadkit build) > build.log 2>&1 || true
+          git status --porcelain > changed.txt
+          cat changed.txt
+          git diff --name-only -z | tar -czf regen.tgz --null -T - build.log changed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regen
+          path: regen.tgz
 
   terrain-textures:
     runs-on: ubuntu-latest
