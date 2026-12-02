@@ -385,7 +385,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit catalogue [words] [--json]` | The library, read fresh |
 | `cadkit check` | Build everything in staging; write nothing; non-zero if a check fails |
 | `cadkit build` | The same, then write the result if every scene passed |
-| `cadkit verify` | The same, then report generated files that are stale or hand-edited (CI runs it through `tests/test_tree.py`) |
+| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte; mesh geometry is compared by surface within tolerance, independent of vertex order and triangulation (CI runs it through `tests/test_tree.py`) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
@@ -490,7 +490,7 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
 - **Opting in.** `export_solids_glb(..., wear=True)` subdivides the triangles so the band stays narrow on a large face
   (an edge longer than the band that crosses a gradient is split at its midpoint, the same on both sides of a shared
   edge) and writes the weight to `COLOR_0` alpha (white colour). Skinned scenes cannot opt in. A scene that does not opt
-  in builds byte-identical GLBs. No generated GLB used `COLOR_0` before this (the only GLBs that do, the rocks under
+  in builds the same GLBs as before. No generated GLB used `COLOR_0` before this (the only GLBs that do, the rocks under
   `assets/decorations/rocks/`, are not cadkit output).
 - **Path chosen: B (shader-side edge term).** Baking the edge band (path A) costs far too many triangles: with the
   band at 8 mm, a plain 100 mm box goes from 12 to about 19,500 triangles, and on ten sampled kit scenes, forced to opt
@@ -505,14 +505,25 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
   needs its own look at coarser steps before any scene opts in.
 - **Tagged scenes (#1687).** `wear_source=True` is set on the hand-touched solids of the interior controls (levers, grips,
   buttons, toggle bats and guards, rocker pads, knob heads, pump handle, trackball, keypad) and on the seat pans, armrests,
-  pedals and switch panels. No scene opts in, so every GLB is byte-identical to before.
+  pedals and switch panels. No scene opts in, so every GLB is the same as before.
 
 ## 9. Known limits of the alpha
 
 - None of this has run on a GitHub runner yet: the cadkit environment, rendering under Xvfb, and the CI sync check.
 - Builds are reproducible: `tessellate()` drops any triangulation a shape carries and meshes it serially at the given
-  tolerances, and no scene uses an OCCT boolean whose result varies between runs, so `cadkit verify` compares generated
-  files byte for byte.
+  tolerances, and no scene uses an OCCT boolean whose result varies between runs, and the float-heavy
+  steps (skin weights, rest-pose coordinates, crease normals) still differ in their last bits between CPUs. So
+  `cadkit verify` (and `cadkit build`, before it rewrites a file) compares generated GLBs and `component.yaml`
+  within the drift tolerances in `tools/cadkit/cadkit/drift.py`, not byte for byte: node tree, names, counts, material
+  roles, attribute sets, joint names and hierarchy are exact; node transforms and inverse bind matrices are within
+  0.05 mm / 5e-5; in `component.yaml` strings, lists, keys and integers (`triangles`) are exact and floats are within 0.05.
+  **Mesh geometry is compared by surface, within tolerance, independent of vertex order and triangulation** (#2044):
+  per primitive (matched by mesh name, primitive index and palette role) the triangle count (a grace of 2 or 0.5%),
+  surface area (0.2%) and bounding box (0.3 mm), then the distance from area-weighted surface samples (and vertices) of
+  each triangle set to the nearest point on the other, both ways: at most 0.3 mm anywhere and 0.05 mm on average.
+  Vertex attributes are compared as fields interpolated at those sample points, away from triangle edges: shading
+  normals within 2 degrees, skin weights per joint *name* within 0.002, texture coordinates within 0.1% of their range,
+  colour within 0.005. A failure names the mesh, the primitive and its role, and the size of the difference against the limit.
 - Renders show a blank chart screen (it draws only in a running game) and no figure for scale.
 - The review agent judges the look from committed sheets; it does not re-render.
 - One station has been built with the process, by hand in one session. The first pipeline-built station is the test.
@@ -630,7 +641,7 @@ So a surface texture can stick to a creature while it moves, every GLB in the `o
 runs, so object-space `VERTEX` slides with the pose.
 
 - `export_solids_glb` writes them when the GLB sits under an `organics/` folder (`write_glb(..., rest_coords=True)`). Every other group is written
-  byte-identical to before.
+  the same as before.
 - `read_glb` returns them as `rest_coords` (n, 3, metres) and `read_skinned` as `rest_coords` per surface; `check_skinned_glb`
   fails an organic whose coordinates differ from its rest positions (or are missing), and any file that has them.
 

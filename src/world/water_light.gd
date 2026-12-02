@@ -16,12 +16,13 @@ const K_VIEW_RGB: Vector3 = Vector3(0.034, 0.012, 0.008)
 
 
 ## Fraction of the surface light left at `depth_m` metres, per channel: 1 at the surface, exactly 0 at and below the
-## bottom of zone 3.
-static func absorb(depth_m: float) -> Vector3:
+## bottom of zone 3. `strength` (the `water_absorb_strength` global, 1.0 in the game) reads the profile at depth * strength.
+static func absorb(depth_m: float, strength: float = 1.0) -> Vector3:
 	var zero_depth: float = LIGHT_GONE_DEPTH_M
-	if depth_m >= zero_depth:
+	var scaled_m: float = depth_m * strength
+	if scaled_m >= zero_depth:
 		return Vector3.ZERO
-	var d: float = maxf(depth_m, 0.0)
+	var d: float = maxf(scaled_m, 0.0)
 	var out: Vector3 = Vector3.ZERO
 	for i: int in 3:
 		var k: float = K_ABSORB_RGB[i]
@@ -30,7 +31,8 @@ static func absorb(depth_m: float) -> Vector3:
 	return out
 
 
-## Transmission over `length_m` metres of water on the line of sight, per channel.
-static func transmit(length_m: float) -> Vector3:
-	var l: float = maxf(length_m, 0.0)
+## Transmission over `length_m` metres of water on the line of sight, per channel. `strength` is the
+## `water_view_strength` global (1.0 in the game).
+static func transmit(length_m: float, strength: float = 1.0) -> Vector3:
+	var l: float = maxf(length_m, 0.0) * strength
 	return Vector3(exp(-K_VIEW_RGB.x * l), exp(-K_VIEW_RGB.y * l), exp(-K_VIEW_RGB.z * l))

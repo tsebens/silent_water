@@ -23,7 +23,7 @@ USES: list[str] = []
 MAX_TRIANGLES = 8000
 SPAN_MM = 1200.0                # across the plate
 SIDES = 96                      # vertices round every ring
-BODY, RIM = "organic_ochre", "creature_bone"
+BODY, RIM = "table_coral_body", "table_coral_rim"
 RELIEF_MM = 12.0                 # height of the ridges on the top
 # profile rings from the stalk foot, up the stalk, out under the plate, round the rim and back to the centre:
 # (radius mm, height mm, how much the wavy rim shows here 0..1, ridges 0..1, cream)

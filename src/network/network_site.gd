@@ -64,7 +64,7 @@ func build(rec: NetworkRecord, ground: TerrainSite, system: Node = null, trunk: 
 	for j: NetworkJunction in rec.junctions:
 		var v: JunctionVault = JunctionVault.new()
 		v.position = Vector3(j.position.x, 0.0, j.position.z)
-		v.build(j, system, trunk, _material)
+		v.build(j, system, trunk)
 		add_child(v)
 		v.seat(ground)
 		_vaults[j.id] = v
