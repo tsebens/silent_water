@@ -18,7 +18,7 @@ footprint_mm:
 - 100.0
 stand_out_mm: 64.1
 mount: legs on Y=0, centred on X/Z at the origin, front (claws) toward +Z; no behaviour
-triangles: 3226
+triangles: 3224
 bones:
 - carapace
 - legR0_0
