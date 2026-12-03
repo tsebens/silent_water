@@ -16,7 +16,6 @@ const NEW_SWATCHES: PackedStringArray = [
 const EXCEPTIONS: Dictionary = {
 	"trim_black": "interior trim role (sub_black), also used by the cabin: the fish's eye and marking colour needs a role rename, left to a follow-up",
 	"glass": "clear glass over a bioluminescent body",
-	"indicator_ok": "a glowing green lamp on the crystal jelly; the glow is a light swatch",
 }
 
 

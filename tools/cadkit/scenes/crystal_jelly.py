@@ -8,7 +8,7 @@ Y up, front toward +Z (the animal is round, so the front is a convention). Rigge
 Everything is a hand-made shell of triangles (like the sea fan), smooth-shaded: the bell is a thin double-skinned dome,
 the ribs, rim ring, arms and tentacles are tubes swept along centrelines. Modelled Z-up (the bell's axis is Z) and
 turned into Y-up at the end. Roles are existing ones (no new swatch): the bell `glass` (nearly clear), ribs, rim,
-arms and tentacles `anemone_tentacle` (pale sage), the light points `indicator_ok` (a faint glowing green).
+arms and tentacles `anemone_tentacle` (pale sage), the light points `light_crystal` (a faint glowing green).
 """
 import json
 import math
@@ -33,7 +33,7 @@ LIGHTS, LIGHT_R = 24, 4.2                     # light points around the rim, and
 RIM_MINOR = 3.6                               # rim ring tube radius
 TENTACLES, TENT_LEN, TENT_R = 44, (210.0, 300.0), 1.3
 ARMS, ARM_LEN, ARM_W = 4, 170.0, 13.0
-BELL, FINE, LIGHT = "glass", "anemone_tentacle", "indicator_ok"
+BELL, FINE, LIGHT = "crystal_bell", "crystal_fine", "light_crystal"
 SEED = 11
 RIM_BONES, ARM_BONES, TENT_GROUPS, TENT_BONES = 8, 3, 8, 4   # rim bones around the bell; bones per oral arm; tentacle groups and bones per group chain
 MAX_BIND = 250.0                              # far-binding limit (mm): a tentacle chain bone is about 75 mm long and blends into its neighbour

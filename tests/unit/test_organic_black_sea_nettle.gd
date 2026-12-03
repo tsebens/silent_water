@@ -43,7 +43,7 @@ func test_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	for role: String in ["organic_cavity", "creature_shell"]:
+	for role: String in ["nettle_bell", "nettle_arm"]:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
 
@@ -135,4 +135,34 @@ func test_moving_a_tentacle_bone_moves_the_tentacles() -> void:
 	sk.set_bone_pose_rotation(sk.find_bone("tent0_1"), Quaternion(Vector3(0.0, 0.0, 1.0), 0.4))
 	var after: Vector3 = _skinned_mean(mi, sk, low)
 	expect(before.distance_to(after) > 0.01, "bending tent0_1 moves the tentacles: %s -> %s" % [before, after])
+	a.queue_free()
+
+
+const FAMILY: Dictionary = {"nettle_bell": "gelatinous", "nettle_arm": "gelatinous"}
+## Translucency, glow and double-sidedness the roles' predecessors had: [opacity, glow, double_sided] (M28.17).
+const KEPT: Dictionary = {"nettle_bell": [1.0, &"", false], "nettle_arm": [1.0, &"", false]}
+
+
+func test_every_role_has_its_family_surface() -> void:
+	var a: Node3D = _make()
+	var used: Dictionary = {}
+	for n: Node in a.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for i: int in mi.mesh.get_surface_count():
+			var m: WorldRoleMaterial = mi.mesh.surface_get_material(i) as WorldRoleMaterial
+			if m != null:
+				used[m.resource_name] = m
+	for role: String in FAMILY:
+		expect(used.has(role), "the scene uses %s" % role)
+	for role: String in used:
+		expect(FAMILY.has(role), "%s has a family" % role)
+		if not FAMILY.has(role):
+			continue
+		var m: WorldRoleMaterial = used[role]
+		var f: RoleSurface = load("res://assets/organic_textures/surfaces/%s.tres" % FAMILY[role]) as RoleSurface
+		expect(m.surface != null and m.surface.detail == f.detail and m.surface.mask == f.mask, "%s takes the %s surface" % [role, FAMILY[role]])
+		var k: Array = KEPT[role]
+		expect_near(m.opacity, k[0], 0.0001, "%s opacity kept" % role)
+		expect(m.glow == k[1], "%s glow kept" % role)
+		expect(m.double_sided == k[2], "%s double-sided kept" % role)
 	a.queue_free()

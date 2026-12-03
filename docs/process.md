@@ -114,7 +114,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
 | `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh`, `test_ci_recovery.sh` and `test_review_base.sh` |
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
-| `cadkit` | cadkit tests (the tree-sync test runs `cadkit verify`'s check once); gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
+| `cadkit` | cadkit tests, without the tree sync check (`cadkit verify`), which is opt-in since decision #2126; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
 | `terrain-textures` | `tools/terrain_textures` tests |
 | `organic-textures` | `tools/organic_textures` tests |
 | `interior-textures` | `tools/interior_textures` tests |
@@ -148,7 +148,7 @@ Mechanical assets (controls, panels, furniture, stations) are built by the same 
 - A station enters as a concept issue whose body is a **station brief** (template `.github/ISSUE_TEMPLATE/station_brief.md`): concept images committed to the repo, an authoritative list of functions, and what the review may and may not compare against the art.
 - The organization agent scans the asset library (`cadkit catalogue`), breaks the whole station down at once, and proposes one arc per new scene, one ordinary development arc per new control behaviour, and a final assembly arc. `Blocked by:` chains are the recursion: leaves build first.
 - **Tristan approves neither the look (decision #1391) nor, in general, the breakdown.** Plan review creates the arcs as soon as the plan passes. It stops for him first only when the breakdown has an open question marked (approval): it posts `## Plan review: questions for Tristan` and applies `needs-human`; he answers, removes `needs-human` and re-applies `plan-proposed`.
-- The development agent builds each scene with `cadkit` (a parametric CAD script, geometric checks, a Godot test, committed review renders). CI runs `cadkit verify`, so generated files that are stale or hand-edited fail.
+- The development agent builds each scene with `cadkit` (a parametric CAD script, geometric checks, a Godot test, committed review renders). CI does not check generated files against their scripts (decision #2126): the development agent rebuilds them with `cadkit build` and never edits them by hand.
 - The review agent checks the PR as usual. It requires the committed renders to be embedded in the PR and nothing plainly broken (missing geometry, wrong palette roles, z-fighting, clipping); it does not request changes on taste. Tristan's feedback after a merge is a short follow-up concept.
 - Roles that work with assets get the cadkit environment on their runner (`.github/actions/setup-cadkit`); the development role also gets Xvfb and a software Vulkan driver for rendering (`setup-render`), which serves both `cadkit sheet` and, for a world arc's in-game sheets, `xvfb-run -a tools/shot.sh <camera> --sheet 0,20,100 --out sheet.png`.
 

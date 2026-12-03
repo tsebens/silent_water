@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_role"]
+[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/gelatinous.tres" id="2_surf"]
+
+[resource]
+resource_name = "atolla_band"
+script = ExtResource("1_role")
+roughness = 0.85
+swatch = &"atolla_red"
+surface = ExtResource("2_surf")
+shade = 0.7
