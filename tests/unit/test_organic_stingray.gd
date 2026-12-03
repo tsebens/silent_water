@@ -2,6 +2,9 @@ extends TestCase
 ## The stingray scene: a rigged smooth-shaded stingray, no script, about 80 cm across the wings, front toward +Z.
 
 const SCENE: String = "res://assets/models/organics/stingray/stingray.tscn"
+const FAMILY: Dictionary = {"stingray_back": "smooth_skin", "stingray_belly": "smooth_skin", "stingray_barb": "smooth_skin"}
+## Roles with no family surface: glossy eyes.
+const EXCEPTIONS: Dictionary = {"stingray_eye": "glossy eye"}
 const BONES: Array[String] = ["spine0", "spine1", "spine2", "spine3", "spine4", "spine5", "tail0", "tail1", "tail2", "tail3",
 		"tail4", "wing_l0", "wing_l1", "wing_l2", "wing_l3", "wing_r0", "wing_r1", "wing_r2", "wing_r3"]
 
@@ -144,3 +147,42 @@ func test_spine_wing_and_tail_bones_move_their_parts() -> void:
 	expect_near(_max_move(rest, posed, left_wing), 0.0, 0.0005, "the wings stayed")
 	expect_near(_max_move(rest, posed, nose), 0.0, 0.0005, "the nose stayed")
 	f.queue_free()
+
+
+const SURFACES: String = "res://assets/organic_textures/surfaces/%s.tres"
+
+
+## True when `s` is the family's surface or the asset's own tuning of it: the same textures, its own tiling.
+func _is_family(s: RoleSurface, family: String) -> bool:
+	var f: RoleSurface = load(SURFACES % family) as RoleSurface
+	return s != null and s.detail == f.detail and s.normal == f.normal and s.roughness == f.roughness and s.mask == f.mask \
+			and s.orientation == f.orientation
+
+
+## Every role the scene's surfaces use, by name.
+func _roles_used(root: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for s: int in range(mi.mesh.get_surface_count()):
+			var m: WorldRoleMaterial = mi.mesh.surface_get_material(s) as WorldRoleMaterial
+			if m != null:
+				out[m.resource_name] = m
+	return out
+
+
+func test_every_role_has_its_family_surface() -> void:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	var used: Dictionary = _roles_used(root)
+	for role: String in FAMILY:
+		expect(used.has(role), "the scene uses %s" % role)
+	for role: String in used:
+		var m: WorldRoleMaterial = used[role]
+		if EXCEPTIONS.has(role):
+			expect(m.surface == null, "%s is a documented exception (%s)" % [role, EXCEPTIONS[role]])
+		else:
+			expect(FAMILY.has(role), "%s has a family" % role)
+			if FAMILY.has(role):
+				expect(_is_family(m.surface, FAMILY[role]), "%s takes the %s surface" % [role, FAMILY[role]])
+	root.queue_free()

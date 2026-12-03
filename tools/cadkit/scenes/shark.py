@@ -7,8 +7,8 @@ between `spine4` and `tail`. The look and triangle count at rest are those of th
 
 Brief: about 1.8 m nose to tail, centred on the origin, Y up, nose toward +Z. A torpedo body (grey back, pale belly), a
 tall swept first dorsal fin, long pectorals, small second dorsal, pelvic and anal fins, and a crescent tail whose upper
-lobe is longer, with a dark trailing edge. Palette roles only, all existing: `fish_back` (back),
-`fish_flank` (belly), `fish_fin` (fins and tail), `trim_black` (tail edge, eye). No new swatch.
+lobe is longer, with a dark trailing edge. Palette roles only (M28.12), one set per asset, smooth skin: `shark_back` (countershaded to silver), `shark_belly`,
+`shark_fin` (fins and tail), `shark_tail_edge` and `shark_eye`.
 
 The body is a ruled loft of elliptical rings sampled every ~60 mm from a Catmull-Rom curve through SECTIONS, so the
 silhouette is smooth. The belly is the body cut along a line that follows its depth. Fins are plates.
@@ -145,20 +145,20 @@ def _host(skel: Skeleton, shape: bd.Shape) -> str:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     body = _body()
     cut = _belly_cutter()
-    parts: list[tuple[bd.Shape, str]] = [(body - cut, "fish_back"), (body & cut, "fish_flank")]
+    parts: list[tuple[bd.Shape, str]] = [(body - cut, "shark_back"), (body & cut, "shark_belly")]
     tail = _plate_yz(TAIL_PTS, FIN_T)
-    parts.append((tail, "fish_fin"))
+    parts.append((tail, "shark_fin"))
     # dark trailing edge: the part of the tail behind a line, a little thicker
     edge = _plate_yz([(500, -770), (500, -1000), (-300, -1000), (-300, -800)], FIN_T + 4.0)
-    parts.append((_plate_yz(TAIL_PTS, FIN_T + 4.0) & edge, "trim_black"))
-    parts.append((_plate_yz(DORSAL_PTS, FIN_T), "fish_fin"))                         # 4: first dorsal
-    parts.append((_plate_yz(DORSAL2_PTS, FIN_T * 0.7), "fish_fin"))
-    parts.append((_plate_yz(ANAL_PTS, FIN_T * 0.7), "fish_fin"))
-    parts += [(p, "fish_fin") for p in _paired(PECT_PTS, (60.0, -85.0, 0.0), 28.0)]  # 7, 8: pectoral left, right
-    parts += [(p, "fish_fin") for p in _paired(PELVIC_PTS, (35.0, -112.0, 0.0), 20.0)]
+    parts.append((_plate_yz(TAIL_PTS, FIN_T + 4.0) & edge, "shark_tail_edge"))
+    parts.append((_plate_yz(DORSAL_PTS, FIN_T), "shark_fin"))                         # 4: first dorsal
+    parts.append((_plate_yz(DORSAL2_PTS, FIN_T * 0.7), "shark_fin"))
+    parts.append((_plate_yz(ANAL_PTS, FIN_T * 0.7), "shark_fin"))
+    parts += [(p, "shark_fin") for p in _paired(PECT_PTS, (60.0, -85.0, 0.0), 28.0)]  # 7, 8: pectoral left, right
+    parts += [(p, "shark_fin") for p in _paired(PELVIC_PTS, (35.0, -112.0, 0.0), 20.0)]
     hh, hw = _section(770.0)
     for side in (1, -1):
-        parts.append((at(bd.Sphere(11.0), x=side * hw * 0.93, y=8.0, z=770.0), "trim_black"))
+        parts.append((at(bd.Sphere(11.0), x=side * hw * 0.93, y=8.0, z=770.0), "shark_eye"))
     # centre the whole shark on the origin
     lo = [min(bbox_mm(p)[0][i] for p, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _ in parts) for i in range(3)]
@@ -173,7 +173,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     nose = bbox_mm(parts[0][0])
     expect(nose[1][2] - hi[2] > -0.01, "the body's nose is the +Z end")
     expect(hi[1] - lo[1] > 0.25 * length and (hi[1] - 0) > (0 - lo[1]), "the dorsal fin and tail make Y up")
-    expect(any(r == "trim_black" for _, r in parts) and any(r == "fish_flank" for _, r in parts), "dark tail edge and pale belly")
+    expect(any(r == "shark_tail_edge" for _, r in parts) and any(r == "shark_belly" for _, r in parts), "dark tail edge and pale belly")
     skel = _skeleton(parts, {"dorsal": parts[4][0], "pectoral_l": parts[7][0], "pectoral_r": parts[8][0]}, d)
     expect(skel.names()[:SPINE_BONES] == [f"spine{i}" for i in range(SPINE_BONES)]
            and skel.bone("tail").parent == f"spine{SPINE_BONES - 1}", "the tail bone is the last spine child")
