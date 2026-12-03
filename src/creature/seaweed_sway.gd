@@ -1,3 +1,4 @@
+@tool
 class_name SeaweedSway
 extends Node
 ## Procedural sway for the rigged seaweed clump. Add it as a child of the seaweed scene's root; it finds the Skeleton3D

@@ -1,3 +1,4 @@
+@tool
 class_name PulseModifier
 extends SkeletonModifier3D
 ## Pulses a jellyfish: the rim contracts and relaxes, the body bobs up on each pulse and sinks between, and the arm

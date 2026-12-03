@@ -1,6 +1,13 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://src/lab/lookdev/lookdev_depth.gd" id="e99"]
+[ext_resource type="Script" path="res://src/lab/lookdev/lookdev_preview.gd" id="p0"]
+[ext_resource type="Resource" path="res://src/creature/clownfish_swim_tuning.tres" id="p1"]
+[ext_resource type="Resource" path="res://src/creature/angelfish_swim_tuning.tres" id="p2"]
+[ext_resource type="Resource" path="res://src/creature/herring_swim_tuning.tres" id="p3"]
+[ext_resource type="Resource" path="res://src/creature/moon_jelly_pulse_tuning.tres" id="p4"]
+[ext_resource type="Resource" path="res://src/creature/giant_kelp_sway_tuning.tres" id="p5"]
+[ext_resource type="Resource" path="res://src/creature/seaweed_sway_tuning.tres" id="p6"]
 
 [ext_resource type="Shader" path="res://src/world/sky.gdshader" id="e1"]
 [ext_resource type="Script" path="res://src/palette/role_material.gd" id="e2"]
@@ -927,6 +934,37 @@ transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2, 3.5, -1)
 [node name="Jelly" parent="Vignette" instance=ExtResource("e17")]
 transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -2, 4, -1)
 
+
+[node name="PreviewKelp" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Kelp")
+tuning = ExtResource("p5")
+
+[node name="PreviewSeaweed" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Seaweed")
+tuning = ExtResource("p6")
+
+[node name="PreviewFish1" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish1")
+tuning = ExtResource("p1")
+
+[node name="PreviewFish2" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish2")
+tuning = ExtResource("p2")
+
+[node name="PreviewFish3" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish3")
+tuning = ExtResource("p3")
+
+[node name="PreviewJelly" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Jelly")
+tuning = ExtResource("p4")
+intensity = 0.5
 
 [node name="CamVignetteWide" type="Camera3D" parent="Vignette"]
 transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 6, 16)

@@ -1,3 +1,4 @@
+@tool
 class_name PulseTuning
 extends Resource
 ## Every number that shapes how a jellyfish pulses. Tune here, not in code. Bone names are generic: a tuning Resource
