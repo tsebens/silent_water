@@ -6,7 +6,7 @@ stand upright. Smooth-shaded.
 
 Layout for the rig arc: BLADES lists the blades in three rings (inner, middle, outer); a blade's ring is its index range
 (RINGS), and each blade is its own solid, so a rig can group a ring, or a sector of one, onto a shared bone chain.
-Modelled Z-up (mm), turned into Y-up at the end. Roles: seaweed_frond and kelp_olive (existing greens), seagrass_sand
+Modelled Z-up (mm), turned into Y-up at the end. Roles: seagrass_blade and seagrass_blade_olive (fibrous, fibres up; flora_deep and kelp_olive), seagrass_sand
 (new role on the existing floor_sand swatch; no new swatch).
 
 Rig (arc #1448): a `root` bone in the sand pad and 18 chains `s<k>_0`..`s<k>_2` of 3 bones hung from it (55 bones): the
@@ -38,7 +38,7 @@ STEPS = 9
 RINGS = [(16, 20.0, (3.0, 8.0, 12.0), 1.00, 28.0),
          (24, 55.0, (8.0, 18.0, 26.0), 1.05, 31.0),
          (28, 100.0, (18.0, 34.0, 46.0), 1.0, 32.0)]
-GREENS = ["seaweed_frond", "kelp_olive"]
+GREENS = ["seagrass_blade", "seagrass_blade_olive"]
 SAND = "seagrass_sand"
 CHAINS = (4, 6, 8)                        # chains per ring (inner, middle, outer)
 CHAIN_BONES = 3

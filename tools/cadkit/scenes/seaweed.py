@@ -3,7 +3,8 @@
 Brief (#776, #785): about 0.50 m tall, standing on the floor at Y=0, fronds leaning toward +X. An umber chamfered
 holdfast disc, 6 tapered hexagonal stipes bent in a plane each, 6 strap-like dark olive fronds with ruffled edges
 (thin thickened ruled lofts, so they are valid solids) and 4 small faceted spherical bladders on the stipes.
-Faceted, flat-shaded. Three palette roles: seaweed_stipe (holdfast and stipes), seaweed_frond, seaweed_bladder.
+Faceted shapes, smooth-shaded (M28.19). Three fibrous roles, fibres running up: seaweed_clump_stipe (stipe_brown, holdfast and
+stipes), seaweed_clump_frond (flora_deep), seaweed_clump_bladder (flora_sage).
 
 Frame (the brief's, not the organics default): base on Y=0, the holdfast centred on X/Z at the origin; the clump leans
 toward +X, so its bounds straddle the origin rather than centre on it. Modelled Z-up and turned into Y-up at the end.
@@ -30,6 +31,7 @@ SLUG, GROUP = "seaweed", "organics"
 USES: list[str] = []
 
 HEIGHT = 500.0
+CREASE = 70.0                                          # smooth across facets, keep strap edges hard
 STATIC_TRIANGLES = 1708                                # the unrigged clump, unchanged by the rig
 STIPE_BONES = 4                                        # bones per plant, base to frond tip
 MAX_BIND_MM = 150.0                                    # about one bone length: a chain spans a stipe and its 300 mm frond in 4 bones
@@ -207,12 +209,15 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid], dict]:
             bladders.append(bladder(centre))
             bladder_parts.append((up(bladders[-1]), Rigid(nearest_bone(skel, bone_names(k), yup(centre)))))
     stipe_all = bd.Compound([holdfast] + stipes)
-    bound = ([Solid(up(holdfast), "seaweed_stipe", Rigid("root"))]
-             + [Solid(sh, "seaweed_stipe", b) for sh, b in stipe_parts]
-             + [Solid(sh, "seaweed_frond", b) for sh, b in frond_parts]
-             + [Solid(sh, "seaweed_bladder", b) for sh, b in bladder_parts])
-    static = ([Solid(up(holdfast), "seaweed_stipe")] + [Solid(sh, "seaweed_stipe") for sh, _ in stipe_parts]
-              + [Solid(sh, "seaweed_frond") for sh, _ in frond_parts] + [Solid(sh, "seaweed_bladder") for sh, _ in bladder_parts])
+    def solid(sh, role, bind=None):
+        return Solid(sh, role, bind, shading="smooth", crease_deg=CREASE) if bind is not None else Solid(sh, role, shading="smooth", crease_deg=CREASE)
+
+    bound = ([solid(up(holdfast), "seaweed_clump_stipe", Rigid("root"))]
+             + [solid(sh, "seaweed_clump_stipe", b) for sh, b in stipe_parts]
+             + [solid(sh, "seaweed_clump_frond", b) for sh, b in frond_parts]
+             + [solid(sh, "seaweed_clump_bladder", b) for sh, b in bladder_parts])
+    static = ([solid(up(holdfast), "seaweed_clump_stipe")] + [solid(sh, "seaweed_clump_stipe") for sh, _ in stipe_parts]
+              + [solid(sh, "seaweed_clump_frond") for sh, _ in frond_parts] + [solid(sh, "seaweed_clump_bladder") for sh, _ in bladder_parts])
 
     whole = up(bd.Compound([stipe_all, bd.Compound(fronds), bd.Compound(bladders)]))
     lo, hi = bbox_mm(whole)
