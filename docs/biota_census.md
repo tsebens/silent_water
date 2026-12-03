@@ -36,8 +36,12 @@ The reef biome began at 60 m, so no sunlit ground was ever reef and the sunlit t
 
 | Seed | Sunlit reef points | Coral cover | Fish groups | Turtle or shark | Twilight fish groups |
 | --- | --- | --- | --- | --- | --- |
-| 31 (default) | 1 to 3 | 15 | 0 (missed) | 0 | 3.9 (met) |
+| 31 (default), no bank | 1 to 3 | 15 | 0 (missed) | 0 | 3.9 (met) |
 | 11 | 37 | 165 | 3.6 | 0.0 | 2.6 |
 | 17 | 22 | 110 | 3.9 | 0.2 | 2.8 |
 
 The default seed's shallows are a thin sliver, with one to three reef sample points: coral cover is met but the fish groups there are not, and tuning the fish up to catch them breaks seeds 11 and 17. `tests/unit/test_biota_shallow_bands.gd` guards the sunlit targets on seeds 11 and 17 (which have real banks) and the twilight targets on all three. Shots: `docs/shots/m25_41/`.
+
+### Seed 31 gets a bank (#2047)
+
+`DiveTerrain.dive_rules(seed)` keeps exactly one shallow bank for the seeds in `BANK_SEEDS` (31), so the default seed has a real sunlit reef: 37 sunlit reef points, coral cover 163, turtle or shark 0.6, twilight fish groups 3.7, all met. A view fully over reef holds 8 to 10 fish groups, where seeds 11 and 17 have a thin, partly covered strip (about 4), so the sunlit reef **fish groups target is widened from 3 to 5 to 3 to 10** in `view_targets.tres`. Densities are unchanged. `test_biota_shallow_bands.gd` now guards the sunlit and twilight targets on all of 31, 11 and 17.

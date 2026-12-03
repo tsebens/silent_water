@@ -20,7 +20,7 @@ biome = &"reef"
 metric = 1
 entries = Array[StringName]([&"herring_school", &"clownfish", &"blue_tang", &"angelfish"])
 min_count = 3
-max_count = 5
+max_count = 10
 
 [sub_resource type="Resource" id="T2"]
 script = ExtResource("2_t")
