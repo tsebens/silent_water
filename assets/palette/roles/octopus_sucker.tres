@@ -1,9 +1,11 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
-[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_5we72"]
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/smooth_skin.tres" id="2"]
 
 [resource]
 resource_name = "octopus_sucker"
-script = ExtResource("1_5we72")
-roughness = 0.95
+script = ExtResource("1")
+roughness = 0.85
 swatch = &"sucker_cream"
+surface = ExtResource("2")

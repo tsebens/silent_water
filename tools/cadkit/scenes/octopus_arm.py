@@ -38,6 +38,8 @@ SPOT_FRACS = (0.22, 0.45)
 STATIC_TRIANGLES = 512                          # the unrigged arm, unchanged by the rig
 ARM_BONES = 6                                   # a chain along the spine, root to tip: arm_0 .. arm_5
 MAX_BIND_MM = 40.0
+## Smooth-shaded skin (M28.13); see octopus.py.
+SMOOTH_CREASE = 60.0
 
 
 def _lerp(a: float, b: float, t: float) -> float:
@@ -191,9 +193,9 @@ def rigged() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(lo[0] >= -10.0 and hi[0] > 100.0, "arm runs from the root along +X")
     expect(skel.names() == [f"arm_{i}" for i in range(ARM_BONES)], f"bones: {skel.names()}")
     expect(math.dist(skel.bones[-1].tail, last) < 0.5, "the last bone ends at the tip")
-    bound = [Solid(arm, "octopus_skin", Chain(skel.names()))] + [Solid(part, "octopus_sucker", Rigid(b)) for part, b in suckers]
+    bound = [Solid(arm, "octopus_skin", Chain(skel.names()), shading="smooth", crease_deg=SMOOTH_CREASE)] + [Solid(part, "octopus_sucker", Rigid(b)) for part, b in suckers]
     bound += [Solid(part, "octopus_spot", Rigid(b)) for part, b in spots]
-    static = [Solid(arm, "octopus_skin")] + [Solid(part, "octopus_sucker") for part, _ in suckers]
+    static = [Solid(arm, "octopus_skin", shading="smooth", crease_deg=SMOOTH_CREASE)] + [Solid(part, "octopus_sucker") for part, _ in suckers]
     static += [Solid(part, "octopus_spot") for part, _ in spots]
     return bound, skel, static
 

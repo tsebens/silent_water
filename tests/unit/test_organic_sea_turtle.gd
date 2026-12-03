@@ -141,3 +141,81 @@ func test_bones_move_their_parts() -> void:
 	expect(_max_move(rest, posed, left_rear) > 0.02, "the left rear flipper moved: %f" % _max_move(rest, posed, left_rear))
 	expect_near(_max_move(rest, posed, left_front), 0.0, 0.0005, "the front flipper stayed")
 	f.queue_free()
+
+
+## Surface family of a role (M28.13): the file name of the role material's RoleSurface, or "" for none.
+func _family(mat: Material) -> String:
+	var wm: WorldRoleMaterial = mat as WorldRoleMaterial
+	if wm == null or wm.surface == null:
+		return ""
+	return wm.surface.resource_path.get_file().get_basename()
+
+
+func _role_families(root: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var mat: Material = mesh.surface_get_material(i)
+			out[mat.resource_name] = _family(mat)
+	return out
+
+
+func _wm(root: Node, role: String) -> WorldRoleMaterial:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			if mesh.surface_get_material(i).resource_name == role:
+				return mesh.surface_get_material(i) as WorldRoleMaterial
+	return null
+
+
+## Share of a role's triangles whose vertex normals differ from the face normal: 0 flat, near 1 smooth.
+func _smooth_share(root: Node, role: String) -> float:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for s: int in mesh.get_surface_count():
+			if mesh.surface_get_material(s).resource_name != role:
+				continue
+			var a: Array = mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var smooth: int = 0
+			var tris: int = idx.size() / 3
+			for t: int in tris:
+				var i0: int = idx[t * 3]
+				var i1: int = idx[t * 3 + 1]
+				var i2: int = idx[t * 3 + 2]
+				var fn: Vector3 = (v[i1] - v[i0]).cross(v[i2] - v[i0]).normalized()
+				if nr[i0].dot(fn) < 0.999 or nr[i1].dot(fn) < 0.999 or nr[i2].dot(fn) < 0.999:
+					smooth += 1
+			return float(smooth) / maxf(float(tris), 1.0)
+	return -1.0
+
+
+## Every surface has rest-pose coordinates (UV = x, y and UV2 = z), so a mask does not slide with the pose.
+func _has_rest_coords(root: Node) -> bool:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var a: Array = mesh.surface_get_arrays(i)
+			if (a[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty() or (a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).is_empty():
+				return false
+	return true
+
+
+func test_every_surface_has_a_family_skin_smooth_and_shell_worn() -> void:
+	var f: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	var fams: Dictionary = _role_families(f)
+	for role: String in fams:
+		if role == "turtle_eye":
+			continue  # exception: a black eye, nothing to texture
+		expect(fams[role] != "", "%s has a family" % role)
+		expect(not role.begins_with("kelp_"), "%s is the turtle's own role" % role)
+	expect(fams["turtle_skin"] == "smooth_skin", "the skin is smooth_skin: %s" % fams["turtle_skin"])
+	expect(fams["turtle_shell"] == "shell", "the carapace is shell: %s" % fams["turtle_shell"])
+	var shell: WorldRoleMaterial = _wm(f, "turtle_shell")
+	expect(shell.pattern != &"" and shell.surface.mask != null, "turtle_shell has a worn-edge speckle pattern")
+	expect(_has_rest_coords(f), "the turtle carries rest-pose coordinates")
+	f.free()

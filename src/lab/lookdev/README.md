@@ -20,8 +20,20 @@ Open `res://src/lab/lookdev/lookdev.tscn` in the editor (FileSystem dock, double
   later. If `game.tscn`'s environment changes, change it here too (`tests/unit/test_lookdev_scene.gd` fails if they
   differ).
 
-Depth absorption and ambient come from global shader parameters that `SurfaceLighting` sets at runtime, so in the
-editor they sit at defaults. Depth control in the editor is a separate arc.
+Depth absorption and ambient come from global shader parameters; see "Depth and day/night" below.
+
+## Depth and day/night
+
+Select the `Depth` node (`lookdev_depth.gd`, a `@tool` script) and use its inspector:
+
+- **Depth M** (0 to 250 m): how far below the waterline the diorama sits. The scene's depth is the diorama's own y
+  offset, the convention the world shader reads (`y_world = dot(row.xyz, p) + row.w`, with the identity row): the
+  node moves the root to y = -depth, so a surface's depth is minus its y. Do not move the root by hand; the slider
+  owns it.
+- **Preset** (Day or Night): the `LightPreset` for ambient, scatter base and the `Key` light's colour, energy and
+  direction. It calls `SurfaceLighting`'s own functions, so the editor viewport matches the game at that depth.
+
+Changes show live in the viewport. Set the depth back to 0 before saving if you want the scene saved at the surface.
 
 ## Camera viewpoints
 

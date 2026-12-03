@@ -10,8 +10,8 @@ Brief: a long thick snake-like body, a continuous ribbon fin along the back and 
 open mouth and small teeth, and mottled green-brown colour blocking. Centred on the origin (bounding box), Y up, nose
 toward +Z. The body is straight apart from a gentle S in X behind the head, so it is easy to skin.
 
-Palette roles, all existing, no new swatch: `kelp_olive` (the green-brown body), `kelp_gold` (the mottles),
-`organic_umber` (the ribbon fin), `organic_cavity` (the mouth), `creature_bone` (the teeth) and `trim_black` (eyes).
+Palette roles, per asset (M28.13, no new swatch): `moray_skin` (the green-brown body and head, smooth skin with a mottling
+mask), `moray_mottle` (the blotches), `moray_fin` (the ribbon fin), `moray_mouth`, `moray_tooth` and `moray_eye`.
 
 The body is a ruled loft of elliptical rings along Z. The fin is a second loft of thin tall ellipses whose top is the
 dorsal edge and whose bottom is the ventral edge, so round the tail it wraps both sides. The head is an upper half-ellipse
@@ -177,21 +177,21 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along = Chain(spine + ["tail"])
-    parts: list = [(_body(), "kelp_olive", along), (_fin(), "organic_umber", along), (_upper(), "kelp_olive", along),
-                   (_lower(), "kelp_olive", Rigid("jaw")),
-                   (_cavity(), "organic_cavity", Weighted({"jaw": 0.5, "spine0": 0.5}))]
+    parts: list = [(_body(), "moray_skin", along), (_fin(), "moray_fin", along), (_upper(), "moray_skin", along),
+                   (_lower(), "moray_skin", Rigid("jaw")),
+                   (_cavity(), "moray_mouth", Weighted({"jaw": 0.5, "spine0": 0.5}))]
     for b in _blotches():
-        parts.append((b, "kelp_gold", along))
+        parts.append((b, "moray_mottle", along))
     for z in (430.0, 465.0, 500.0, 535.0, 565.0):
         w = _interp(UPPER, z)[0]
         for side in (1, -1):
-            parts.append((_tooth(side * (w - 7.0), MOUTH_Y + 1.0, z, True), "creature_bone", Rigid("spine0")))
+            parts.append((_tooth(side * (w - 7.0), MOUTH_Y + 1.0, z, True), "moray_tooth", Rigid("spine0")))
             lw = _interp(LOWER, z + 15.0)[0]
-            parts.append((_tooth(side * (lw - 8.0), MOUTH_Y - _drop(z + 15.0) - 1.0, z + 15.0, False), "creature_bone",
+            parts.append((_tooth(side * (lw - 8.0), MOUTH_Y - _drop(z + 15.0) - 1.0, z + 15.0, False), "moray_tooth",
                           Rigid("jaw")))
     for side in (1, -1):
         w = _interp(UPPER, EYE_Z)[0]
-        parts.append((at(bd.Sphere(EYE_R), x=side * (w - 5.0), y=MOUTH_Y + 24.0, z=EYE_Z), "trim_black", Rigid("spine0")))
+        parts.append((at(bd.Sphere(EYE_R), x=side * (w - 5.0), y=MOUTH_Y + 24.0, z=EYE_Z), "moray_eye", Rigid("spine0")))
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
     d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
@@ -206,7 +206,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(hi[1] - lo[1] < 0.3 * length, "a slim body: its height is under 30% of its length")
     head = bbox_mm(parts[2][0])
     expect(head[1][2] > hi[2] - 1.0, "the head is the +Z end")
-    eyes = [p for p, r, _ in parts if r == "trim_black"]
+    eyes = [p for p, r, _ in parts if r == "moray_eye"]
     expect(len(eyes) == 2, "two eyes")
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail tip")

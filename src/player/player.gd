@@ -198,6 +198,10 @@ func _ready() -> void:
 	_last_position = position
 	add_to_group(&"noise_sources")
 	add_to_group(&"players")
+	if get_node_or_null(^"Breathing") == null:
+		var breathing: BreathingNode = BreathingNode.new()
+		breathing.name = &"Breathing"
+		add_child(breathing)
 
 
 func _bind_fov() -> void:
