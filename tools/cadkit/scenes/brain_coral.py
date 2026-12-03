@@ -28,7 +28,7 @@ RINGS = 36                      # rings from the apex to the base; ring i has 6 
 BASE_R = SPAN_MM / 2 - RELIEF_MM
 DOME_H = HEIGHT_MM - RELIEF_MM
 PERIOD_MM = 58.0                # ridge to ridge
-TOP, GROOVE = "organic_ochre", "organic_umber"
+TOP, GROOVE = "brain_coral_ridge", "brain_coral_groove"
 GROOVE_BELOW = -9.0            # a face whose field is under this is groove-coloured
 
 

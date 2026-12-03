@@ -102,6 +102,15 @@ Make it a scene if **any** of these hold:
    it" is not enough: build it as a local solid and promote it on its second use. The controls catalogue (switches,
    keys, knobs, dials, trackballs, lamps) counts as used twice by default.
 3. **It is tunable content**, which the design doc wants as a Resource.
+4. **It is a distinct component with a clean seam** (#2091). It's built by a different construction from its parent
+   (a revolve against a loft, a duct against a hull), and it meets the parent at a simple interface: a planar face,
+   a ring or a flange. Part the asset out as an engineer would, with one Part Studio per component: on the scout, the
+   dome and its ring, the side thruster pods, the stern duct and prop, the roof insert, and the module interface
+   plate are each a component. This holds **whether or not anything reuses it**. Each component is a full scene, with
+   its own build script, `.tscn`, catalogue entry and review renders, so it can be viewed and reviewed alone. Its
+   catalogue entry records its **interface frame** (for example a ring's centre and axis, or a flange face), and the
+   parent places it by that frame. A piece that is a single trivial operation (a bolt, a lip, a chamfered rim) stays
+   local.
 
 Otherwise it is a **local solid** in its parent's GLB.
 
@@ -116,7 +125,8 @@ Refinements:
 - **A part needs nothing from its parent but a flat mount face.** Design it so (the trackball's ball rests on its ring
   rather than sinking into a panel hole). When that is impossible, the part declares the cutout in its entry and the
   parent's build reads it.
-- **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split.**
+- **A solid that needs more than a handful of CAD operations, or blows its triangle budget, is split**, along its
+  clean seams into component scenes (rule 4) rather than into more solids in the same script.
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
 12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
@@ -206,7 +216,7 @@ assembly arc builds last.
 | Plan review | Plan-review agent | Checks the breakdown (6.2) and creates the arcs; stops for Tristan only on (approval) questions (6.3) |
 | Build | Development agent, one run per arc | Scans again; builds, tests, renders (6.4) |
 | **Look** | **Tristan** | On the arc that delivers what the concept asked for: approves the rendered look, or sends it back, before the PR (6.5) |
-| Sync and tests | CI | `cadkit verify`, the cadkit tests, `tools/check.sh` |
+| Tests | CI | The cadkit tests, `tools/check.sh`. The tree sync check (`cadkit verify`) is opt-in, not run in CI (decision #2126) |
 | Review | Review agent | Asset checklist; compares renders with the concept where Tristan did not already approve the look (6.6); merges |
 | After the merge | Tristan | Later feedback is a short follow-up concept (6.7) |
 
@@ -216,7 +226,11 @@ For each entry in `functions`, and for the station's structure, decide against a
 
 - **reuse**: a catalogue scene fits as it is, perhaps with instance settings (tier 1);
 - **variant**: a catalogue scene needs a build parameter or a named size (tier 2), which is its own arc;
-- **new scene**: by the rule in section 3. Recurse: what does that scene need?
+- **new scene**: by the rules in section 3. Recurse: what does that scene need?
+  - **Part the structure out, not just the functions.** List the asset's components as an engineer would part out a
+    design (rule 4): every distinct component along a clean seam is its own scene arc, even when nothing else uses it.
+  - Give each component's arc its interface frame, and block the assembly arc on all of them.
+  - Components that share nothing can run in parallel.
 - **new behaviour**: a script the catalogue's `behaviours` lacks, for a control or a display. This is an ordinary
   development arc (game code under `src/`), and it blocks the scene that needs it. An asset arc never adds
   behaviour. Several new behaviours for one brief may share one arc when they would be chained anyway (the same
@@ -341,7 +355,7 @@ to another scene, the palette or game code is discovered work, never a shared pa
 
 For a pull request that touches generated assets, on top of the usual checks:
 
-1. **Sync.** CI ran `cadkit verify`. No generated file was edited by hand; nothing under `assets/models/` changed
+1. **Sync.** CI does not run `cadkit verify` (decision #2126). No generated file was edited by hand; nothing under `assets/models/` changed
    without its build script (or a script it `uses`) changing.
 2. **Checks exist.** Each constraint in the arc and the brief has an `expect` in the build script or an assertion in
    the Godot test. A build script with no checks is changes requested.
@@ -385,7 +399,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit catalogue [words] [--json]` | The library, read fresh |
 | `cadkit check` | Build everything in staging; write nothing; non-zero if a check fails |
 | `cadkit build` | The same, then write the result if every scene passed |
-| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte (CI runs it through `tests/test_tree.py`) |
+| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte; mesh geometry is compared by surface within tolerance, independent of vertex order and triangulation (CI runs it through `tests/test_tree.py`) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
@@ -515,10 +529,15 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
   steps (skin weights, rest-pose coordinates, crease normals) still differ in their last bits between CPUs. So
   `cadkit verify` (and `cadkit build`, before it rewrites a file) compares generated GLBs and `component.yaml`
   within the drift tolerances in `tools/cadkit/cadkit/drift.py`, not byte for byte: node tree, names, counts, material
-  roles, attribute sets, joint names and indices and index buffers are exact; positions are within 0.05 mm, normals
-  0.001, weights 0.0005, texture coordinates 1e-5 of their range, node transforms and inverse bind matrices 0.05 mm /
-  5e-5; in `component.yaml` strings, lists, keys and integers (`triangles`) are exact and floats are within 0.05.
-  A failure names the accessor or field and the size of the difference against the limit.
+  roles, attribute sets, joint names and hierarchy are exact; node transforms and inverse bind matrices are within
+  0.05 mm / 5e-5; in `component.yaml` strings, lists, keys and integers (`triangles`) are exact and floats are within 0.05.
+  **Mesh geometry is compared by surface, within tolerance, independent of vertex order and triangulation** (#2044):
+  per primitive (matched by mesh name, primitive index and palette role) the triangle count (a grace of 2 or 0.5%),
+  surface area (0.2%) and bounding box (0.3 mm), then the distance from area-weighted surface samples (and vertices) of
+  each triangle set to the nearest point on the other, both ways: at most 0.3 mm anywhere and 0.05 mm on average.
+  Vertex attributes are compared as fields interpolated at those sample points, away from triangle edges: shading
+  normals within 2 degrees, skin weights per joint *name* within 0.002, texture coordinates within 0.1% of their range,
+  colour within 0.005. A failure names the mesh, the primitive and its role, and the size of the difference against the limit.
 - Renders show a blank chart screen (it draws only in a running game) and no figure for scale.
 - The review agent judges the look from committed sheets; it does not re-render.
 - One station has been built with the process, by hand in one session. The first pipeline-built station is the test.

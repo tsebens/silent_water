@@ -31,3 +31,22 @@ jobs:
         with:
           persist-credentials: false
       - run: .github/scripts/ci_recovery.sh
+
+  # A dev push run finished: PRs parked with "same job red on dev" are re-run once if that job recovered.
+  # Default-branch checkout only; no PR code.
+  dev-recover:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ secrets.GH_MCP_PAT }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: .github/scripts/ci_dev_recovery.sh

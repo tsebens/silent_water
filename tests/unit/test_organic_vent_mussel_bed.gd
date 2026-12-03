@@ -15,6 +15,13 @@ func _box(n: Node3D) -> AABB:
 	return box
 
 
+func _meshes(root: Node3D) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		out.append(n as MeshInstance3D)
+	return out
+
+
 func _make() -> Node3D:
 	var s: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
 	runner.add_child(s)
@@ -44,3 +51,18 @@ func test_base_on_the_floor() -> void:
 	var s: Node3D = _make()
 	expect_near(_box(s).position.y, 0.0, 0.001, "lowest point on Y=0")
 	s.queue_free()
+
+
+## Every surface's role carries a family surface, except the documented eye roles (a small glossy eye is not a shell).
+const EYE_ROLES: Array[String] = []
+
+
+func test_every_role_has_a_family_surface() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	for i: int in mesh.get_surface_count():
+		var mat: WorldRoleMaterial = mesh.surface_get_material(i) as WorldRoleMaterial
+		expect(mat != null, "surface %d is a world role material" % i)
+		if mat != null and not EYE_ROLES.has(mat.resource_name):
+			expect(mat.surface != null, "%s has a family surface" % mat.resource_name)
+	a.queue_free()

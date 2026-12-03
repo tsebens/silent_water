@@ -34,6 +34,8 @@ jobs:
       - run: .github/scripts/test_dispatch.sh
       - run: .github/scripts/test_ci_verdict.sh
       - run: .github/scripts/test_ci_recovery.sh
+      - run: .github/scripts/test_ci_dev_recovery.sh
+      - run: .github/scripts/test_review_base.sh
 
   asset-pipeline:
     runs-on: ubuntu-latest
@@ -74,11 +76,11 @@ jobs:
         if: steps.cad.outputs.run == 'true'
       - uses: ./.github/actions/setup-cadkit
         if: steps.cad.outputs.run == 'true'
-      - name: cadkit tests and generated-asset sync
+      - name: cadkit tests
         if: steps.cad.outputs.run == 'true'
         working-directory: tools/cadkit
-        # The sync check is tests/test_tree.py (it calls the same build.run("verify") as `cadkit verify`),
-        # so pytest runs it once; a separate `cadkit verify` here would repeat its ~80 s.
+        # The tree sync check (tests/test_tree.py, `cadkit verify`) is opt-in and does not run here (decision #2126):
+        # some organics build differently on different runners, so it failed by chance and stalled the pipeline.
         run: uv run pytest -q
 
   terrain-textures:

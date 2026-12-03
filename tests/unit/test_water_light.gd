@@ -61,3 +61,44 @@ func test_underside_uses_camera_depth_absorb() -> void:
 	expect(surf.contains("c *= absorb(camera_depth(cam_r))"), "surface underside multiplied by absorb(camera depth)")
 	var path: String = FileAccess.get_file_as_string("res://src/world/water_path.gdshader")
 	expect(path.contains("col *= absorb(cam_depth)"), "sky pixels multiplied by absorb(camera depth)")
+
+
+func test_strength_defaults_to_one_and_scales_the_exponent() -> void:
+	for d: float in [0.0, 30.0, 120.0, 199.0, 250.0]:
+		expect(WaterLight.absorb(d, 1.0) == WaterLight.absorb(d), "strength 1.0 is the default at %.0f m" % d)
+	expect(WaterLight.transmit(40.0, 1.0) == WaterLight.transmit(40.0), "view strength 1.0 is the default")
+	expect(WaterLight.absorb(300.0, 0.1).x > 0.0, "a low strength still has light at 300 m")
+	expect(WaterLight.absorb(300.0, 0.1).is_equal_approx(WaterLight.absorb(30.0)), "darkening scales the depth")
+	var t: Vector3 = WaterLight.transmit(100.0, 0.05)
+	expect(t.is_equal_approx(WaterLight.transmit(5.0)), "fog strength scales the length")
+
+
+func test_shader_uses_the_strength_globals_like_the_script() -> void:
+	var src: String = FileAccess.get_file_as_string("res://src/world/water_light.gdshaderinc")
+	expect(src.contains("global uniform float water_absorb_strength;"), "absorb strength declared")
+	expect(src.contains("global uniform float water_view_strength;"), "view strength declared")
+	expect(src.contains("depth_m *= water_absorb_strength;"), "absorb reads the profile at depth * strength")
+	expect(src.contains("K_VIEW_RGB * water_view_strength * view_water_length("), "view_transmit scales the view path")
+	var path: String = FileAccess.get_file_as_string("res://src/world/water_path.gdshader")
+	expect(path.contains("K_VIEW_RGB * water_view_strength * len"), "water pass scales the view path")
+
+
+func test_globals_default_to_one_and_only_the_preview_sets_them() -> void:
+	for g: String in ["water_absorb_strength", "water_view_strength"]:
+		var decl: Dictionary = ProjectSettings.get_setting("shader_globals/" + g, {})
+		expect_near(float(decl.get("value", -1.0)), 1.0)
+		var hits: PackedStringArray = []
+		for f: String in _gd_files("res://src"):
+			if FileAccess.get_file_as_string(f).contains("global_shader_parameter_set(&\"%s\"" % g):
+				hits.append(f)
+		expect(hits.is_empty(), "nothing in src/ sets %s: %s" % [g, hits])
+
+
+func _gd_files(dir: String) -> PackedStringArray:
+	var out: PackedStringArray = []
+	for f: String in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir.path_join(f))
+	for d: String in DirAccess.get_directories_at(dir):
+		out.append_array(_gd_files(dir.path_join(d)))
+	return out

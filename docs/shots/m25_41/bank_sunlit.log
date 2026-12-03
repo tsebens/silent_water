@@ -1,0 +1,60 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+Vulkan 1.4.335 - Forward+ - Using Device #0: Unknown - llvmpipe (LLVM 21.1.8, 256 bits)
+libpulse.so.0: cannot open shared object file: No such file or directory
+libpulse.so.0: cannot open shared object file: No such file or directory
+ALSA lib confmisc.c:855:(parse_card) [error.core] cannot find card '0'
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_card_inum returned error: No such file or directory
+ALSA lib confmisc.c:422:(snd_func_concat) [error.core] error evaluating strings
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_concat returned error: No such file or directory
+ALSA lib confmisc.c:1342:(snd_func_refer) [error.core] error evaluating name
+ALSA lib conf.c:5211:(_snd_config_evaluate) [error.core] function snd_func_refer returned error: No such file or directory
+ALSA lib conf.c:5734:(snd_config_expand) [error.core] Evaluate error: No such file or directory
+ALSA lib pcm.c:2722:(snd_pcm_open_noupdate) [error.pcm] Unknown PCM default
+ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   at: init_output_device (drivers/alsa/audio_driver_alsa.cpp:97)
+WARNING: All audio drivers failed, falling back to the dummy driver.
+     at: initialize (servers/audio/audio_server.cpp:258)
+
+[shot] renderer: forward_plus on llvmpipe (LLVM 21.1.8, 256 bits)
+ERROR: Signal 'peer_joined' is already connected to given callable 'Node3D(MapTable)::_on_peer_joined' in that object.
+   at: connect (core/object/object.cpp:1562)
+   GDScript backtrace (most recent call first):
+       [0] _ready (res://src/map/map_table.gd:95)
+       [1] _ready (res://tests/world_shot.gd:260)
+[log] [00:00] SESSION START  log: /home/runner/.local/share/godot/app_userdata/Silent Water/logs/session_2026-12-01T21-03-51.txt
+[dev] single-player mode on (alone; F5 toggles)
+[apex] disabled by developer
+[shot] bank edge at x=-290 z=-115, ground -43 m
+[log] [00:00] NOISE silent
+[log] [00:00] APEX DISABLED (developer switch)
+[startup] timing table (ms since previous mark)
+[startup] engine_boot                           6049   (at 6049)
+[startup] terrain_generate                     15393   (at 21442)
+[startup] site_dive_terrain_output                 0   (at 21442)
+[startup] site_build_macro                       327   (at 21769)
+[startup] site_begin_detail                      153   (at 21922)
+[startup] game_enter_tree_total                    7   (at 21929)
+[startup] game_ready_children_and_setup          405   (at 22334)
+[startup] network_system_setup                     3   (at 22337)
+[startup] game_build_network                     905   (at 23242)
+[startup] start_session_pre                        0   (at 23242)
+[startup] start_session_spawn                     16   (at 23258)
+[startup] wait_is_start_ready                  40504   (at 63762)
+[startup] first_playable_frame                   397   (at 64159)
+[startup] TOTAL                                64159
+[startup]   detail terrain landforms             1196
+[startup]   detail terrain early_gate              82
+[startup]   detail terrain erosion               4205
+[startup]   detail terrain shallow                  1
+[startup]   detail terrain features              1224
+[startup]   detail terrain landform_classes      1142
+[startup]   detail terrain biomes                 594
+[startup]   detail terrain territory             1887
+[startup]   detail terrain placement              143
+[startup]   detail terrain late_gate                0
+[startup]   detail terrain network               4915
+[startup]   detail terrain total                15389
+[shot] depth 0 m: 42080 ms total
+[shot] wrote /home/runner/work/silent_water/silent_water/docs/shots/m25_41/bank_sunlit.png (OK)
+WARNING: 34 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2536)

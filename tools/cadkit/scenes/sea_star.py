@@ -2,7 +2,7 @@
 
 Concept #774: assets/models/organics/sea_star/concept/. A small domed disc and five tapered arms, one arm built once
 and repeated at 72 degrees, tips curled up, low tubercles on the upper surface and a ridge down the underside of each
-arm. Ochre on top, umber below. No script, no behaviour.
+arm. Ochre on top, umber below; smooth-shaded (M28.20). Roles sea_star_top, sea_star_under (spiny). No script, no behaviour.
 
 The solids are open shells of triangles (nothing is boolean-unioned): the arms run into the disc and the disc's dome
 covers their roots. Frame (organics, asset_process.md section 1): Y up, floor at Y=0, centred on X/Z, arm 0 on +Z.
@@ -29,7 +29,8 @@ MAX_BIND_MM = 80.0
 ARMS = 5
 R_TIP = 130.0                       # tip distance from the centre; tip to tip across two arms = 2 * R_TIP * sin 72 = 247
 SPAN = 2 * R_TIP * math.sin(math.radians(72))
-TOP, UNDER = "organic_ochre", "organic_umber"
+CREASE = 70.0                       # smooth-normal crease angle (M28.20)
+TOP, UNDER = "sea_star_top", "sea_star_under"
 # arm stations: radius, half-width, height (all mm). The root is hidden under the disc.
 STATIONS = [(10, 30, 16), (45, 25, 16), (75, 17, 13), (100, 11, 10), (118, 8, 8), (130, 4, 5)]
 CURL_FROM, CURL_RISE = 88.0, 20.0   # the tip lifts by CURL_RISE over the last stretch, quadratically
@@ -200,7 +201,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
                for i, n in enumerate(arm_names(k))), "each arm chain hangs from the root")
     tip = skel.bone("arm0_3").tail
     expect(abs(tip[2] - R_TIP) < 1.0, f"arm 0's last bone ends at the tip, z {tip[2]:.1f}")
-    return ([Solid(bd.Compound(f), r, b) for f, r, b in parts], skel, [Solid(bd.Compound(f), r) for f, r, _ in parts])
+    return ([Solid(bd.Compound(f), r, b, shading="smooth", crease_deg=CREASE) for f, r, b in parts], skel, [Solid(bd.Compound(f), r, shading="smooth", crease_deg=CREASE) for f, r, _ in parts])
 
 
 def build() -> dict:

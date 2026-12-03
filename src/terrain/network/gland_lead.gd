@@ -6,6 +6,8 @@ extends RefCounted
 ## lengthened until no bend is tighter than [member NetworkTuning.min_bend_radius_m]. Height sags like a heavy
 ## cable: steepest at the gland, on the ground within [member NetworkTuning.drape_distance_m].
 
+const MAX_SCALE_FACTOR: float = 40.0
+
 
 ## Returns the lead as points in world space.
 ## [param exit_point] is the gland exit (its y is the exit height), [param axis] the plan direction out of the gland
@@ -28,17 +30,75 @@ static func _plan(p0: Vector2, dir: Vector2, s: Vector2, head: Vector2, tuning: 
 	for i: int in range(1, n_straight + 1):
 		out.append(p0.lerp(e, float(i) / n_straight))
 	var limit: float = 1.0 / tuning.min_bend_radius_m
-	var scale_m: float = maxf(e.distance_to(s), 2.0 * tuning.min_bend_radius_m)
+	var arcs: PackedVector2Array = _arc_line_arc(e, dir, s, head, tuning.min_bend_radius_m / 0.97, step)
+	if arcs.size() > 1:
+		out.append_array(arcs.slice(1))
+		return out
+	var base_m: float = maxf(e.distance_to(s), 2.0 * tuning.min_bend_radius_m)
+	var scale_m: float = base_m
 	var best: PackedVector2Array = PackedVector2Array()
-	for _it: int in range(60):
-		best = _hermite(e, dir * scale_m, s, head * scale_m, step)
+	var best_curve: float = INF
+	# Tangent growth is capped: a larger scale only makes the curve loop wide, so the tightest candidate wins.
+	while scale_m <= base_m * MAX_SCALE_FACTOR:
+		var cand: PackedVector2Array = _hermite(e, dir * scale_m, s, head * scale_m, step)
 		var all: PackedVector2Array = out.duplicate()
-		all.append_array(best.slice(1))
-		if _max_curvature(all) <= limit * 0.98:
+		all.append_array(cand.slice(1))
+		var curve: float = _max_curvature(all)
+		if curve < best_curve:
+			best_curve = curve
+			best = cand
+		if curve <= limit * 0.98:
 			break
 		scale_m *= 1.2
 	out.append_array(best.slice(1))
 	return out
+
+
+## Shortest arc, line, arc path of radius [param r] from pose (a, da) to pose (b, db); empty when none exists (the poses
+## are too close for it). Every bend is exactly 1 / r, so the limit holds without any long loop.
+static func _arc_line_arc(a: Vector2, da: Vector2, b: Vector2, db: Vector2, r: float, step: float) -> PackedVector2Array:
+	var best: PackedVector2Array = PackedVector2Array()
+	var best_len: float = INF
+	for sa: int in [-1, 1]:
+		for sb: int in [-1, 1]:
+			var c1: Vector2 = a + Vector2(-da.y, da.x) * (r * sa)
+			var c2: Vector2 = b + Vector2(-db.y, db.x) * (r * sb)
+			var d: Vector2 = c2 - c1
+			var dist: float = d.length()
+			if dist < 0.0001:
+				continue
+			var dirs: Array[Vector2] = []
+			if sa == sb:
+				dirs.append(d / dist)
+			elif dist >= 2.0 * r:
+				var phi: float = asin(2.0 * r / dist)
+				dirs.append((d / dist).rotated(phi))
+				dirs.append((d / dist).rotated(-phi))
+			for u: Vector2 in dirs:
+				var turn1: float = fposmod((u.angle() - da.angle()) * sa, TAU)
+				var turn2: float = fposmod((db.angle() - u.angle()) * sb, TAU)
+				var p1: Vector2 = c1 + (a - c1).rotated(sa * turn1)
+				var p2: Vector2 = c2 + (b - c2).rotated(-sb * turn2)
+				var line_len: float = (p2 - p1).dot(u)
+				if line_len < -0.0001 or ((p2 - p1) - u * line_len).length() > 0.01:
+					continue
+				var total: float = r * (turn1 + turn2) + line_len
+				if total >= best_len:
+					continue
+				best_len = total
+				best = PackedVector2Array()
+				best.append(a)
+				var n1: int = int(ceil(r * turn1 / step))
+				for i: int in range(1, n1 + 1):
+					best.append(c1 + (a - c1).rotated(sa * turn1 * i / n1))
+				var nl: int = int(ceil(maxf(line_len, 0.0) / step))
+				for i: int in range(1, nl + 1):
+					best.append(p1.lerp(p2, float(i) / nl))
+				var n2: int = int(ceil(r * turn2 / step))
+				for i: int in range(1, n2 + 1):
+					best.append(c2 + (p2 - c2).rotated(sb * turn2 * i / n2))
+				best[best.size() - 1] = b
+	return best
 
 
 static func _hermite(a: Vector2, ta: Vector2, b: Vector2, tb: Vector2, step: float) -> PackedVector2Array:
