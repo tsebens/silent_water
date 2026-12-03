@@ -1,0 +1,92 @@
+slug: pressure_hatch
+group: panels
+kind: panel
+summary: 'Round pressure hatch: a 0.70 m clear opening in a raised grey coaming with a rubber seal, closed by a
+  thick round leaf on a side hinge (left) that swings outward (-Z, against the water, 100 degrees). An orange hand
+  wheel on the leaf (own GLB, Valve) works it; orange dogs ring the rim. A lamp housing beside the frame holds a
+  green lamp (sealed) and a red strip (open). Root is PressureHatch. One asset for roof and floor hatches (place
+  upright or inverted).'
+tags:
+- panel
+- hatch
+- pressure hatch
+- round
+- coaming
+- hand wheel
+- hinged
+- roof hatch
+- floor hatch
+- deck hatch
+scene: res://assets/models/panels/pressure_hatch/pressure_hatch.tscn
+behaviour:
+  script: PressureHatch
+  wire:
+    root: 'PressureHatch: `leaf`=Leaf, `wheel`=Leaf/Wheel (Valve), `closed_lamp`=ClosedLamp, `open_lamp`=OpenLamp,
+      `emitter`=Clank (hatch_clank.tres); starts latched, turning the wheel unlatches and opens; gate() is the ladder
+      hand-off'
+    wheel: 'Leaf/Wheel/Grab (layer 2): circle the mouse; the wheel GLB is Leaf/Wheel/Rim'
+    eye: OperatorEye (0.7 m in front of the leaf, 0.3 m below the opening's centre)
+footprint_mm:
+- 1030.0
+- 880.0
+stand_out_mm: 117.5
+depth_mm:
+  behind_origin: 792.0
+  in_front_of_origin: 117.5
+mount: mount face on Z=0, centred on the opening (X, Y); interior side (wheel, dogs, lamps) toward +Z; the leaf
+  and its outward swing toward -Z
+clear_opening_mm: 700.0
+operator_eye_m:
+- 0.0
+- -0.3
+- 0.7
+reach_m: 1.1
+mounts:
+- anchor: ClosedLamp
+  scene: indicator_lamp
+  offset_mm: 2.0
+  host_face: lamp housing
+- anchor: OpenLamp
+  scene: led_strip_alarm
+  offset_mm: 2.0
+  host_face: lamp housing
+uses:
+- indicator_lamp
+- led_strip_alarm
+triangles: 3084
+triangle_budget: 4000
+triangles_by_part:
+  frame: 1300
+  leaf: 1244
+  wheel: 372
+  total: 3084
+checks:
+  width_mm: 1030.0
+  height_mm: 880.0
+  clear_opening_mm: 700.0
+  stand_out_mm: 117.5
+  swept_behind_mm: 792.0
+  open_deg: 100.0
+  wheel_intrusion_open_mm: 0.0
+  reach_mm:
+    wheel_centre: 839.3
+    wheel_rim_0: 857.9
+    wheel_rim_90: 922.8
+    wheel_rim_180: 857.9
+    wheel_rim_270: 787.7
+    ClosedLamp: 1058.5
+    OpenLamp: 977.5
+  reach_limit_mm: 1100.0
+  eye_to_wheel_mm: 701.4
+  frame_x_mm:
+  - -440.0
+  - 590.0
+built_by: tools/cadkit/scenes/pressure_hatch.py
+files:
+- component.yaml
+- pressure_hatch.tscn
+- pressure_hatch_frame.glb
+- pressure_hatch_leaf.glb
+- pressure_hatch_wheel.glb
+- review/.gdignore
+- review/cameras.json
