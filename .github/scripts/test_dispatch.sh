@@ -57,6 +57,26 @@ check "blockers: body numbers ∪ native, de-duplicated, sorted" $'1\n7\n9' "$(b
 gh() { return 1; }
 check "blockers: none and API failure" "" "$(blockers_of 1)"
 
+# load_board on a board too large to pass to jq as one argument (#2125). The old code handed the accumulated list to
+# jq with --argjson and failed with "Argument list too long" once it passed the kernel's 128 KiB per-argument limit.
+BIG_PAGE=$(jq -nc '{data: {user: {projectV2: {id: "P", field: {id: "F", options: []},
+  items: {pageInfo: {hasNextPage: true, endCursor: "c1"},
+    nodes: [range(1; 2501) | {id: ("PVTI_lAHOABQ8i84BsPiszh" + (. | tostring)), status: {name: "Done"}, priority: null,
+      content: {number: ., state: "CLOSED", repository: {nameWithOwner: "tsebens/silent_water"}}}]}}}}}')
+LAST_PAGE=$(jq -nc '{data: {user: {projectV2: {id: "P", field: {id: "F", options: []},
+  items: {pageInfo: {hasNextPage: false, endCursor: null},
+    nodes: [{id: "PVTI_last", status: {name: "Ready"}, priority: {name: "Critical"},
+      content: {number: 9001, state: "OPEN", repository: {nameWithOwner: "tsebens/silent_water"}}},
+            {id: "PVTI_other", status: {name: "Ready"}, priority: null,
+      content: {number: 9002, state: "OPEN", repository: {nameWithOwner: "someone/else"}}}]}}}}}')
+gh() { if [[ "$*" == *after=c1* ]]; then echo "$LAST_PAGE"; else echo "$BIG_PAGE"; fi; }
+OWNER=tsebens PROJECT_NUMBER=1 REPO=tsebens/silent_water load_board 2>/dev/null; rc=$?
+check "load_board: large board loads" 0 "$rc"
+check "load_board: every page, this repo only" 2501 "$(echo "$PROJECT_ITEMS" | jq 'length')"
+check "load_board: board is past the per-argument limit" 1 "$([ "${#PROJECT_ITEMS}" -gt 131072 ] && echo 1 || echo 0)"
+check "load_board: last page's item kept" "Critical Ready" "$(echo "$PROJECT_ITEMS" | jq -r '.[] | select(.number == 9001) | "\(.priority) \(.status)"')"
+gh() { return 1; }
+
 # start_development names the run after the arc: arc number plus the title from the ARCS snapshot.
 SAVED_ARCS="$ARCS"
 ARCS='[{"number":51,"title":"M9.1 · Say \"hi\" & `go`","created_at":"2026-01-01T00:00:00Z","body":"","labels":["arc","claimed"]}]'
