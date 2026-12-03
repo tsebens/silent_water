@@ -39,7 +39,7 @@ func test_surface_named_for_role() -> void:
 	var a: Node3D = _make()
 	var mesh: Mesh = _meshes(a)[0].mesh
 	var mat: Material = mesh.surface_get_material(0)
-	expect_eq(mat.resource_name if mat != null else "", "organic_jelly_bell")
+	expect_eq(mat.resource_name if mat != null else "", "vase_sponge_body")
 	a.queue_free()
 
 
@@ -53,3 +53,18 @@ func test_triangle_count_in_budget() -> void:
 		tris += (idx.size() if idx.size() > 0 else (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()) / 3
 	expect(tris > 0 and tris <= 8000, "triangles within budget: %d" % tris)
 	a.queue_free()
+
+const POROUS_ROLES: Array[String] = ["vase_sponge_body"]
+
+
+## Every surface's role wears the porous family with a dapple pattern, on the asset's own role (M28.16).
+func test_roles_use_the_porous_family() -> void:
+	for r: String in POROUS_ROLES:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		expect(not ["fish_white", "organic_ochre", "organic_jelly_bell"].has(r), "%s is not a shared legacy role" % r)
+		var s: RoleSurface = m.surface
+		expect(s != null and s.detail != null and s.detail.resource_path.contains("/porous/"), "%s is the porous family" % r)
+		expect(m.pattern != &"" and m.pattern_active(), "%s has an active dapple pattern" % r)

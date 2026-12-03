@@ -6,7 +6,8 @@ sector by angle. The base disc is bound to `col_0` alone, whose head sits on the
 
 Brief (#773, #783): about 15 cm tall, crown about 15 cm across; a flared dark-teal column on a chamfered disc base, and a
 crown of roughly 60-100 short blunt pale-teal hexagonal-prism tentacles in 4-5 concentric rings, the inner ring upright
-and the outer rings splayed outward. Faceted, flat-shaded. Two palette roles: anemone_column, anemone_tentacle.
+and the outer rings splayed outward. Smooth-shaded (M28.18; the hexagonal tentacles are 60 degrees between flats, so CREASE is raised above that).
+Two palette roles, per asset: sea_anemone_column, sea_anemone_tentacle (gelatinous surface, the legacy anemone_* swatches).
 
 Frame (the brief's, not the organics default): base on the floor at Y=0, bounds centred on X/Z, radially symmetric about
 Y. Modelled Z-up (prisms stand along +Z) and turned into Y-up at the end.
@@ -28,6 +29,7 @@ from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 SLUG, GROUP = "sea_anemone", "organics"
 USES: list[str] = []
 
+CREASE = 70.0                                  # smooth-normal crease angle: hexagon flats meet at 60 degrees
 SIDES = 16                                      # column and base facets
 BASE_R, BASE_H, BASE_CHAMFER = 44.0, 8.0, 3.0   # chamfered disc base
 FOOT_R, WAIST_R, COLLAR_R = 34.0, 30.0, 40.0    # column radii to the corners: foot, waist, collar
@@ -166,9 +168,10 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid], int]:
         expect(abs(sum(b.values()) - 1.0) < 1e-6 and 1 <= len(b) <= 2, f"a tentacle's blend is one or two sector bones: {b}")
 
     body_y = up(body)
-    tent_solids = [Solid(up(t), "anemone_tentacle", Weighted(b)) for t, b in zip(tents, blends)]
-    bound = [Solid(body_y, "anemone_column", Chain(["col_0", "col_1"]))] + tent_solids
-    static = [Solid(body_y, "anemone_column"), Solid(up(crown), "anemone_tentacle")]
+    tent_solids = [Solid(up(t), "sea_anemone_tentacle", Weighted(b), shading="smooth", crease_deg=CREASE) for t, b in zip(tents, blends)]
+    bound = [Solid(body_y, "sea_anemone_column", Chain(["col_0", "col_1"]), shading="smooth", crease_deg=CREASE)] + tent_solids
+    static = [Solid(body_y, "sea_anemone_column", shading="smooth", crease_deg=CREASE),
+              Solid(up(crown), "sea_anemone_tentacle", shading="smooth", crease_deg=CREASE)]
     return bound, skel, static, count
 
 

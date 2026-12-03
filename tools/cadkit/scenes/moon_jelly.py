@@ -172,11 +172,11 @@ def solids() -> tuple[list[Solid], list[Solid], Skeleton]:
         out = []
         for k in range(SECTORS):
             piece = bell & _wedge(k)
-            out.append(mk(piece, "anemone_column", bind(k), shading="smooth"))
-        out += [mk(r, "creature_bone", Rigid("root"), shading="smooth") for r in rings]
-        out += [mk(a, "creature_bone", Chain([f"arm{k}_{i}" for i in range(ARM_BONES)]), shading="smooth")
+            out.append(mk(piece, "moon_bell", bind(k), shading="smooth"))
+        out += [mk(r, "moon_ring", Rigid("root"), shading="smooth") for r in rings]
+        out += [mk(a, "moon_arm", Chain([f"arm{k}_{i}" for i in range(ARM_BONES)]), shading="smooth")
                 for k, a in enumerate(arms)]
-        out += [mk(f, "anemone_column", Rigid(f"rim_{_sector(2 * math.pi * i / FRINGE_COUNT)}")) for i, f in enumerate(fringe)]
+        out += [mk(f, "moon_bell", Rigid(f"rim_{_sector(2 * math.pi * i / FRINGE_COUNT)}")) for i, f in enumerate(fringe)]
         return out
     return parts(True), parts(False), skel
 

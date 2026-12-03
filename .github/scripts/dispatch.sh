@@ -398,8 +398,10 @@ load_board() {
     PROJECT_ID=$(echo "$page" | jq -r '.data.user.projectV2.id')
     STATUS_FIELD_ID=$(echo "$page" | jq -r '.data.user.projectV2.field.id')
     STATUS_OPTIONS=$(echo "$page" | jq -c '.data.user.projectV2.field.options')
-    PROJECT_ITEMS=$(echo "$page" | jq -c --argjson acc "$PROJECT_ITEMS" --arg repo "$REPO" '
-      $acc + [.data.user.projectV2.items.nodes[]
+    # The accumulated list and the page go to jq on stdin, never as an argument: a large board passes the kernel's
+    # per-argument limit and jq would exit 126 with "Argument list too long" (#2125).
+    PROJECT_ITEMS=$(printf '%s\n%s\n' "$PROJECT_ITEMS" "$page" | jq -cs --arg repo "$REPO" '
+      .[1] as $page | .[0] + [$page.data.user.projectV2.items.nodes[]
               | select(.content.repository.nameWithOwner == $repo)
               | {item_id: .id, number: .content.number, state: .content.state, status: (.status.name // ""), priority: (.priority.name // "")}]')
     if [ "$(echo "$page" | jq -r '.data.user.projectV2.items.pageInfo.hasNextPage')" != "true" ]; then break; fi

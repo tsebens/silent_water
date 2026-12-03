@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `herring_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -67,6 +67,10 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 | `fish_yellow` | `tang_yellow` | An angelfish's yellow body and fins |
 
 **Reef fish roles (M28.11, #1767).** The angelfish, blue tang, clownfish and herring each have their own `<asset>_<part>` roles on the shared swatches above, so their patterns tune per asset; the `fish_*` roles stay for the other fish. Body roles use the scales family (tailward, -Z, tiling 0.035 to 0.05 m): `herring_body`, `angelfish_body`, `angelfish_band`, `blue_tang_body`, `blue_tang_marking` (`organic_black`), `clownfish_body`, `clownfish_band_white`, `clownfish_band_edge` (`organic_black`). `herring_body` is silver with a `fish_slate` gradient mask from belly to back (countershading); the herring's back and flank are one role. Fins and eyes are plain: `*_fin`, `*_fin_blue`, `*_fin_yellow`, `*_fin_white/black/orange`, `angelfish_eye`, `herring_eye`.
+
+**Porous roles (M28.16, #1772).** The sea fan, sea pen, barrel sponge, glass sponge and vase sponge each have their own roles on the porous family (tiling 0.08 to 0.3 m) with a texture-mask dapple in a second swatch: `sea_fan_body` (`coral_tan`, dappled `star_ochre`), `sea_fan_stem` and `sea_pen_bulb` (`organic_umber`, `stipe_brown`), `sea_pen_body` (`coral_tan`, `polyp_cream`), `barrel_sponge_body` and `vase_sponge_body` (`sponge_amber`), `barrel_sponge_base` (`organic_umber`), and the pale glass sponge's `glass_sponge_top` (`fish_white`) and `glass_sponge_base` (`fish_silver`) with low relief. The legacy `fish_white`, `organic_ochre` and `organic_jelly_bell` roles are unchanged.
+
+**Jelly roles (M28.17, #1773).** The six jellies have their own roles on the gelatinous family (the glowing crystal jelly's lights on spotted glow, keeping `light_ok`): `atolla_bell` (`atolla_red`, maroon radial streaks), `atolla_band`, `atolla_ring`; `nettle_bell`, `nettle_arm` (`nettle_maroon`); `cauliflower_bell` (`life_violet`, milk spots), `_arm`, `_tip`, `_filament`; `crystal_bell` (`jelly_milk`, opacity 0.12 as before), `crystal_fine`, `light_crystal`; `lions_mane_bell` (`mane_crimson`), `lions_mane_frill`; `moon_bell` (`jelly_milk`, teal streaks), `moon_ring`, `moon_arm`. `organic_jelly_bell` stays for the vase sponge.
 
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
@@ -219,6 +223,8 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
+| `sea_anemone_column` | `env_teal` | The sea anemone's column, base and oral disc, on the gelatinous surface (M28.18) |
+| `sea_anemone_tentacle` | `flora_sage` | The sea anemone's tentacles, on the gelatinous surface (M28.18) |
 | `seaweed_frond` | `flora_deep` | The seaweed clump's strap fronds |
 | `seaweed_bladder` | `flora_sage` | The seaweed clump's bladders |
 | `seaweed_stipe` | `stipe_brown` | The seaweed clump's holdfast and stipes (the darkest existing umber) |
