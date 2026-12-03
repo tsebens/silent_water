@@ -1,0 +1,27 @@
+slug: jump_seat
+group: furniture
+kind: furniture
+summary: 'Fold-down jump seat drawn deployed: seat pad, back pad, hinge and a mount plate flat on the bulkhead.
+  Faces -Z.'
+tags:
+- seat
+- jump seat
+- fold-down
+- bulkhead
+- survivor
+scene: res://assets/models/furniture/jump_seat/jump_seat.tscn
+behaviour:
+  script: null
+  bind_on_parent: a seating script; sit_point = <instance>/SitPoint, folds about <instance>/SeatHinge (X)
+footprint_mm:
+- 420.0
+- 360.0
+mount: plate back face flat on a bulkhead (the Z=0 plane), seat standing out toward -Z; occupant faces -Z
+seated_eye_height_m: 1.2
+folded_depth_mm: 130.0
+triangles: 264
+built_by: tools/cadkit/scenes/jump_seat.py
+files:
+- component.yaml
+- jump_seat.glb
+- jump_seat.tscn
