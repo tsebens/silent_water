@@ -320,6 +320,9 @@ For an arc that creates or changes a generated scene:
    each new script's `.uid`, as the existing scenes have them. In the pull request body, embed the sheets by
    commit permalink (`https://github.com/tsebens/silent_water/blob/<sha>/<path>?raw=true`).
 
+A per-surface material override made in the Import dock lives in the `.glb.import` and is kept (docs/palette.md,
+"Per-asset material overrides"). Do not delete or regenerate an `.import` that has one.
+
 Rules:
 
 - **A missed leaf.** If the build needs a small scene the breakdown missed, the arc may add it in the same pull

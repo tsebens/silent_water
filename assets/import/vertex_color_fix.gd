@@ -5,6 +5,9 @@ extends RefCounted
 ##
 ## - A surface whose material is named after a palette role (docs/palette.md) gets that role's shared material, so
 ##   a palette change reaches it with no re-import. Generated assets (cadkit) name roles.
+## - A surface whose material is an external resource (a non-empty resource_path: a designer chose it in the Import
+##   dock, Advanced Import Settings > Materials > Use External) is left exactly as it is: no role lookup, no
+##   vertex colours. Overrides are keyed by surface name in the GLB's .import; `cadkit verify` warns on stale ones.
 ## - Any other surface shows its vertex colours: Godot imports glTF vertex colours but does not apply them to the
 ##   albedo by default (assets from the image-to-3D route and the Onshape import).
 
@@ -15,6 +18,8 @@ static func apply(node: Node) -> void:
 		var mesh: Mesh = mi.mesh
 		for s: int in mesh.get_surface_count():
 			var current: Material = mesh.surface_get_material(s)
+			if current != null and not current.resource_path.is_empty():
+				continue
 			var role: Material = RoleMaterial.lookup_any(current.resource_name if current != null else "")
 			if role != null:
 				mesh.surface_set_material(s, role)
