@@ -2,7 +2,12 @@ extends TestCase
 ## The generated anglerfish (organics, M20): a rigged faceted model about 20 cm mouth to tail, centred, mouth toward +Z.
 
 const SCENE: String = "res://assets/models/organics/anglerfish/anglerfish.tscn"
-const ROLES: Array[String] = ["organic_umber", "organic_cavity", "infra_metal", "concrete"]
+const FAMILY: Dictionary = {"anglerfish_body": "smooth_skin", "anglerfish_cavity": "smooth_skin", "anglerfish_fin": "smooth_skin",
+		"anglerfish_tooth": "smooth_skin", "anglerfish_lure": "spotted_glow"}
+## Roles with no family surface: glossy eyes.
+const EXCEPTIONS: Dictionary = {"anglerfish_eye": "glossy eye"}
+const GLOWING: Array[String] = ["anglerfish_lure"]
+const ROLES: Array[String] = ["anglerfish_body", "anglerfish_cavity", "anglerfish_fin", "anglerfish_tooth", "anglerfish_lure", "anglerfish_eye"]
 const TRIANGLE_BUDGET: int = 8000
 const STATIC_SIZE: Vector3 = Vector3(0.084, 0.1462, 0.20)
 
@@ -132,4 +137,86 @@ func test_bending_a_lure_bone_moves_the_bulb() -> void:
 	sk.set_bone_pose_rotation(sk.find_bone("lure1"), Quaternion(Vector3.RIGHT, deg_to_rad(30.0)))
 	expect(sk.get_bone_global_pose(bulb).origin.distance_to(bulb0) > 0.002, "the last lure bone moved")
 	expect((sk.get_bone_global_pose(bulb) * Vector3(0.0, 0.0, 0.03)).distance_to(tip0) > 0.005, "the bulb end moved")
+	root.queue_free()
+
+
+const SURFACES: String = "res://assets/organic_textures/surfaces/%s.tres"
+
+
+## True when `s` is the family's surface or the asset's own tuning of it: the same textures, its own tiling.
+func _is_family(s: RoleSurface, family: String) -> bool:
+	var f: RoleSurface = load(SURFACES % family) as RoleSurface
+	return s != null and s.detail == f.detail and s.normal == f.normal and s.roughness == f.roughness and s.mask == f.mask \
+			and s.orientation == f.orientation
+
+
+## Every role the scene's surfaces use, by name.
+func _roles_used(root: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for s: int in range(mi.mesh.get_surface_count()):
+			var m: WorldRoleMaterial = mi.mesh.surface_get_material(s) as WorldRoleMaterial
+			if m != null:
+				out[m.resource_name] = m
+	return out
+
+
+func test_every_role_has_its_family_surface() -> void:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	var used: Dictionary = _roles_used(root)
+	for role: String in FAMILY:
+		expect(used.has(role), "the scene uses %s" % role)
+	for role: String in used:
+		var m: WorldRoleMaterial = used[role]
+		if EXCEPTIONS.has(role):
+			expect(m.surface == null, "%s is a documented exception (%s)" % [role, EXCEPTIONS[role]])
+		else:
+			expect(FAMILY.has(role), "%s has a family" % role)
+			if FAMILY.has(role):
+				expect(_is_family(m.surface, FAMILY[role]), "%s takes the %s surface" % [role, FAMILY[role]])
+	for role: String in GLOWING:
+		expect((used[role] as WorldRoleMaterial).glow == &"light_photophore", "%s glows" % role)
+		expect((used[role] as WorldRoleMaterial).surface.detail == (load(SURFACES % "spotted_glow") as RoleSurface).detail, "%s uses the spotted-glow family" % role)
+	root.queue_free()
+
+
+## How far a role's vertex normals lean from their own triangle's face normal, as the mean of 1 - |dot| over every corner:
+## 0 for flat shading, above 0 where smoothing averaged the neighbouring faces in. -1 if the role is not in the scene.
+func _normal_lean(root: Node, role: String) -> float:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for s: int in range(mi.mesh.get_surface_count()):
+			if mi.mesh.surface_get_material(s).resource_name != role:
+				continue
+			var arrays: Array = mi.mesh.surface_get_arrays(s)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var total: float = 0.0
+			var corners: int = 0
+			for t: int in range(idx.size() / 3):
+				var a: int = idx[t * 3]
+				var b: int = idx[t * 3 + 1]
+				var c: int = idx[t * 3 + 2]
+				var face: Vector3 = (verts[b] - verts[a]).cross(verts[c] - verts[a])
+				if face.length() < 1e-12:
+					continue
+				face = face.normalized()
+				for k: int in [a, b, c]:
+					total += 1.0 - absf(face.dot(normals[k].normalized()))
+					corners += 1
+			return total / float(maxi(corners, 1))
+	return -1.0
+
+
+func test_smooth_shaded_except_the_teeth() -> void:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	for role: String in ["anglerfish_body", "anglerfish_fin", "anglerfish_cavity"]:
+		var lean: float = _normal_lean(root, role)
+		expect(lean > 0.002, "%s is smooth-shaded (normals lean %f from the faces)" % [role, lean])
+	var teeth: float = _normal_lean(root, "anglerfish_tooth")
+	expect(absf(teeth) < 0.0005, "the teeth stay flat-shaded (lean %f)" % teeth)
 	root.queue_free()

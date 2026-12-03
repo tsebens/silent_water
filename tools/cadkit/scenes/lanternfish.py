@@ -7,8 +7,9 @@ spine, the tail fin to `tail` blended with spine4. Look and triangle count at re
 
 Brief: about 8 cm nose to tail, centred on the origin, Y up, nose toward +Z. A slender dark silver-black body, a blunt
 head with very large eyes, rows of small pale blue light spots (photophores) along the belly and flanks, a forked tail
-and small fins. Palette roles only, all reused (no new swatch): `fish_back` (body), `fish_fin` (fins and tail),
-`fish_flank` and `trim_black` (eyes), `fish_blue` (light spots).
+and small fins. Palette roles only (M28.12), one set per asset over shared swatches: `lanternfish_body` (scales, tail-ward; silver belly
+countershaded to a slate back), `lanternfish_fin`, `lanternfish_eye`, `lanternfish_pupil` and `lanternfish_photophore` (spotted
+glow, glows `light_photophore`).
 """
 import math
 
@@ -91,29 +92,29 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     body = bd.Solid.make_loft([_ring(*s) for s in SECTIONS], ruled=True)
     spine = [f"spine{i}" for i in range(SPINE_BONES)]
     along = Chain(spine + ["tail"])
-    parts: list = [(body, "fish_back", along), (_plate(TAIL_PTS, FIN_T), "fish_fin", Chain([spine[-1], "tail"])),
-                   (_plate(DORSAL_PTS), "fish_fin", Rigid("dorsal")),
-                   (_plate(ADIPOSE_PTS, 0.5), "fish_fin", Rigid("spine3")), (_plate(ANAL_PTS), "fish_fin", Rigid("spine2"))]
+    parts: list = [(body, "lanternfish_body", along), (_plate(TAIL_PTS, FIN_T), "lanternfish_fin", Chain([spine[-1], "tail"])),
+                   (_plate(DORSAL_PTS), "lanternfish_fin", Rigid("dorsal")),
+                   (_plate(ADIPOSE_PTS, 0.5), "lanternfish_fin", Rigid("spine3")), (_plate(ANAL_PTS), "lanternfish_fin", Rigid("spine2"))]
     for s, tag in ((1, "l"), (-1, "r")):
         pect = at(at(at(_plate(PECT_PTS, 0.5), y=1.0), rz=-s * 25.0), x=s * 5.5, y=-1.0)
-        parts.append((pect, "fish_fin", Rigid(f"pectoral_{tag}")))
+        parts.append((pect, "lanternfish_fin", Rigid(f"pectoral_{tag}")))
     n0 = len(parts)
     # very large eyes on the blunt head
     for s in (1, -1):
         hh, hw = _lerp_section(30.0)
-        parts.append((at(bd.Sphere(4.3), x=s * hw * 0.78, y=hh * 0.1, z=30.0), "fish_flank", Rigid("spine0")))
-        parts.append((at(bd.Sphere(2.6), x=s * (hw * 0.78 + 3.1), y=hh * 0.1 + 0.2, z=30.0 + 1.6), "trim_black", Rigid("spine0")))
+        parts.append((at(bd.Sphere(4.3), x=s * hw * 0.78, y=hh * 0.1, z=30.0), "lanternfish_eye", Rigid("spine0")))
+        parts.append((at(bd.Sphere(2.6), x=s * (hw * 0.78 + 3.1), y=hh * 0.1 + 0.2, z=30.0 + 1.6), "lanternfish_pupil", Rigid("spine0")))
     # light spots: a belly row, a lower flank row and a short upper flank row, both sides
     spots = 0
     for s in (1, -1):
         for i in range(12):
             z = 20.0 - 4.2 * i
-            parts.append((_spot(z, 62.0, s), "fish_blue", along))
-            parts.append((_spot(z - 2.0, 25.0, s, 0.6), "fish_blue", along))
+            parts.append((_spot(z, 62.0, s), "lanternfish_photophore", along))
+            parts.append((_spot(z - 2.0, 25.0, s, 0.6), "lanternfish_photophore", along))
             spots += 2
     for i in range(7):
-        parts.append((_spot(22.0 - 2.0 * i * 1.0 - 4.0 * i, -8.0, 1, 0.5), "fish_blue", along))
-        parts.append((_spot(22.0 - 6.0 * i, -8.0, -1, 0.5), "fish_blue", along))
+        parts.append((_spot(22.0 - 2.0 * i * 1.0 - 4.0 * i, -8.0, 1, 0.5), "lanternfish_photophore", along))
+        parts.append((_spot(22.0 - 6.0 * i, -8.0, -1, 0.5), "lanternfish_photophore", along))
         spots += 2
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]

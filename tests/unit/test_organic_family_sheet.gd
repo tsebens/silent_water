@@ -17,8 +17,26 @@ func test_script_covers_every_surface() -> void:
 	var files: Array[String] = _surface_files()
 	var fam: Array[String] = OrganicFamilySheet.FAMILIES.duplicate()
 	fam.sort()
-	expect(files.size() == 8, "eight surfaces, found %d" % files.size())
-	expect(files == fam, "sheet families %s match surfaces %s" % [fam, files])
+	# Per-asset copies (`<asset>_<family>`, tiling only) are not families (M28.12).
+	var shared: Array[String] = []
+	for f: String in files:
+		if not _is_asset_copy(f, fam):
+			shared.append(f)
+	expect(shared.size() == 8, "eight family surfaces, found %d" % shared.size())
+	expect(shared == fam, "sheet families %s match surfaces %s" % [fam, shared])
+	for f: String in files:
+		if _is_asset_copy(f, fam):
+			continue
+		expect(fam.has(f), "%s is a family" % f)
+
+
+func _is_asset_copy(file: String, fam: Array[String]) -> bool:
+	if fam.has(file):
+		return false
+	for f: String in fam:
+		if file.ends_with("_" + f):
+			return true
+	return false
 
 
 func test_every_default_is_set() -> void:

@@ -7,8 +7,8 @@ all parented to the spine bone they root on. The body is weighted along the spin
 
 Brief: long streamlined body, a long sharp bill, a huge sail-like dorsal fin along most of the back, deeply forked
 crescent tail, dark blue back and silver belly. Centred on the origin (bounding box), Y up, nose toward +Z. Palette
-roles only, all existing, no new swatch: `fish_back` (the blue-grey back, the sail, tail and pectoral fins),
-`fish_flank` (the silver belly), `fish_fin` (the small anal and second dorsal fins) and `trim_black` (the eyes).
+roles only (M28.12), one set per asset: `sailfish_back` and `sailfish_belly` (scales, tail-ward; the back fades to silver),
+`sailfish_sail` (the sail, tail and pectoral fins), `sailfish_fin` (the small anal, second dorsal and pelvic fins) and `sailfish_eye`.
 
 The body and bill are one ruled loft of elliptical rings (narrow side to side) sampled every ~60 mm from a Catmull-Rom
 curve through SECTIONS, so the silhouette is smooth. The belly is the body, behind the head, cut along a line that
@@ -144,18 +144,18 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     along, tail_chain = Chain(spine + ["tail"]), Chain([spine[-1], "tail"])
     body = _body()
     cut = _belly_cutter()
-    parts: list = [(body - cut, "fish_back", along), (body & cut, "fish_flank", along)]
-    parts.append((_plate_yz(TAIL_PTS, FIN_T), "fish_back", tail_chain))
-    parts.append((_plate_yz(SAIL_PTS, FIN_T), "fish_back", Rigid("dorsal")))      # 3: the sail
-    parts.append((_plate_yz(SAIL2_PTS, FIN_T * 0.7), "fish_fin", None))
-    parts.append((_plate_yz(ANAL_PTS, FIN_T * 0.7), "fish_fin", None))
-    for name, pts, root, droop, role in (("pectoral", PECT_PTS, (55.0, -85.0, 0.0), 35.0, "fish_back"),
-                                         ("pelvic", PELVIC_PTS, (22.0, -125.0, 0.0), 20.0, "fish_fin")):
+    parts: list = [(body - cut, "sailfish_back", along), (body & cut, "sailfish_belly", along)]
+    parts.append((_plate_yz(TAIL_PTS, FIN_T), "sailfish_sail", tail_chain))
+    parts.append((_plate_yz(SAIL_PTS, FIN_T), "sailfish_sail", Rigid("dorsal")))      # 3: the sail
+    parts.append((_plate_yz(SAIL2_PTS, FIN_T * 0.7), "sailfish_fin", None))
+    parts.append((_plate_yz(ANAL_PTS, FIN_T * 0.7), "sailfish_fin", None))
+    for name, pts, root, droop, role in (("pectoral", PECT_PTS, (55.0, -85.0, 0.0), 35.0, "sailfish_sail"),
+                                         ("pelvic", PELVIC_PTS, (22.0, -125.0, 0.0), 20.0, "sailfish_fin")):
         for tag, p in zip("lr", _paired(pts, root, droop)):
             parts.append((p, role, Rigid(f"{name}_{tag}")))
     hh, hw = _section(730.0)
     for side in (1, -1):
-        parts.append((at(bd.Sphere(15.0), x=side * hw * 0.95, y=10.0, z=730.0), "trim_black", None))
+        parts.append((at(bd.Sphere(15.0), x=side * hw * 0.95, y=10.0, z=730.0), "sailfish_eye", None))
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
     d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
@@ -177,7 +177,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     sail = bbox_mm(parts[3][0])
     expect(sail[1][1] >= hi[1] - 0.01, "the sail is the top of the fish: Y up")
     expect(sail[1][2] - sail[0][2] > 0.3 * length, "the sail runs along most of the back")
-    expect(any(r == "fish_flank" for _, r, _ in parts) and sum(r == "trim_black" for _, r, _ in parts) == 2, "silver belly, two eyes")
+    expect(any(r == "sailfish_belly" for _, r, _ in parts) and sum(r == "sailfish_eye" for _, r, _ in parts) == 2, "silver belly, two eyes")
     expect(skel.names()[:SPINE_BONES] == spine and skel.bone("tail").parent == spine[-1], "the tail bone is the last spine child")
     expect(abs(skel.bone("tail").tail[2] - lo[2]) < 1.0, "the tail bone ends at the tail fin's end")
     expect(skel.bone("pectoral_l").head[0] > 0 > skel.bone("pectoral_r").head[0], "the _l fins are on the +X side")
