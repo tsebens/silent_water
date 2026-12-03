@@ -9,7 +9,8 @@ to the git-ignored `.asset_work/lookdev/capsule_wall_hatch/hi/` by default (the 
 (`tools/lookdev/bake_wear_maps.py`).
 
 With `--target N` (and `--cap`), it instead writes the model itself at about N triangles, frame and leaf together,
-tessellated straight from the same filleted shapes (`<part>_t<N>k.glb`); `bake_wear_maps.py --low` bakes its maps.
+tessellated straight from the same filleted shapes, as `<slug>_<part>.glb` in the asset layout (`assets/palette/README.md`);
+`bake_wear_maps.py --low` bakes its maps into `maps/` beside it.
 """
 import argparse
 import importlib.util
@@ -123,9 +124,8 @@ def write_target(hi_parts: dict, a, out: Path) -> None:
     if best is None:
         raise SystemExit(f"no tessellation is under the cap of {a.cap} triangles")
     n, tol, ang, surfs = best
-    tag = f"t{round(a.target / 1000)}k"
     for name, ss in surfs.items():
-        glb = out / f"capsule_wall_hatch_{a.side}_{name}_{tag}.glb"
+        glb = out / f"capsule_wall_hatch_{a.side}_{name}.glb"
         S.write_glb(glb, f"CapsuleWallHatch_{name}", ss)
         print(f"{glb.name}: {sum(len(sf[1]) for sf in ss) // 3} triangles (tol {tol} mm, ang {ang})")
     print(f"total {n} triangles (target {a.target}, cap {a.cap})")
