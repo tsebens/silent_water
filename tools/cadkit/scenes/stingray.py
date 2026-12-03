@@ -7,9 +7,9 @@ centre line, wing-chain weights out on the wings, smoothly between (see `RayBody
 the eyes the head. Rest pose and triangle count are those of the static mesh.
 
 Brief: a flat diamond body with broad wing fins, two eyes on top, a long thin whip tail with a barb, sandy brown on top
-and pale underneath. Centred on the origin (bounding box), Y up, front toward +Z. Palette roles only, all existing, no
-new swatch: `kelp_gold` (the golden brown of the upper side and barb; the nearest existing sandy brown), `creature_bone`
-(the pale underside) and `trim_black` (the eyes).
+and pale underneath. Centred on the origin (bounding box), Y up, front toward +Z. Palette roles only (M28.12), smooth
+skin, one set per asset: `stingray_back` (`kelp_gold`, the sandy brown upper side), `stingray_belly` (`creature_bone`, the pale
+underside), `stingray_barb` and `stingray_eye`.
 
 The body and tail are one ruled loft of lens-shaped rings (a domed top, a flatter underside) sampled every ~40 mm from
 a Catmull-Rom curve through SECTIONS, nose to tail tip; the wings are the rings' width, the tail the rings that shrink to
@@ -142,16 +142,16 @@ def _host(skel: Skeleton, z: float) -> str:
 
 
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
-    parts: list = [(_loft(True), "kelp_gold", RayBody()), (_loft(False), "creature_bone", RayBody())]
+    parts: list = [(_loft(True), "stingray_back", RayBody()), (_loft(False), "stingray_belly", RayBody())]
     # the barb: a thin triangular plate standing on the tail, near its root
     face = bd.Face(bd.Wire.make_polygon([bd.Vector(0, _lift(z) + 6.0 + y, z) for z, y in BARB_PTS], close=True))
-    parts.append((at(bd.extrude(face, amount=BARB_T, dir=(1, 0, 0)), x=-BARB_T / 2), "kelp_gold", None))
+    parts.append((at(bd.extrude(face, amount=BARB_T, dir=(1, 0, 0)), x=-BARB_T / 2), "stingray_barb", None))
     # two eyes on the top, near the front, standing a little proud of the dome
     for side in (1, -1):
         z = 190.0
         hu, _, hw = _section(z)
         top = hu * math.sin(math.acos(EYE_X / hw)) ** DOME     # the dome's height under the eye
-        parts.append((at(bd.Sphere(EYE_R), x=side * EYE_X, y=top, z=z), "trim_black", None))
+        parts.append((at(bd.Sphere(EYE_R), x=side * EYE_X, y=top, z=z), "stingray_eye", None))
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
     d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
@@ -168,7 +168,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(hi[1] - lo[1] < 0.3 * span, "a flat body: its height is well under a third of the span")
     nose = bbox_mm(parts[0][0])
     expect(nose[1][2] - hi[2] > -0.01, "the nose is the +Z end")
-    eyes = [p for p, r, _ in parts if r == "trim_black"]
+    eyes = [p for p, r, _ in parts if r == "stingray_eye"]
     expect(len(eyes) == 2 and all(bbox_mm(e)[0][1] > 0 or bbox_mm(e)[1][1] > d[1] for e in eyes), "two eyes on top")
     expect(skel.bone("tail0").parent == f"spine{SPINE_BONES - 1}", "the tail chain roots on the last spine bone")
     expect(skel.bone("wing_l0").head[0] > 0 > skel.bone("wing_r0").head[0], "wing_l is on the +X side")

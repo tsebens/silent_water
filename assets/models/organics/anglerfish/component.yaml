@@ -1,15 +1,15 @@
 slug: anglerfish
 group: organics
 kind: organic
-summary: 'A rigged faceted anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk and
-  bulb, fins. Skinned to a head root, a 4-bone spine and tail, a hinged jaw, a 3-bone lure chain and fin bones.
+summary: 'A rigged smooth-shaded anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk
+  and bulb, fins. Skinned to a head root, a 4-bone spine and tail, a hinged jaw, a 3-bone lure chain and fin bones.
   No script.'
 tags:
 - organic
 - creature
 - anglerfish
 - rigged
-- faceted
+- smooth
 scene: res://assets/models/organics/anglerfish/anglerfish.tscn
 size_m:
 - 0.084
@@ -17,7 +17,7 @@ size_m:
 - 0.2
 frame: centred on the origin, Y up, mouth toward +Z
 mount: 'none: free-standing, centred on the origin (no mount face)'
-triangles: 3936
+triangles: 3994
 teeth: 27
 bones:
 - head
