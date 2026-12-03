@@ -4,8 +4,8 @@ Brief: about 50 cm tall, a small holdfast with its base on Y=0, a short stipe, f
 each with a midrib, and pairs of round air bladders flanking the midribs. Smooth-shaded, olive green-brown.
 
 Frame: centred on X/Z at the origin, front toward +Z; the fan spreads in the XY plane (thin in Z). Modelled Z-up (mm) and
-turned into Y-up at the end. Roles, all existing: seaweed_stipe (holdfast, stipe), kelp_olive (fronds, midribs),
-kelp_gold (bladders). No new swatch. No script or behaviour.
+turned into Y-up at the end. Roles, all `bladderwrack_*` on the fibrous family (fibres up), existing swatches: holdfast (stipe_brown; holdfast, stipe),
+frond (kelp_olive; fronds, midribs), bladder (kelp_gold). No new swatch. No script or behaviour.
 
 Rig: a `root` bone in the holdfast and, per primary frond k (five), a chain `s<k>_0`..`s<k>_3` laid up the frond and hung from
 the root (21 bones). A primary strap and its midrib are skinned along its chain; the holdfast, stipe and root bladders follow
@@ -110,8 +110,8 @@ def frond(parts, start, tilt, length, width, level: int, y: float, k: float, pai
         bind = ("chain", c)
     else:
         bind = ("near", c, pts[0])
-    parts.append((strap(pts, tilts, w0, w1, 5.0, bulge=width * 0.38), "kelp_olive", bind))
-    parts.append((strap(pts, tilts, 6.0, 5.0, 8.0), "kelp_olive", bind))
+    parts.append((strap(pts, tilts, w0, w1, 5.0, bulge=width * 0.38), "bladderwrack_frond", bind))
+    parts.append((strap(pts, tilts, 6.0, 5.0, 8.0), "bladderwrack_frond", bind))
     for fr in pairs:
         i = max(1, min(STEPS - 1, round(fr * STEPS)))
         _, w, _ = axes(tilts[i])
@@ -119,7 +119,7 @@ def frond(parts, start, tilt, length, width, level: int, y: float, k: float, pai
         wd = w0 + (w1 - w0) * f + width * 0.38 * math.sin(math.pi * f)
         for sgn in (-1.0, 1.0):
             bc = pts[i] + sgn * wd * 0.27 * w
-            parts.append((bladder(bc, 10.5 - 1.5 * level), "kelp_gold", ("near", c, bc)))
+            parts.append((bladder(bc, 10.5 - 1.5 * level), "bladderwrack_bladder", ("near", c, bc)))
     if level < 2:
         spread = 26.0 - 4.0 * level
         for j, sgn in enumerate((-1.0, 1.0)):
@@ -131,12 +131,12 @@ def frond(parts, start, tilt, length, width, level: int, y: float, k: float, pai
 
 def plant(k: float):
     parts: list[tuple[bd.Shape, str, tuple]] = []
-    parts.append((prism(8, 62.0, 18.0, chamfer_top=8.0, rotation_deg=22.5), "seaweed_stipe", ("root",)))
+    parts.append((prism(8, 62.0, 18.0, chamfer_top=8.0, rotation_deg=22.5), "bladderwrack_holdfast", ("root",)))
     for i in range(6):
         a = 360.0 / 6 * i
-        parts.append((bladder(vec(48 * math.cos(math.radians(a)), 48 * math.sin(math.radians(a)), 16.0), 10.0), "seaweed_stipe", ("root",)))
+        parts.append((bladder(vec(48 * math.cos(math.radians(a)), 48 * math.sin(math.radians(a)), 16.0), 10.0), "bladderwrack_holdfast", ("root",)))
     spts, stilts = path(vec(0, 0, 10.0), 0.0, 0.0, 24.0, 0.0)
-    parts.append((tube(spts, stilts, 11.0, 7.0), "seaweed_stipe", ("root",)))
+    parts.append((tube(spts, stilts, 11.0, 7.0), "bladderwrack_holdfast", ("root",)))
     top = spts[-1]
     prim = [(-50.0, 190.0, 46.0, -9.0), (-26.0, 215.0, 50.0, 7.0), (-3.0, 230.0, 52.0, -4.0),
             (21.0, 220.0, 50.0, 9.0), (47.0, 190.0, 46.0, -7.0)]
