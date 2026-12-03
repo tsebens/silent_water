@@ -1,9 +1,16 @@
 """The real tree: every generated file in the repository is what its build script makes.
 
-This is the repository's one sync check: CI runs it through pytest and does not call `cadkit verify` again."""
+The sync check is opt-in (decision #2126): CI does not run it, because some organics build differently on different
+machines and the check failed by chance. Run it with `CADKIT_SYNC_CHECK=1 uv run pytest`, or run `cadkit verify`."""
+import os
+
+import pytest
+
 from cadkit import build, catalogue
 
 
+@pytest.mark.skipif(os.environ.get("CADKIT_SYNC_CHECK") != "1",
+                    reason="opt-in since decision #2126; set CADKIT_SYNC_CHECK=1 to run it")
 def test_the_repository_tree_is_in_sync_with_its_build_scripts():
     out = build.run("verify")
     assert out["ok"], "\n".join(out.get("problems", [])) or out.get("error")

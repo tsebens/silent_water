@@ -7,7 +7,7 @@ front is only the view the review cameras use).
 One surface of revolution, bumped: a squat rounded profile (narrow foot, widest a little above the middle, a slightly
 tucked wide rim). The outer wall carries rough vertical ridges, faint horizontal ridges and seeded lumps. The rim is a
 rounded lip whose height wanders round the circle; inside, a thick wall drops into a deep cavity closed by a floor.
-Two palette roles: creature_shell (reddish brown, the creature_rust swatch) for the body and organic_umber for the
+Two porous roles: barrel_sponge_body (sponge_amber) and barrel_sponge_base (organic_umber) for the
 darker base band. Smooth-shaded open shells of triangles.
 """
 import json
@@ -24,7 +24,7 @@ SLUG, GROUP = "barrel_sponge", "organics"
 USES: list[str] = []
 MAX_TRIANGLES = 8000
 HEIGHT_MM = 1000.0
-BODY, BASE = "creature_shell", "organic_umber"
+BODY, BASE = "barrel_sponge_body", "barrel_sponge_base"
 SIDES, RINGS = 48, 36
 SEED = 27
 FOOT_R, BELLY_R, RIM_R = 340.0, 440.0, 410.0

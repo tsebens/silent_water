@@ -44,3 +44,18 @@ func test_base_on_the_floor() -> void:
 	var s: Node3D = _make()
 	expect_near(_box(s).position.y, 0.0, 0.004, "lowest point on Y=0")
 	s.queue_free()
+
+const POROUS_ROLES: Array[String] = ["glass_sponge_top", "glass_sponge_base"]
+
+
+## Every surface's role wears the porous family with a dapple pattern, on the asset's own role (M28.16).
+func test_roles_use_the_porous_family() -> void:
+	for r: String in POROUS_ROLES:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		expect(not ["fish_white", "organic_ochre", "organic_jelly_bell"].has(r), "%s is not a shared legacy role" % r)
+		var s: RoleSurface = m.surface
+		expect(s != null and s.detail != null and s.detail.resource_path.contains("/porous/"), "%s is the porous family" % r)
+		expect(m.pattern != &"" and m.pattern_active(), "%s has an active dapple pattern" % r)

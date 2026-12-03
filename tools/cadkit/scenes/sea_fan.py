@@ -7,7 +7,7 @@ A seeded recursion grows branches in the plane from the top of a short stout ste
 three), the children splaying a little and being pulled back toward the radial direction so the fan keeps a rounded
 outline. Neighbouring twigs of the same generation are then joined by short cross-links, which gives the lace. Every
 branch is a thin four-sided tube (wide in the plane, shallow in Z) tapering to a point at the leaves. The fan is
-fish_orange, the stem creature_shell. Smooth-shaded open shells of triangles.
+sea_fan_body (coral_tan), the stem sea_fan_stem (organic_umber). Smooth-shaded open shells of triangles.
 
 Rig: a `root` bone up the stem and, per primary branch k (five), a chain `s<k>_0`..`s<k>_3` laid up its main line (at each fork
 the child with the most descendants) and hung from the root: 21 bones. The stem follows `root`; every twig and cross-link of
@@ -33,7 +33,7 @@ WIDTH_MM = 760.0
 STEM_MM = 110.0                 # the bare stem below the lace
 SEED = 3
 MAX_GEN = 6
-FAN, STEM = "fish_orange", "creature_shell"
+FAN, STEM = "sea_fan_body", "sea_fan_stem"
 PRIMARIES = 5
 CHAIN_BONES = 4
 MAX_BIND = 0.9                  # far-binding limit, fraction of the height: side twigs hang off the main line of a wide fan

@@ -7,7 +7,7 @@ A lathe profile (widest at about 40% of the height, narrowing to a neck, flaring
 rings by arc length. RIBS vertical ribs run through the ring crossings, so ribs and rings meet at shared points. Every
 strut is a three-sided tube, smooth-shaded. An open lattice (three small rings and spokes) fills the lip. Fibres curve
 out from the base ring and down to the floor. White above, pale blue-grey below: the nearest existing roles
-(fish_white, fish_flank); no palette change.
+(glass_sponge_top, glass_sponge_base; pale fish_white and fish_silver, low-relief porous dappling).
 """
 import json
 import math
@@ -27,7 +27,7 @@ RIBS, RINGS = 20, 25
 ROD_MM = 1.9                    # circumradius of a rib or ring tube
 FIBRES = 18
 SEED = 17
-TOP, BASE = "fish_white", "fish_flank"
+TOP, BASE = "glass_sponge_top", "glass_sponge_base"
 WHITE_ABOVE = 0.45              # fraction of the height above which struts are white
 
 # (radius, height) control points of the wall, base to rim, in mm
