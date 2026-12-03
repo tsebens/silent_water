@@ -2,6 +2,9 @@ extends TestCase
 ## The shark scene: a static smooth-shaded shark, no script, about 1.8 m long, nose toward +Z.
 
 const SCENE: String = "res://assets/models/organics/shark/shark.tscn"
+const FAMILY: Dictionary = {"shark_back": "smooth_skin", "shark_belly": "smooth_skin", "shark_fin": "smooth_skin", "shark_tail_edge": "smooth_skin"}
+## Roles with no family surface: glossy eyes.
+const EXCEPTIONS: Dictionary = {"shark_eye": "glossy eye"}
 
 
 func _body_box(root: Node3D) -> AABB:
@@ -149,3 +152,42 @@ func test_pectoral_bone_moves_its_fin_only() -> void:
 	expect((l1 - l0).length() > 0.05, "the left pectoral moved")
 	expect_near((r1 - r0).length(), 0.0, 0.0001, "the right pectoral stayed")
 	f.queue_free()
+
+
+const SURFACES: String = "res://assets/organic_textures/surfaces/%s.tres"
+
+
+## True when `s` is the family's surface or the asset's own tuning of it: the same textures, its own tiling.
+func _is_family(s: RoleSurface, family: String) -> bool:
+	var f: RoleSurface = load(SURFACES % family) as RoleSurface
+	return s != null and s.detail == f.detail and s.normal == f.normal and s.roughness == f.roughness and s.mask == f.mask \
+			and s.orientation == f.orientation
+
+
+## Every role the scene's surfaces use, by name.
+func _roles_used(root: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		for s: int in range(mi.mesh.get_surface_count()):
+			var m: WorldRoleMaterial = mi.mesh.surface_get_material(s) as WorldRoleMaterial
+			if m != null:
+				out[m.resource_name] = m
+	return out
+
+
+func test_every_role_has_its_family_surface() -> void:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	var used: Dictionary = _roles_used(root)
+	for role: String in FAMILY:
+		expect(used.has(role), "the scene uses %s" % role)
+	for role: String in used:
+		var m: WorldRoleMaterial = used[role]
+		if EXCEPTIONS.has(role):
+			expect(m.surface == null, "%s is a documented exception (%s)" % [role, EXCEPTIONS[role]])
+		else:
+			expect(FAMILY.has(role), "%s has a family" % role)
+			if FAMILY.has(role):
+				expect(_is_family(m.surface, FAMILY[role]), "%s takes the %s surface" % [role, FAMILY[role]])
+	root.queue_free()

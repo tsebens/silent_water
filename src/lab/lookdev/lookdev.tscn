@@ -387,6 +387,10 @@ glow = &"light_warn"
 script = ExtResource("e2")
 glow = &"light_work_white"
 
+[sub_resource type="StandardMaterial3D" id="s88b"]
+script = ExtResource("e2")
+glow = &"light_photophore"
+
 [sub_resource type="BoxMesh" id="s89"]
 size = Vector3(10, 0.5, 8)
 
@@ -842,6 +846,11 @@ surface_material_override/0 = SubResource("s87")
 transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.9, 0.75, 0)
 mesh = SubResource("s8")
 surface_material_override/0 = SubResource("s88")
+
+[node name="Tile_light_photophore" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88b")
 
 [node name="CamBench" type="Camera3D" parent="Bench"]
 transform = Transform3D(1, 0, 0, 0, 0.96, 0.28, 0, -0.28, 0.96, 0, 1.8, 5)

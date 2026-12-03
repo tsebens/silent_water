@@ -23,7 +23,7 @@ from pathlib import Path
 
 import yaml
 
-from cadkit import drift, facility_checks, library, mount
+from cadkit import drift, facility_checks, import_overrides, library, mount
 from cadkit.solids import GeometryError
 
 SCENES_DIR = Path(__file__).resolve().parents[1] / "scenes"
@@ -189,6 +189,16 @@ def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
     return problems
 
 
+def warnings(built: dict, staging: Path, models: Path = library.MODELS) -> list[str]:
+    """Things worth a look that do not fail the build: stale Import-dock overrides (cadkit.import_overrides)."""
+    out = []
+    for files in _rel(built, staging).values():
+        for rel in files:
+            if rel.endswith(".glb"):
+                out += [f"{rel}: {w}" for w in import_overrides.stale(models / rel)]
+    return out
+
+
 def run(mode: str, scenes_dir: Path = SCENES_DIR, models: Path = library.MODELS) -> dict:
     """mode: check (build in staging, write nothing), build (and promote), verify (and compare with the repository)."""
     with tempfile.TemporaryDirectory(prefix="cadkit-") as tmp:
@@ -205,4 +215,5 @@ def run(mode: str, scenes_dir: Path = SCENES_DIR, models: Path = library.MODELS)
         elif mode == "verify":
             out["problems"] = compare(built, staging, models)
             out["ok"] = not out["problems"]
+            out["warnings"] = warnings(built, staging, models)
         return out

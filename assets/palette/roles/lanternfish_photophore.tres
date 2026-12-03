@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_role"]
+[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/lanternfish_spotted_glow.tres" id="2_surf"]
+
+[resource]
+resource_name = "lanternfish_photophore"
+script = ExtResource("1_role")
+roughness = 0.5
+swatch = &"fish_blue"
+glow = &"light_photophore"
+emission_energy_multiplier = 1.5
+surface = ExtResource("2_surf")

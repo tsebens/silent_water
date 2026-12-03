@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_role"]
+
+[resource]
+resource_name = "stingray_eye"
+script = ExtResource("1_role")
+roughness = 0.3
+swatch = &"organic_black"
