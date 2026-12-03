@@ -33,6 +33,8 @@ IRIS_R, PUPIL_W, PUPIL_H = 7.0, 2.6, 12.0
 HUB_R, HUB_Y0, HUB_Y1 = 30.0, 16.0, 44.0
 SPOT_R, SPOT_T = 4.5, 1.6
 MAX_BIND_MM = 70.0
+## Smooth-shaded skin (M28.13): the mantle is an octagon loft, whose faces meet at 45 degrees, so the crease angle is above that.
+SMOOTH_CREASE = 60.0
 MANTLE_BONES = ["mantle_0", "mantle_1"]
 # the posed review view: the mantle swelled and tipped back, every arm curled in plan (octopus_arm bones, by name)
 POSE = ["mantle_0=-12,0,0,1.12", "arm_0=0,22,0", "arm_1=0,14,0", "arm_2=0,12,0", "arm_3=0,10,0"]
@@ -103,8 +105,9 @@ def rigged() -> tuple[list[Solid], list[Solid], dict]:
     def build_parts(bind: bool) -> list[Solid]:
         def b(binding):
             return (binding,) if bind else ()
-        return ([Solid(mantle, "octopus_skin", *b(Chain(MANTLE_BONES))), Solid(hub, "octopus_skin", *b(Rigid("body")))]
-                + [Solid(x, "octopus_skin", *b(Rigid("mantle_0"))) for x in bulges]
+        return ([Solid(mantle, "octopus_skin", *b(Chain(MANTLE_BONES)), shading="smooth", crease_deg=SMOOTH_CREASE),
+                 Solid(hub, "octopus_skin", *b(Rigid("body")), shading="smooth", crease_deg=SMOOTH_CREASE)]
+                + [Solid(x, "octopus_skin", *b(Rigid("mantle_0")), shading="smooth", crease_deg=SMOOTH_CREASE) for x in bulges]
                 + [Solid(x, "octopus_sucker", *b(Rigid("mantle_0"))) for x in irises]
                 + [Solid(x, "octopus_eye", *b(Rigid("mantle_0"))) for x in pupils]
                 + [Solid(x, "octopus_spot", *b(Chain(MANTLE_BONES))) for x in m_spots])

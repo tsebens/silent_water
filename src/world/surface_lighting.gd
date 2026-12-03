@@ -76,9 +76,7 @@ func _process(_delta: float) -> void:
 	if sub_frame == null:
 		sub_frame = get_tree().get_first_node_in_group(&"sub_frame") as SubFrame
 	if sub_frame != null:
-		var b: Basis = sub_frame.render_transform().basis
-		var o: Vector3 = sub_frame.render_transform().origin
-		_depth_row = Vector4(b.x.y, b.y.y, b.z.y, o.y)
+		_depth_row = depth_row_of(sub_frame.render_transform())
 		push_pose(_depth_row)
 	_apply()
 
@@ -88,14 +86,43 @@ func push_pose(row: Vector4) -> void:
 	RenderingServer.global_shader_parameter_set(WorldRoleMaterial.DEPTH_ROW, row)
 
 
+## The shader globals a preset sets: the world materials' ambient and the transparents' scatter base. Static so the
+## look-dev scene can set them the same way.
+static func push_world_globals(p: LightPreset) -> void:
+	RenderingServer.global_shader_parameter_set(WorldRoleMaterial.AMBIENT, ambient_vector(p))
+	# What the transparents (surface underside, snow, dome glass) need to attenuate themselves like the water pass.
+	var sc: Color = WaterPath.scatter_base(p)
+	RenderingServer.global_shader_parameter_set(SCATTER_BASE, Vector3(sc.r, sc.g, sc.b))
+
+
+## Sets a directional light to the preset's colour and energy.
+static func apply_key(light: DirectionalLight3D, p: LightPreset) -> void:
+	light.light_energy = p.sun_energy
+	light.light_color = p.light_color
+	var b: Basis = sun_basis(p)
+	if b != Basis():
+		light.basis = b
+
+
+## The orientation of a light for a preset's sun (the light travels from the sun towards the water), or the zero basis
+## when the preset has no direction.
+static func sun_basis(p: LightPreset) -> Basis:
+	var dir: Vector3 = p.sun_direction.normalized()
+	if dir.is_zero_approx():
+		return Basis()
+	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
+	return Basis.looking_at(-dir, up)
+
+
+## The depth row for a pose: y_world = dot(row.xyz, render position) + row.w.
+static func depth_row_of(t: Transform3D) -> Vector4:
+	return Vector4(t.basis.x.y, t.basis.y.y, t.basis.z.y, t.origin.y)
+
+
 func _apply() -> void:
 	_sun.light_energy = preset.sun_energy
 	_sun.light_color = preset.light_color
-	var a: Vector3 = ambient_vector(preset)
-	RenderingServer.global_shader_parameter_set(WorldRoleMaterial.AMBIENT, a)
-	# What the transparents (surface underside, snow, dome glass) need to attenuate themselves like the water pass.
-	var sc: Color = WaterPath.scatter_base(preset)
-	RenderingServer.global_shader_parameter_set(SCATTER_BASE, Vector3(sc.r, sc.g, sc.b))
+	push_world_globals(preset)
 	if environment_node == null or environment_node.environment == null:
 		return
 	var env: Environment = environment_node.environment
@@ -154,8 +181,6 @@ func _apply_sky() -> void:
 ## Points the directional light along the preset's sun direction (the light
 ## travels from the sun towards the water).
 func _aim_sun() -> void:
-	var dir: Vector3 = preset.sun_direction.normalized()
-	if dir.is_zero_approx():
-		return
-	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
-	_sun.basis = Basis.looking_at(-dir, up)
+	var b: Basis = sun_basis(preset)
+	if b != Basis():
+		_sun.basis = b
