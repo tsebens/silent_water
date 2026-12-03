@@ -8,5 +8,5 @@ extends EditorScenePostImport
 
 
 func _post_import(scene: Node) -> Object:
-	VertexColorFix.apply(scene)
+	VertexColorFix.apply(scene, get_source_file())
 	return scene

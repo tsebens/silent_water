@@ -85,3 +85,119 @@ func test_surface_overridden_to_another_role_takes_it_others_keep_theirs() -> vo
 	var out: BaseMaterial3D = bare.mesh.surface_get_material(0) as BaseMaterial3D
 	expect(out != null and out.vertex_color_use_as_albedo, "surface with no role shows vertex colours")
 	root.free()
+
+
+const _DIR: String = "user://test_wear_import"
+
+
+func _clean() -> void:
+	VertexColorFix.map_loader = Callable()
+	if not DirAccess.dir_exists_absolute(_DIR):
+		return
+	for sub: String in ["", "/materials"]:
+		if not DirAccess.dir_exists_absolute(_DIR + sub):
+			continue
+		for f: String in DirAccess.get_files_at(_DIR + sub):
+			DirAccess.remove_absolute("%s%s/%s" % [_DIR, sub, f])
+	DirAccess.remove_absolute(_DIR + "/materials")
+	DirAccess.remove_absolute(_DIR)
+
+
+## A fixture part: <_DIR>/<part>.glb (never read) with the given map kinds beside it.
+func _fixture(part: String, kinds: Array[String]) -> String:
+	_clean()
+	DirAccess.make_dir_recursive_absolute(_DIR)
+	var img: Image = Image.create(4, 4, false, Image.FORMAT_RGB8)
+	VertexColorFix.map_loader = _load_png
+	for k: String in kinds:
+		img.save_png("%s/%s_%s.png" % [_DIR, part, k])
+	return "%s/%s.glb" % [_DIR, part]
+
+
+func _load_png(path: String) -> Texture2D:
+	return ImageTexture.create_from_image(Image.load_from_file(path))
+
+
+func _surface_named(role: String) -> MeshInstance3D:
+	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.resource_name = role
+	return _mesh_instance(m)
+
+
+func test_part_with_maps_gets_material_instance_of_the_look() -> void:
+	var glb: String = _fixture("hatch", ["normal", "ao", "edges"])
+	var root: Node3D = Node3D.new()
+	var mi: MeshInstance3D = _surface_named("control_interface")
+	root.add_child(mi)
+	VertexColorFix.apply(root, glb)
+	var out: MaterialInstance = mi.mesh.surface_get_material(0) as MaterialInstance
+	expect(out != null, "surface has a MaterialInstance")
+	if out != null:
+		expect(out.parent == VertexColorFix.look_for("control_interface"), "parent is the role's look")
+		expect(out.overrides.has(&"baked_normal") and out.overrides.has(&"ao_map") and out.overrides.has(&"edge_map"), "three map overrides")
+		expect(out.overrides.size() == 3, "only the maps are overridden")
+		expect(out.resource_path == _DIR + "/materials/hatch_control_interface.tres", "instance file path")
+	expect(FileAccess.file_exists(_DIR + "/materials/hatch_control_interface.tres"), "instance file written")
+	root.free()
+	_clean()
+
+
+func test_existing_instance_file_is_not_overwritten() -> void:
+	var glb: String = _fixture("hatch", ["normal", "ao", "edges"])
+	DirAccess.make_dir_recursive_absolute(_DIR + "/materials")
+	var path: String = _DIR + "/materials/hatch_control_interface.tres"
+	var mine: MaterialInstance = MaterialInstance.new()
+	mine.parent = VertexColorFix.look_for("control_interface")
+	mine.overrides = {&"tile": 9.0}
+	expect(ResourceSaver.save(mine, path) == OK, "tweaked instance saved")
+	var root: Node3D = Node3D.new()
+	var mi: MeshInstance3D = _surface_named("control_interface")
+	root.add_child(mi)
+	VertexColorFix.apply(root, glb)
+	var out: MaterialInstance = mi.mesh.surface_get_material(0) as MaterialInstance
+	expect(out != null and out.resource_path == path, "existing file assigned")
+	expect(out != null and out.overrides.size() == 1 and out.overrides.get(&"tile") == 9.0, "its tweak kept")
+	root.free()
+	_clean()
+
+
+func test_part_without_all_maps_is_unchanged() -> void:
+	var glb: String = _fixture("hatch", ["normal", "ao"])
+	var root: Node3D = Node3D.new()
+	var mi: MeshInstance3D = _surface_named("control_interface")
+	root.add_child(mi)
+	VertexColorFix.apply(root, glb)
+	var out: Material = mi.mesh.surface_get_material(0)
+	expect(not (out is MaterialInstance), "no instance without the full set of maps")
+	expect(out == RoleMaterial.lookup_any("control_interface"), "keeps the projected role material")
+	expect(not FileAccess.file_exists(_DIR + "/materials/hatch_control_interface.tres"), "no file written")
+	root.free()
+	_clean()
+
+
+func test_role_without_a_look_is_unchanged_even_with_maps() -> void:
+	var glb: String = _fixture("hatch", ["normal", "ao", "edges"])
+	var root: Node3D = Node3D.new()
+	var mi: MeshInstance3D = _surface_named("button")
+	root.add_child(mi)
+	VertexColorFix.apply(root, glb)
+	expect(not (mi.mesh.surface_get_material(0) is MaterialInstance), "no look, no instance")
+	root.free()
+	_clean()
+
+
+func test_import_dock_override_wins_over_the_instance() -> void:
+	var glb: String = _fixture("hatch", ["normal", "ao", "edges"])
+	var path: String = _DIR + "/custom.tres"
+	var custom: StandardMaterial3D = StandardMaterial3D.new()
+	custom.resource_name = "control_interface"
+	expect(ResourceSaver.save(custom, path) == OK, "custom saved")
+	var ext: Material = load(path) as Material
+	var root: Node3D = Node3D.new()
+	var mi: MeshInstance3D = _mesh_instance(ext)
+	root.add_child(mi)
+	VertexColorFix.apply(root, glb)
+	expect(mi.mesh.surface_get_material(0) == ext, "the override stays")
+	expect(not FileAccess.file_exists(_DIR + "/materials/hatch_control_interface.tres"), "no instance written")
+	root.free()
+	_clean()
