@@ -1,0 +1,47 @@
+# Brief for the round pressure hatch (concept #2004, arc #2122), from the concept issue.
+station: pressure_hatch
+
+concept:
+  images:
+    - path: assets/models/concepts/sub/hatches/concept/hatch_deck_pressure.png
+      role: primary
+      view: looking down a ladder shaft at the open bottom hatch (the sea below), a matching roof hatch above
+      camera: concept_shaft_down
+    - path: assets/models/concepts/sub/hatches/concept/hatch_family_sheet.png
+      role: context
+      view: family sheet; the lower-right item is this hatch in front view, with an open-state inset
+      camera: concept_front
+  compare_on:
+    - a round leaf on a side hinge, with a raised coaming around the opening
+    - a central hand wheel driving dogs at the rim
+    - the operable parts (wheel, dogs' handles) in the interaction role; the body in the hull grey
+    - the sealed or open lamp beside the frame
+  ignore:
+    - the shaft, ladder, cables and pipes around it, lighting mood, water
+    - the number of dogs and spokes; the exact hinge design
+
+functions:
+  - id: open_close
+    control: the hand wheel, turned to the end to open and back to close
+    binds: PressureHatch (src/interact/pressure_hatch.gd, #2121)
+    status: implemented
+  - id: seal_lamp
+    display: the lamp, green when sealed and red when open
+    binds: the hatch's open state
+    status: implemented
+  - id: clank
+    display: one clank per move, louder when rushed
+    binds: SoundEmitter with src/noise/sound_types/hatch_clank.tres
+    status: implemented
+  - id: ladder_handoff
+    control: the leaf itself, when a climber on an adjoining ladder uses it
+    binds: Hatch.gate() (the ladder asset is not built yet, #1998)
+    status: implemented in the base
+
+constraints:
+  kind: panel
+  frame: mount face on Z=0, centred on the opening; the interior side (wheel, dogs, lamps) faces +Z; the leaf's outside and its swing go toward -Z (outward, against the water); the leaf is its own GLB with the hinge axis through its origin. One asset serves roof and floor hatches (placed upright or inverted by the sub).
+  operator_eye_m: [0.0, -0.3, 0.7]
+  reach_m: 1.1
+  size: clear opening 0.70 m diameter; leaf opening angle about 100 degrees
+  triangle_budget: 4000
