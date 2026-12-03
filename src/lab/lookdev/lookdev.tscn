@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://src/lab/lookdev/lookdev_depth.gd" id="e99"]
+
 [ext_resource type="Shader" path="res://src/world/sky.gdshader" id="e1"]
 [ext_resource type="Script" path="res://src/palette/role_material.gd" id="e2"]
 [ext_resource type="Material" path="res://assets/palette/roles/mussel_rock.tres" id="e3"]
@@ -405,6 +407,10 @@ environment = SubResource("s3")
 transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 8, 0)
 light_energy = 1.0
 shadow_enabled = true
+
+[node name="Depth" type="Node" parent="." node_paths=PackedStringArray("key_light")]
+script = ExtResource("e99")
+key_light = NodePath("../Key")
 
 [node name="Bench" type="Node3D" parent="."]
 

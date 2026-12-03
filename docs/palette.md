@@ -234,7 +234,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `giant_isopod_shell` | `creature_lilac` (pattern `creature_bone`) | The giant isopod's plates, legs and antennae. Family `shell`. Eyes keep `creature_isopod_eye` (documented exception). The legacy `creature_isopod_shell` stays |
 | `mussel_shell`, `mussel_old`, `mussel_interior`, `mussel_rock` | `mussel_shell`, `organic_umber`, `polyp_cream`, `floor_rock_black` | The vent mussel bed's live and old valves, valve interiors (`shell`) and the rock (`porous`) |
 | `organic_jelly_bell` | `life_violet` | The cauliflower jelly's purple-blue bell (nothing organic was blue-violet; an existing swatch, no new paint) |
-| `squid_skin` | `squid_rose` | The squid's pale reddish mantle, head, arms and tentacle stalks |
+| `squid_skin` | `squid_rose`, pattern `nettle_maroon` | The squid's pale reddish mantle, head, arms and tentacle stalks; `smooth_skin` family, chromatophore speckle from the mask (M28.13) |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
 | `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
@@ -253,10 +253,20 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 
 | Role | Swatches | For |
 | --- | --- | --- |
-| `octopus_skin` | `octopus_umber` | Octopus arm skin |
+| `octopus_skin` | `octopus_umber`, pattern `organic_umber` | Octopus mantle and arm skin; `smooth_skin` family, soft mottling from the mask (M28.13) |
 | `octopus_sucker` | `sucker_cream` | Octopus arm suckers |
 | `octopus_spot` | `octopus_teal` | Octopus small flat teal spots on mantle and arms |
-| `octopus_eye` | `organic_black` | Octopus pupil slits |
+| `octopus_eye` | `organic_black` | Octopus pupil slits (no family: the documented exception for eyes) |
+| `moray_skin` | `kelp_olive`, pattern `kelp_gold` | The moray eel's body and head; `smooth_skin`, mottled (M28.13) |
+| `moray_mottle` | `kelp_gold` | The moray's blotches; `smooth_skin` |
+| `moray_fin` | `organic_umber` | The moray's ribbon fin; `smooth_skin` |
+| `moray_mouth` | `floor_rock_black` | The moray's mouth wedge; `smooth_skin` |
+| `moray_tooth` | `creature_bone` | The moray's teeth; `shell` |
+| `moray_eye` | `organic_black` | The moray's eyes (no family) |
+| `turtle_skin` | `kelp_olive`, pattern `stipe_brown` | The sea turtle's head, flippers and scute ribs; `smooth_skin` (M28.13) |
+| `turtle_shell` | `kelp_gold`, pattern `stipe_brown` | The sea turtle's carapace; `shell` family with a worn-edge speckle |
+| `turtle_plastron` | `creature_bone` | The sea turtle's underside; `shell` |
+| `turtle_eye` | `organic_black` | The sea turtle's eyes (no family) |
 
 Environment, sea floor, life and flora have swatches but, apart from the roles above, no roles yet: those assets come from the image-to-3D route
 with vertex colours. Moving them onto the palette is part of the migration (M13).
