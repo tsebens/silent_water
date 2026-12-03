@@ -55,8 +55,9 @@ func _build() -> void:
 			c.queue_free()
 	var i: int = 0
 	for v: Variant in _variants():
-		var keep: float = float((v as Dictionary)["keep"])
-		var tag: String = ("k%s" % str(keep)).replace(".", "p")
+		var row: Dictionary = v as Dictionary
+		var tag: String = String(row["tag"]) if row.has("tag") else ("k%s" % str(row["keep"])).replace(".", "p")
+		var title: String = ("keep %d%%" % roundi(float(row["keep"]) * 100.0)) if row.get("keep") != null else tag
 		var slot: Node3D = Node3D.new()
 		slot.name = tag
 		slot.set_meta(&"lookdev", true)
@@ -77,7 +78,7 @@ func _build() -> void:
 				(mi as MeshInstance3D).material_override = _material(base)
 				tris += (mi as MeshInstance3D).mesh.get_faces().size() / 3
 		var label: Label3D = Label3D.new()
-		label.text = "keep %d%%\n%s" % [roundi(keep * 100.0), ("%d triangles" % tris) if not missing else "not generated"]
+		label.text = "%s\n%s" % [title, ("%d triangles" % tris) if not missing else "not generated"]
 		label.position = Vector3(0.0, -0.8, 0.1)
 		label.pixel_size = 0.002
 		slot.add_child(label)

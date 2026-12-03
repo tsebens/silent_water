@@ -31,6 +31,9 @@ def args():
     ap.add_argument("hi")
     ap.add_argument("out")
     ap.add_argument("--keep", default="0.9,0.75,0.5,0.2,0.05,0.01")
+    ap.add_argument("--low", default="", help="bake onto this mesh (a GLB) instead of decimating; its file name's last "
+                                              "_<tag> names the variant (for example _t20k)")
+    ap.add_argument("--smooth-angle", type=float, default=60.0, help="with --low: auto-smooth angle, degrees")
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--samples", type=int, default=32, help="AO samples")
     ap.add_argument("--edge-radius", type=float, default=0.008, help="Bevel radius for the edge mask, metres")
@@ -120,15 +123,27 @@ def main():
     n_hi = tri_count(hi)
     print(f"[bake] {base}: high-poly {n_hi} triangles")
     rows = []
-    for keep in [float(k) for k in a.keep.split(",")]:
-        tag = f"k{keep:g}".replace(".", "p")
-        lo = hi.copy(); lo.data = hi.data.copy(); lo.name = f"{base}_{tag}"
-        bpy.context.collection.objects.link(lo)
-        lo.data.materials.clear()
-        for s in hi.material_slots:
-            lo.data.materials.append(s.material.copy())
+    jobs = [(float(k), f"k{float(k):g}".replace(".", "p")) for k in a.keep.split(",")] if not a.low else \
+        [(None, Path(a.low).stem.rsplit("_", 1)[-1])]
+    for keep, tag in jobs:
+        if a.low:
+            bpy.ops.import_scene.gltf(filepath=a.low)
+            lo = [o for o in bpy.context.selected_objects if o.type == "MESH"][0]
+            lo.name = f"{base}_{tag}"
+            select_only(lo)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.mesh.remove_doubles(threshold=1e-5)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            bpy.ops.object.shade_smooth_by_angle(angle=math.radians(a.smooth_angle))
+        else:
+            lo = hi.copy(); lo.data = hi.data.copy(); lo.name = f"{base}_{tag}"
+            bpy.context.collection.objects.link(lo)
+            lo.data.materials.clear()
+            for s in hi.material_slots:
+                lo.data.materials.append(s.material.copy())
         select_only(lo)
-        if keep < 1.0:
+        if keep is not None and keep < 1.0:
             mod = lo.modifiers.new("Decimate", "DECIMATE")
             mod.decimate_type = "COLLAPSE"; mod.ratio = keep; mod.use_collapse_triangulate = True
             bpy.ops.object.modifier_apply(modifier=mod.name)
@@ -139,7 +154,7 @@ def main():
         files = {}
         # Cage distance: the decimated surface may sit a little off the high-poly; scale with the reduction.
         sc.render.bake.use_selected_to_active = True
-        sc.render.bake.cage_extrusion = 0.002 if keep >= 0.2 else 0.006
+        sc.render.bake.cage_extrusion = 0.002 if keep is not None and keep >= 0.2 else 0.006
         sc.render.bake.max_ray_distance = 0.02
         for kind, data in (("normal", True), ("ao", True), ("edges", True)):
             img = image(f"{lo.name}_{kind}", a.size, data)
@@ -169,11 +184,19 @@ def main():
                                   export_normals=True, export_tangents=True, export_materials="PLACEHOLDER",
                                   export_yup=True, export_apply=True)
         files["glb"] = glb.name
-        rows.append({"keep": keep, "triangles": tri_count(lo), "files": files})
+        rows.append({"keep": keep, "tag": tag, "triangles": tri_count(lo), "files": files})
         print(f"[bake] {lo.name}: {rows[-1]['triangles']} triangles")
         bpy.data.objects.remove(lo, do_unlink=True)
-    (out / f"{base}_variants.json").write_text(json.dumps({"source": Path(a.hi).name, "high_poly_triangles": n_hi,
-                                                           "map_size": a.size, "variants": rows}, indent=2))
+    # Merge with an earlier run's list: a variant baked again replaces its old row, by tag.
+    jf = out / f"{base}_variants.json"
+    old = json.loads(jf.read_text()).get("variants", []) if jf.is_file() else []
+    tags = {r["tag"] for r in rows}
+    def tag_of(r: dict) -> str:
+        return r["tag"] if r.get("tag") else f"k{r['keep']:g}".replace(".", "p")
+    keep_old = [r for r in old if tag_of(r) not in tags]
+    merged = sorted(keep_old + [dict(r, tag=tag_of(r)) for r in rows], key=lambda r: -r["triangles"])
+    jf.write_text(json.dumps({"source": Path(a.hi).name, "high_poly_triangles": n_hi, "map_size": a.size,
+                              "variants": merged}, indent=2))
 
 
 main()

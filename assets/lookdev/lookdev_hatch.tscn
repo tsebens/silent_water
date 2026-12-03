@@ -37,6 +37,6 @@ script = ExtResource("1_v")
 look = ExtResource("2_l")
 
 [node name="Camera3D" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.75, 0.1, 4.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.5, 0, 2.2)
 fov = 60.0
 current = true

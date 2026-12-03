@@ -11,4 +11,10 @@ uv run --project tools/cadkit python tools/lookdev/hipoly_hatch.py --out "$HI"
 for part in leaf frame; do
   "$BLENDER" -b --factory-startup -P tools/lookdev/bake_wear_maps.py -- "$HI/capsule_wall_hatch_left_${part}_hi.glb" "$OUT" "$@"
 done
+# The model itself at about 20k triangles (frame and leaf), tessellated from the filleted shapes, baked from the high-poly.
+uv run --project tools/cadkit python tools/lookdev/hipoly_hatch.py --target 20000 --cap 30000 --out "$OUT"
+for part in leaf frame; do
+  "$BLENDER" -b --factory-startup -P tools/lookdev/bake_wear_maps.py -- "$HI/capsule_wall_hatch_left_${part}_hi.glb" "$OUT" \
+    --low "$OUT/capsule_wall_hatch_left_${part}_t20k.glb" --size 2048
+done
 echo "Done: $OUT. Open assets/lookdev/lookdev_hatch.tscn in Godot."
