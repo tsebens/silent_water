@@ -15,8 +15,6 @@ const NEW_SWATCHES: PackedStringArray = [
 ## Shared roles an organic asset still uses that belong to something else.
 const EXCEPTIONS: Dictionary = {
 	"trim_black": "interior trim role (sub_black), also used by the cabin: the fish's eye and marking colour needs a role rename, left to a follow-up",
-	"infra_metal": "the anglerfish's lure housing is infrastructure metal",
-	"concrete": "the anglerfish's lure housing is infrastructure concrete",
 	"glass": "clear glass over a bioluminescent body",
 }
 

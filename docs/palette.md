@@ -24,7 +24,7 @@ The game's colours, and how they reach assets and code. Decided with Tristan on 
    depth the sub is at. Spot and omni lights (the sub's headlights, lamps) are not absorbed. Environment ambient is off on
    world roles and replaced by the preset's ambient times `absorb(depth)`. Emission is not absorbed. Fragment depth
    is world y below the physics surface (y = 0). The sun lights only the world's light layer, so it never lights the
-   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `concrete*`
+   cabin. **World roles:** `fish_*`, `herring_*`, `sea_anemone_*`, `angelfish_*`, `blue_tang_*`, `clownfish_*`, `octopus_*`, `anemone_*`, `creature_*`, `organic_*`, `seaweed_*`, `seagrass_*`, `kelp_*`, `lanternfish_*`, `sailfish_*`, `shark_*`, `stingray_*`, `anglerfish_*`, `concrete*`
    and `infra_*`, plus the terrain, boulders, vents and apex monster built in code (`WorldRoleMaterial.make`). A role
    used both inside and outside the sub is split in two (`infra_metal` is a world role; the valve wheel's pipe is the
    interior `pipe_metal`).
@@ -141,6 +141,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | --- | --- |
 | `light_readout` | Information: readouts, charts, gauge marks. The reserved cyan band |
 | `light_marker` | Map markers and pins: neon purple, outside the indicator colours |
+| `light_photophore` | Bioluminescent photophores and the anglerfish lure: a cool mid blue, clear of the information cyan |
 | `light_ok` | Indicator: on, safe, friendly contact |
 | `light_warn` | Indicator: warning, unknown contact |
 | `light_alarm` | Indicator and emergency: alarm, threat contact, emergency lights |
@@ -213,7 +214,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `sea_star_top`, `sea_star_under`, `brittle_star_dark`, `brittle_star_light`, `urchin_body`, `cucumber_body`, `cucumber_tentacle`, `cucumber_mouth`, `feather_star_body`, `feather_star_dark` | `star_ochre`, `organic_umber`, `octopus_umber`, `creature_bone`, `urchin_purple`, `creature_rust`, `star_ochre`, `floor_rock_black`, `star_ochre`, `floor_rock_black` | Per-asset roles on the spiny family (M28.20); the bodies pattern toward `polyp_cream`, `creature_bone`, `creature_lilac` or `star_ochre` at the tips |
 | `tube_worm_tube`, `tube_worm_band`, `tube_worm_plume` | `fish_white`, `creature_bone`, `life_coral` | Tube worms, on the smooth-skin family (M28.20) |
 | `organic_umber` | `organic_umber` | Undersides of cadkit organics, and the anglerfish body. |
-| `organic_cavity` | `floor_rock_black` | The anglerfish's mouth cavity (the darkest existing umber) |
+| `organic_cavity` | `floor_rock_black` | The mouth and body cavities of other organics (the darkest existing umber); the anglerfish has its own `anglerfish_cavity` |
 | `anemone_column` | `env_teal` | The sea anemone's column, base and oral disc |
 | `anemone_tentacle` | `flora_sage` | The sea anemone's tentacles (the nearest existing pale teal) |
 | `sea_anemone_column` | `env_teal` | The sea anemone's column, base and oral disc, on the gelatinous surface (M28.18) |
@@ -236,6 +237,17 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `squid_skin` | `squid_rose`, pattern `nettle_maroon` | The squid's pale reddish mantle, head, arms and tentacle stalks; `smooth_skin` family, chromatophore speckle from the mask (M28.13) |
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
 | `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
+
+**Open-water and deep-sea fish** (M28.12, #1768; each asset has its own roles over the shared swatches and a family surface from `assets/organic_textures/surfaces/`. Where the asset is far from the family's size the surface is the asset's own copy with the same textures and its own tiling: `lanternfish_scales`, `lanternfish_spotted_glow`, `sailfish_scales`, `anglerfish_smooth_skin`, `anglerfish_spotted_glow`)
+
+| Roles | Family | For |
+| --- | --- | --- |
+| `lanternfish_body` | scales (tail-ward), `fish_silver` countershaded to `fish_slate` by a gradient | Lanternfish body |
+| `lanternfish_photophore`, `anglerfish_lure` | spotted glow, glow `light_photophore` | Light spots; the anglerfish lure bulb |
+| `sailfish_back`, `sailfish_belly` | scales (tail-ward) | Sailfish back (fading to silver) and belly |
+| `shark_back`, `shark_belly`, `stingray_back`, `stingray_belly`, `anglerfish_body`, `anglerfish_cavity` | smooth skin | Shark, stingray and anglerfish skin |
+| `*_fin`, `sailfish_sail`, `shark_tail_edge`, `stingray_barb`, `anglerfish_tooth` | smooth skin | Fins, sail, tail edge, barb, teeth |
+| `lanternfish_eye`, `lanternfish_pupil`, `sailfish_eye`, `shark_eye`, `stingray_eye`, `anglerfish_eye` | none: glossy | Eyes (documented exception) |
 
 **Life**
 
