@@ -1,0 +1,13 @@
+[gd_resource type="ShaderMaterial" load_steps=5 format=3]
+
+[ext_resource type="Shader" path="res://src/palette/shaders/wear_blend.gdshader" id="1_s"]
+[ext_resource type="Texture2D" path="res://assets/palette/lookdev/capsule_wall_hatch/maps/capsule_wall_hatch_left_leaf_normal.png" id="2_n"]
+[ext_resource type="Texture2D" path="res://assets/palette/lookdev/capsule_wall_hatch/maps/capsule_wall_hatch_left_leaf_ao.png" id="3_a"]
+[ext_resource type="Texture2D" path="res://assets/palette/lookdev/capsule_wall_hatch/maps/capsule_wall_hatch_left_leaf_edges.png" id="4_e"]
+
+[resource]
+resource_name = "capsule_wall_hatch_left_leaf"
+shader = ExtResource("1_s")
+shader_parameter/baked_normal = ExtResource("2_n")
+shader_parameter/ao_map = ExtResource("3_a")
+shader_parameter/edge_map = ExtResource("4_e")

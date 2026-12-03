@@ -100,7 +100,7 @@ func _check_seed(preset: MapPreset, stations: StationList, rules: TerrainRules, 
 
 
 func test_default_seed_reaches_the_share() -> void:
-	expect(_check_seed(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(), DiveTerrain.DEFAULT_SEED),
+	expect(_check_seed(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(DiveTerrain.DEFAULT_SEED), DiveTerrain.DEFAULT_SEED),
 			"the default seed is viable")
 
 
@@ -120,7 +120,7 @@ func test_five_viable_seeds_reach_the_share() -> void:
 
 
 func test_generator_runs_the_shallow_stage_after_erosion_before_features() -> void:
-	var out: TerrainOutput = TerrainGenerator.generate(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(),
+	var out: TerrainOutput = TerrainGenerator.generate(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(DiveTerrain.DEFAULT_SEED),
 			DiveTerrain.DEFAULT_SEED, null, false)
 	var order: Array = out.timings_ms.keys()
 	var ie: int = order.find(&"erosion")
