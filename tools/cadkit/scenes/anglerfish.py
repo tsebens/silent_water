@@ -1,7 +1,7 @@
-"""anglerfish: a deep-sea anglerfish as a faceted static model (organics; the M20 CAD experiment).
+"""anglerfish: a deep-sea anglerfish as a smooth-shaded model (organics; the M20 CAD experiment).
 
 Brief (#771, concept anglerfish_primary.png and four views): about 20 cm mouth to tail, centred on the origin, Y up, mouth
-toward +Z. A bulky, densely faceted head about half the body length, a wide mouth slightly open with a lower jaw, long thin
+toward +Z. A bulky head (smooth-shaded since M28.12; the teeth stay crisp) about half the body length, a wide mouth slightly open with a lower jaw, long thin
 teeth as separate solids, a bent lure stalk from the forehead ending in a bulb, small eyes, rounded pectoral, dorsal, ventral
 and tail fins, and a tapering sparse-facet body. A static mesh: no script, no behaviour (the lure does not light).
 
@@ -15,8 +15,9 @@ Rig (#1188): skeleton `head` (root: skull, upper jaw, eyes, mouth cavity, upper 
 rigid to `lure2`), `dorsal` and `ventral` (rigid, on the spine bone they root on) and `pectoral_l/r`. Geometry and triangle
 count at rest are those of the static fish.
 
-Palette: all world roles, so depth absorbs them: the body is `organic_umber`, the mouth cavity `organic_cavity`, the fins, eyes and lure bulb
-`infra_metal` (grey) and the teeth `concrete` (pale).
+Palette (M28.12): all world roles, so depth absorbs them: the body, lure stalk and jaw are `anglerfish_body` (smooth skin), the mouth
+cavity `anglerfish_cavity`, the fins `anglerfish_fin`, the eyes `anglerfish_eye`, the lure bulb `anglerfish_lure` (spotted glow, glows
+`light_photophore`) and the teeth `anglerfish_tooth`. Everything is smooth-shaded except the teeth, which stay crisp.
 """
 import json
 import math
@@ -35,7 +36,8 @@ from cadkit.skin_checks import check_skinned_glb, expect_bone_count
 SLUG, GROUP = "anglerfish", "organics"
 USES: list[str] = []
 LENGTH_MM = 200.0
-BODY, CAVITY, FIN, TOOTH = "organic_umber", "organic_cavity", "infra_metal", "concrete"
+BODY, CAVITY, FIN, TOOTH = "anglerfish_body", "anglerfish_cavity", "anglerfish_fin", "anglerfish_tooth"
+LURE_BULB, EYE = "anglerfish_lure", "anglerfish_eye"
 
 # body profile stations (z, half width, half height, centre y): one continuous teardrop from the tail root to the snout
 PZ = [0.0, 22.0, 48.0, 76.0, 104.0, 132.0, 158.0, 184.0, 206.0, 222.0]
@@ -47,7 +49,7 @@ YL = 14.0                              # the upper lip's underside
 ZB = 150.0                             # the underside flattens to the lip from here forward
 SLANT = 0.45                           # the upper face's backward lean per mm of height above the lip
 TEETH_UP, TEETH_LO = 14, 13
-STATIC_TRIANGLES = 3936                # the unrigged anglerfish, unchanged by the rig
+STATIC_TRIANGLES = 3994                # the unrigged anglerfish, unchanged by the rig
 MAX_BIND_MM = 110.0
 SPINE_BONES = 4
 JAW_PIVOT = (0.0, -18.0, 135.0)        # the corner of the mouth, in the modelling frame
@@ -73,7 +75,7 @@ def floor_y(z: float) -> float:
 
 def hull(points) -> bd.Solid:
     """A convex polyhedron from a point set: one triangular face per hull facet."""
-    pts = np.asarray(points, float)
+    pts = np.round(np.asarray(points, float), 5)      # quantised so the hull is the same on every machine
     h = ConvexHull(pts)
     faces = []
     for tri, eq in zip(h.simplices, h.equations):
@@ -261,12 +263,12 @@ def raw_solids() -> tuple[list[tuple[str, bd.Solid, object]], dict]:
     end = (0.0, knee[1] + 8.0, zf + 52.0)
     parts.append((BODY, stick(forehead, knee, 3.6), Chain(LURE)))
     parts.append((BODY, stick(knee, end, 3.0), Chain(LURE)))
-    parts.append((FIN, hull(ellipsoid((end[0], end[1] - 2.0, end[2] + 4.0), (7.0, 8.0, 10.0), 2, 6, 0.0)), Rigid("lure2")))
+    parts.append((LURE_BULB, hull(ellipsoid((end[0], end[1] - 2.0, end[2] + 4.0), (7.0, 8.0, 10.0), 2, 6, 0.0)), Rigid("lure2")))
 
     # eyes: small facets on each side of the upper head
     ze = 192.0
     for sx in (-1, 1):
-        parts.append((FIN, hull(ellipsoid((sx * rx_of(ze) * 0.78, cy_of(ze) + ry_of(ze) * 0.45, ze), (4.5, 4.5, 4.5), 2, 5, 0.0)), Rigid("head")))
+        parts.append((EYE, hull(ellipsoid((sx * rx_of(ze) * 0.78, cy_of(ze) + ry_of(ze) * 0.45, ze), (4.5, 4.5, 4.5), 2, 5, 0.0)), Rigid("head")))
 
     tt = teeth(upper_rim, lower_rim)
     tooth = [(TOOTH, t, Rigid("head" if i < TEETH_UP else "jaw")) for i, t in enumerate(tt)]
@@ -306,7 +308,8 @@ def solids() -> tuple[list[Solid], Skeleton]:
     lo = np.min(np.array(los), axis=0)
     hi = np.max(np.array(his), axis=0)
     c = (lo + hi) / 2
-    out = [Solid(s.moved(bd.Location((-c[0], -c[1], -c[2]))), role, b) for role, s, b in parts]
+    out = [Solid(s.moved(bd.Location((-c[0], -c[1], -c[2]))), role, b, shading="flat" if role == TOOTH else "smooth",
+                 crease_deg=90.0 if role == CAVITY else 40.0) for role, s, b in parts]      # the cavity is a few big facets: round them too
     fr = lambda q: tuple(float(v) for v in k * np.array(q, float) - c)           # a modelling-frame point, in the final frame
     raw = _raw_skeleton(info["geom"])
     skel = Skeleton([Bone(b.name, fr(b.head), fr(b.tail), b.parent) for b in raw.bones])
@@ -344,7 +347,7 @@ def solids() -> tuple[list[Solid], Skeleton]:
     expect(skel.names()[:1] == ["head"] and skel.bone("tail").parent == SPINE[-1], "the head is the root and the tail the last spine child")
     expect(skel.bone("lure2").parent == "lure1" and skel.bone("lure0").parent == "head", "the lure is a chain from the head")
     roles = {s.role for s in out}
-    expect(roles <= {BODY, CAVITY, FIN, TOOTH}, f"unexpected roles {roles}")
+    expect(roles <= {BODY, CAVITY, FIN, TOOTH, LURE_BULB, EYE}, f"unexpected roles {roles}")
     return out, skel
 
 
@@ -353,7 +356,7 @@ def build() -> dict:
     body, skel = solids()
     expect_bone_count(skel, SLUG)
     rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "AnglerfishBody", skeleton=skel)
-    static_pos = np.concatenate([sf[1] for sf in surfaces([Solid(s.shape, s.role) for s in body])]) * 1000.0
+    static_pos = np.concatenate([sf[1] for sf in surfaces([Solid(s.shape, s.role, shading=s.shading, crease_deg=s.crease_deg) for s in body])]) * 1000.0
     check_skinned_glb(d / f"{SLUG}_body.glb", SLUG, max_bind_mm=MAX_BIND_MM, static_mm=static_pos)
     expect(rep["triangles"] == STATIC_TRIANGLES, f"{rep['triangles']} triangles; the static anglerfish has {STATIC_TRIANGLES}")
     s = Scene("Anglerfish")
@@ -362,9 +365,9 @@ def build() -> dict:
     _cameras(d, rep["bbox_m"])
     write_entry(GROUP, SLUG, {
         "kind": "organic",
-        "summary": "A rigged faceted anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk and bulb, fins. "
+        "summary": "A rigged smooth-shaded anglerfish about 20 cm long: bulky head, open mouth with separate teeth, lure stalk and bulb, fins. "
                    "Skinned to a head root, a 4-bone spine and tail, a hinged jaw, a 3-bone lure chain and fin bones. No script.",
-        "tags": ["organic", "creature", "anglerfish", "rigged", "faceted"],
+        "tags": ["organic", "creature", "anglerfish", "rigged", "smooth"],
         "scene": res(d / f"{SLUG}.tscn"),
         "size_m": [round(rep["bbox_m"][1][i] - rep["bbox_m"][0][i], 4) for i in range(3)],
         "frame": "centred on the origin, Y up, mouth toward +Z",
