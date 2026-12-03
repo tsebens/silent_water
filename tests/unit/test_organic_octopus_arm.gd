@@ -80,3 +80,83 @@ func test_bending_the_root_moves_the_tip() -> void:
 	expect((sk.get_bone_global_pose(tip).origin - before).length() > 0.03, "the tip moved")
 	expect_near((sk.get_bone_global_pose(sk.find_bone("arm_0")).origin - mid).length(), 0.0, 0.0001, "the root stayed")
 	root.queue_free()
+
+
+## Surface family of a role (M28.13): the file name of the role material's RoleSurface, or "" for none.
+func _family(mat: Material) -> String:
+	var wm: WorldRoleMaterial = mat as WorldRoleMaterial
+	if wm == null or wm.surface == null:
+		return ""
+	return wm.surface.resource_path.get_file().get_basename()
+
+
+func _role_families(root: Node) -> Dictionary:
+	var out: Dictionary = {}
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var mat: Material = mesh.surface_get_material(i)
+			out[mat.resource_name] = _family(mat)
+	return out
+
+
+func _wm(root: Node, role: String) -> WorldRoleMaterial:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			if mesh.surface_get_material(i).resource_name == role:
+				return mesh.surface_get_material(i) as WorldRoleMaterial
+	return null
+
+
+## Share of a role's triangles whose vertex normals differ from the face normal: 0 flat, near 1 smooth.
+func _smooth_share(root: Node, role: String) -> float:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for s: int in mesh.get_surface_count():
+			if mesh.surface_get_material(s).resource_name != role:
+				continue
+			var a: Array = mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+			var smooth: int = 0
+			var tris: int = idx.size() / 3
+			for t: int in tris:
+				var i0: int = idx[t * 3]
+				var i1: int = idx[t * 3 + 1]
+				var i2: int = idx[t * 3 + 2]
+				var fn: Vector3 = (v[i1] - v[i0]).cross(v[i2] - v[i0]).normalized()
+				if nr[i0].dot(fn) < 0.999 or nr[i1].dot(fn) < 0.999 or nr[i2].dot(fn) < 0.999:
+					smooth += 1
+			return float(smooth) / maxf(float(tris), 1.0)
+	return -1.0
+
+
+## Every surface has rest-pose coordinates (UV = x, y and UV2 = z), so a mask does not slide with the pose.
+func _has_rest_coords(root: Node) -> bool:
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (n as MeshInstance3D).mesh
+		for i: int in mesh.get_surface_count():
+			var a: Array = mesh.surface_get_arrays(i)
+			if (a[Mesh.ARRAY_TEX_UV] as PackedVector2Array).is_empty() or (a[Mesh.ARRAY_TEX_UV2] as PackedVector2Array).is_empty():
+				return false
+	return true
+
+
+func test_every_surface_has_a_family_and_the_arm_is_mottled() -> void:
+	var root: Node = (load(GLB) as PackedScene).instantiate()
+	var fams: Dictionary = _role_families(root)
+	for role: String in fams:
+		expect(fams[role] == "smooth_skin", "%s has family smooth_skin: %s" % [role, fams[role]])
+	var skin: WorldRoleMaterial = _wm(root, "octopus_skin")
+	expect(skin.pattern != &"" and skin.surface.mask != null, "octopus_skin has a pattern and a mask texture")
+	expect(_has_rest_coords(root), "the arm carries rest-pose coordinates")
+	root.free()
+
+
+func test_the_arm_skin_is_smooth_shaded() -> void:
+	var root: Node = (load(GLB) as PackedScene).instantiate()
+	var share: float = _smooth_share(root, "octopus_skin")
+	expect(share > 0.5, "most skin triangles carry smooth normals: %f" % share)
+	root.free()

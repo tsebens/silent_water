@@ -1,9 +1,14 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
-[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_squid_skin"]
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/smooth_skin.tres" id="2"]
 
 [resource]
 resource_name = "squid_skin"
-script = ExtResource("1_squid_skin")
+script = ExtResource("1")
 roughness = 0.6
 swatch = &"squid_rose"
+surface = ExtResource("2")
+pattern = &"nettle_maroon"
+pattern_contrast = 14.0
+pattern_threshold = 0.72
