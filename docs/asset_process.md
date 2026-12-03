@@ -216,7 +216,7 @@ assembly arc builds last.
 | Plan review | Plan-review agent | Checks the breakdown (6.2) and creates the arcs; stops for Tristan only on (approval) questions (6.3) |
 | Build | Development agent, one run per arc | Scans again; builds, tests, renders (6.4) |
 | **Look** | **Tristan** | On the arc that delivers what the concept asked for: approves the rendered look, or sends it back, before the PR (6.5) |
-| Sync and tests | CI | `cadkit verify`, the cadkit tests, `tools/check.sh` |
+| Tests | CI | The cadkit tests, `tools/check.sh`. The tree sync check (`cadkit verify`) is opt-in, not run in CI (decision #2126) |
 | Review | Review agent | Asset checklist; compares renders with the concept where Tristan did not already approve the look (6.6); merges |
 | After the merge | Tristan | Later feedback is a short follow-up concept (6.7) |
 
@@ -355,7 +355,7 @@ to another scene, the palette or game code is discovered work, never a shared pa
 
 For a pull request that touches generated assets, on top of the usual checks:
 
-1. **Sync.** CI ran `cadkit verify`. No generated file was edited by hand; nothing under `assets/models/` changed
+1. **Sync.** CI does not run `cadkit verify` (decision #2126). No generated file was edited by hand; nothing under `assets/models/` changed
    without its build script (or a script it `uses`) changing.
 2. **Checks exist.** Each constraint in the arc and the brief has an `expect` in the build script or an assertion in
    the Godot test. A build script with no checks is changes requested.
