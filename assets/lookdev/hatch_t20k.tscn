@@ -1,0 +1,56 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/lookdev/capsule_wall_hatch/capsule_wall_hatch_left_frame_t20k.glb" id="1_f"]
+[ext_resource type="PackedScene" path="res://assets/lookdev/capsule_wall_hatch/capsule_wall_hatch_left_leaf_t20k.glb" id="2_l"]
+[ext_resource type="Material" path="res://assets/lookdev/hatch_frame_wear.tres" id="3_fm"]
+[ext_resource type="Material" path="res://assets/lookdev/hatch_leaf_wear.tres" id="4_lm"]
+[ext_resource type="Script" path="res://assets/lookdev/fly_camera.gd" id="5_c"]
+
+[sub_resource type="ProceduralSkyMaterial" id="sky_mat"]
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_mat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+ambient_light_energy = 0.6
+reflected_light_source = 2
+tonemap_mode = 2
+ssao_enabled = true
+
+[node name="HatchT20k" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866025, -0.25, 0.433013, 0, 0.866025, 0.5, -0.5, -0.433013, 0.75, 0, 2, 2)
+light_energy = 1.2
+shadow_enabled = true
+
+[node name="Fill" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0.5, 1.5)
+light_energy = 1.5
+omni_range = 6.0
+
+[node name="Frame" parent="." instance=ExtResource("1_f")]
+
+[node name="capsule_wall_hatch_left_frame_t20k" parent="Frame" index="0"]
+material_override = ExtResource("3_fm")
+
+[node name="Leaf" parent="." instance=ExtResource("2_l")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.32, 0, -0.012)
+
+[node name="capsule_wall_hatch_left_leaf_t20k" parent="Leaf" index="0"]
+material_override = ExtResource("4_lm")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.2)
+fov = 60.0
+current = true
+script = ExtResource("5_c")
+
+[editable path="Frame"]
+[editable path="Leaf"]
