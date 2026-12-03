@@ -8,10 +8,11 @@ For each keep ratio (the share of triangles kept; 0.9 is a 10 % reduction), this
 3. bakes from the high-poly onto the copy (selected to active, Cycles on the CPU):
    - `_normal.png`: tangent-space normal map, so the low copy keeps the fillets' shading;
    - `_ao.png`: ambient occlusion (dark in crevices);
-   - `_edges.png`: an edge mask from a Bevel node on the high-poly, per pixel (0 on open faces, 1 on edges and corners;
-     concave creases too, which the AO map tells apart). Cycles' Pointiness was tried first: it is stored per vertex,
+   - `_edges.png`: a convex-edge mask on the high-poly, per pixel: a Bevel node finds every edge, and a short-range
+     AO drops the concave creases (0 on open faces and in creases, 1 on outside edges and corners). Cycles' Pointiness was tried first: it is stored per vertex,
      so on faces whose only vertices sit at the fillets it spreads across the whole face;
-4. exports the copy as `<name>_k<ratio>.glb` with UVs, normals and tangents; materials keep their role names.
+4. exports the copy as `<name>_k<ratio>.glb` with UVs, normals and tangents; materials keep their role names (and
+   are exported, so a later `--low` run on the same file still has slots to bake into).
 
 A `variants.json` beside them lists each variant's triangle count and files. Deterministic for the same inputs and
 Blender build apart from Cycles' sampling noise in the AO map.
@@ -36,8 +37,10 @@ def args():
     ap.add_argument("--smooth-angle", type=float, default=60.0, help="with --low: auto-smooth angle, degrees")
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--samples", type=int, default=32, help="AO samples")
-    ap.add_argument("--edge-radius", type=float, default=0.008, help="Bevel radius for the edge mask, metres")
-    ap.add_argument("--edge-gain", type=float, default=4.0, help="edge mask contrast")
+    ap.add_argument("--edge-radius", type=float, default=0.010, help="Bevel radius for the edge mask, metres")
+    ap.add_argument("--edge-gain", type=float, default=12.0, help="edge mask contrast")
+    ap.add_argument("--crease-cut", type=float, default=4.0,
+                    help="power on the short-range AO in the edge mask: higher drops concave creases more firmly")
     return ap.parse_args(argv)
 
 
@@ -59,7 +62,10 @@ def image(name: str, size: int, data: bool) -> bpy.types.Image:
 
 
 def bake_target(ob, img):
-    """Give every material slot of `ob` an active image node pointing at `img` (Cycles bakes into the active node)."""
+    """Give every material slot of `ob` an active image node pointing at `img` (Cycles bakes into the active node).
+    A mesh with no material gets one, so there is always a slot to bake into."""
+    if not ob.material_slots:
+        ob.data.materials.append(bpy.data.materials.new(f"{ob.name}_bake"))
     for slot in ob.material_slots:
         m = slot.material
         m.use_nodes = True
@@ -72,10 +78,12 @@ def bake_target(ob, img):
         nt.nodes.active = n
 
 
-def emit_edges(ob, radius_m: float, gain: float):
-    """Replace the high-poly's materials with an emission of its edge mask: how far a Bevel node's rounded normal turns
-    from the true normal at this point (Cycles; evaluated per bake pixel, so it does not depend on vertex density).
-    0 on open faces, rising to 1 on edges and corners; concave creases count too (the AO map tells them apart)."""
+def emit_edges(ob, radius_m: float, gain: float, ao_power: float):
+    """Replace the high-poly's materials with an emission of its convex-edge mask, per bake pixel (Cycles):
+    - how far a Bevel node's rounded normal turns from the true normal: high on every edge, convex or concave;
+    - times a short-range ambient occlusion (AO node, local only, distance a few bevel radii), raised to `ao_power`:
+      open on a convex edge or corner, dark in a crease, so creases drop out.
+    The product is the standard Blender edge-wear mask: 0 on open faces and in creases, 1 on outside edges and corners."""
     m = bpy.data.materials.new("EDGES")
     m.use_nodes = True
     nt = m.node_tree
@@ -85,13 +93,20 @@ def emit_edges(ob, radius_m: float, gain: float):
     dot = nt.nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
     inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
     mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = gain; mul.use_clamp = True
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.only_local = True
+    ao.inputs["Distance"].default_value = radius_m * 3.0
+    pw = nt.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = ao_power
+    conv = nt.nodes.new("ShaderNodeMath"); conv.operation = "MULTIPLY"
     em = nt.nodes.new("ShaderNodeEmission")
     out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(ao.outputs["AO"], pw.inputs[0])
     nt.links.new(geo.outputs["Normal"], dot.inputs[0])
     nt.links.new(bev.outputs["Normal"], dot.inputs[1])
     nt.links.new(dot.outputs["Value"], inv.inputs[1])
     nt.links.new(inv.outputs[0], mul.inputs[0])
-    nt.links.new(mul.outputs[0], em.inputs["Color"])
+    nt.links.new(mul.outputs[0], conv.inputs[0])
+    nt.links.new(pw.outputs[0], conv.inputs[1])
+    nt.links.new(conv.outputs[0], em.inputs["Color"])
     nt.links.new(em.outputs[0], out.inputs["Surface"])
     saved = [s.material for s in ob.material_slots]
     for s in ob.material_slots:
@@ -161,7 +176,7 @@ def main():
             bake_target(lo, img)
             select_only(hi, lo, active=lo)
             if kind == "edges":
-                saved = emit_edges(hi, a.edge_radius, a.edge_gain)
+                saved = emit_edges(hi, a.edge_radius, a.edge_gain, a.crease_cut)
                 bpy.ops.object.bake(type="EMIT")
                 for s, m in zip(hi.material_slots, saved):
                     s.material = m
@@ -181,7 +196,7 @@ def main():
         select_only(lo)
         glb = out / f"{lo.name}.glb"
         bpy.ops.export_scene.gltf(filepath=str(glb), use_selection=True, export_format="GLB", export_texcoords=True,
-                                  export_normals=True, export_tangents=True, export_materials="PLACEHOLDER",
+                                  export_normals=True, export_tangents=True, export_materials="EXPORT",
                                   export_yup=True, export_apply=True)
         files["glb"] = glb.name
         rows.append({"keep": keep, "tag": tag, "triangles": tri_count(lo), "files": files})
