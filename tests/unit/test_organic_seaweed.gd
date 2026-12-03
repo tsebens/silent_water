@@ -53,7 +53,7 @@ func test_three_surfaces_named_for_roles() -> void:
 	for i: int in mesh.get_surface_count():
 		var mat: Material = mesh.surface_get_material(i)
 		names.append(mat.resource_name if mat != null else "")
-	for role: String in ["seaweed_stipe", "seaweed_frond", "seaweed_bladder"]:
+	for role: String in FIBROUS_ROLES:
 		expect(names.has(role), "%s surface: %s" % [role, names])
 	a.queue_free()
 
@@ -115,7 +115,7 @@ func test_fronds_are_weighted_to_their_stipe_chain() -> void:
 	var mesh: Mesh = _meshes(s)[0].mesh
 	var frond: int = -1
 	for i: int in mesh.get_surface_count():
-		if mesh.surface_get_material(i).resource_name == "seaweed_frond":
+		if mesh.surface_get_material(i).resource_name == "seaweed_clump_frond":
 			frond = i
 	expect(frond >= 0, "a frond surface")
 	var arrays: Array = mesh.surface_get_arrays(frond)
@@ -150,3 +150,56 @@ func test_bending_a_stipe_moves_its_tip_and_leaves_the_holdfast() -> void:
 		var moved: float = (sk.get_bone_global_pose(sk.find_bone(n)).origin - (before[n] as Vector3)).length()
 		expect_near(moved, 0.0, 0.0001, "%s stayed" % n)
 	s.queue_free()
+
+const FIBROUS_ROLES: Array[String] = ["seaweed_clump_stipe", "seaweed_clump_frond", "seaweed_clump_bladder"]
+
+## Every surface's role wears the fibrous family, fibres running up the plant (M28.19).
+func _expect_fibrous(roles: Array[String]) -> void:
+	for r: String in roles:
+		var m: WorldRoleMaterial = load("res://assets/palette/roles/%s.tres" % r) as WorldRoleMaterial
+		expect(m != null, "%s loads" % r)
+		if m == null:
+			continue
+		var s: RoleSurface = m.surface
+		expect(s != null, "%s has a surface" % r)
+		if s == null:
+			continue
+		expect(s.detail != null and s.detail.resource_path.contains("/fibrous/"), "%s is the fibrous family" % r)
+		expect(s.orientation == RoleSurface.Direction.POS_Y, "%s fibres run up (+Y)" % r)
+		expect(s.tiling > 0.0 and s.tiling <= 1.0, "%s tiling in 0..1: %f" % [r, s.tiling])
+
+
+func test_roles_use_the_fibrous_family() -> void:
+	_expect_fibrous(FIBROUS_ROLES)
+
+
+## Smooth-shaded (M28.19): where several vertices share a position, their normals agree up to sign (a thickened sheet
+## has a back face). Flat shading gives each face its own normal at a shared corner, so about two thirds of the shared
+## positions disagreed; smoothing leaves only the hard strap rims (crease angle), a third at most.
+func test_mesh_is_smooth_shaded() -> void:
+	var a: Node3D = _make()
+	var mesh: Mesh = _meshes(a)[0].mesh
+	var shared: int = 0
+	var disagree: int = 0
+	var stipe_shared: int = 0
+	var stipe_disagree: int = 0
+	for i: int in mesh.get_surface_count():
+		var arrays: Array = mesh.surface_get_arrays(i)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array
+		var first: Dictionary = {}
+		for v: int in verts.size():
+			var key: Vector3i = Vector3i((verts[v] * 1e4).round())
+			if not first.has(key):
+				first[key] = v
+				continue
+			var bad: bool = absf(normals[first[key] as int].dot(normals[v])) < 0.9
+			shared += 1
+			disagree += int(bad)
+			if mesh.surface_get_material(i).resource_name == "seaweed_clump_stipe":
+				stipe_shared += 1
+				stipe_disagree += int(bad)
+	expect(shared > 0 and stipe_shared > 0, "vertices share positions")
+	expect(disagree < shared * 0.45, "smooth-shaded: %d of %d shared corners disagree" % [disagree, shared])
+	expect(stipe_disagree < stipe_shared * 0.3, "the hexagonal stipes are smooth: %d of %d" % [stipe_disagree, stipe_shared])
+	a.queue_free()

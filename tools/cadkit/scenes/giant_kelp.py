@@ -7,8 +7,8 @@ Blade length and width, stipe radius and holdfast size grow with the height, so 
 blade counts do not, which keeps every variant inside the 8,000 triangle budget.
 
 Frame: the holdfast centred on X/Z at the origin, base on Y=0; the plant stands straight up. Modelled Z-up (mm) and
-turned into Y-up at the end. Roles: seaweed_stipe (holdfast, existing), kelp_olive (stipes, canopy), kelp_gold
-(lower blades, bladders, canopy): both new, on new swatches of the same names.
+turned into Y-up at the end. Roles, all `giant_kelp_*` on the fibrous family (fibres run up, +Y), on the existing swatches: holdfast (stipe_brown),
+stipe (kelp_olive), blade_olive (kelp_olive), blade_gold and bladder (kelp_gold). No new swatch.
 
 Rig: a `root` bone in the holdfast and, per stipe k, a chain `s<k>_0`..`s<k>_4` laid up the stipe and hung from the root
 (36 bones). Each stipe is skinned along its chain; the holdfast and its roots follow `root`; every lower blade and bladder
@@ -145,18 +145,18 @@ def plant(H: float, vs: float = 1.0):
     top_target = H
     stipe_h = 0.76 * H * vs
     parts: list[tuple[bd.Shape, str]] = []
-    parts.append((prism(8, 0.016 * H, hold_h * 2.2, chamfer_top=0.003 * H, rotation_deg=22.5), "seaweed_stipe", ("root",)))
+    parts.append((prism(8, 0.016 * H, hold_h * 2.2, chamfer_top=0.003 * H, rotation_deg=22.5), "giant_kelp_holdfast", ("root",)))
     # root-like holdfast: ROOTS tapered ropes leaving the mound outward and down
     for i in range(ROOTS):
         az = 360.0 / ROOTS * i + 12.0 * (i % 2)
         rl = (0.030 + 0.012 * (i % 3)) * H
         base = vec(0.006 * H * math.cos(math.radians(az)), 0.006 * H * math.sin(math.radians(az)), 0.005 * H)
         pts, tans = centreline(base, az, [75.0, 105.0, 140.0], rl, 6)
-        parts.append((tube(pts, tans, 0.0030 * H, 0.0008 * H, sides=5), "seaweed_stipe", ("root",)))
+        parts.append((tube(pts, tans, 0.0030 * H, 0.0008 * H, sides=5), "giant_kelp_holdfast", ("root",)))
     stipes = [stipe_line(k, H, stipe_h) for k in range(STIPES)]
     r0, r1 = 0.0050 * H, 0.0030 * H
     for k, (pts, tans) in enumerate(stipes):
-        parts.append((tube(pts, tans, r0, r1), "kelp_olive", ("chain", k)))
+        parts.append((tube(pts, tans, r0, r1), "giant_kelp_stipe", ("chain", k)))
     # blades and bladders along the stipes
     for j, (k, f, az, lf, tw, bl) in enumerate(LOWER):
         pts, tans = stipes[k]
@@ -166,10 +166,10 @@ def plant(H: float, vs: float = 1.0):
         length = lf * H * 1.8
         bp, bt = centreline(p, az, [25.0, 50.0, 72.0], length, BLADE_STEPS)
         w = length / 4.2
-        parts.append((blade(bp, bt, az, tw, w, max(w * 0.07, 0.0012 * H)), "kelp_gold" if j % 3 else "kelp_olive", ("near", k, p)))
+        parts.append((blade(bp, bt, az, tw, w, max(w * 0.07, 0.0012 * H)), "giant_kelp_blade_gold" if j % 3 else "giant_kelp_blade_olive", ("near", k, p)))
         if bl:
             bc = p + vec(math.cos(math.radians(az)), math.sin(math.radians(az)), 0) * BLADDER_R * H * 1.4 + vec(0, 0, BLADDER_R * H * 0.8)
-            parts.append((bladder(bc, BLADDER_R * H), "kelp_gold", ("near", k, bc)))
+            parts.append((bladder(bc, BLADDER_R * H), "giant_kelp_bladder", ("near", k, bc)))
     # the canopy: long blades from the stipe tops, arching out and drooping
     for j in range(CANOPY_N):
         k = j % STIPES
@@ -180,7 +180,7 @@ def plant(H: float, vs: float = 1.0):
         cp, ct = centreline(pts[-1], az, [t0, 30.0 + 10.0 * (j % 3), 85.0, 150.0 + 12.0 * ((j * 5) % 3)], length, CANOPY_STEPS)
         w = length / 3.4
         parts.append((blade(cp, ct, az, 40.0 + 50.0 * (j % 3), w, max(w * 0.06, 0.0012 * H), ruffle=0.3),
-                      "kelp_olive" if j % 2 else "kelp_gold", ("top", k)))
+                      "giant_kelp_blade_olive" if j % 2 else "giant_kelp_blade_gold", ("top", k)))
     return parts, stipes
 
 

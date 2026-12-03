@@ -1,0 +1,111 @@
+# Scout exterior program (M29.1, #2094; concept #2086, sub classes #1915, layout #1998).
+# The scout is the small, fast class: a level top, a high narrow tail ending in a shrouded duct, a deep rounded belly and
+# one large acrylic dome low at the bow. The cadkit scenes (hull shell, dome, pods, duct, lights...) read this file, and the
+# interior grey box builds on it later.
+# Units: metres. Frame: the workhorse's (sub_interior/program.yaml): sub-local, bow toward -Z, +X starboard, Y up,
+# origin at the hull envelope's centre (length, width and the belly-to-top height are all centred on it).
+# Format: sections of `key: value` lines, values being numbers, [a, b, c] lists or words. Godot cannot read YAML, so
+# tests/unit/test_vehicle_scout_program.gd parses this small subset itself: keep it to that shape.
+# A position is [x, y, z]; an axis is the unit direction a component faces or points along.
+
+envelope:
+  length_m: 8.0              # bow tip (z -4) to stern duct lip (z +4)
+  width_m: 3.0               # at the widest station, amidships
+  belly_height_m: 2.8        # top line to belly's lowest point, at the deepest station
+  top_y_m: 1.2               # the level top line
+  belly_y_m: -1.6            # the keel's lowest point (top_y_m - belly_height_m)
+  plan_exponent: 2.6         # superellipse exponents, as the workhorse hull's
+  section_exponent: 2.4
+  wall_m: 0.1
+
+# Side profile stations, bow to stern: [z, top_y, bottom_y, half_width]. The top stays level until the tail; the bottom
+# drops steeply to the deep belly, then climbs hard to the high tail, which stays narrow.
+profile:
+  s0: [-4.0, 0.9, -0.3, 0.55]     # bow, under the dome's front
+  s1: [-3.0, 1.2, -1.2, 1.2]
+  s2: [-1.6, 1.2, -1.6, 1.5]      # the belly deepens
+  s3: [-0.4, 1.2, -1.6, 1.5]      # deepest and widest
+  s4: [1.2, 1.2, -1.3, 1.35]
+  s5: [2.6, 1.2, -0.5, 0.9]       # the tail rises
+  s6: [3.6, 1.1, 0.0, 0.6]
+  s7: [4.0, 1.0, 0.2, 0.5]        # stern, at the duct lip
+
+# The cockpit dome (as the workhorse's, #594): a hemisphere of clear acrylic bulging forward of a steel ring. The ring's
+# plane is z ring_z_m; the sphere's centre is on the centreline in that plane, centre_below_eye_m under the seated eye.
+# The ring's tip reaches forward to ring_z_m - diameter_m / 2 = the bow (z -4.0), forward third of the hull.
+dome:
+  diameter_m: 2.2
+  ring_centre: [0.0, 0.1, -2.9]
+  ring_axis: [0.0, 0.0, -1.0]     # out through the glass
+  ring_width_m: 0.12
+  centre_below_eye_m: 0.1
+  floor_y_m: -0.95                # the cockpit floor (eye_height_m below the eye)
+
+# Two seats side by side in the dome. eye_height_m is read from sub_interior/program.yaml (dome.eye_height_m): the
+# test checks they agree. A seat is [x, floor y, z] (the sit point); the eye is eye_height_m above it.
+seats:
+  eye_height_m: 1.15
+  seat_port: [-0.45, -0.95, -2.9]
+  seat_starboard: [0.45, -0.95, -2.9]
+
+# Round pressure hatches (#2004), on the centreline. The roof one sits flush in a low raised collar (no conning tower).
+hatches:
+  roof_hatch: [0.0, 1.2, -0.6]
+  belly_hatch: [0.0, -1.6, -0.6]
+  roof_axis: [0.0, 1.0, 0.0]
+  belly_axis: [0.0, -1.0, 0.0]
+  diameter_m: 0.9
+  collar_height_m: 0.15
+  collar_diameter_m: 1.3
+
+# The side module interface (#1998): a framed square plate on the starboard hull at upper-deck height. No module is fitted.
+module_plate:
+  centre: [1.5, 0.3, 0.4]
+  axis: [1.0, 0.0, 0.0]
+  size_m: 1.0
+  frame_m: 0.08
+
+# Side thruster pods, one scene instanced twice (the port one mirrored).
+pods:
+  pod_port: [-1.55, -0.9, 1.2]
+  pod_starboard: [1.55, -0.9, 1.2]
+  length_m: 0.8
+  diameter_m: 0.4
+
+# The shrouded ducted thruster at the high tail; the prop is its own part (it spins).
+stern_duct:
+  centre: [0.0, 0.6, 4.0]
+  axis: [0.0, 0.0, 1.0]
+  outer_diameter_m: 0.9
+  inner_diameter_m: 0.7
+  length_m: 0.7
+  prop_centre: [0.0, 0.6, 3.8]
+
+# The folding manipulator arm, stowed under the chin.
+arm_mount:
+  position: [0.0, -1.3, -2.4]
+  axis: [0.0, 0.0, -1.0]
+
+# Exterior lights, each its own node so a light can be attached later. The dome work lights ring the steel ring; the
+# navigation lights are small (port red, starboard green, stern white).
+lights:
+  Light_Dome_00: [0.0, 1.1, -3.0]
+  Light_Dome_01: [-1.0, 0.6, -3.0]
+  Light_Dome_02: [1.0, 0.6, -3.0]
+  Light_Dome_03: [-1.0, -0.4, -3.0]
+  Light_Dome_04: [1.0, -0.4, -3.0]
+  Light_Nav_Port: [-1.45, 0.9, -1.0]
+  Light_Nav_Starboard: [1.45, 0.9, -1.0]
+  Light_Nav_Stern: [0.0, 1.0, 3.9]
+
+# Plate and seam layout for the hull shell: plates are cut by rings (across the hull) and longitudinal strakes; seams are
+# shallow grooves, fastener wells are recessed (machined and clean, never raised or domed).
+plates:
+  rings: 9                   # plate rows along the hull
+  strakes: 8                 # plates round each section
+  seam_width_m: 0.012
+  seam_depth_m: 0.006
+  well_diameter_m: 0.02
+  well_depth_m: 0.008
+  well_pitch_m: 0.18         # spacing along a seam
+  band_z: [[-1.3, -1.0], [1.8, 2.1]]   # safety-orange bands: z ranges
