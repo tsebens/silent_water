@@ -1,9 +1,9 @@
 """sea_turtle: a smooth-shaded green sea turtle about 1 m nose to tail (organics; M26.50, concept #1236). No script. Rigged (M26.51).
 
 Brief: an oval domed shell with scutes, a pale underside, long paddle front flippers, shorter rear flippers and a blunt
-head, olive-brown on top. Centred on the origin (bounding box), Y up, front toward +Z. Palette roles only, all
-existing, no new swatch: `kelp_gold` (the olive-brown shell), `kelp_olive` (head, flippers, scute ribs),
-`creature_bone` (the pale underside, the plastron) and `trim_black` (the eyes).
+head, olive-brown on top. Centred on the origin (bounding box), Y up, front toward +Z. Palette roles, per asset
+(M28.13, no new swatch): `turtle_shell` (the olive-brown carapace), `turtle_skin` (head, flippers, scute ribs),
+`turtle_plastron` (the pale underside) and `turtle_eye`.
 
 Skeleton: `shell` (the root: shell, plastron and scute ribs), `neck` and `head` (the head loft is weighted along them, the
 eyes ride the head), `front_l0`/`front_l1` and `front_r0`/`front_r1` (a two-bone chain per front flipper, weighted along it)
@@ -152,15 +152,15 @@ def _skeleton(dx: float, dy: float, dz: float) -> Skeleton:
 
 
 def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
-    parts: list = [(_shell(True), "kelp_gold", Rigid("shell")), (_shell(False), "creature_bone", Rigid("shell")),
-                   (_head(), "kelp_olive", Chain(["neck", "head"]))]
+    parts: list = [(_shell(True), "turtle_shell", Rigid("shell")), (_shell(False), "turtle_plastron", Rigid("shell")),
+                   (_head(), "turtle_skin", Chain(["neck", "head"]))]
     for z in SCUTE_Z:
-        parts.append((_rib(z), "kelp_olive", Rigid("shell")))
+        parts.append((_rib(z), "turtle_skin", Rigid("shell")))
     for side, tag in ((1, "l"), (-1, "r")):
-        parts.append((_flipper(FRONT, FRONT_AT, side, FRONT_SWEEP, FRONT_DROOP), "kelp_olive", Chain([f"front_{tag}0", f"front_{tag}1"])))
-        parts.append((_flipper(REAR, REAR_AT, side, REAR_SWEEP, REAR_DROOP), "kelp_olive", Rigid(f"rear_{tag}")))
+        parts.append((_flipper(FRONT, FRONT_AT, side, FRONT_SWEEP, FRONT_DROOP), "turtle_skin", Chain([f"front_{tag}0", f"front_{tag}1"])))
+        parts.append((_flipper(REAR, REAR_AT, side, REAR_SWEEP, REAR_DROOP), "turtle_skin", Rigid(f"rear_{tag}")))
         cy, hw, _ = _interp(HEAD, 455.0)
-        parts.append((at(bd.Sphere(EYE_R), x=side * (hw - 2.0), y=cy + 10.0, z=455.0), "trim_black", Rigid("head")))
+        parts.append((at(bd.Sphere(EYE_R), x=side * (hw - 2.0), y=cy + 10.0, z=455.0), "turtle_eye", Rigid("head")))
     lo = [min(bbox_mm(p)[0][i] for p, _, _ in parts) for i in range(3)]
     hi = [max(bbox_mm(p)[1][i] for p, _, _ in parts) for i in range(3)]
     d = [-(lo[i] + hi[i]) / 2 for i in range(3)]
@@ -175,7 +175,7 @@ def solids() -> tuple[list[Solid], Skeleton, list[Solid]]:
     expect(hi[1] - lo[1] < 0.5 * length, "a low body: its height is under half its length")
     head = bbox_mm(parts[2][0])
     expect(head[1][2] > hi[2] - 1.0, "the head is the +Z end")
-    eyes = [p for p, r, _ in parts if r == "trim_black"]
+    eyes = [p for p, r, _ in parts if r == "turtle_eye"]
     expect(len(eyes) == 2, "two eyes")
     expect(skel.bone("head").parent == "neck" and skel.bone("neck").parent == "shell", "the head hangs off the neck off the shell")
     expect(skel.bone("front_l0").head[0] > 0 > skel.bone("front_r0").head[0], "front_l is on the +X side")
