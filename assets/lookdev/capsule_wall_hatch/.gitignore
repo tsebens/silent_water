@@ -1,0 +1,12 @@
+# Variants over the repository's 5 MB file limit; regenerate them with tools/lookdev/make_hatch_lookdev.(sh|bat).
+capsule_wall_hatch_left_frame_k0p5.glb
+capsule_wall_hatch_left_frame_k0p75.glb
+capsule_wall_hatch_left_frame_k0p9.glb
+capsule_wall_hatch_left_leaf_k0p75.glb
+capsule_wall_hatch_left_leaf_k0p9.glb
+*.glb.import.tmp
+capsule_wall_hatch_left_frame_k0p5.glb.import
+capsule_wall_hatch_left_frame_k0p75.glb.import
+capsule_wall_hatch_left_frame_k0p9.glb.import
+capsule_wall_hatch_left_leaf_k0p75.glb.import
+capsule_wall_hatch_left_leaf_k0p9.glb.import
