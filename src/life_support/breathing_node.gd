@@ -1,7 +1,7 @@
 class_name BreathingNode
 extends Node
 ## Which air a person breathes, and how long it will last them. Polls for the supply:
-## the worn suit's tank while it has air, else the cabin's. From it the host estimates
+## the worn suit's tank while it has air, else the facility zone they stand in, else the cabin's. From it the host estimates
 ## seconds until the person passes out and then seconds from passing out to death;
 ## both are INF when the net O2 rate is zero or less. The host owns it and
 ## replicates the estimate (snapshots, and a full one to each joining peer). Child
@@ -16,6 +16,8 @@ const DEFAULT_PARAMS: String = "res://src/life_support/breathing_params.tres"
 var simulate_client: bool = false
 ## Test seam: read the cabin air from here instead of the group's readouts.
 var readouts_override: LifeSupportReadouts
+## Where facility zone air is read from, set by whoever owns the facility. Null outside one.
+var zone_air: ZoneAir
 ## Test seam: this person's id instead of the parent's name.
 var crew_id_override: int = -1
 
@@ -81,6 +83,10 @@ func choose_supply() -> AirSupply:
 			var suit: DiveSuit = n as DiveSuit
 			if suit.wearer() == crew_id() and suit.model != null and suit.model.protects():
 				return SuitAirSupply.new(suit.model, params)
+	if zone_air != null:
+		var zone: StringName = zone_air.zone_of_person(crew_id())
+		if zone != &"":
+			return ZoneAirSupply.new(zone_air, zone)
 	var r: LifeSupportReadouts = readouts_override
 	if r == null and is_inside_tree():
 		r = get_tree().get_first_node_in_group(LifeSupportReadouts.GROUP) as LifeSupportReadouts
