@@ -18,7 +18,7 @@ func test_stage_runs_and_is_deterministic() -> void:
 	DiveTerrain.with_network = true
 	var out: TerrainOutput = DiveTerrain.output(DiveTerrain.DEFAULT_SEED)
 	expect(out != null and out.network != null, "network present for the default seed")
-	var again: TerrainOutput = TerrainGenerator.generate(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(), DiveTerrain.DEFAULT_SEED)
+	var again: TerrainOutput = TerrainGenerator.generate(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(DiveTerrain.DEFAULT_SEED), DiveTerrain.DEFAULT_SEED)
 	expect_eq(again.network.digest(), out.network.digest(), "same seed, same digest")
 
 

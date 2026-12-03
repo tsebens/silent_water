@@ -625,6 +625,9 @@ func release_activate() -> void:
 
 
 func _try_grab(node: Interactable, with_activate: bool = false) -> void:
+	if node is Survivor:
+		(node as Survivor).request_toggle()  # Follow or wait: a click, not a grab.
+		return
 	if node == null or node is StationSeat or node is Wearable or node is ClimbTransit:
 		return  # Stations are taken with E, not grabbed.
 	if node is HandPump and not with_activate:
