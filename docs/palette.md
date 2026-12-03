@@ -85,6 +85,15 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 same reds, while emitted colours still read. Controls must also be told apart by **shape and position**, never by paint
 colour alone.
 
+## Per-asset material overrides (Import dock)
+
+To change the material of one surface of one generated asset without touching its build script: double-click the
+`.glb`, Advanced Import Settings, Materials, pick the surface, **Use External**, and choose a `.tres` (another role's,
+or a custom material). It is saved in the GLB's `.glb.import`, keyed by the surface's material name (its role).
+`VertexColorFix` leaves any surface whose material is an external resource exactly as it is. `cadkit build` never
+overwrites an existing `.import`, so the override survives rebuilds as long as the build script keeps the role name;
+`cadkit verify` warns (it does not fail) on an override naming a surface the GLB no longer has.
+
 ## Swatches
 
 Values live in `palette.tres` and will be tuned; run `cadkit palette` for the current ones. Proposed values, for
