@@ -2,6 +2,9 @@ extends TestCase
 ## The heavy sub's interior grey box (M30.2, #2177): the shell built from the heavy program file. Every connection of the
 ## program has an opening in the built mesh, and the player capsule (radius 0.3, height 1.75: src/player/player.tscn) passes
 ## through each opening and along each aisle. Probes are rays against the mesh's triangles, so they read the real geometry.
+## M30.3 (#2178) adds the fittings: a hatch node for every connection, no door from the cockpit to the lower deck, a placeholder
+## at every station, and no colour literals in the scene. The shell probes read the `Shell` mesh only, so a hatch's closed
+## leaf does not count as wall.
 
 const SCENE: String = "res://assets/models/vehicles/heavy_grey_box/heavy_grey_box.tscn"
 const PROGRAM: String = "res://assets/models/vehicles/heavy/program.yaml"
@@ -11,6 +14,7 @@ const STEP: float = 0.06
 const LIFT: float = 0.03
 
 var _tri: TriangleMesh = null
+var _fit: TriangleMesh = null
 
 
 func _split_top(s: String) -> PackedStringArray:
@@ -68,12 +72,12 @@ func _parse() -> Dictionary:
 	return out
 
 
-## Every triangle of the scene's meshes, in the scene root's frame, as one TriangleMesh.
-func _load_triangles() -> TriangleMesh:
+## Every triangle of the meshes under the scene's child `part` ("Shell" or "Fittings"), in the scene root's frame.
+func _load_triangles(part: String) -> TriangleMesh:
 	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
 	runner.add_child(root)
 	var faces: PackedVector3Array = PackedVector3Array()
-	var stack: Array[Node] = [root]
+	var stack: Array[Node] = [root.get_node(part)]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
@@ -90,8 +94,14 @@ func _load_triangles() -> TriangleMesh:
 
 func _tris() -> TriangleMesh:
 	if _tri == null:
-		_tri = _load_triangles()
+		_tri = _load_triangles("Shell")
 	return _tri
+
+
+func _fittings() -> TriangleMesh:
+	if _fit == null:
+		_fit = _load_triangles("Fittings")
+	return _fit
 
 
 ## Is the straight line from a to b free of the shell?
@@ -262,3 +272,107 @@ func test_the_capsule_walks_along_every_aisle() -> void:
 					lane += 0.5
 				checked += 1
 	expect(checked >= 3, "at least three aisles were walked (%d)" % checked)
+
+
+func _scene_root() -> Node3D:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	return root
+
+
+## A hatch node for every door, deck hatch and exterior hatch of the program, standing at its position and instancing the
+## right hatch scene; the capsule hatch for a door and the pressure hatch for the rest.
+func test_a_hatch_node_exists_for_every_connection() -> void:
+	var p: Dictionary = _parse()
+	var root: Node3D = _scene_root()
+	var count: int = 0
+	var ids: Array[String] = []
+	for id: String in p["connections"]:
+		if (p["connections"] as Dictionary)[id]["kind"] != "ladder":
+			ids.append(id)
+	for id: String in p["exterior_hatches"]:
+		ids.append(id)
+	for id: String in ids:
+		var n: Node3D = root.get_node_or_null("hatch_" + id) as Node3D
+		expect(n != null, "%s has a hatch node" % id)
+		if n == null:
+			continue
+		var at: Vector3
+		var door: bool = false
+		if (p["connections"] as Dictionary).has(id):
+			var c: Dictionary = (p["connections"] as Dictionary)[id]
+			at = _vec(c["at"])
+			door = c["kind"] == "door"
+		else:
+			at = _vec((p["exterior_hatches"] as Dictionary)[id]["at"])
+		expect(Vector2(n.position.x, n.position.z).distance_to(Vector2(at.x, at.z)) < 0.3, "%s is at its opening in plan" % id)
+		expect(n.get_node_or_null("Leaf") != null, "%s has a leaf" % id)
+		var path: String = n.scene_file_path
+		expect(path.contains("capsule_wall_hatch") == door, "%s is a %s hatch" % [id, "capsule" if door else "pressure"])
+		count += 1
+	expect(count == ids.size(), "every hatch was found (%d of %d)" % [count, ids.size()])
+	expect(count >= 7, "the heavy has three doors, two deck hatches and two exterior hatches (%d)" % count)
+	root.queue_free()
+
+
+## The cockpit is reached from the upper deck only: no connection from it to the lower deck, and no hatch node for one.
+func test_the_cockpit_has_no_door_to_the_lower_deck() -> void:
+	var p: Dictionary = _parse()
+	var root: Node3D = _scene_root()
+	var cockpit_ways: int = 0
+	for id: String in p["connections"]:
+		var c: Dictionary = (p["connections"] as Dictionary)[id]
+		var pair: Array = [c["a"], c["b"]]
+		if pair.has("cockpit"):
+			cockpit_ways += 1
+			expect(pair.has("upper_deck"), "%s joins the cockpit only to the upper deck" % id)
+			expect(not pair.has("lower_deck"), "%s does not reach the lower deck" % id)
+	expect(cockpit_ways == 1, "the cockpit has exactly one way in (%d)" % cockpit_ways)
+	var lower_doors: int = 0
+	for id: String in p["connections"]:
+		var c: Dictionary = (p["connections"] as Dictionary)[id]
+		if c["kind"] != "ladder" and [c["a"], c["b"]].has("lower_deck") and root.get_node_or_null("hatch_" + id) != null:
+			expect(not [c["a"], c["b"]].has("cockpit"), "no hatch joins the cockpit and the lower deck")
+			lower_doors += 1
+	expect(lower_doors >= 5, "the lower deck's hatches are fitted (%d)" % lower_doors)
+	root.queue_free()
+
+
+## Every station position has a placeholder: a marker, and a block of the fittings mesh standing on its floor position.
+func test_every_station_has_a_placeholder() -> void:
+	var p: Dictionary = _parse()
+	var root: Node3D = _scene_root()
+	for id: String in p["stations"]:
+		var at: Vector3 = _vec((p["stations"] as Dictionary)[id]["at"])
+		var m: Node3D = root.get_node_or_null("station_" + id) as Node3D
+		expect(m != null, "%s has a marker" % id)
+		if m != null:
+			expect(m.position.distance_to(at) < 0.001, "%s's marker is at its position" % id)
+		var hit: Dictionary = _fittings().intersect_ray(at + Vector3(0, 2.2, 0), Vector3.DOWN)
+		expect(not hit.is_empty(), "%s has a block" % id)
+		if not hit.is_empty():
+			var top: float = (hit["position"] as Vector3).y - at.y
+			expect(top > 0.4 and top < 2.2, "%s's block stands on its floor (top %.2f m)" % [id, top])
+	root.queue_free()
+
+
+## The chin bubble: glass over the cockpit's full height, so the pilots look forward and down through it. A ray from the
+## pilot's eye forward and one down both meet the fittings mesh before the hull.
+func test_the_chin_bubble_is_glass_over_the_cockpit() -> void:
+	var p: Dictionary = _parse()
+	var c: Array = (p["compartments"] as Dictionary)["cockpit"]
+	var eye: Vector3 = Vector3(0.0, float(c[2]) + 1.2, (float(c[4]) + float(c[5])) / 2.0)
+	var fwd: Dictionary = _fittings().intersect_ray(eye, Vector3(0, 0, -1))
+	expect(not fwd.is_empty() and (fwd["position"] as Vector3).z < float(c[4]) + 0.01, "the glass is in front of the pilots")
+	var down: Dictionary = _fittings().intersect_ray(eye, Vector3.DOWN)
+	expect(not down.is_empty() and (down["position"] as Vector3).y < float(c[2]) + 0.01, "the glass is below the pilots")
+	var up: Dictionary = _fittings().intersect_ray(eye, Vector3.UP)
+	expect(not up.is_empty() and (up["position"] as Vector3).y > float(c[3]) - 0.01, "the glass reaches the cockpit's ceiling")
+
+
+## Colours come from the palette: the scene text has no colour literal and no material or light colour override.
+func test_the_scene_holds_no_colour_literals() -> void:
+	var text: String = FileAccess.get_file_as_string(SCENE)
+	expect(not text.is_empty(), "the scene file reads")
+	for needle: String in ["Color(", "albedo", "light_color", "material_override", "surface_material_override", "Color8"]:
+		expect(not text.contains(needle), "the scene has no %s" % needle)

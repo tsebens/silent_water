@@ -400,3 +400,17 @@ func test_pitch_clamps_at_60_degrees() -> void:
 	m.angular_velocity.x = -5.0
 	m.step(DT, 0, 0, 0, 0, 0)
 	expect_near(m.angles.x, -deg_to_rad(60.0), 0.0001, "clamped at -60")
+
+
+func test_neutral_bilge_matches_the_model() -> void:
+	expect_near(m.neutral_bilge_t(), m.displacement_t - m.dry_mass_t - m.payload_t, 0.0001)
+	expect_near(m.neutral_bilge_t(), m.max_surfaceable_bilge_t(), 0.0001, "equal with no survivors")
+	m.survivors_t = 0.3
+	expect(m.neutral_bilge_t() > m.max_surfaceable_bilge_t(), "survivors only lower the surfacing limit")
+
+
+func test_floodable_volume_comes_from_the_hull() -> void:
+	var v: float = m.floodable_volume_t()
+	expect(v > m.max_surfaceable_bilge_t(), "more than the surfaceable limit")
+	var hull: Vector3 = SubLayout.hull_size()
+	expect(v < hull.x * hull.y * hull.z, "less than the bounding box")

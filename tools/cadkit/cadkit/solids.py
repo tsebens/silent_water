@@ -391,7 +391,7 @@ def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: f
     if skeleton is not None:
         rep["bones"] = skeleton.names()
     if baked is not None:
-        rep["bake"] = {k: baked[k] for k in ("target_triangles", "tol_mm", "ang")}
+        rep["bake"] = {k: baked[k] for k in ("target_triangles", "cap", "tol_mm", "ang")}
     return rep
 
 
