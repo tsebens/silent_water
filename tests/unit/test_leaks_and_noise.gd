@@ -173,8 +173,10 @@ func test_generator_full_ahead_is_about_85_db() -> void:
 	var throttle: SpringAxis = game.get_node("Interior/Stations/Pilot/Throttle") as SpringAxis
 	throttle.host_set_value(1.0)
 	await _frames(60 * 12)
-	# Generator 0.03 plus the motor at full 0.002: about 85 dB.
-	expect_near(Acoustics.sub_db(), 85.1, 1.0)
+	# Generator 0.03 plus the motor, which follows forward speed cubed (#1881):
+	# 0.002 at 4.5 m/s, 0.00675 at the 6.75 m/s top speed. About 85 to 85.7 dB.
+	var motor: float = 0.002 * pow(absf(controller.speed) / 4.5, 3.0)
+	expect_near(Acoustics.sub_db(), NoiseLevel.to_db(0.03 + motor), 1.0)
 	expect(not Acoustics.is_masked(), "full ahead is not masked")
 
 

@@ -185,6 +185,33 @@ func test_noise() -> void:
 	p.free()
 
 
+func test_motor_noise_follows_speed_cubed() -> void:
+	var p: PowerSystem = _make()
+	var full: float = p.config.motor_noise_full
+	# Speeds the old sub reached: 4.5·sqrt(e) gives the old full·e^1.5.
+	for e: float in [0.1, 0.25, 0.5, 0.8, 1.0]:
+		p.forward_speed = 4.5 * sqrt(e)
+		expect_near(p.motor_noise(), full * pow(e, 1.5), 1e-9, "old noise at e=%f" % e)
+	p.forward_speed = 6.75
+	expect_near(p.motor_noise(), full * 3.375, 1e-9, "full throttle 3.375x")
+	p.forward_speed = -6.75
+	expect_near(p.motor_noise(), full * 3.375, 1e-9, "astern the same")
+	expect(p.noise_breakdown().has("motor") and p.noise_breakdown().has("generator"), "keys unchanged")
+	p.free()
+
+
+func test_motor_draw_and_power_unchanged_per_throttle() -> void:
+	var p: PowerSystem = _make()
+	p.start_generator()
+	_run(p, 6.0)
+	for e: float in [0.2, 0.5, 0.8, 1.0]:
+		p.set_engine_output(e)
+		expect_near(p.motor_power(), pow(e, 1.5), 1e-6, "power at e=%f" % e)
+		expect_near(p.config.motor_full_draw * p.motor_power(), 0.1146 * pow(e, 1.5), 1e-6, "draw at e=%f" % e)
+	expect_near(p.config.motor_cap_battery, 0.4, 0.0001)
+	p.free()
+
+
 func test_readouts() -> void:
 	var p: PowerSystem = _make()
 	p.step(0.1)
