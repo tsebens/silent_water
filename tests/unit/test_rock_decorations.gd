@@ -8,7 +8,8 @@ const OLD: Array[String] = ["rock_small", "rock_medium"]
 ## changed, so the old absolute counts no longer applied. Re-baselined again for the bounded shallow remap (#1659): the default
 ## start now sits on much shallower ground, which puts far more of the square in the cobble and gravel bands. Re-baselined a
 ## third time when reef began at 3 m (#1741): the shallow ground that was sediment is now reef, which has no cobbles or gravel.
-const BEFORE: Dictionary = {&"rock_boulders": 28, &"rock_cobbles": 566, &"rock_gravel": 46, &"rock_gravel_mud": 1, &"rock_outcrops": 2}
+## Re-baselined a fourth time when seed 31 gained a shallow bank (#2047): the bank changes the ground under the square.
+const BEFORE: Dictionary = {&"rock_boulders": 60, &"rock_cobbles": 775, &"rock_gravel": 18, &"rock_gravel_mud": 2, &"rock_outcrops": 2}
 ## Allowed ratio (after / before / 10) per class. Dense classes land close to x10; the sparse ones (a handful of lattice
 ## points before) wander further, so their band is wide.
 const RATIO_BAND: Dictionary = {&"rock_cobbles": Vector2(0.8, 1.2), &"rock_gravel": Vector2(0.8, 1.2), &"rock_boulders": Vector2(0.6, 1.8),

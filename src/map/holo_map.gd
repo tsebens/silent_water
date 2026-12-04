@@ -92,6 +92,7 @@ var _content: Node3D
 var _markers: Node3D
 var _pins_root: Node3D
 var _marks_root: Node3D
+var _clock_marker: SurvivorClockMarker
 var _network_layer: NetworkBaseLayer
 var _contacts_layer: NetworkContactsLayer
 var _readout_label: Label3D
@@ -137,6 +138,9 @@ func _ready() -> void:
 	_marks_root = Node3D.new()
 	_marks_root.name = "Marks"
 	_markers.add_child(_marks_root)
+	_clock_marker = SurvivorClockMarker.new()
+	_clock_marker.name = "SurvivorClocks"
+	_markers.add_child(_clock_marker)
 	if relief:
 		_build_base()
 		_build_cut_wall()
@@ -365,6 +369,11 @@ func view_center(sub_pos: Vector3) -> Vector3:
 	return sub_pos if follow_sub else focus
 
 
+## The survivor clocks drawn beside survivor markers.
+func survivor_clocks() -> SurvivorClockMarker:
+	return _clock_marker
+
+
 ## The network layer, or null when [member show_network] is off.
 func network_layer() -> NetworkBaseLayer:
 	return _network_layer
@@ -430,6 +439,7 @@ func _update_markers(sub_pos: Vector3) -> void:
 		var n3: Node3D = pin_node as Node3D
 		_place_pin(n3 as MeshInstance3D)
 	_update_marks()
+	_clock_marker.update(get_tree().get_nodes_in_group(Survivor.GROUP), to_display)
 	_update_cone(sub_pos)
 
 

@@ -11,7 +11,11 @@ extends ShaderMaterial
 
 const SHADER: Shader = preload("res://src/palette/textured_role.gdshader")
 
-static var _translucent: Shader
+## Projection planes sampled per fragment (the two strongest of the three), and maps per plane.
+const PLANES: int = 2
+const MAPS: int = 3
+
+static var _variants: Dictionary = {}
 
 ## Paint swatch for the surface colour.
 @export var swatch: StringName = &"":
@@ -83,6 +87,12 @@ static var _translucent: Shader
 	set(v):
 		wear_gain = v
 		apply()
+## True where meshes using this role carry a baked wear weight in COLOR_0 (the hull's deck, walls and control frames).
+## It selects the shader permutation that blends toward the worn maps; false samples one map set only.
+@export var baked_wear: bool = false:
+	set(v):
+		baked_wear = v
+		apply()
 ## Extra wear on a crease, derived in the shader from smooth normals (the edge term); 0 turns it off.
 @export_range(0.0, 1.0) var edge_wear: float = 0.0:
 	set(v):
@@ -135,13 +145,31 @@ func wear_at(vertex_color: Color) -> float:
 	return wear
 
 
-static func shader_for(translucent: bool) -> Shader:
-	if not translucent:
+## The shader permutation for a role: `blend` samples both map sets and blends by the wear at the point.
+static func shader_for(translucent: bool, blend: bool = false) -> Shader:
+	var key: int = (1 if translucent else 0) | (2 if blend else 0)
+	if key == 0:
 		return SHADER
-	if _translucent == null:
-		_translucent = Shader.new()
-		_translucent.code = SHADER.code.replace("// OPACITY_HOOK", "ALPHA = opacity;")
-	return _translucent
+	if not _variants.has(key):
+		var sh: Shader = Shader.new()
+		var code: String = SHADER.code
+		if blend:
+			code = code.replace("// DEFINE_HOOK", "#define WEAR_BLEND")
+		if translucent:
+			code = code.replace("// OPACITY_HOOK", "ALPHA = opacity;")
+		sh.code = code
+		_variants[key] = sh
+	return _variants[key]
+
+
+## Whether this material samples both map sets and blends by wear (a baked weight or the crease term can vary it).
+func blends_wear() -> bool:
+	return baked_wear or edge_wear > 0.0
+
+
+## Texture samples per fragment: planes x maps, doubled where the worn set is blended in.
+func sample_count() -> int:
+	return PLANES * MAPS * (2 if blends_wear() else 1)
 
 
 ## Re-reads the palette. Called when a setting changes and whenever the palette changes.
@@ -149,7 +177,7 @@ func apply() -> void:
 	var pal: Palette = Palette.main()
 	if pal == null:
 		return
-	var want: Shader = shader_for(opacity < 1.0)
+	var want: Shader = shader_for(opacity < 1.0, blends_wear())
 	if shader != want:
 		shader = want
 	var base: Color = pal.color(swatch) if swatch != &"" else Color.BLACK
@@ -162,9 +190,11 @@ func apply() -> void:
 	if glow != &"":
 		set_shader_parameter(&"emission", pal.color(glow))
 	set_shader_parameter(&"emission_energy", emission_energy_multiplier)
-	set_shader_parameter(&"detail_map", detail)
-	set_shader_parameter(&"normal_map", normal)
-	set_shader_parameter(&"roughness_map", roughness_map)
+	# Uniform wear reads one set: the worn maps stand in for the base where the role is more worn than not.
+	var worn_set: bool = not blends_wear() and wear >= 0.5
+	set_shader_parameter(&"detail_map", worn_detail if worn_set and worn_detail != null else detail)
+	set_shader_parameter(&"normal_map", worn_normal if worn_set and worn_normal != null else normal)
+	set_shader_parameter(&"roughness_map", worn_roughness_map if worn_set and worn_roughness_map != null else roughness_map)
 	set_shader_parameter(&"worn_detail_map", worn_detail)
 	set_shader_parameter(&"worn_normal_map", worn_normal)
 	set_shader_parameter(&"worn_roughness_map", worn_roughness_map)

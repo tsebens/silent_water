@@ -74,7 +74,7 @@ func _build_site() -> void:
 	StartupTimings.mark("site_build_macro")
 	# Fine detail fills in on the worker pool; a headless run (tests, the autotest) stays on the macro ground.
 	if DisplayServer.get_name() != "headless":
-		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), DiveTerrain.dive_rules(), site_seed)
+		site.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), DiveTerrain.dive_rules(site_seed), site_seed)
 		if not site.detail_complete.is_connected(_on_detail_complete):
 			site.detail_complete.connect(_on_detail_complete)
 		StartupTimings.mark("site_begin_detail")

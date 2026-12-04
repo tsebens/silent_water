@@ -75,3 +75,21 @@ func test_snapshot_count_only_emits_changed() -> void:
 	c.apply_snapshot({"count": 3, "mass": c.mass_per_survivor_kg})
 	expect_eq(got.size(), 1)
 	c.free()
+
+
+func test_death_aboard_keeps_mass_drops_breathing() -> void:
+	s.mass_per_survivor_kg = 80.0
+	s.add(3)
+	s.die_aboard()
+	expect_eq(s.count, 2)
+	expect_eq(s.bodies, 1)
+	expect_near(s.total_mass_kg(), 240.0)
+	var c: SurvivorsAboard = SurvivorsAboard.new()
+	runner.add_child(c)
+	c.simulate_client = true
+	c.apply_snapshot(s.snapshot())
+	expect_eq(c.bodies, 1)
+	expect_near(c.total_mass_kg(), 240.0)
+	c.free()
+	s.remove_body()
+	expect_near(s.total_mass_kg(), 160.0)

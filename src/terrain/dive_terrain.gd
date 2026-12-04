@@ -12,6 +12,8 @@ extends RefCounted
 
 ## A seed the placeholder list passes both gates on (found by scanning; the constructor, #981, owns real selection).
 const DEFAULT_SEED: int = 31
+## Seeds whose dive keeps one shallow bank (measured viable); the others have none.
+const BANK_SEEDS: Array[int] = [31]
 const STATIONS_PATH: String = "res://src/terrain/placeholder_stations.tres"
 ## The placeholder station the scan objective anchors to.
 const OBJECTIVE_STATION: StringName = &"station_b"
@@ -35,12 +37,13 @@ static func preset() -> MapPreset:
 
 
 ## The rules the dive map is built with: the defaults, without shallow banks. The dive's routes and objectives are
-## tuned to ground no higher than 60 m below the surface; banks rise to 5 m and would block them.
-static func dive_rules() -> TerrainRules:
+## tuned to ground no higher than 60 m below the surface; banks rise to 5 m and would block them. A seed in
+## [constant BANK_SEEDS] keeps exactly one bank, so its sunlit band is a real reef and not a sliver (#2047).
+static func dive_rules(seed_value: int = -1) -> TerrainRules:
 	var rules: TerrainRules = TerrainRules.new()
 	if with_banks:
 		return rules
-	rules.landform.bank_count = Vector2i(0, 0)
+	rules.landform.bank_count = Vector2i(1, 1) if BANK_SEEDS.has(seed_value) else Vector2i(0, 0)
 	# With no banks the remap lifts the whole shallow share from nothing, which steepens it past the bank bound.
 	rules.shallow.max_slope_factor = 3.0
 	return rules
@@ -58,7 +61,7 @@ static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 		return _cache[key] as TerrainOutput
 	var pre: MapPreset = preset()
 	var st: StationList = stations()
-	var rules: TerrainRules = dive_rules()
+	var rules: TerrainRules = dive_rules(seed_value)
 	var disk_key: String = _disk_key(pre, st, rules, seed_value)
 	var cached: TerrainOutput = TerrainCache.load_entry(disk_key) if disk_key != "" else null
 	if cached != null:
@@ -79,7 +82,7 @@ static func begin_output(seed_value: int = DEFAULT_SEED) -> TerrainJob:
 		return running
 	var pre: MapPreset = preset()
 	var st: StationList = stations()
-	var rules: TerrainRules = dive_rules()
+	var rules: TerrainRules = dive_rules(seed_value)
 	var disk_key: String = _disk_key(pre, st, rules, seed_value)
 	var cached: TerrainOutput = TerrainCache.load_entry(disk_key) if disk_key != "" else null
 	if cached != null:
