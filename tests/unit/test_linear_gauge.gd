@@ -89,3 +89,41 @@ func test_out_of_range_values_clamp() -> void:
 	g.show_fraction(-3.0)
 	expect_near(g.shown_fraction(), 0.0, 1e-6)
 	g.queue_free()
+
+
+func test_marks_orange_low_red_high() -> void:
+	var g: LinearGauge = _gauge()
+	var r: Array[Dictionary] = g.resolve_marks([8.0, 3.0] as Array[float])
+	expect_eq(r.size(), 2)
+	expect_eq(r[0]["swatch"], &"gauge_mark_orange")
+	expect_near(float(r[0]["value"]), 3.0, 0.0001)
+	expect_eq(r[1]["swatch"], &"gauge_mark_red")
+
+
+func test_equal_marks_merge_into_one_red_line() -> void:
+	var g: LinearGauge = _gauge()
+	var r: Array[Dictionary] = g.resolve_marks([5.0, 5.001] as Array[float])
+	expect_eq(r.size(), 1)
+	expect_eq(r[0]["swatch"], &"gauge_mark_red")
+
+
+func test_no_marks_by_default() -> void:
+	var g: LinearGauge = _gauge()
+	expect(g.marks.is_empty() and g.mark_readouts.is_empty() and g.max_readout == &"", "unchanged")
+	expect_eq(g.get_children().filter(func(n: Node) -> bool: return n.name == &"Mark").size(), 0)
+
+
+func test_bilge_gauge_fractions_with_floodable_max() -> void:
+	var m: SubPhysicsModel = SubPhysicsModel.new()
+	var g: LinearGauge = _gauge()
+	g.max_value = m.floodable_volume_t()
+	expect_near(g.fraction_for(0.0), 0.0, 0.0001, "dry")
+	expect_near(g.fraction_for(m.neutral_bilge_t()), m.neutral_bilge_t() / g.max_value, 0.0001, "neutral")
+	expect_near(g.fraction_for(m.max_surfaceable_bilge_t()), m.max_surfaceable_bilge_t() / g.max_value, 0.0001, "limit")
+	expect_near(g.fraction_for(g.max_value), 1.0, 0.0001, "flooded")
+	expect(g.fraction_for(m.neutral_bilge_t()) < 1.0, "neutral is below full")
+
+
+func test_swatches_exist_in_the_palette() -> void:
+	var pal: Palette = Palette.main()
+	expect(pal.light.has(&"gauge_mark_orange") and pal.light.has(&"gauge_mark_red"), "mark swatches")

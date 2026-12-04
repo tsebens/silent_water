@@ -26,6 +26,21 @@ extends Node3D
 @export var warn_swatch: StringName = &"light_warn"
 @export var alarm_swatch: StringName = &"light_alarm"
 @export var track_swatch: StringName = &"info_black"
+## Optional reference lines across the track. [member marks] are fixed readout-unit values;
+## [member mark_readouts] name readouts on the source whose values are added to them. Two marks:
+## the lower is orange ([member mark_low_swatch]), the higher red ([member mark_high_swatch]). Marks
+## closer than [constant MARK_EPSILON] merge into one red line. Empty by default: no marks.
+@export var marks: Array[float] = []
+@export var mark_readouts: Array[StringName] = []
+@export var mark_low_swatch: StringName = &"gauge_mark_orange"
+@export var mark_high_swatch: StringName = &"gauge_mark_red"
+## When set, [member max_value] is taken from this readout each frame (a gauge scaled to a model value).
+@export var max_readout: StringName = &""
+## Mark line thickness (m, along the track).
+@export var mark_thickness: float = 0.004
+## Marks closer than this (readout units) are one mark.
+const MARK_EPSILON: float = 0.01
+
 ## Track size (m).
 @export var track_height: float = 0.2
 @export var track_width: float = 0.02
@@ -36,6 +51,8 @@ var _bar: Node3D
 var _bar_material: StandardMaterial3D
 var _source: Node
 var _shown: float = 0.0
+var _mark_nodes: Array[MeshInstance3D] = []
+var _mark_key: Array = []
 
 
 func _ready() -> void:
@@ -55,6 +72,9 @@ func _process(delta: float) -> void:
 		_source = get_tree().get_first_node_in_group(source_group)
 		if _source == null:
 			return
+	if max_readout != &"":
+		max_value = float(_source.call(&"readout", max_readout))
+	_update_marks()
 	var target: float = fraction_for(float(_source.call(&"readout", readout)))
 	_apply(lerpf(_shown, target, 1.0 - exp(-response * delta)))
 
@@ -64,6 +84,27 @@ func fraction_for(v: float) -> float:
 	if is_equal_approx(max_value, min_value):
 		return 0.0
 	return clampf(inverse_lerp(min_value, max_value, v), 0.0, 1.0)
+
+
+## The reference lines for the readout-unit [param values]: sorted, near-equal values merged. Each is
+## {"value": float, "swatch": StringName}. Of two marks the lower is orange and the higher red; a
+## merged mark is red. Three or more: all but the highest take the low swatch.
+func resolve_marks(values: Array[float]) -> Array[Dictionary]:
+	var sorted: Array[float] = values.duplicate()
+	sorted.sort()
+	var merged: Array[float] = []
+	var merged_flag: Array[bool] = []
+	for v: float in sorted:
+		if not merged.is_empty() and absf(v - merged[-1]) < MARK_EPSILON:
+			merged_flag[-1] = true
+		else:
+			merged.append(v)
+			merged_flag.append(false)
+	var out: Array[Dictionary] = []
+	for i: int in merged.size():
+		var high: bool = merged_flag[i] or i == merged.size() - 1
+		out.append({"value": merged[i], "swatch": mark_high_swatch if high else mark_low_swatch})
+	return out
 
 
 ## Swatch name of the band that fraction [param t] falls in.
@@ -101,7 +142,41 @@ func _apply(t: float) -> void:
 	_recolor()
 
 
+func _update_marks() -> void:
+	if marks.is_empty() and mark_readouts.is_empty():
+		return
+	var values: Array[float] = marks.duplicate()
+	for r: StringName in mark_readouts:
+		values.append(float(_source.call(&"readout", r)))
+	var key: Array = [min_value, max_value, values]
+	if key == _mark_key:
+		return
+	_mark_key = key
+	for n: MeshInstance3D in _mark_nodes:
+		n.queue_free()
+	_mark_nodes.clear()
+	for m: Dictionary in resolve_marks(values):
+		var line: MeshInstance3D = MeshInstance3D.new()
+		line.name = "Mark"
+		var mesh: BoxMesh = BoxMesh.new()
+		mesh.size = Vector3(track_width * 1.4, mark_thickness, 0.003)
+		line.mesh = mesh
+		line.position = Vector3(0, fraction_for(float(m["value"])) * track_height, 0.0025)
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.albedo_color = Palette.main().color(m["swatch"] as StringName)
+		mat.emission_enabled = true
+		mat.emission = mat.albedo_color
+		line.material_override = mat
+		line.set_meta(&"swatch", m["swatch"])
+		add_child(line)
+		_mark_nodes.append(line)
+
+
 func _recolor() -> void:
+	for n: MeshInstance3D in _mark_nodes:
+		var mat: StandardMaterial3D = n.material_override as StandardMaterial3D
+		mat.albedo_color = Palette.main().color(n.get_meta(&"swatch") as StringName)
+		mat.emission = mat.albedo_color
 	if _bar_material != null:
 		_bar_material.albedo_color = Palette.main().color(swatch_for(_shown))
 		_bar_material.emission = _bar_material.albedo_color

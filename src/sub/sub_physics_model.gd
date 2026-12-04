@@ -138,6 +138,38 @@ func max_surfaceable_bilge_t() -> float:
 	return displacement_t - dry_mass_t - payload_t - survivors_t
 
 
+## Bilge tonnage at which the empty-tank sub with its payload aboard weighs exactly [member displacement_t]:
+## neutral buoyancy with the bilge alone. Survivors are not counted (the gauge's reference is the bare sub).
+func neutral_bilge_t() -> float:
+	return displacement_t - dry_mass_t - payload_t
+
+
+## Sections along the hull and slices across each when integrating [method floodable_volume_t].
+const _FLOOD_STATIONS: int = 100
+const _FLOOD_SLICES: int = 60
+
+
+## Volume of the interior the sea can fill (tonnes, 1 m³ = 1 t): the hull's inner cross-section, from
+## the bilge well floor (the inner hull bottom) up, integrated along the hull from the program. A full
+## flood is this much bilge water.
+func floodable_volume_t() -> float:
+	var length: float = SubLayout.hull_size().z
+	var e: float = SubLayout.hull_param("section_exponent")
+	var total: float = 0.0
+	var dz: float = length / float(_FLOOD_STATIONS)
+	for i: int in _FLOOD_STATIONS:
+		var half: Vector2 = SubLayout.hull_inner_half(-length / 2.0 + (float(i) + 0.5) * dz)
+		if half.x <= 0.0 or half.y <= 0.0:
+			continue
+		var dy: float = 2.0 * half.y / float(_FLOOD_SLICES)
+		var area: float = 0.0
+		for j: int in _FLOOD_SLICES:
+			var yc: float = -half.y + (float(j) + 0.5) * dy
+			area += 2.0 * half.x * pow(maxf(1.0 - pow(absf(yc) / half.y, e), 0.0), 1.0 / e) * dy
+		total += area * dz
+	return total
+
+
 ## Adds (positive) or pumps out (negative) bilge water. Returns the change.
 func change_bilge(delta_t: float) -> float:
 	var before: float = bilge_water_t
