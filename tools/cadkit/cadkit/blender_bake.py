@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from cadkit import library
+from cadkit import drift, library
 
 KINDS = ("normal", "ao", "edges")
 SCRIPT = Path(__file__).resolve().parent / "blender_bake_bpy.py"
@@ -152,6 +152,7 @@ def bake_maps(glb: Path, high: Path, work: Path | None = None, runner: Runner | 
             dest = glb.parent / m.name
             shutil.copyfile(m, dest)
             write_import(dest, normal=(k == "normal"))
+            drift.stamp_map(dest, glb)
             library.note(dest)
             dests.append(dest)
         return dests

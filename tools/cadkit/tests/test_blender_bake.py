@@ -30,7 +30,7 @@ def files(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "_root", tmp_path / "models")
     glb = tmp_path / "models" / "scene" / "part.glb"
     glb.parent.mkdir(parents=True)
-    glb.write_bytes(b"game")
+    export_solids_glb([Solid(box(50, 10, 10), "trim_black")], glb, "N")
     hi = tmp_path / "work" / "part_hi.glb"
     hi.parent.mkdir()
     hi.write_bytes(b"high")
