@@ -1,6 +1,6 @@
 extends TestCase
-## The generated engineering station (docs/asset_process.md, brief #530): the FLOOD and BLOW wheels, the three bound
-## gauges (tank, air, bilge level), the noise gauge, the BILGE PUMP toggle with its lamp, the guarded drop-weights button
+## The generated engineering station (docs/asset_process.md, brief #530): the FLOOD and BLOW wheels, the bound
+## gauges (tank, air), the vertical bilge bar, the noise gauge, the BILGE PUMP toggle with its lamp, the guarded drop-weights button
 ## and the manual pump; every control within reach of the shoulder, every gauge and the lamp in view of the eye.
 
 const SCENE: String = "res://assets/models/panels/engineering_station/engineering_station.tscn"
@@ -8,7 +8,8 @@ const REACH_M: float = 1.1
 const SHOULDER_DROP_M: float = 0.25
 const AISLE_MIN_M: float = 0.8
 const CONTROLS: Array[String] = ["FloodWheel", "BlowWheel", "DropWeights", "BilgeSwitch", "HandPump"]
-const GAUGES: Array[String] = ["TankGauge", "AirGauge", "BilgeGauge", "NoiseGauge"]
+const GAUGES: Array[String] = ["TankGauge", "AirGauge", "NoiseGauge"]
+const BAR_TRACK_M: float = 0.2
 
 
 func _make() -> Node3D:
@@ -70,7 +71,6 @@ func test_bound_gauges_have_the_right_readouts() -> void:
 	var want: Dictionary = {
 		"TankGauge": [&"tank_fraction", "TANK LEVEL"],
 		"AirGauge": [&"air_fraction", "AIR REMAINING"],
-		"BilgeGauge": [&"bilge_water_t", "BILGE LEVEL"],
 	}
 	for n: String in want:
 		var g: Gauge = st.get_node_or_null(n) as Gauge
@@ -241,4 +241,45 @@ func test_wheels_sit_inline_on_the_horizontal_pipe_runs_outside_the_risers() -> 
 	expect(tank.position.x > flood.position.x + 0.1 and air.position.x < blow.position.x - 0.1, "the gauges sit between the two bends")
 	var console_w: float = _bounds(st, st.get_node("DropWeights")).size.x
 	expect(console_w > 0.0, "the console carries the drop-weights button")
+	st.queue_free()
+
+
+func test_vertical_bilge_gauge_reads_the_bilge_with_reference_marks() -> void:
+	var st: Node3D = _make()
+	var bar: LinearGauge = st.get_node_or_null("BilgeBar") as LinearGauge
+	expect(bar != null, "BilgeBar is a LinearGauge")
+	if bar == null:
+		st.queue_free()
+		return
+	expect_eq(bar.readout, &"bilge_water_t", "it reads the bilge water")
+	expect_eq(bar.source_group, &"sub_readouts", "from the sub's readouts")
+	expect_eq(bar.max_readout, &"bilge_floodable", "scaled to the floodable volume")
+	expect_eq(bar.min_value, 0.0, "from zero")
+	# Its marks are the neutral and surfacing limits, taken from the model.
+	var model: SubPhysicsModel = SubPhysicsModel.new()
+	expect(bar.mark_readouts.has(&"bilge_neutral") and bar.mark_readouts.has(&"bilge_limit"), "marks name the two bilge readouts")
+	var ctl: SubController = SubController.new()
+	ctl.model = model
+	expect_near(ctl.readout(&"bilge_limit"), model.max_surfaceable_bilge_t(), 0.0001, "red mark is max_surfaceable_bilge_t")
+	expect_near(ctl.readout(&"bilge_neutral"), model.neutral_bilge_t(), 0.0001, "orange mark is neutral_bilge_t")
+	var marks: Array[Dictionary] = bar.resolve_marks([model.neutral_bilge_t(), model.max_surfaceable_bilge_t()] as Array[float])
+	expect_eq(marks.size(), 2 if absf(model.neutral_bilge_t() - model.max_surfaceable_bilge_t()) >= LinearGauge.MARK_EPSILON else 1,
+		"the marks merge into one red line when they coincide (10.0 t each by default)")
+	if marks.size() == 1:
+		expect_eq(marks[0]["swatch"], &"gauge_mark_red", "a single red line")
+	ctl.free()
+	# Beside the switch on the console, within the console's length, and clear of its neighbours.
+	var sw: Node3D = st.get_node("BilgeSwitch") as Node3D
+	expect(bar.position.distance_to(sw.position) > 0.1, "clear of the switch")
+	expect(absf(bar.position.x) <= 0.34, "within the console top")
+	# Reach and sight line from the operator's eye, to the bar's foot, middle and top.
+	var eye: Vector3 = (st.get_node("OperatorEye") as Node3D).position
+	var shoulder: Vector3 = eye - Vector3(0.0, SHOULDER_DROP_M, 0.0)
+	for f: float in [0.0, 0.5, 1.0]:
+		var p: Vector3 = bar.position + bar.transform.basis.y * (f * BAR_TRACK_M) + bar.transform.basis.z * 0.007
+		var by: String = _blocked(st, eye, p, bar)
+		expect(by == "", "the bar at %.1f is in view of the eye%s" % [f, "" if by == "" else " (blocked by %s)" % by])
+		expect(shoulder.distance_to(p) <= REACH_M, "the bar at %.1f is in reach" % f)
+		var v: Vector3 = (eye - p).normalized()
+		expect(bar.transform.basis.z.normalized().dot(v) > cos(deg_to_rad(60.0)), "the bar faces the eye")
 	st.queue_free()

@@ -10,7 +10,7 @@ concept:
   doc: assets/models/engineering/concept/engineering_concept.md
   compare_on:
     - overall massing: wheels on valve bodies on ballast pipework along the hull at chest height; a low console beneath; the pump lever out of the console's end
-    - where things sit: the gauge plate between the two wheels; the drop-weights guard, the bilge switch and lamp, the bilge level and noise gauges on the console top
+    - where things sit: the gauge plate between the two wheels; the drop-weights guard, the bilge switch and lamp, the vertical bilge level bar and the noise gauge on the console top
     - the drop-weights button reading as a serious, guarded emergency control (hinged hazard-striped flip guard)
     - colour blocking, matching the life support unit and the electrical board
   ignore:
@@ -39,8 +39,8 @@ functions:
     binds: LeakSystem.pump (today's bilge pump switch) and the power system's BILGE PUMP circuit (#545)
     status: implemented (switch and pump); its circuit is being built in M14
   - id: bilge_level
-    display: BILGE LEVEL gauge
-    binds: SubController readout bilge_water_t
+    display: BILGE LEVEL vertical bar gauge (a linear_gauge) beside the BILGE PUMP switch; replaces the round gauge
+    binds: SubController readout bilge_water_t, scaled 0..bilge_floodable, orange mark at bilge_neutral, red at bilge_limit
     status: implemented
   - id: manual_bilge_pump
     control: a long lever out of the console's end, worked by occupying it. Hold E for the down stroke; release and it springs back up; wait a beat for the cylinder to refill; hold again. A stroke cycle takes about 1.5 s. Nearly silent; needs no power
