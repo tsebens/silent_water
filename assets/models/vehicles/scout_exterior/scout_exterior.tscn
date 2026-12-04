@@ -1,0 +1,63 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_hull_shell/scout_hull_shell.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_dome/scout_dome.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_roof_insert/scout_roof_insert.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_module_plate/scout_module_plate.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_thruster_pod/scout_thruster_pod.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_stern_duct/scout_stern_duct.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_manipulator_arm/scout_manipulator_arm.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_light_fixture/scout_light_fixture.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_exterior/scout_exterior_light_nav_port.glb" id="9"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_exterior/scout_exterior_light_nav_starboard.glb" id="10"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_exterior/scout_exterior_light_nav_stern.glb" id="11"]
+
+[node name="ScoutExterior" type="Node3D"]
+
+[node name="Hull" parent="." instance=ExtResource("1")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Dome" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, -2.9)
+
+[node name="RoofInsert" parent="." instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -0.3)
+
+[node name="ModulePlate" parent="." instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.9, -1.8)
+
+[node name="PodStarboard" parent="." instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, -1.4, 1.2)
+
+[node name="PodPort" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, -1.4, 1.2)
+
+[node name="SternDuct" parent="." instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.3)
+
+[node name="Arm" parent="." instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.65, -2.4)
+
+[node name="Light_Dome_00" parent="." instance=ExtResource("8")]
+transform = Transform3D(-1, 0, 0, 0, 0.943858, 0.33035, 0, 0.33035, -0.943858, 0, 0.645445, -3)
+
+[node name="Light_Dome_01" parent="." instance=ExtResource("8")]
+transform = Transform3D(-0.954331, 0.0441369, -0.295474, 0, 0.989027, 0.147737, 0.298753, 0.14099, -0.943858, -1, 0.05, -3)
+
+[node name="Light_Dome_02" parent="." instance=ExtResource("8")]
+transform = Transform3D(-0.954331, -0.0441369, 0.295474, 0, 0.989027, 0.147737, -0.298753, 0.14099, -0.943858, 1, 0.05, -3)
+
+[node name="Light_Dome_03" parent="." instance=ExtResource("8")]
+transform = Transform3D(-0.954331, -0.0441369, -0.295474, 0, 0.989027, -0.147737, 0.298753, -0.14099, -0.943858, -1, -0.95, -3)
+
+[node name="Light_Dome_04" parent="." instance=ExtResource("8")]
+transform = Transform3D(-0.954331, 0.0441369, 0.295474, 0, 0.989027, -0.147737, -0.298753, -0.14099, -0.943858, 1, -0.95, -3)
+
+[node name="Light_Nav_Port" parent="." instance=ExtResource("9")]
+transform = Transform3D(0, 0.373011, -0.927827, 0, 0.927827, 0.373011, 1, 0, 0, -1.28994, 1.6, -1)
+
+[node name="Light_Nav_Starboard" parent="." instance=ExtResource("10")]
+transform = Transform3D(0, -0.373011, 0.927827, 0, 0.927827, 0.373011, -1, 0, 0, 1.28994, 1.6, -1)
+
+[node name="Light_Nav_Stern" parent="." instance=ExtResource("11")]
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 1.61924e-14, 2.15, 3.9)

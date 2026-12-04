@@ -1,0 +1,50 @@
+[
+ {
+  "name": "three_quarter_front_right",
+  "pos": [
+   11.0,
+   4.0,
+   -13.0
+  ],
+  "look_at": [
+   0.0,
+   0.2,
+   0.0
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 40.0
+ },
+ {
+  "name": "side",
+  "pos": [
+   18.0,
+   0.0,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 10.0,
+  "light": "sea",
+  "reach": 40.0
+ },
+ {
+  "name": "at_20m",
+  "pos": [
+   12.0,
+   4.0,
+   -15.0
+  ],
+  "look_at": [
+   0.0,
+   0.2,
+   0.0
+  ],
+  "fov": 30.0,
+  "light": "sea",
+  "reach": 40.0
+ }
+]
