@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
 [ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1"]
-[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/smooth_skin.tres" id="2"]
+[ext_resource type="Resource" path="res://assets/palette/textures/smooth_skin/smooth_skin.tres" id="2"]
 
 [resource]
 resource_name = "octopus_skin"

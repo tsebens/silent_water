@@ -1,6 +1,6 @@
 """Generate the organic texture families: tileable, greyscale maps for creatures and plants.
 
-    uv run make_organic_textures.py [--seed N] [--out DIR]     # default seed 1, assets/organic_textures
+    uv run make_organic_textures.py [--seed N] [--out DIR]     # default seed 1, assets/palette/textures
 
 (run it from tools/organic_textures.)
 
@@ -291,7 +291,7 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "organic_textures")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures")
     args = ap.parse_args()
     for p in write(args.out, args.seed):
         print(p)

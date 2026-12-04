@@ -6,7 +6,7 @@ const DIRECTIONAL: Array[String] = ["scales", "fibrous"]
 
 
 func _surface(family: String) -> RoleSurface:
-	return load("res://assets/organic_textures/surfaces/%s.tres" % family) as RoleSurface
+	return load("res://assets/palette/textures/%s/%s.tres" % [family, family]) as RoleSurface
 
 
 func _import_text(tex: Texture2D) -> String:

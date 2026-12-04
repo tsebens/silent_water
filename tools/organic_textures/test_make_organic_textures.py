@@ -6,7 +6,7 @@ from PIL import Image
 
 import make_organic_textures as mo
 
-ASSETS = Path(__file__).resolve().parents[2] / "assets" / "organic_textures"
+ASSETS = Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures"
 
 
 def test_same_seed_is_byte_identical(tmp_path):
