@@ -27,7 +27,7 @@ SLUG, GROUP = "scout_hull_shell", "vehicles"
 USES: list[str] = []
 PROGRAM = REPO / "assets/models/vehicles/scout/program.yaml"
 TRIANGLE_BUDGET = 500000                     # pro-forma (decision #2250): the scout's budget policy is paused; the shell need not use it
-SMOOTH_TOL_MM, SMOOTH_ANG = 0.2, 0.05       # the hull's tessellation: fine enough to read smooth in the close three-quarter view (was 1.0 mm, 0.8 rad)
+SMOOTH_TOL_MM, SMOOTH_ANG = 0.3, 0.1        # the hull's tessellation: fine enough to read smooth in the close three-quarter view (was 1.0 mm, 0.8 rad); finer would push the GLB over the 5 MB asset limit
 
 SEG = 36                                     # points round a section
 BAND_T = 6.0                                 # an orange band stands this far proud of the hull

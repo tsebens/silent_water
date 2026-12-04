@@ -99,7 +99,7 @@ func test_entry_records_the_seams_and_a_bounded_well_count() -> void:
 func test_smooth_skin_is_finely_tessellated() -> void:
 	var root: Node3D = _load()
 	var n: int = _triangles(root)
-	expect(n > 100000, "fine tessellation reads smooth in the close three-quarter view (%d triangles)" % n)
+	expect(n > 30000, "fine tessellation reads smooth in the close three-quarter view (%d triangles)" % n)
 	expect(n <= 500000, "and stays inside the pro-forma budget (%d)" % n)
 	root.queue_free()
 
