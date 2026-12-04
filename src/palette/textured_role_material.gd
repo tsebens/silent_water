@@ -9,7 +9,7 @@ extends ShaderMaterial
 ## the mesh has one, and [member wear], a uniform per-role amount, where it does not ([method wear_at] is the same rule).
 ## Roles live in `res://assets/palette/roles/<role>.tres` beside the others.
 
-const SHADER: Shader = preload("res://src/palette/textured_role.gdshader")
+const SHADER: Shader = preload("res://src/palette/shaders/textured_role.gdshader")
 
 ## Projection planes sampled per fragment (the two strongest of the three), and maps per plane.
 const PLANES: int = 2
