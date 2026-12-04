@@ -1,0 +1,28 @@
+slug: scout_manipulator_arm
+group: vehicles
+kind: element
+summary: 'The scout''s folded manipulator arm, a static placeholder stowed under the chin: base on a flange plate,
+  two segments folded back on each other, a two-finger claw. About 0.6 m long folded. Static; no script.'
+tags:
+- scout
+- manipulator
+- arm
+- claw
+- exterior
+- static
+scene: res://assets/models/vehicles/scout_manipulator_arm/scout_manipulator_arm.tscn
+footprint_mm:
+- 190.0
+- 600.0
+stand_out_mm: 592.0
+mount: flange plane at Z=0 on the hull side; the folded arm reaches forward along -Z (the program's arm_mount axis)
+anchor: Flange (Marker3D) at the origin
+uses: []
+triangles: 312
+built_by: tools/cadkit/scenes/scout_manipulator_arm.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_manipulator_arm.tscn
+- scout_manipulator_arm_body.glb
