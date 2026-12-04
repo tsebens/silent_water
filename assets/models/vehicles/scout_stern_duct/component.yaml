@@ -1,0 +1,33 @@
+slug: scout_stern_duct
+group: vehicles
+kind: element
+summary: 'The scout''s shrouded stern thruster duct: a ring wall with a front flange, a dark liner, a motor fairing
+  on three struts, and a five-blade prop as its own GLB under `PropPivot`, a node on the shaft axis, so a later
+  behaviour can spin it about Z. Static; no script.'
+tags:
+- scout
+- duct
+- thruster
+- prop
+- shroud
+- vehicle
+- stern
+scene: res://assets/models/vehicles/scout_stern_duct/scout_stern_duct.tscn
+footprint_mm:
+- 1020.0
+- 1020.0
+length_mm: 700.0
+mount: origin at the centre of the duct's front flange; shaft axis +Z (aft); place at the scout program's stern_duct
+  centre minus its length along Z
+anchor: PropPivot (node) on the shaft axis; spin it about Z
+prop_clearance_mm: 61.9
+uses: []
+triangles: 1546
+built_by: tools/cadkit/scenes/scout_stern_duct.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_stern_duct.tscn
+- scout_stern_duct_prop.glb
+- scout_stern_duct_shroud.glb
