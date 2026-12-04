@@ -68,6 +68,9 @@ var _gen_running: bool = false
 var _gen_starting: bool = false
 var _start_left: float = 0.0
 var _blackout: bool = false
+## Forward speed through the water (m/s), fed by the sub controller each step.
+## Not replicated: only the host's noise sum reads it.
+var forward_speed: float = 0.0
 var _engine_output: float = 0.0
 var _thruster_demand: float = 0.0
 var _bilge_running: bool = false
@@ -388,6 +391,13 @@ func _motor_factor() -> float:
 	return 1.0 if is_powered(Circuit.MOTOR) else 0.0
 
 
+## Motor noise intensity at forward speed [param v]: the full-output noise
+## scaled by (|v| / [constant SubPhysicsModel.REFERENCE_SPEED])³. Engine noise is
+## a function of speed through the water, not of throttle (#1881).
+static func motor_noise_for_speed(full: float, v: float) -> float:
+	return full * pow(absf(v) / SubPhysicsModel.REFERENCE_SPEED, 3.0)
+
+
 func motor_power() -> float:
 	return config.power_for_output(effective_engine_output())
 
@@ -641,13 +651,18 @@ func _refresh_power() -> void:
 
 # -- Noise and readouts ------------------------------------------------------
 
+## The motor's noise now, from the sub's forward speed.
+func motor_noise() -> float:
+	return motor_noise_for_speed(config.motor_noise_full, forward_speed)
+
+
 ## Linear intensity: constant generator noise plus the motor's throttle noise.
 func noise_intensity() -> float:
 	var n: float = 0.0
 	if _gen_running:
 		n += config.generator_noise
 	if is_powered(Circuit.MOTOR):
-		n += config.motor_noise_full * motor_power()
+		n += motor_noise()
 	return n
 
 
@@ -655,7 +670,7 @@ func noise_intensity() -> float:
 func noise_breakdown() -> Dictionary:
 	return {
 		"generator": config.generator_noise if _gen_running else 0.0,
-		"motor": config.motor_noise_full * motor_power() if is_powered(Circuit.MOTOR) else 0.0,
+		"motor": motor_noise() if is_powered(Circuit.MOTOR) else 0.0,
 	}
 
 
