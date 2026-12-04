@@ -45,6 +45,7 @@ Frames (metres in Godot, millimetres in CAD): X right, Y up, Z out of the mount 
 | `equipment` | Worn gear and tools (suits, handheld equipment), in `assets/models/equipment/<slug>/` | Feet on Y=0, centred, front toward +Z; no mount face, no mount checks |
 | `facility_parts` | Pieces of a facility (rooms, corridors, bulkheads) | Floor frame at Y=0, centred on X, outer face toward +Z, 0.5 m grid; no mount checks |
 | `facilities` | A facility structure placed on the seabed ledge | Site frame: ground at Y=0, X along the ledge, chasm toward -Z; no mount checks |
+| `vehicles` | A craft (a hull and what it carries), in `assets/models/vehicles/<slug>/` | Sub-local frame of the workhorse hull (`sub_interior/program.yaml`): X right (starboard), Y up, bow toward -Z, origin at the hull's centre; no mount checks. A `vehicles/<folder>` with no `component.yaml` (a program folder such as `sub_interior` or `scout`) is not a scene and the catalogue ignores it |
 
 ## 2. The library, and scanning it
 
@@ -129,7 +130,7 @@ Refinements:
   clean seams into component scenes (rule 4) rather than into more solids in the same script.
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
-12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
+12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene); vehicles 20,000 (a hull, the workhorse hull's ceiling and the brief's limit, instanced scenes included). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
 records it as `triangle_budget` in its catalogue entry (the life_support station: 24,000; the navball: 10,000, #467), and that replaces the group's.
 
 ## 4. When a part needs to differ: three tiers
@@ -407,7 +408,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
 
-A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `equipment`, `facility_parts`, `facilities`), `USES`
+A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `equipment`, `facility_parts`, `facilities`, `vehicles`), `USES`
 and `build()`. There is no list of scenes: adding a scene adds files and edits none. The helpers are in
 `cadkit.solids` (shapes, `expect`, GLB export), `cadkit.tscn` (the scene writer) and `cadkit.library` (paths, entries,
 the panel module). Read an existing script of the same kind before writing one:
