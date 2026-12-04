@@ -7,7 +7,7 @@ from PIL import Image
 
 import make_interior_textures as mt
 
-ASSETS = Path(__file__).resolve().parents[2] / "assets" / "interior_textures"
+ASSETS = Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures"
 STATES = [s for surf in mt.SURFACES for s in (surf, surf + "_worn")]
 
 
@@ -94,7 +94,7 @@ def test_worn_is_smoother_and_shinier():
 
 def test_committed_pngs_are_default_seed_output(tmp_path):
     for p in mt.write(tmp_path, mt.DEFAULT_SEED):
-        assert (ASSETS / p.name).read_bytes() == p.read_bytes(), p.name
+        assert (ASSETS / p.relative_to(tmp_path)).read_bytes() == p.read_bytes(), p.name
 
 
 def test_default_metal_is_calmer_and_glossier_than_matte_panel():

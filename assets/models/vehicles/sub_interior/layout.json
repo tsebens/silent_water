@@ -36231,6 +36231,46 @@
    "floor_y": -0.95
   },
   {
+   "id": "jump_seat_port",
+   "compartment": "midships",
+   "kind": "jump_seat",
+   "x": -0.62,
+   "z": 1.3,
+   "footprint": [
+    0.4,
+    0.42
+   ],
+   "faces": "forward",
+   "notes": "Fold-down jump seat on the aft bulkhead, port of the hatch.",
+   "floor_box": [
+    -0.83,
+    -0.41,
+    1.1,
+    1.5
+   ],
+   "floor_y": -0.95
+  },
+  {
+   "id": "jump_seat_starboard",
+   "compartment": "midships",
+   "kind": "jump_seat",
+   "x": 0.62,
+   "z": 1.3,
+   "footprint": [
+    0.4,
+    0.42
+   ],
+   "faces": "forward",
+   "notes": "Fold-down jump seat on the aft bulkhead, starboard of the hatch.",
+   "floor_box": [
+    0.41,
+    0.83,
+    1.1,
+    1.5
+   ],
+   "floor_y": -0.95
+  },
+  {
    "id": "status_board",
    "compartment": "bulkhead",
    "kind": "wall_display",

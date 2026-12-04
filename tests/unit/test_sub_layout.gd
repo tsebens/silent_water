@@ -5,7 +5,7 @@ const STATIONS: Array[StringName] = [
 	&"pilot", &"sonar", &"sonar_seat", &"countermeasures", &"map_table", &"science",
 	&"engineering", &"life_support", &"ballast", &"bilge",
 ]
-const FEATURES: Array[StringName] = [&"lock_out_trunk", &"tower_ladder", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"status_board"]
+const FEATURES: Array[StringName] = [&"lock_out_trunk", &"tower_ladder", &"suit_locker_1", &"suit_locker_2", &"suit_locker_3", &"suit_locker_4", &"status_board", &"jump_seat_port", &"jump_seat_starboard"]
 
 
 func test_deck_converts_to_zero() -> void:
@@ -108,3 +108,27 @@ func test_hull_inside_checks() -> void:
 	expect(not SubLayout.inside_hull(half.x + 0.01, SubLayout.hull_centre_y(), 0.0), "just outside the wall")
 	expect(not SubLayout.inside_hull(0.0, SubLayout.hull_top_y(), 0.0), "the envelope top is wall, not cabin")
 	expect_eq(SubLayout.hull_inner_half(SubLayout.hull_size().z / 2.0), Vector2.ZERO, "closed at the ends")
+
+
+func test_two_jump_seats_one_each_side_of_the_hatch_clear_of_everything() -> void:
+	var seats: Array[StringName] = [&"jump_seat_port", &"jump_seat_starboard"]
+	var found: Array[StringName] = []
+	for id: StringName in SubLayout.ids():
+		if String(SubLayout.record(id)["kind"]) == "jump_seat":
+			found.append(id)
+	expect_eq(found.size(), 2, "exactly two jump seats")
+	var half: float = SubLayout.clearance("hatch_width_m") / 2.0
+	var bulkhead_z: float = SubLayout.compartment_span(&"bulkhead").x
+	var opening: Rect2 = Rect2(-half, bulkhead_z - 0.4, half * 2.0, 0.4)
+	expect(SubLayout.position(seats[0]).x < -half, "one seat is port of the hatch")
+	expect(SubLayout.position(seats[1]).x > half, "one seat is starboard of the hatch")
+	for id: StringName in seats:
+		var fp: Rect2 = SubLayout.footprint(id)
+		expect_near(fp.end.y, bulkhead_z, 0.001, "%s stands on the forward face of the aft bulkhead" % id)
+		expect(not fp.grow(-0.001).intersects(opening), "%s clears the hatch opening" % id)
+		for other: StringName in SubLayout.ids():
+			if other == id or bool(SubLayout.record(other).get("mounted", false)):
+				continue
+			if String(SubLayout.record(other)["kind"]) == "floor_hatch":
+				continue
+			expect(not fp.grow(-0.001).intersects(SubLayout.footprint(other)), "%s clears %s" % [id, other])

@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://src/sub/station_placement.gd" id="station_placement"]
 [ext_resource type="PackedScene" path="res://src/interact/suit_locker.tscn" id="suit_locker"]
 [ext_resource type="Script" path="res://src/sub/cable_trays.gd" id="cable_trays"]
+[ext_resource type="Script" path="res://src/sub/survivor_seating.gd" id="survivor_seating"]
+[ext_resource type="PackedScene" path="res://assets/models/furniture/jump_seat/jump_seat.tscn" id="jump_seat"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console/sonar_console.tscn" id="sonar_console"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/map_table/map_table.tscn" id="map_table"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/pilot_station/pilot_station.tscn" id="pilot_station"]
@@ -801,3 +803,12 @@ layout_id = &"suit_locker_3"
 
 [node name="SuitLocker4" parent="SuitLockers" instance=ExtResource("suit_locker")]
 layout_id = &"suit_locker_4"
+
+[node name="SurvivorSeating" type="Node3D" parent="."]
+script = ExtResource("survivor_seating")
+seats = Array[NodePath]([NodePath("JumpSeatPort"), NodePath("JumpSeatStarboard")])
+seat_ids = Array[StringName]([&"jump_seat_port", &"jump_seat_starboard"])
+
+[node name="JumpSeatPort" parent="SurvivorSeating" instance=ExtResource("jump_seat")]
+
+[node name="JumpSeatStarboard" parent="SurvivorSeating" instance=ExtResource("jump_seat")]
