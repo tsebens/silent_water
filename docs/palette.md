@@ -48,6 +48,7 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
   Nothing else may use it; a unit test checks the palette (`tests/unit/test_palette.gd`).
 - **Two reds, two jobs.**
   - `light_stealth_red` is the stealth light: dim and rusty. It is gameplay (the design doc's red light).
+  - `gauge_mark_orange` and `gauge_mark_red` are the reference lines on a gauge track (#1999).
   - `light_alarm` is emergency and alarm: bright. It is also the threat colour.
 - **Indicator states** are green, yellow and red: `indicator_ok`, `indicator_warn`, `indicator_alarm`, and
   `indicator_off` for an unlit lens. **Sonar contacts** use the same three (#359): yellow unknown, green friendly or

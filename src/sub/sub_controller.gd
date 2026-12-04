@@ -286,4 +286,8 @@ func readout(property: StringName) -> float:
 		return model.top_forward_speed()
 	if property == &"bilge_limit":
 		return model.max_surfaceable_bilge_t()
+	if property == &"bilge_neutral":
+		return model.neutral_bilge_t()
+	if property == &"bilge_floodable":
+		return model.floodable_volume_t()
 	return float(get(property))
