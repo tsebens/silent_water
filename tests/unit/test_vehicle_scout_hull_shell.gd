@@ -82,3 +82,23 @@ func test_entry_records_every_seat_frame() -> void:
 	expect(text.contains("belly_hatch:"), "the entry records the belly hatch")
 	var scout: String = FileAccess.get_file_as_string("res://assets/models/vehicles/scout/program.yaml")
 	expect(scout.contains("pod_port: [-1.55, -1.4, 1.2]") and text.contains("-1.55"), "pod frames come from the program")
+
+
+func test_entry_records_the_seams_and_a_bounded_well_count() -> void:
+	var text: String = FileAccess.get_file_as_string(ENTRY)
+	expect(text.contains("seams:") and text.contains("wells:"), "the entry records its seams and wells")
+	for s: String in ["dome_collar", "roof_edge", "belly_line", "centreline", "side_bay", "tail_break"]:
+		expect(text.contains("    - %s" % s) or text.contains("%s" % s), "the entry names the %s seam" % s)
+	var n: int = 0
+	for line: String in text.split("\n"):
+		if line.strip_edges().begins_with("well_count:"):
+			n = line.split(":")[1].strip_edges().to_int()
+	expect(n > 0 and n <= 150, "wells are counted and at most 150 (%d)" % n)
+
+
+func test_seams_and_wells_add_surface_without_blowing_the_budget() -> void:
+	var root: Node3D = _load()
+	var n: int = _triangles(root)
+	expect(n > 3500, "the seams and wells add triangles over the bare shell (%d)" % n)
+	expect(n <= 9000, "and leave room under the 10,000 budget for the components (%d)" % n)
+	root.queue_free()

@@ -106,16 +106,33 @@ light_fixture:
   diameter_m: 0.16
   depth_m: 0.05              # base plane to the lens face
 
-# Plate and seam layout for the hull shell: plates are cut by rings (across the hull) and longitudinal strakes; seams are
-# shallow grooves, fastener wells are recessed (machined and clean, never raised or domed).
+# Plate and seam layout for the hull shell (M29.5, #2098): a few large panels whose seams follow the hull's form, as in
+# concept/scout_side_profile.png refitted to the taller hull. Seams are shallow grooves; fastener wells are clean round
+# recessed pockets in short runs at a few joints (never raised or domed, never along every seam). Each seam is a rule the
+# script projects onto the skin (the cut is the skin shell of that depth meeting a thin slab or ring):
+#   seam_dome_collar: [z_m, y_m, tilt_deg]   a plane through (z, y), tilted so it runs further aft towards the roof: sweeps
+#                                            from the roof down past the cheek toward the chin
+#   seam_roof_edge: [angle_deg, z0_m, z1_m]  the shoulder: a plane through the long axis at this angle above starboard (port mirrored)
+#   seam_belly_line: [angle_deg, z0_m, z1_m] the same, below the horizontal, along the belly's widest line
+#   seam_centreline: [z0_m, z1_m]            on the centreline of the roof, from behind the dome to the roof insert
+#   seam_side_bay: [z_m, y_m, radius_m]      a ring on each flank, on the centre (z, y) with this radius
+#   seam_tail_break: [z_m]                   a ring across the whole hull, ahead of the stern duct
+# Wells: each run is `well_count` pockets `well_pitch_m` apart, set `well_offset_m` aft of its seam, at the ends of the tail
+# break (roof and belly), the dome collar (both cheeks) and the side bay rings (both flanks): 6 runs.
 plates:
-  rings: 9                   # plate rows along the hull
-  strakes: 8                 # plates round each section
-  seam_width_m: 0.012
-  seam_depth_m: 0.006
-  well_diameter_m: 0.02
-  well_depth_m: 0.008
-  well_pitch_m: 0.18         # spacing along a seam
+  groove_width_m: 0.02
+  groove_depth_m: 0.01
+  well_diameter_m: 0.05
+  well_depth_m: 0.012
+  well_pitch_m: 0.17
+  well_count: 8              # per run; 6 runs, so 48 wells (at most 150)
+  well_offset_m: 0.07
+  seam_dome_collar: [-2.2, -0.2, 15.0]
+  seam_roof_edge: [60.0, -2.8, 2.4]
+  seam_belly_line: [-35.0, -2.4, 2.2]
+  seam_centreline: [-2.6, -0.95]
+  seam_side_bay: [0.9, 0.1, 0.75]
+  seam_tail_break: [2.6]
   band_z: [[-1.3, -1.0], [1.8, 2.1]]   # safety-orange bands: z ranges
 
 # ---- Interior (M29.13, #2186; layout #1998, concept #2185) ----

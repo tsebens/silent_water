@@ -281,3 +281,36 @@ func test_stations_do_not_overlap_and_leave_aisles() -> void:
 				best = maxf(best, g.y - g.x)
 			expect(best >= work["aisle_min_m"] - 0.0001, "%s keeps an aisle at z %.2f (%.2f m)" % [id, z, best])
 			z += 0.1
+
+
+func _nums(v: String) -> PackedFloat64Array:
+	var out: PackedFloat64Array = PackedFloat64Array()
+	for t: String in v.trim_prefix("[").trim_suffix("]").split(","):
+		out.append(t.to_float())
+	return out
+
+
+func test_plates_name_each_seam_and_drop_rings_and_strakes() -> void:
+	var pl: Dictionary = _parse(SCOUT)["plates"]
+	expect(not pl.has("rings") and not pl.has("strakes"), "the rings and strakes grid is gone")
+	for k: String in ["seam_dome_collar", "seam_roof_edge", "seam_belly_line", "seam_centreline", "seam_side_bay", "seam_tail_break"]:
+		expect(pl.has(k), "the seam %s is listed" % k)
+	expect(_nums(pl["seam_dome_collar"]).size() == 3, "dome collar: z, y, tilt")
+	expect(_nums(pl["seam_roof_edge"]).size() == 3 and _nums(pl["seam_belly_line"]).size() == 3, "edge seams: angle, z0, z1")
+	expect(_nums(pl["seam_centreline"]).size() == 2 and _nums(pl["seam_side_bay"]).size() == 3 and _nums(pl["seam_tail_break"]).size() == 1, "centreline, bay and tail break arguments")
+	var roof: PackedFloat64Array = _nums(pl["seam_roof_edge"])
+	expect(roof[1] < roof[2], "the roof edge runs bow to tail")
+
+
+func test_plate_grooves_and_wells_meet_the_arc_limits() -> void:
+	var pl: Dictionary = _parse(SCOUT)["plates"]
+	expect(_num(pl["groove_width_m"]) >= 0.015, "groove width at least 15 mm")
+	expect(_num(pl["well_diameter_m"]) >= 0.04, "well diameter at least 40 mm")
+	expect(_num(pl["well_depth_m"]) > 0.0 and _num(pl["groove_depth_m"]) > 0.0, "grooves and wells are recessed")
+	var count: int = int(_num(pl["well_count"]))
+	expect(count >= 6 and count <= 12, "6 to 12 wells a run (%d)" % count)
+	expect(count * 6 <= 150, "6 runs stay within 150 wells (%d)" % (count * 6))
+	expect(_num(pl["well_pitch_m"]) > 2.0 * _num(pl["well_diameter_m"]), "wells are spaced apart, not touching")
+	var z: PackedFloat64Array = _nums(pl["seam_tail_break"])
+	var tail: float = _num((_parse(SCOUT)["stern_duct"] as Dictionary)["centre"].split(",")[2].trim_suffix("]"))
+	expect(z[0] < tail - 0.5, "the tail break is ahead of the stern duct")
