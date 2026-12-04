@@ -133,3 +133,56 @@ func test_interior_roles_stay_below_eighteen_samples() -> void:
 		expect(m.sample_count() < 18, "%s: %d samples" % [role, m.sample_count()])
 	for role: String in ["deck", "hull_metal", "control_interface"]:
 		expect((RoleMaterial.lookup(role) as TexturedRoleMaterial).baked_wear, "%s carries a baked weight" % role)
+
+
+const DEFAULT_METAL_ROLES: Array[String] = ["interior_dark", "upholstery", "trim_black"]
+## The only roles that keep a pitted detail map of their own; every other textured role uses default_metal.
+const OWN_DETAIL: Dictionary[String, String] = {
+	"hull_metal": "hull_plate", "deck": "tread_plate", "control_interface": "orange_paint", "interior_panel": "matte_panel",
+}
+
+
+func _surface_of(m: TexturedRoleMaterial) -> String:
+	return m.detail.resource_path.get_file().trim_suffix("_detail.png")
+
+
+func test_dark_seat_and_trim_roles_share_the_default_metal_maps() -> void:
+	for role: String in DEFAULT_METAL_ROLES:
+		var m: TexturedRoleMaterial = RoleMaterial.lookup(role) as TexturedRoleMaterial
+		expect_eq(_surface_of(m), "default_metal", "%s uses default_metal" % role)
+		expect(m.normal.resource_path.ends_with("default_metal_normal.png"), "%s normal" % role)
+		expect(m.roughness_map.resource_path.ends_with("default_metal_roughness.png"), "%s roughness" % role)
+		expect(m.worn_detail.resource_path.ends_with("default_metal_worn_detail.png"), "%s worn detail" % role)
+		expect(m.worn_normal.resource_path.ends_with("default_metal_worn_normal.png"), "%s worn normal" % role)
+		expect(m.worn_roughness_map.resource_path.ends_with("default_metal_worn_roughness.png"), "%s worn roughness" % role)
+
+
+func test_default_metal_is_glossier_than_matte_panel() -> void:
+	var dm: Image = (load("res://assets/interior_textures/default_metal_roughness.png") as Texture2D).get_image()
+	var mp: Image = (load("res://assets/interior_textures/matte_panel_roughness.png") as Texture2D).get_image()
+	var a: float = 0.0
+	var b: float = 0.0
+	for y: int in range(0, 256, 4):
+		for x: int in range(0, 256, 4):
+			a += dm.get_pixel(x, y).r
+			b += mp.get_pixel(x, y).r
+	expect(a < b, "default_metal base roughness is below matte_panel's (%f vs %f)" % [a / 4096.0, b / 4096.0])
+
+
+func test_only_four_roles_carry_their_own_pitted_detail_map() -> void:
+	var dir: DirAccess = DirAccess.open("res://assets/palette/roles")
+	var seen: int = 0
+	for f: String in dir.get_files():
+		if not f.ends_with(".tres"):
+			continue
+		var m: TexturedRoleMaterial = load("res://assets/palette/roles/" + f) as TexturedRoleMaterial
+		if m == null or m.detail == null:
+			continue
+		seen += 1
+		var role: String = f.get_basename()
+		var surface: String = _surface_of(m)
+		if OWN_DETAIL.has(role):
+			expect_eq(surface, OWN_DETAIL[role], "%s keeps its own map" % role)
+		else:
+			expect_eq(surface, "default_metal", "%s uses the default metal, not its own map" % role)
+	expect(seen >= 7, "walked the textured roles (%d)" % seen)
