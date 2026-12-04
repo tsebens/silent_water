@@ -124,6 +124,14 @@ features:
      notes: Dive suit locker 3 of 4, by the lock-out trunk.}
   - {id: suit_locker_4, compartment: midships, kind: storage, side: port, z: 0.86, footprint: [0.26, 0.45],
      notes: Dive suit locker 4 of 4, by the lock-out trunk.}
+  # Two jump seats (#2118, concept #1825, Tristan's option A) on the forward face of the aft bulkhead (z 1.5), one each side of
+  # the 0.75 m hatch (x +-0.375): low, folding flush. Footprint is the seat deployed (0.4 m deep from the bulkhead, 0.42 m across),
+  # centred x +-0.62 so the 0.42 m plate clears the hatch jamb by 0.035 m. Clear of the suit lockers (x < -0.7, z <= 0.99) and the
+  # tower ladder (z <= 1.4, port wall).
+  - {id: jump_seat_port,      compartment: midships, kind: jump_seat, x: -0.62, z: 1.3, footprint: [0.4, 0.42], faces: forward,
+     notes: "Fold-down jump seat on the aft bulkhead, port of the hatch."}
+  - {id: jump_seat_starboard, compartment: midships, kind: jump_seat, x: 0.62,  z: 1.3, footprint: [0.4, 0.42], faces: forward,
+     notes: "Fold-down jump seat on the aft bulkhead, starboard of the hatch."}
   # Wall-mounted: takes no floor (`mounted`), so it is left out of the clearance report. The mission orders and
   # dive status, on the forward face of the bulkhead above the hatch (lintel 1.85 m), readable from the map table.
   - {id: status_board, compartment: bulkhead, kind: wall_display, side: centre, z: 1.5, footprint: [0.05, 1.0],

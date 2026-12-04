@@ -1,0 +1,29 @@
+slug: scout_module_plate
+group: vehicles
+kind: element
+summary: 'The scout''s side module interface plate: an empty 1 m square frame (80 mm wide, 60 mm deep) with four
+  corner bolt pads and a clear opening. Built for starboard, facing +X. Static; no script.'
+tags:
+- scout
+- module
+- interface
+- plate
+- frame
+- exterior
+- static
+scene: res://assets/models/vehicles/scout_module_plate/scout_module_plate.tscn
+footprint_mm:
+- 1000.0
+- 1000.0
+stand_out_mm: 74.0
+mount: back face on X=0 against the hull side, frame standing out along +X (starboard); centred on Y and Z
+anchor: Back (Marker3D) at the origin, the centre of the back face
+uses: []
+triangles: 96
+built_by: tools/cadkit/scenes/scout_module_plate.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_module_plate.tscn
+- scout_module_plate_body.glb

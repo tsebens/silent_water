@@ -1,6 +1,6 @@
 """Generate the sub interior's tileable surface textures.
 
-    uv run make_interior_textures.py [--seed N] [--out DIR]     # default seed 1, assets/interior_textures
+    uv run make_interior_textures.py [--seed N] [--out DIR]     # default seed 1, assets/palette/textures
 
 (run it from tools/interior_textures with `uv run make_interior_textures.py` to use that folder's pyproject.)
 
@@ -248,10 +248,12 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, Image.Image]:
 
 
 def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Write every texture to `out_dir/<surface>/<stem>.png`; a surface's `_worn` maps sit beside its intact ones."""
     paths = []
     for stem, img in generate(seed).items():
-        p = out_dir / f"{stem}.png"
+        surface = next(s for s in SURFACES if stem.startswith(s))
+        (out_dir / surface).mkdir(parents=True, exist_ok=True)
+        p = out_dir / surface / f"{stem}.png"
         img.save(p, format="PNG", optimize=True)  # no metadata: PIL writes none by default
         paths.append(p)
     return paths
@@ -260,7 +262,7 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "interior_textures")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures")
     args = ap.parse_args()
     for p in write(args.out, args.seed):
         print(p)
