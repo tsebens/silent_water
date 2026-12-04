@@ -573,6 +573,58 @@ than the one committed, or is stale (its stamped bounds are not those of the GLB
 sync check is unchanged. A baked scene's triangle budget is its `cap`; every other scene's is its group's. The CI cadkit
 job installs Blender (`setup-blender`) for the Blender-backed test.
 
+### 8.4 The baked route: when, and three walkthroughs (M13.33, #2137)
+
+The baked route gives an asset real edge detail (small fillets) at a modest triangle count, and worn edges from a shared
+shader. The pieces: the `bake=` option and the Blender maps (8.2, 8.3), `MaterialInstance` and the looks
+(`docs/palette.md`, "Looks and MaterialInstance"), and the layout rules (`assets/palette/README.md`).
+
+**When to opt in.** For a part the player sees up close and whose edges should read: panels, hatches, hand-held
+hardware. Not for skinned scenes, not together with `wear=`, and not for small kit parts where the triangle cost is not
+worth it. Every other asset stays as it is and opts in on request. The first, and the worked example, is
+`tools/cadkit/scenes/capsule_wall_hatch.py` (`BAKE = {"target_triangles": 10000, "cap": 30000, "fillet_mm": 3}`).
+
+**Budgets and names.** A baked scene's triangle budget is its `cap`, not its group's. `target_triangles` is what the
+tessellation aims for (within 10 %). Maps are named `<part>_{normal,ao,edges}.png` beside the part's GLB (a part is a GLB,
+`<slug>_<side>_leaf.glb` gives `<slug>_<side>_leaf_normal.png`), at about 1024 px per metre of the part's longest side. The
+asset's materials are `materials/<part>_<role>.tres`. High-poly meshes stay in the git-ignored `.asset_work/`.
+
+**Walkthrough 1: opt an asset in.**
+1. Add `bake={"target_triangles": N, "cap": M, "fillet_mm": r}` to each `export_solids_glb(...)` call of the scene (the
+   scene's own `TRIANGLE_BUDGET` is the cap, as in the hatch script). Remove `wear=` if it was set.
+2. Run `cadkit build` (Blender must be available: `ASSET_BLENDER_RUNNER`, 8.3). It writes the GLBs, the three maps per
+   part and each map's `.import`. Commit the maps; they are generated, never edited.
+3. Open the project once so Godot imports. For each surface named after a role that has a look (a file
+   `assets/materials/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `hull_metal` and
+   `interior_panel` take `painted_steel`, `control_interface` takes `orange_paint`, `interior_dark` and `trim_black`
+   take `dark_paint`), the import creates `materials/<part>_<role>.tres` once: a `MaterialInstance` whose parent is the
+   look and whose overrides are the part's three maps. Commit those files. A role with no look keeps its projected role
+   material.
+4. `cadkit verify` must be clean (maps present, stamped for the committed GLB, not stale), the scene's Godot test checks
+   the maps exist and the surfaces use `MaterialInstance`, and the PR shows sheets and in-game shots with `show_mask` on
+   and off.
+
+**Walkthrough 2: make a new look.** (A look pass is Tristan's: `docs/asset_process.md` 6.8; do it only when asked.)
+1. Duplicate the nearest look in `assets/materials/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it
+   after the surface (`brushed_aluminium.tres`), never after an asset.
+2. Set its colours from palette swatches, its textures from `assets/palette/textures/<surface>/`, and the wear knobs
+   (`edge_lo`, `edge_hi`, `edge_strength`, `base_wear`, `ao_protects`, `breakup_strength`). Tick `show_mask` to see the
+   wear mask alone, then clear it.
+3. To give a role this look, name the file after the role (`assets/materials/looks/<role>.tres`), or add the role to
+   `VertexColorFix.ROLE_LOOKS`. Existing instances already made for that role keep their old parent: re-point their
+   `parent` in the Inspector.
+4. Tune it in the editor with an asset in view: every `MaterialInstance` below it updates live.
+
+**Walkthrough 3: override one asset.**
+- *A parameter on one part* (this hatch leaf's wear is stronger): open `materials/<part>_<role>.tres` in the Inspector
+  and edit the parameter. It is recorded in `overrides` and shown with a revert arrow; the revert arrow, or
+  `MaterialInstance.clear_override`, returns it to the look's value. The file is never overwritten by the import or a
+  rebuild.
+- *A different look for one surface*: set that file's `parent` to another look, or replace the surface's material in the
+  Import dock (Use External), which wins over everything (6.8; `docs/palette.md`, "Per-asset material overrides").
+- *After a rebuild*: the maps are regenerated, but the instance keeps pointing at the same map paths, so it stays valid.
+  If a part or role is renamed, the old `.tres` is orphaned: delete it and let the import make a new one.
+
 ## 9. Known limits of the alpha
 
 - None of this has run on a GitHub runner yet: the cadkit environment, rendering under Xvfb, and the CI sync check.

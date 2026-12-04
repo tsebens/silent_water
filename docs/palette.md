@@ -110,6 +110,23 @@ file only when absent and never overwrites it, so tweaks in the Inspector last. 
 surface keeps its role material until the next import. Parts without all three maps are unchanged, and an Import-dock
 override still wins.
 
+### Looks and MaterialInstance (M13.33, #2137)
+
+A **look** is a `ShaderMaterial` on the shared wear shader (`wear_blend.gdshader`) in `assets/materials/looks/`: `painted_steel`
+(hull and panel paint wearing to bare steel), `orange_paint` (`control_interface`) and `dark_paint` (`interior_dark`,
+`trim_black`). It holds a base surface, a worn surface, and the wear knobs: `edge_lo`/`edge_hi`/`edge_strength` (where the
+baked edge mask starts and ends wear), `base_wear`, `ao_protects`, the noise `breakup_strength` (patchy, not an even band)
+and the `show_mask` debug view. Colours come from palette swatches. Tristan owns the looks.
+
+`MaterialInstance` (`src/palette/material_instance.gd`) is a `ShaderMaterial` that **inherits** from another: `parent` is a
+look or another instance (they nest) and `overrides` holds only what differs, typically an asset's three baked maps
+(`baked_normal`, `ao_map`, `edge_map`). It uses the parent's shader and parameters, refreshes when anything up the chain
+changes (so a tuned look reaches every asset live, in the editor and in game), refuses a parent that loops, and saves as the
+parent plus the overrides. Editing a parameter on an instance in the Inspector records an override (revert arrow to undo it;
+`clear_override(name)` in code). Read values with `get_parameter(name)`, not `get_shader_parameter`. Assets get their
+instances automatically at import (above); the route and its walkthroughs are in `docs/asset_process.md`, 8.4. The layout of
+looks, textures and per-asset files is `assets/palette/README.md`.
+
 ## Swatches
 
 Values live in `palette.tres` and will be tuned; run `cadkit palette` for the current ones. Proposed values, for
