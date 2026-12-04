@@ -26,6 +26,9 @@ var mode: Mode = Mode.WAIT
 var leader_id: int = InteractableState.NO_HOLDER
 var aboard: bool = false
 var follow: SurvivorFollow
+var condition: SurvivorState
+## Counted as a body aboard (died while counted).
+var _body_counted: bool = false
 var _aboard_counted: bool = false
 var _timer: float = 0.0
 
@@ -35,6 +38,7 @@ func _ready() -> void:
 	if tuning == null:
 		tuning = load(DEFAULT_TUNING) as SurvivorTuning
 	follow = SurvivorFollow.new(tuning)
+	condition = SurvivorState.new(tuning.recover_hold)
 	add_to_group(GROUP)
 	if get_node_or_null(^"Breathing") == null:
 		var b: BreathingNode = BreathingNode.new()
@@ -47,7 +51,25 @@ func display_name() -> String:
 	return "SURVIVOR"
 
 
+func is_alive() -> bool:
+	return condition.is_alive()
+
+
+func is_body() -> bool:
+	return condition.is_body()
+
+
+func can_follow() -> bool:
+	return condition.can_follow()
+
+
+func _breathing() -> BreathingNode:
+	return get_node_or_null(^"Breathing") as BreathingNode
+
+
 func interaction_hint() -> String:
+	if not condition.is_conscious():
+		return ""
 	return "press E to wait" if mode == Mode.FOLLOW else "press E to follow"
 
 
@@ -69,7 +91,7 @@ func request_toggle() -> void:
 
 ## Host: wait becomes follow with [param by] as leader; follow becomes wait.
 func toggle(by: int) -> void:
-	if not _is_host():
+	if not _is_host() or not condition.can_follow():
 		return
 	if mode == Mode.WAIT:
 		mode = Mode.FOLLOW
@@ -95,16 +117,25 @@ func _sync_aboard() -> void:
 	var sv: SurvivorsAboard = get_tree().get_first_node_in_group(SurvivorsAboard.GROUP) as SurvivorsAboard
 	if sv == null:
 		return
-	if aboard and not _aboard_counted:
+	var dead: bool = condition.is_body()
+	if aboard and not _aboard_counted and not _body_counted:
 		sv.add(1)
 		_aboard_counted = true
-	elif not aboard and _aboard_counted:
-		sv.remove(1)
+	if aboard and dead and _aboard_counted:
+		sv.die_aboard()
 		_aboard_counted = false
+		_body_counted = true
+	elif not aboard:
+		if _aboard_counted:
+			sv.remove(1)
+			_aboard_counted = false
+		if _body_counted:
+			sv.remove_body()
+			_body_counted = false
 
 
 func _exit_tree() -> void:
-	if _aboard_counted and _is_host():
+	if (_aboard_counted or _body_counted) and _is_host():
 		aboard = false
 		_sync_aboard()
 
@@ -123,12 +154,28 @@ func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if not _is_host():
 		return
+	update_condition(delta)
 	tick(delta)
 	if _online():
 		_timer += delta
 		if _timer >= SNAPSHOT_INTERVAL:
 			_timer = 0.0
 			_rpc_snapshot.rpc(snapshot())
+
+
+## Host: reads the breathing estimate into the condition. A survivor who passes out
+## or dies stops following; one who dies aboard leaves a body.
+func update_condition(delta: float) -> void:
+	var b: BreathingNode = _breathing()
+	if b == null or not _is_host():
+		return
+	if condition.update_from(b, delta):
+		if not condition.can_follow() and mode == Mode.FOLLOW:
+			mode = Mode.WAIT
+			leader_id = InteractableState.NO_HOLDER
+		if condition.is_body():
+			_sync_aboard()
+		_state_changed()
 
 
 ## Host: one follow step. Waits again once the leader is beyond the lead limit.
@@ -160,7 +207,7 @@ func _state_changed() -> void:
 # -- Replication -------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"mode": int(mode), "leader": leader_id, "aboard": aboard, "pos": position}
+	return {"mode": int(mode), "leader": leader_id, "aboard": aboard, "pos": position, "condition": int(condition.state)}
 
 
 func apply_snapshot(snap: Dictionary) -> void:
@@ -169,6 +216,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 	leader_id = int(snap["leader"])
 	aboard = bool(snap["aboard"])
 	position = snap["pos"] as Vector3
+	condition.state = int(snap.get("condition", 0)) as SurvivorState.State
 	state_changed.emit(mode)
 
 

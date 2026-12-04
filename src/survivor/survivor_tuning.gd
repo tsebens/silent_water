@@ -8,3 +8,6 @@ extends Resource
 @export var lead_limit: float = 12.0
 ## Walking speed while following.
 @export var follow_speed: float = 2.4
+
+## Seconds of good air an unconscious survivor needs before they wake.
+@export var recover_hold: float = 5.0

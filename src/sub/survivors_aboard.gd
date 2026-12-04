@@ -25,7 +25,10 @@ const GROUP: StringName = &"survivors_aboard"
 ## Test seam: behave as a client even where the peer is offline (offline counts as host).
 var simulate_client: bool = false
 
+## Living survivors aboard (they breathe the cabin).
 var count: int = 0
+## Dead survivors aboard: they keep their mass but do not breathe.
+var bodies: int = 0
 
 ## True while apply_snapshot sets the mass, so it emits [signal changed] once itself.
 var _applying: bool = false
@@ -51,8 +54,25 @@ func remove(n: int = 1) -> void:
 	_set_count(count - maxi(n, 0))
 
 
+## Host: one survivor aboard dies. They stop counting as breathing but keep their mass.
+func die_aboard() -> void:
+	if not _is_host() or count <= 0:
+		return
+	count -= 1
+	bodies += 1
+	_changed()
+
+
+## Host: a body leaves the sub.
+func remove_body() -> void:
+	if not _is_host() or bodies <= 0:
+		return
+	bodies -= 1
+	_changed()
+
+
 func total_mass_kg() -> float:
-	return float(count) * mass_per_survivor_kg
+	return float(count + bodies) * mass_per_survivor_kg
 
 
 func _set_count(v: int) -> void:
@@ -74,15 +94,17 @@ func _changed() -> void:
 # -- Replication -------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"count": count, "mass": mass_per_survivor_kg}
+	return {"count": count, "bodies": bodies, "mass": mass_per_survivor_kg}
 
 
 func apply_snapshot(snap: Dictionary) -> void:
 	var c: int = maxi(int(snap["count"]), 0)
 	var m: float = maxf(float(snap["mass"]), 0.0)
-	if c == count and is_equal_approx(m, mass_per_survivor_kg):
+	var b: int = maxi(int(snap.get("bodies", 0)), 0)
+	if c == count and b == bodies and is_equal_approx(m, mass_per_survivor_kg):
 		return
 	count = c
+	bodies = b
 	_applying = true
 	mass_per_survivor_kg = m
 	_applying = false
