@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2unlxyc4ca45"
-path="res://.godot/imported/macro_variation.png-3a0ac2860f02439983a8c59cad28c50c.ctex"
+uid="uid://udtaxbxnnu5l"
+path="res://.godot/imported/sand_detail.png-b1d66193d892a10c7dce65b9344938a9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/macro_variation.png"
-dest_files=["res://.godot/imported/macro_variation.png-3a0ac2860f02439983a8c59cad28c50c.ctex"]
+source_file="res://assets/palette/textures/sand/sand_detail.png"
+dest_files=["res://.godot/imported/sand_detail.png-b1d66193d892a10c7dce65b9344938a9.ctex"]
 
 [params]
 

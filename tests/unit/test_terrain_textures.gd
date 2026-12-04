@@ -1,15 +1,15 @@
 extends TestCase
-## The committed terrain layer textures (assets/terrain/, made by tools/terrain_textures): size, seamless tiling
+## The committed terrain layer textures (assets/palette/textures/, made by tools/terrain_textures): size, seamless tiling
 ## and unit-length normals. Colour is never in them: details are greyscale.
 
-const DIR: String = "res://assets/terrain/"
+const DIR: String = "res://assets/palette/textures/"
 const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
 const SIZE: int = 256
 const MACRO_SIZE: int = 512
 
 
 func _load(file: String) -> Image:
-	var img: Image = Image.load_from_file(DIR + file)
+	var img: Image = Image.load_from_file(DIR + file.get_basename().trim_suffix("_detail").trim_suffix("_normal") + "/" + file)
 	expect(img != null and not img.is_empty(), "%s loads" % file)
 	return img
 
