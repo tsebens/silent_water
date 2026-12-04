@@ -17,6 +17,7 @@ metallic = 0.6
 grain_scale = 1.0
 wear = 0.25
 wear_gain = 0.5
+baked_wear = true
 edge_wear = 0.3
 detail = ExtResource("2_d")
 normal = ExtResource("3_n")
