@@ -125,3 +125,23 @@ func test_sub_audio_loops_stay_off_at_the_end_stops() -> void:
 	audio._drive(audio._flood, controller.flood_intensity())
 	expect(not audio._flood.playing, "flood loop off with full tanks")
 	audio.queue_free()
+
+
+func test_engine_intensity_follows_speed_without_power_system() -> void:
+	var c: SubController = SubController.new()
+	c.enabled = false
+	runner.add_child(c)
+	var power: PowerSystem = c.power_system()
+	if power != null:
+		power.remove_from_group(PowerSystem.GROUP)
+		c._power = null
+	expect_eq(c.power_system(), null, "no power system")
+	c.engine_output = 0.5
+	c.speed = 4.5
+	var at_ref: float = c.engine_intensity()
+	expect_near(at_ref, SubController.ENGINE_IDLE_INTENSITY + SubController.ENGINE_FULL_INTENSITY, 1e-9)
+	c.speed = 6.75
+	expect_near(c.engine_intensity() - SubController.ENGINE_IDLE_INTENSITY, SubController.ENGINE_FULL_INTENSITY * 3.375, 1e-9, "x3.375 at top speed")
+	c.free()
+	if power != null:
+		power.add_to_group(PowerSystem.GROUP)

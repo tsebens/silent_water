@@ -1,5 +1,5 @@
 extends TestCase
-## The hard suit's upper body: the scene loads, stands about 2.1 m tall, and carries the four crew-number anchors.
+## The hard suit: the scene loads, stands about 2.1 m tall on Y=0, is centred, carries the four crew-number anchors and an upper-arm band surface per arm.
 
 const SCENE: String = "res://assets/models/equipment/hard_suit/hard_suit.tscn"
 const ANCHORS: Array[String] = ["NumberChest", "NumberShoulderL", "NumberShoulderR", "NumberHelmetBack"]
@@ -51,5 +51,33 @@ func test_stands_about_two_metres_ten() -> void:
 	var s: Node3D = _make()
 	var b: AABB = _bounds(s)
 	expect(absf(b.end.y - 2.1) < 0.06, "helmet top near 2.1 m, got %.3f" % b.end.y)
-	expect(b.position.y > 0.6, "the upper body ends above the knees")
+	expect(absf(b.position.y) < 0.02, "the boots stand on Y=0, got %.3f" % b.position.y)
+	expect(absf(b.get_center().x) < 0.03, "centred on X, got %.3f" % b.get_center().x)
+	expect(b.size.x > 1.0 and b.size.x < 1.4, "about 1.2 m across the arms, got %.3f" % b.size.x)
 	s.queue_free()
+
+
+func test_band_surface() -> void:
+	var s: Node3D = _make()
+	var limbs: MeshInstance3D = _first_mesh(s.get_node("Limbs"))
+	expect(limbs != null, "the limbs GLB has a mesh")
+	var found: bool = false
+	if limbs != null:
+		for i: int in limbs.mesh.get_surface_count():
+			var m: Material = limbs.mesh.surface_get_material(i)
+			if m != null and "crew_band_1" in m.resource_name:
+				found = true
+				var bb: AABB = limbs.mesh.get_aabb()
+				expect(bb.size.y > 1.5, "the limbs span the suit's height")
+	expect(found, "the upper-arm bands have their own crew_band_1 surface")
+	s.queue_free()
+
+
+func _first_mesh(n: Node) -> MeshInstance3D:
+	if n is MeshInstance3D:
+		return n as MeshInstance3D
+	for c: Node in n.get_children():
+		var r: MeshInstance3D = _first_mesh(c)
+		if r != null:
+			return r
+	return null

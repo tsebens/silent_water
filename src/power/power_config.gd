@@ -28,7 +28,7 @@ extends Resource
 @export var generator_start_delay: float = 4.0
 ## Constant generator noise, linear intensity (about 85 dB).
 @export var generator_noise: float = 0.03
-## Motor noise at full output, linear intensity (about 73 dB).
+## Motor noise at the reference speed (4.5 m/s), linear intensity (about 73 dB); scales with the cube of forward speed.
 @export var motor_noise_full: float = 0.002
 
 ## Heat is 0-1. It rises under heavy load (charging, motor power at or above

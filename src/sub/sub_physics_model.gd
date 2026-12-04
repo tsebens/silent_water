@@ -11,6 +11,9 @@ extends RefCounted
 
 const SEAWATER_DENSITY: float = 1.025  # tonnes per m³
 const G: float = 9.8
+## Forward speed (m/s) the sub reached at full ahead before #1881. Engine noise
+## is calibrated against it: [code]motor_noise_full · (|v| / REFERENCE_SPEED)³[/code].
+const REFERENCE_SPEED: float = 4.5
 
 # --- Hull --------------------------------------------------------------------
 ## Displaced mass when fully submerged (tonnes).
@@ -58,8 +61,10 @@ var engine_spool_rate: float = 0.4
 ## Thrust and fore/aft drag were both doubled in M7 (#50): same top speed,
 ## twice as quick to speed up and slow down. #1330: thrust 0.3 -> 0.45 with
 ## drag.z 0.0333 -> 0.0222, so top speed 3.0 -> 4.5 m/s and about two thirds
-## of the time to reach any given speed.
-var thrust_accel: float = 0.45
+## of the time to reach any given speed. #1881: thrust ×1.5 and drag.z ×2/3,
+## so top speed is ×1.5 (6.75 m/s) while thrust × drag.z, and so every time
+## constant, is unchanged.
+var thrust_accel: float = 0.675
 
 # --- Hydrodynamics -----------------------------------------------------------
 ## Quadratic drag coefficients in the body frame: x = sideways, y = vertical,
@@ -68,9 +73,9 @@ var thrust_accel: float = 0.45
 ## sinks at a terminal ~2 m/s, so the 250 m drop takes about two minutes and
 ## the pressure audio has room to play; a full blow from 250 m rises in a
 ## comparable time.
-var drag: Vector3 = Vector3(0.5, 0.15, 0.0222)
+var drag: Vector3 = Vector3(0.5, 0.15, 0.0148)
 ## Yaw acceleration per unit rudder per m/s of forward speed (rad/s² ).
-var rudder_authority: float = 0.04
+var rudder_authority: float = 0.04 / 1.5
 ## Yaw acceleration from the side thrusters at full rudder input (rad/s²).
 ## They turn the sub even when stopped (~17°/s at full, steady state);
 ## the rudder adds more once there's way on.
@@ -78,13 +83,13 @@ var thruster_yaw_accel: float = 0.18
 ## False when the THRUSTERS circuit is unpowered: no turning in place.
 var thrusters_powered: bool = true
 ## Pitch acceleration per unit planes per m/s of forward speed (rad/s²).
-var planes_authority: float = 0.02
+var planes_authority: float = 0.02 / 1.5
 ## Righting (metacentric) stiffness for pitch and roll (1/s²).
 var righting: float = 0.15
 ## Angular damping for yaw, pitch and roll (1/s).
 var angular_damping: Vector3 = Vector3(0.6, 0.8, 0.8)
 ## Roll induced by turning (heel), per unit yaw rate × speed.
-var heel_factor: float = 0.05
+var heel_factor: float = 0.05 / 1.5
 var max_pitch: float = deg_to_rad(60.0)
 
 # --- State ---------------------------------------------------------------------
@@ -184,7 +189,7 @@ func forward_speed() -> float:
 
 
 ## Terminal forward speed at full ahead (m/s): thrust balances quadratic drag
-## along the bow, so sqrt(thrust_accel / drag.z). About 4.5 m/s by default.
+## along the bow, so sqrt(thrust_accel / drag.z). About 6.75 m/s by default.
 func top_forward_speed() -> float:
 	return sqrt(thrust_accel / drag.z)
 
