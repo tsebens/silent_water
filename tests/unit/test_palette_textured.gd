@@ -2,7 +2,7 @@ extends TestCase
 ## Textured interior roles (docs/palette.md, "Textured roles"): the swatch reaches the shader, a palette change
 ## updates it, the shader and textures carry no colour, and untextured roles stay plain RoleMaterials.
 
-const SHADER_FILE: String = "res://src/palette/textured_role.gdshader"
+const SHADER_FILE: String = "res://src/palette/shaders/textured_role.gdshader"
 const TEXTURED: Array[String] = ["hull_metal", "interior_panel", "deck", "interior_dark", "upholstery", "trim_black",
 		"control_interface"]
 
