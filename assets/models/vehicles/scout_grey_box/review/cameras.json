@@ -1,0 +1,109 @@
+[
+ {
+  "name": "outside_three_quarter",
+  "pos": [
+   9.0,
+   5.0,
+   -11.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 40
+ },
+ {
+  "name": "outside_side",
+  "pos": [
+   18.0,
+   0.0,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 10.0,
+  "light": "sea",
+  "reach": 40
+ },
+ {
+  "name": "lower_forward",
+  "pos": [
+   0.0,
+   -0.9,
+   -2.2
+  ],
+  "look_at": [
+   0.0,
+   -1.0,
+   -0.9
+  ],
+  "fov": 85.0,
+  "light": "white"
+ },
+ {
+  "name": "shaft_down",
+  "pos": [
+   0.0,
+   2.2,
+   -0.3
+  ],
+  "look_at": [
+   0.0,
+   -2.0,
+   -0.3
+  ],
+  "fov": 70.0,
+  "light": "white"
+ },
+ {
+  "name": "upper_forward",
+  "pos": [
+   0.0,
+   1.5,
+   -1.1
+  ],
+  "look_at": [
+   0.0,
+   1.2,
+   -2.9
+  ],
+  "fov": 85.0,
+  "light": "white"
+ },
+ {
+  "name": "upper_stern",
+  "pos": [
+   0.0,
+   1.5,
+   0.4
+  ],
+  "look_at": [
+   0.0,
+   1.2,
+   2.0
+  ],
+  "fov": 85.0,
+  "light": "white"
+ },
+ {
+  "name": "cockpit_door",
+  "pos": [
+   0.0,
+   -0.9,
+   -1.6
+  ],
+  "look_at": [
+   0.0,
+   -0.8,
+   -3.4
+  ],
+  "fov": 80.0,
+  "light": "white"
+ }
+]

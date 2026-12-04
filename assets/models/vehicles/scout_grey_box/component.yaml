@@ -1,0 +1,49 @@
+slug: scout_grey_box
+group: vehicles
+kind: hull
+summary: 'Scout interior grey box: the hull shell of the scout program (8 m, 3 m wide, 4.6 m tall) with its two
+  level floors, bulkheads, ladder shaft walls, a door from the cockpit to the lower forward room, a hatch from the
+  shaft into each of the four rooms and the round roof and bottom hatches. One mass, no fittings; anchors for rooms
+  and connections.'
+tags:
+- scout
+- sub
+- hull
+- grey box
+- interior
+- shell
+- rooms
+- shaft
+- hatches
+scene: res://assets/models/vehicles/scout_grey_box/scout_grey_box.tscn
+behaviour:
+  script: null
+anchors:
+- belly_hatch
+- door_cockpit
+- hatch_lower_forward
+- hatch_lower_stern
+- hatch_upper_forward
+- hatch_upper_stern
+- roof_hatch
+- room_cockpit
+- room_lower_forward
+- room_lower_stern
+- room_tail
+- room_upper_forward
+- room_upper_stern
+- shaft_base
+program: assets/models/vehicles/scout/program.yaml
+mount: 'sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull''s centre; metres'
+size_m:
+- 3.0
+- 4.6
+- 8.0
+triangles: 2402
+built_by: tools/cadkit/scenes/scout_grey_box.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_grey_box.glb
+- scout_grey_box.tscn

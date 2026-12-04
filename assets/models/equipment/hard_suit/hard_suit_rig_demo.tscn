@@ -1,0 +1,21 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://assets/models/equipment/hard_suit/hard_suit_rig_demo.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_stage.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_camera.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/equipment/hard_suit/hard_suit.tscn" id="4"]
+[ext_resource type="Script" path="res://src/equipment/crew_slot.gd" id="5"]
+
+[node name="HardSuitRigDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DemoStage" parent="." instance=ExtResource("2")]
+
+[node name="DemoCamera" parent="." instance=ExtResource("3")]
+framing_size = 2.6
+focus_point = Vector3(0, 1.05, 0)
+
+[node name="HardSuit" parent="." instance=ExtResource("4")]
+
+[node name="CrewSlot" type="Node" parent="HardSuit"]
+script = ExtResource("5")
