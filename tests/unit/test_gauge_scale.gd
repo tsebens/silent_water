@@ -5,7 +5,7 @@ extends TestCase
 
 class FakeSource:
 	extends Node
-	var top: float = 4.5
+	var top: float = 6.75
 
 	func readout(_name: StringName) -> float:
 		return top
@@ -23,7 +23,7 @@ func test_top_speed_is_terminal_speed() -> void:
 	var m: SubPhysicsModel = SubPhysicsModel.new()
 	m.position = Vector3(0, -50, 0)
 	m.tank_water_t = (m.displacement_t - m.dry_mass_t - m.payload_t)
-	expect_near(m.top_forward_speed(), 4.5, 0.05)
+	expect_near(m.top_forward_speed(), 6.75, 0.05)
 	var before: float = m.top_forward_speed()
 	for i: int in range(60 * 600):
 		m.velocity.y = 0.0

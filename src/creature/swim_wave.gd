@@ -1,3 +1,4 @@
+@tool
 class_name SwimWave
 extends RefCounted
 ## Pure swim maths. A body chain is the spine bones then the tail: index 0 is the nose.

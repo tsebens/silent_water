@@ -1,3 +1,4 @@
+@tool
 class_name SeaweedSwayTuning
 extends Resource
 ## Every name and number that shapes how the seaweed sways. Tune here, not in code.

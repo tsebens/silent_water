@@ -314,6 +314,7 @@ Noise is the core system, and every other system feeds into it.
 
 - **Sources:** voices, footsteps, engine speed, pumps, fans, controls moved quickly, repairs (welding is loudest), active sonar, and accidents like dropped tools or hull strikes.
 - **A field of sound events.** Sources inside the sub still sum as intensity, and the sub emits that sum as a combined event about once a second at its position; one-offs (impacts) emit immediately. Each listener receives an event attenuated by distance and terrain, with an uncertain perceived position, and keeps fading memories of what it heard. The continuous gauges (one level for the sub, one for the ocean) are kept.
+- **Engine noise is a function of speed through the water, not of throttle** (#1881). Motor intensity is the full-output noise times (|v| / 4.5 m/s)³, a curve calibrated to the old 4.5 m/s sub and continued above it, so any future change to a hull's top speed stays fair: the same speed is the same noise. Thrusters, ballast and the generator are not speed-based. Battery draw still follows throttle.
 - **Sum intensity, not decibels.** Sources add as acoustic intensity (proportional to sound pressure squared). Decibels and raw pascals don't add directly. Convert the total back to a level for gauges and creatures.
 - Creatures build suspicion from what they hear, which drives the escalation ladder (see Threats).
 - **The mix tells the truth.** What the crew hears inside the sub matches what creatures hear outside.
