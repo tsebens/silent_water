@@ -12,8 +12,11 @@ const SAME: PackedStringArray = ["background_mode", "ambient_light_source", "amb
 	"ambient_light_sky_contribution"]
 
 
+## Read from disk, not the resource cache: a test that runs game.tscn earlier in the shard leaves its shared
+## Environment changed (SurfaceLighting sets fog_density at runtime), and the cached copy would carry that (#2168).
 func _env_of(path: String) -> Environment:
-	var root: Node = (load(path) as PackedScene).instantiate()
+	var scene: PackedScene = ResourceLoader.load(path, "PackedScene", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as PackedScene
+	var root: Node = scene.instantiate()
 	var we: WorldEnvironment = root.find_children("*", "WorldEnvironment", true, false)[0] as WorldEnvironment
 	var env: Environment = we.environment
 	root.free()
