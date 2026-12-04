@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_hull_shell/scout_hull_shell.glb" id="1"]
+
+[node name="ScoutHullShell" type="Node3D"]
+
+[node name="Shell" parent="." instance=ExtResource("1")]
