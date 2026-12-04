@@ -174,4 +174,4 @@ def bake(solids: list[S.Solid], option: dict, slug: str, name: str, work: Path |
     hi, log = filleted(solids, b.fillet_mm)
     high = write_high(hi, slug, name, work)
     surfs, rep = game_surfaces(hi, b)
-    return surfs, {**rep, "target_triangles": b.target_triangles, "high_poly": str(high), "fillets": log}
+    return surfs, {**rep, "target_triangles": b.target_triangles, "cap": b.cap, "high_poly": str(high), "fillets": log}
