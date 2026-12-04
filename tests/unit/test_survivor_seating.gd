@@ -92,3 +92,12 @@ func test_aisle_slots_are_clear_of_stations_and_inside_the_hull() -> void:
 	for i: int in rects.size():
 		for j: int in range(i + 1, rects.size()):
 			expect(not rects[i].grow(-0.001).intersects(rects[j]), "slots %d and %d do not overlap" % [i, j])
+
+
+func test_interior_has_the_roster_and_the_seating() -> void:
+	var interior: Node = (load("res://src/sub/interior.tscn") as PackedScene).instantiate()
+	var roster: SurvivorsAboard = interior.get_node_or_null("SurvivorsAboard") as SurvivorsAboard
+	expect(roster != null, "interior.tscn has a SurvivorsAboard")
+	var seating_node: SurvivorSeating = interior.get_node_or_null("SurvivorSeating") as SurvivorSeating
+	expect(seating_node != null, "interior.tscn has a SurvivorSeating")
+	interior.free()

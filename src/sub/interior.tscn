@@ -21,6 +21,7 @@
 [ext_resource type="PackedScene" path="res://src/interact/suit_locker.tscn" id="suit_locker"]
 [ext_resource type="Script" path="res://src/sub/cable_trays.gd" id="cable_trays"]
 [ext_resource type="Script" path="res://src/sub/survivor_seating.gd" id="survivor_seating"]
+[ext_resource type="Script" path="res://src/sub/survivors_aboard.gd" id="survivors_aboard"]
 [ext_resource type="PackedScene" path="res://assets/models/furniture/jump_seat/jump_seat.tscn" id="jump_seat"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/sonar_console/sonar_console.tscn" id="sonar_console"]
 [ext_resource type="PackedScene" path="res://assets/models/stations/map_table/map_table.tscn" id="map_table"]
@@ -803,6 +804,9 @@ layout_id = &"suit_locker_3"
 
 [node name="SuitLocker4" parent="SuitLockers" instance=ExtResource("suit_locker")]
 layout_id = &"suit_locker_4"
+
+[node name="SurvivorsAboard" type="Node" parent="."]
+script = ExtResource("survivors_aboard")
 
 [node name="SurvivorSeating" type="Node3D" parent="."]
 script = ExtResource("survivor_seating")
