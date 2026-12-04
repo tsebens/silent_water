@@ -103,3 +103,33 @@ func test_textures_of_textured_roles_carry_no_colour() -> void:
 					if absf(c.r - c.g) > 0.004 or absf(c.g - c.b) > 0.004:
 						grey = false
 			expect(grey, "%s is greyscale" % tex.resource_path)
+
+
+func test_uniform_wear_role_does_not_sample_its_worn_maps() -> void:
+	var m: TexturedRoleMaterial = TexturedRoleMaterial.new()
+	m.swatch = &"sub_grey"
+	m.wear = 0.2
+	expect(not m.blends_wear(), "no baked weight and no crease term: uniform")
+	expect(m.sample_count() == TexturedRoleMaterial.PLANES * TexturedRoleMaterial.MAPS, "one map set: 6 samples")
+	expect(not m.shader.code.contains("#define WEAR_BLEND"), "the uniform permutation has no blend")
+	m.detail = load("res://assets/interior_textures/tread_plate_detail.png") as Texture2D
+	m.worn_detail = load("res://assets/interior_textures/tread_plate_worn_detail.png") as Texture2D
+	m.wear = 0.2
+	expect(m.get_shader_parameter(&"detail_map") == m.detail, "low uniform wear reads the base set")
+	m.wear = 0.8
+	expect(m.get_shader_parameter(&"detail_map") == m.worn_detail, "high uniform wear reads the worn set")
+	m.baked_wear = true
+	expect(m.blends_wear() and m.sample_count() == 12, "a baked weight blends both sets: 12 samples")
+	expect(m.shader.code.contains("#define WEAR_BLEND"), "the blend permutation")
+	expect(m.get_shader_parameter(&"detail_map") == m.detail, "the blend permutation binds the base set")
+	var e: TexturedRoleMaterial = TexturedRoleMaterial.new()
+	e.edge_wear = 0.3
+	expect(e.blends_wear(), "the crease term needs both sets")
+
+
+func test_interior_roles_stay_below_eighteen_samples() -> void:
+	for role: String in TEXTURED:
+		var m: TexturedRoleMaterial = RoleMaterial.lookup(role) as TexturedRoleMaterial
+		expect(m.sample_count() < 18, "%s: %d samples" % [role, m.sample_count()])
+	for role: String in ["deck", "hull_metal", "control_interface"]:
+		expect((RoleMaterial.lookup(role) as TexturedRoleMaterial).baked_wear, "%s carries a baked weight" % role)
