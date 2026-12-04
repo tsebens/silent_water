@@ -4,7 +4,7 @@ Plumbing, not a wall unit. Back on Z=0 against the port hull. Two ballast pipes 
 each turning 90 degrees down into the top of the console, which is exactly as wide as the pipework between the risers.
 The FLOOD and BLOW `valve_wheel`s sit inline on the horizontal runs; between the two bends a small plate carries the
 TANK LEVEL and AIR REMAINING gauges. The low console, its top raked toward the standing eye, carries the DROP WEIGHTS
-button under its hazard-striped guard, the BILGE PUMP switch with its RUNNING lamp, the BILGE LEVEL gauge and the noise
+button under its hazard-striped guard, the BILGE PUMP switch with its RUNNING lamp, the vertical BILGE LEVEL bar gauge and the noise
 repeater. The manual bilge pump stands on a pod at the console's end and its lever comes out toward the player,
 swinging up and down.
 
@@ -28,7 +28,7 @@ from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_en
 from cadkit.tscn import NodePath, SName, Scene, Xform
 
 SLUG, GROUP = "engineering_station", "panels"
-USES: list[str] = ["valve_wheel", "gauge", "lit_toggle", "drop_weights_button", "hand_pump"]
+USES: list[str] = ["valve_wheel", "gauge", "lit_toggle", "drop_weights_button", "hand_pump", "linear_gauge"]
 NOISE_GAUGE_SCENE = "res://src/noise/noise_gauge.tscn"      # an existing scene: a configured gauge (its entry is `gauge`'s)
 TRIANGLE_BUDGET = 4000
 
@@ -58,6 +58,8 @@ ROW_V = 250.0
 LABEL_V = 130.0
 TOP_GAUGE_R = 0.05
 DROP_U, TOGGLE_U, BILGE_U, NOISE_U = -285.0, -160.0, -35.0, 90.0
+BAR_U, BAR_V = BILGE_U, 70.0                     # the vertical bilge gauge: its bottom (the origin) on the console top
+BAR_LABEL_V = 40.0                              # its label plate, below the bar
 
 # The manual pump: on a pod at the console's +X end, its lever out toward the player (+Z), swinging in the YZ plane.
 PUMP_X, PUMP_Y = 292.5, -60.0
@@ -150,10 +152,18 @@ def items() -> list[Item]:
               radius=WALL_GAUGE_R),
         _console("DropWeights", "drop_weights_button", DROP_U),
         _console("BilgeSwitch", "lit_toggle", TOGGLE_U, label="BILGE PUMP"),
-        _console("BilgeGauge", "gauge", BILGE_U, rect=_gauge_rect(TOP_GAUGE_R), title="BILGE LEVEL",
-                 readout=SName("bilge_water_t"), min_value=0.0, max_value=8.0, sweep_deg=180.0, radius=TOP_GAUGE_R),
         _console("NoiseGauge", "gauge", NOISE_U, rect=_gauge_rect(TOP_GAUGE_R), scene=NOISE_GAUGE_SCENE, radius=TOP_GAUGE_R),
     ]
+    # The vertical bilge gauge: origin at the bar's bottom, so its rect runs up from it. Scaled 0..floodable volume,
+    # marks at the neutral and surfacing limits (all read from the sub's readouts).
+    be = entry("linear_gauge")
+    behind, front = _depth("linear_gauge")
+    boff = mount.stand_off(behind)
+    bw, bh = be["footprint_mm"]
+    out.append(Item("BilgeBar", "linear_gauge", scene_path("linear_gauge"), surf_point(BAR_U, BAR_V, boff),
+                    np.column_stack([_X, _T, _N]), (-bw / 2, 0.0, bw / 2, bh), behind, front, "console top", boff, "console",
+                    readout=SName("bilge_water_t"), min_value=0.0, max_value=10.0,
+                    max_readout=SName("bilge_floodable"), mark_readouts=[SName("bilge_neutral"), SName("bilge_limit")]))
     # The pump: its +Z (the lever) runs out toward the player, its housing back on the pod's front face.
     pe = entry("hand_pump")
     w, h = pe["footprint_mm"]
@@ -188,8 +198,9 @@ def solids() -> tuple[list[Solid], dict]:
     on_wall = lambda w, h, x, y, z: at(box(w, h, 2.0), x, y, z)
     labels = [on_wall(110.0, 26.0, WHEEL_X[0], 285.0, 0.0), on_wall(110.0, 26.0, WHEEL_X[1], 285.0, 0.0)]
     surf = lambda w, h, u, v: bd.Plane(origin=tuple(surf_point(u, v)), x_dir=(1, 0, 0), z_dir=tuple(_N))
-    for w, h, u in ((150.0, 16.0, DROP_U), (96.0, 16.0, TOGGLE_U), (104.0, 16.0, BILGE_U), (64.0, 16.0, NOISE_U)):
+    for w, h, u in ((150.0, 16.0, DROP_U), (96.0, 16.0, TOGGLE_U), (64.0, 16.0, NOISE_U)):
         labels.append(box(w, h, 2.0).moved(bd.Location(surf(w, h, u, LABEL_V))))
+    labels.append(box(60.0, 16.0, 2.0).moved(bd.Location(surf(60.0, 16.0, BAR_U, BAR_LABEL_V))))
     parts = ([Solid(console, "interior_panel"), Solid(inset, "interior_dark"), Solid(kick, "hazard_stripe"),
               Solid(pod, "interior_panel")]
              + [Solid(s, "hull_metal") for s in pipes + joints + flanges + brackets] + [Solid(plate, "label_plate")]
@@ -321,8 +332,11 @@ def checks(its: list[Item], parts: list[Solid], local: dict) -> dict:
     expect(station_free >= aisle_min, f"the station (to {all_hi[2]:.0f} mm out) leaves {station_free:.2f} m of aisle; needs {aisle_min} m")
     # Sight lines from the eye to every gauge face and the lamp; nothing in front blocks them.
     targets = {}
-    for n in ("TankGauge", "AirGauge", "BilgeGauge", "NoiseGauge"):
+    for n in ("TankGauge", "AirGauge", "NoiseGauge"):
         targets[n] = (by[n], by[n].local_to_world((0.0, 0.0, 14.0)))
+    bar = by["BilgeBar"]
+    for f in (0.0, 0.5, 1.0):                       # the bar's foot, middle and top
+        targets[f"BilgeBar {f:g}"] = (bar, bar.local_to_world((0.0, f * entry("linear_gauge")["track_mm"]["travel"], 7.0)))
     sw = by["BilgeSwitch"]
     targets["BilgeSwitch lamp"] = (sw, sw.local_to_world((0.0, 52.0, 6.0)))
     blockers = ([(i.name, i.aabb) for i in its] + [("pipe", _bb(p)) for p in local["pipes"]] + [("pod", _bb(local["pod"]))])
@@ -373,15 +387,16 @@ def build() -> dict:
         "summary": "Engineering station: two ballast pipes in from the sides, each turning down into the top of a low raked "
                    "console as wide as the pipework, with the FLOOD and BLOW valve wheels inline on the horizontal runs and "
                    "the TANK LEVEL and AIR REMAINING gauges on a plate between the bends; on the console the guarded DROP "
-                   "WEIGHTS button, the BILGE PUMP switch and RUNNING lamp, the BILGE LEVEL gauge and the noise repeater; the "
+                   "WEIGHTS button, the BILGE PUMP switch and RUNNING lamp, the vertical BILGE LEVEL bar gauge and the noise repeater; the "
                    "manual bilge pump on a pod at the console's end, its lever out toward the player. Aluminium label "
                    "plates, matte grey body.",
         "tags": ["panel", "engineering", "ballast", "flood", "blow", "valve", "drop weights", "bilge", "pump", "standing"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"wire": {
             "ballast": "FloodWheel and BlowWheel (Valve): bind SubController.flood_valve and blow_valve (and PilotSeat's)",
-            "gauges": "TankGauge (tank_fraction), AirGauge (air_fraction), BilgeGauge (bilge_water_t, 0..8), NoiseGauge "
-                      "(acoustics_readouts); all default to the sub_readouts group",
+            "gauges": "TankGauge (tank_fraction), AirGauge (air_fraction), NoiseGauge (acoustics_readouts); all default to the "
+                      "sub_readouts group. BilgeBar (LinearGauge, bilge_water_t, 0..bilge_floodable, orange mark at bilge_neutral, "
+                      "red at bilge_limit; one red line while they coincide, 10.0 t by default)",
             "drop_weights": "DropWeights (DropWeightsButton: guard and button set; finds the sub controller by group)",
             "bilge": "BilgeSwitch (SwitchLever, its lamp follows it): bind to LeakSystem.pump; HandPump (HandPump, finds the "
                      "leak_system group)",

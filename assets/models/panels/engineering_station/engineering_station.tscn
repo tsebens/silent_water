@@ -6,7 +6,8 @@
 [ext_resource type="PackedScene" path="res://assets/models/kit/drop_weights_button/drop_weights_button.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://assets/models/kit/lit_toggle/lit_toggle.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://src/noise/noise_gauge.tscn" id="6"]
-[ext_resource type="PackedScene" path="res://assets/models/kit/hand_pump/hand_pump.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/linear_gauge/linear_gauge.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://assets/models/kit/hand_pump/hand_pump.tscn" id="8"]
 
 [node name="EngineeringStation" type="Node3D"]
 
@@ -45,20 +46,19 @@ transform = Transform3D(1, 0, 0, 0, 0.374607, 0.927184, 0, -0.927184, 0.374607, 
 transform = Transform3D(1, 0, 0, 0, 0.374607, 0.927184, 0, -0.927184, 0.374607, -0.16, -0.332266, 0.208953)
 label = "BILGE PUMP"
 
-[node name="BilgeGauge" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 0.374607, 0.927184, 0, -0.927184, 0.374607, -0.035, -0.322994, 0.212699)
-title = "BILGE LEVEL"
-readout = &"bilge_water_t"
-min_value = 0
-max_value = 8
-sweep_deg = 180
-radius = 0.05
-
 [node name="NoiseGauge" parent="." instance=ExtResource("6")]
 transform = Transform3D(1, 0, 0, 0, 0.374607, 0.927184, 0, -0.927184, 0.374607, 0.09, -0.322994, 0.212699)
 radius = 0.05
 
-[node name="HandPump" parent="." instance=ExtResource("7")]
+[node name="BilgeBar" parent="." instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 0.374607, 0.927184, 0, -0.927184, 0.374607, -0.035, -0.399695, 0.375846)
+readout = &"bilge_water_t"
+min_value = 0
+max_value = 10
+max_readout = &"bilge_floodable"
+mark_readouts = Array[StringName]([&"bilge_neutral", &"bilge_limit"])
+
+[node name="HandPump" parent="." instance=ExtResource("8")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2925, -0.06, 0.15)
 
 [node name="OperatorEye" type="Node3D" parent="."]
