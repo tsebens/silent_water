@@ -1,6 +1,6 @@
 import pytest
 
-from cadkit import bake, library
+from cadkit import bake, blender_bake, library
 from cadkit.solids import Solid, box, export_solids_glb, read_glb, surfaces
 import build123d as bd
 
@@ -13,6 +13,12 @@ def _role():
 def _mk():
     r = _role()
     return [Solid(box(200, 120, 30), r), Solid(bd.Cylinder(30, 40), r)]
+
+
+@pytest.fixture(autouse=True)
+def _no_blender(monkeypatch):
+    """These tests are about the CAD stage; the Blender stage has its own tests (test_blender_bake.py)."""
+    monkeypatch.setattr(blender_bake, "bake_maps", lambda *a, **k: [])
 
 
 OK = {"target_triangles": 2000, "cap": 4000, "fillet_mm": 3}

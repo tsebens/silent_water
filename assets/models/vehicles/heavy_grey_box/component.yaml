@@ -1,0 +1,50 @@
+slug: heavy_grey_box
+group: vehicles
+kind: hull
+summary: 'Heavy sub interior grey box: the hull shell of the heavy program (13 m body, 11 m span, 0.2 m wall) with
+  two decks, the bulkheads, a watertight-door opening at every wall boundary and a deck-hatch opening at every slab
+  boundary, and the round top and bottom hatches. One mass, no fittings; anchors for rooms and connections.'
+tags:
+- heavy
+- sub
+- hull
+- grey box
+- interior
+- shell
+- compartments
+- bulkhead
+- doors
+scene: res://assets/models/vehicles/heavy_grey_box/heavy_grey_box.tscn
+behaviour:
+  script: null
+anchors:
+- bottom_hatch
+- deck_hatch_bay
+- deck_hatch_decks
+- door_cockpit
+- door_engineering
+- door_wing_port
+- door_wing_starboard
+- ladder_decks
+- room_cockpit
+- room_engineering
+- room_hatch_bay
+- room_lower_deck
+- room_upper_deck
+- room_wing_port
+- room_wing_starboard
+- top_hatch
+program: assets/models/vehicles/heavy/program.yaml
+mount: 'sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull''s centre; metres'
+size_m:
+- 11.0
+- 5.7
+- 13.0
+triangles: 512
+built_by: tools/cadkit/scenes/heavy_grey_box.py
+files:
+- component.yaml
+- heavy_grey_box.glb
+- heavy_grey_box.tscn
+- review/.gdignore
+- review/cameras.json
