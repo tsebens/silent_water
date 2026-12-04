@@ -86,6 +86,8 @@ Agreed 2026-12-02 with Tristan (#1915; the scout's layout is #1998). Three hulls
 | Survivor seats | 1 | 2 | 4 |
 | Cargo | Small | Medium | Large |
 
+- **The scout's hull** (built, #2186; `assets/models/vehicles/scout/program.yaml`) is about 8 m long, 3 m wide and 4.6 m from belly to top: the shortest and narrowest hull, but tall. The height is what lets two levels stack, both walkable at the workhorse's head clearance (2.0 m). A level top, a deep rounded belly, a high narrow tail ending in a shrouded duct, and one acrylic dome low at the bow.
+  - **Layout.** The cockpit is in the dome, two pilots seated side by side, reached by a door from the lower forward room only. One ladder shaft on the centreline, a little aft of amidships, runs from the roof hatch to the belly hatch and opens by a hatch onto each of four rooms. Lower level: the forward room (map table, life support, the survivor seat) and the stern room (suit lockers, bilge pump). Upper level: the forward room (science module station, beside the side module plate on the starboard hull) and the stern room (breaker panel, backup ballast). The tail is not walked.
 - **The main trade-offs are speed, noise and robustness.** Every class can reach every depth for now; whether hulls should differ in depth is open (#2048).
 - **Robustness** is the hull's damage capacity and how often hits cause leaks or trip breakers. Armour is a module.
 - **One power system for all.** Every class uses the battery and fuel generator; classes vary its size, power and weight, not its type, so the three feel like they come from the same place. The scout leaves out the generator for a bigger battery (#1998). A small reactor is shelved for a future family of subs (#2081).
