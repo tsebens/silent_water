@@ -525,6 +525,15 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
   buttons, toggle bats and guards, rocker pads, knob heads, pump handle, trackball, keypad) and on the seat pans, armrests,
   pedals and switch panels. No scene opts in, so every GLB is the same as before.
 
+### 8.2 Bake (M13.29, #2133)
+
+A scene opts in with `export_solids_glb(..., bake={"target_triangles": N, "cap": M, "fillet_mm": r})` (`cap` defaults to
+30000; unknown keys or non-positive values fail the build). Every solid is filleted at `r` mm (where OCCT cannot, at 90 %
+of the largest radius that fits), the finely tessellated high-poly goes to the git-ignored `.asset_work/bake/<slug>/`, and
+the game GLB is tessellated from the same shapes with absolute deflection to within 10 % of `N` triangles, never over `M`.
+The Blender maps that use the high-poly are a later arc. Not for skinned scenes, and not together with `wear`. See
+`tools/cadkit/cadkit/bake.py`.
+
 ## 9. Known limits of the alpha
 
 - None of this has run on a GitHub runner yet: the cadkit environment, rendering under Xvfb, and the CI sync check.
