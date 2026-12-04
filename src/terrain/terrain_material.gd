@@ -2,10 +2,10 @@ class_name TerrainMaterial
 extends ShaderMaterial
 ## The sea floor's material (#1173): `terrain.gdshader` blends five layers per pixel from the tile meshes' weights
 ## ([TerrainLayerWeights]). Colours come from the palette by swatch name ([constant SWATCHES]); detail and normal
-## textures from `res://assets/terrain/` (greyscale, never colour). The biome tint is a neutral parameter.
+## textures from `res://assets/palette/textures/` (greyscale, never colour). The biome tint is a neutral parameter.
 
 const SHADER: Shader = preload("res://src/terrain/terrain.gdshader")
-const TEXTURE_DIR: String = "res://assets/terrain/"
+const TEXTURE_DIR: String = "res://assets/palette/textures/"
 ## Layer file stems, in [TerrainLayerWeights] order.
 const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff"]
 const TEXTURE_STEMS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
@@ -66,9 +66,9 @@ func _init() -> void:
 	if pal != null and not pal.changed.is_connected(apply):
 		pal.changed.connect(apply)
 	for i: int in LAYERS.size():
-		set_shader_parameter(StringName("detail_" + LAYERS[i]), load("%s%s_detail.png" % [TEXTURE_DIR, TEXTURE_STEMS[i]]))
-		set_shader_parameter(StringName("normal_" + LAYERS[i]), load("%s%s_normal.png" % [TEXTURE_DIR, TEXTURE_STEMS[i]]))
-	set_shader_parameter(&"macro_variation", load(TEXTURE_DIR + "macro_variation.png"))
+		set_shader_parameter(StringName("detail_" + LAYERS[i]), load("%s%s/%s_detail.png" % [TEXTURE_DIR, TEXTURE_STEMS[i], TEXTURE_STEMS[i]]))
+		set_shader_parameter(StringName("normal_" + LAYERS[i]), load("%s%s/%s_normal.png" % [TEXTURE_DIR, TEXTURE_STEMS[i], TEXTURE_STEMS[i]]))
+	set_shader_parameter(&"macro_variation", load(TEXTURE_DIR + "macro_variation/macro_variation.png"))
 	apply()
 
 

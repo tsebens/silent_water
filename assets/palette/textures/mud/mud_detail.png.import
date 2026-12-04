@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://43pl0ciia2u1"
-path="res://.godot/imported/sand_normal.png-b5374babb4fe078ac8d5eba6909d8fa0.ctex"
+uid="uid://oionbnlnxcjo"
+path="res://.godot/imported/mud_detail.png-a5b669b77c047ef2954bd5c3b149604b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/sand_normal.png"
-dest_files=["res://.godot/imported/sand_normal.png-b5374babb4fe078ac8d5eba6909d8fa0.ctex"]
+source_file="res://assets/palette/textures/mud/mud_detail.png"
+dest_files=["res://.godot/imported/mud_detail.png-a5b669b77c047ef2954bd5c3b149604b.ctex"]
 
 [params]
 

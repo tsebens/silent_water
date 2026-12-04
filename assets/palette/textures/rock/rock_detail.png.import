@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://junwd2fnistb"
-path="res://.godot/imported/cliff_rock_normal.png-e352880792cc06f7ff104ae5c0dd3cad.ctex"
+uid="uid://drfsfk0lpmqva"
+path="res://.godot/imported/rock_detail.png-b72edf07bb31206910aa89e3f27d3288.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/cliff_rock_normal.png"
-dest_files=["res://.godot/imported/cliff_rock_normal.png-e352880792cc06f7ff104ae5c0dd3cad.ctex"]
+source_file="res://assets/palette/textures/rock/rock_detail.png"
+dest_files=["res://.godot/imported/rock_detail.png-b72edf07bb31206910aa89e3f27d3288.ctex"]
 
 [params]
 

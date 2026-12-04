@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cndx5s4o3y7o1"
-path="res://.godot/imported/cliff_rock_detail.png-524eb0438ff585db0359a72e67571242.ctex"
+uid="uid://c2unlxyc4ca45"
+path="res://.godot/imported/macro_variation.png-1f5bd0b4edb8c56016345226e7d6db42.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/cliff_rock_detail.png"
-dest_files=["res://.godot/imported/cliff_rock_detail.png-524eb0438ff585db0359a72e67571242.ctex"]
+source_file="res://assets/palette/textures/macro_variation/macro_variation.png"
+dest_files=["res://.godot/imported/macro_variation.png-1f5bd0b4edb8c56016345226e7d6db42.ctex"]
 
 [params]
 

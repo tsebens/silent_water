@@ -6,8 +6,8 @@ extends ShaderMaterial
 ## greyscale rock layer. The staining's height range is per instance ([method set_range], done by [VentScene]).
 
 const SHADER: Shader = preload("res://src/terrain/decoration/vent.gdshader")
-const DETAIL: Texture2D = preload("res://assets/terrain/rock_detail.png")
-const NORMAL: Texture2D = preload("res://assets/terrain/rock_normal.png")
+const DETAIL: Texture2D = preload("res://assets/palette/textures/rock/rock_detail.png")
+const NORMAL: Texture2D = preload("res://assets/palette/textures/rock/rock_normal.png")
 ## Shader uniform to palette swatch.
 const SWATCHES: Dictionary = {
 	&"tint_rock": &"floor_rock_black",

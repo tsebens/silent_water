@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tld6s28qdur1"
-path="res://.godot/imported/gravel_detail.png-fafed06f23b950561542d822ab965b22.ctex"
+uid="uid://cgugblxuxh5fh"
+path="res://.godot/imported/m13_32_hatch_baked.png-2af91ea030c3bf6fbd117ef55c2abd6e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/terrain/gravel_detail.png"
-dest_files=["res://.godot/imported/gravel_detail.png-fafed06f23b950561542d822ab965b22.ctex"]
+source_file="res://docs/pr_shots/m13_32_hatch_baked.png"
+dest_files=["res://.godot/imported/m13_32_hatch_baked.png-2af91ea030c3bf6fbd117ef55c2abd6e.ctex"]
 
 [params]
 
