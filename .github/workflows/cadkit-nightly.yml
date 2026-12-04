@@ -1,0 +1,37 @@
+name: cadkit nightly
+
+# The full cadkit suite (every slow test) once a night on dev; a PR only runs what its changes select (docs/asset_process.md).
+# A failure opens or updates the single "cadkit full suite failing on dev" issue; a pass closes it.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SOURCE: nightly
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+      - uses: astral-sh/setup-uv@v5
+      - uses: ./.github/actions/setup-cadkit
+      - uses: ./.github/actions/setup-blender
+      - name: cadkit tests, everything
+        id: tests
+        working-directory: tools/cadkit
+        run: uv run pytest -q -n auto
+      - name: Failure issue
+        if: always() && steps.tests.outcome != 'skipped'
+        env:
+          SHA: ${{ github.sha }}
+          OUTCOME: ${{ steps.tests.outcome }}
+        run: .github/scripts/cadkit_failure_issue.sh "$([ "$OUTCOME" = success ] && echo ok || echo fail)"

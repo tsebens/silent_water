@@ -35,6 +35,7 @@ jobs:
       - run: .github/scripts/test_ci_verdict.sh
       - run: .github/scripts/test_ci_recovery.sh
       - run: .github/scripts/test_ci_dev_recovery.sh
+      - run: .github/scripts/test_cadkit_failure_issue.sh
       - run: .github/scripts/test_review_base.sh
 
   asset-pipeline:
@@ -55,8 +56,9 @@ jobs:
   # palette; always on a push. It is the one job verdict lets be skipped.
   cadkit:
     runs-on: ubuntu-latest
-    # The suite takes about 19 min on dev (2026-12-04); 40 leaves room until it is made faster (#2244).
-    timeout-minutes: 40
+    # A PR runs the fast set plus the slow tests its changed files select, in parallel (#2244, #2247). A push to dev
+    # runs everything, which took about 19 min serially (2026-12-04), so it keeps the larger limit.
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 40 }}
     permissions:
       contents: read
     steps:
@@ -68,6 +70,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$changed" > "$RUNNER_TEMP/cadkit_changed.txt"   # the slow-test selection input (tools/cadkit/tests/conftest.py)
           if echo "$changed" | grep -qE '^(tools/cadkit/|assets/models/|assets/palette/|\.github/actions/setup-(cadkit|render|blender)/)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
@@ -84,7 +87,32 @@ jobs:
         working-directory: tools/cadkit
         # The tree sync check (tests/test_tree.py, `cadkit verify`) is opt-in and does not run here (decision #2126):
         # some organics build differently on different runners, so it failed by chance and stalled the pipeline.
-        run: uv run pytest -q
+        # A PR: fast set plus the slow tests the changed files select (a change under tools/cadkit/cadkit/ selects them
+        # all). A push: no list, so everything runs. The nightly (cadkit-nightly.yml) also runs everything.
+        env:
+          CHANGED_EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$CHANGED_EVENT" = "pull_request" ]; then export CADKIT_CHANGED="$RUNNER_TEMP/cadkit_changed.txt"; fi
+          uv run pytest -q -n auto
+
+  # Opens, updates or closes the single "cadkit full suite failing on dev" issue after a push to dev. Runs no PR code.
+  cadkit-report:
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/dev' && needs.cadkit.result != 'skipped'
+    needs: [cadkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SOURCE: push to dev
+      SHA: ${{ github.sha }}
+      RESULT: ${{ needs.cadkit.result }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: .github/scripts/cadkit_failure_issue.sh "$([ "$RESULT" = success ] && echo ok || echo fail)"
 
   terrain-textures:
     runs-on: ubuntu-latest
