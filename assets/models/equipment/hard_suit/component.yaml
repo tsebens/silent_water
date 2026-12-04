@@ -1,9 +1,10 @@
 slug: hard_suit
 group: equipment
 kind: element
-summary: 'Hard suit, upper body only (limbs, hands and boots are the next arc): domed helmet with a dark visor and
-  lamps, rounded torso with chest hoses and orange tabs, shoulder shells, backpack with orange straps and two downward
-  nozzles. About 2.1 m tall from the floor frame; the waist is at about 0.93 m.'
+summary: 'Hard suit, whole body: domed helmet with a dark visor and lamps, rounded torso with chest hoses and orange
+  tabs, shoulder shells, backpack with orange straps and two downward nozzles, thick rigid arms and legs with black
+  rubberised joint covers, gloved hands, heavy boots with orange tabs and an upper-arm band per arm in its own crew_band_1
+  surface. About 2.1 m tall, arms slightly away from the body.'
 tags:
 - suit
 - hard suit
@@ -18,22 +19,23 @@ anchors:
   NumberShoulderL: Marker3D on the left shoulder shell, faces -X
   NumberShoulderR: Marker3D on the right shoulder shell, faces +X
   NumberHelmetBack: Marker3D on the back of the helmet, faces -Z
-mount: 'worn: feet on Y=0, centred on X/Z at the origin, front toward +Z; not yet modelled below the waist'
-frame: feet on Y=0 (not yet modelled below the waist), centred, front toward +Z
+mount: 'worn: feet on Y=0, centred on X/Z at the origin, front toward +Z'
+frame: feet on Y=0, centred, front toward +Z
 bounds_m:
   min:
-  - -0.465
-  - 0.93
+  - -0.57
+  - -0.0
   - -0.428
   max:
-  - 0.465
+  - 0.57
   - 2.098
-  - 0.265
-triangles: 2702
+  - 0.288
+triangles: 5830
 built_by: tools/cadkit/scenes/hard_suit.py
 files:
 - component.yaml
 - hard_suit.tscn
 - hard_suit_body.glb
+- hard_suit_limbs.glb
 - review/.gdignore
 - review/cameras.json
