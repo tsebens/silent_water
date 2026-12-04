@@ -94,6 +94,11 @@ or a custom material). It is saved in the GLB's `.glb.import`, keyed by the surf
 overwrites an existing `.import`, so the override survives rebuilds as long as the build script keeps the role name;
 `cadkit verify` warns (it does not fail) on an override naming a surface the GLB no longer has.
 
+Tristan owns the role `.tres` files, the look-dev scene and these overrides; agents own geometry and the default role
+of each part, and do not change the former without being asked (`docs/asset_process.md`, section 6.8). To tune a role
+and see it on every shape at once, open `res://src/lab/look_dev.tscn`: each interior role on labelled samples, a
+cockpit corner, a station and a seat, under switchable cabin, stealth-red and work light (keys 1, 2, 3).
+
 ## Baked maps and automatic MaterialInstances (M13.28, #2132)
 
 A part (a GLB named `<part>.glb`) with `<part>_normal.png`, `<part>_ao.png` and `<part>_edges.png` beside it gets, for
