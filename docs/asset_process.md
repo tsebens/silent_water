@@ -399,8 +399,8 @@ The split is the same for every generated asset, and it is what lets Tristan's c
 
 | Owner | Owns | Never |
 | --- | --- | --- |
-| **Agents** | Geometry: the build scripts, and the **default role** each part is given (`Solid(back, "upholstery")`). | Change a role `.tres`, `src/lab/look_dev.tscn` or an Import-dock override (an `.import` that names an external material) unless the arc or issue asks for it. |
-| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/materials/looks/`), the look-dev scene `res://src/lab/look_dev.tscn`, and Import-dock material overrides. | |
+| **Agents** | Geometry: the build scripts, and the **default role** each part is given (`Solid(back, "upholstery")`). | Change a role `.tres`, `assets/palette/lookdev/look_dev.tscn` or an Import-dock override (an `.import` that names an external material) unless the arc or issue asks for it. |
+| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/materials/looks/`), the look-dev scene `res://assets/palette/lookdev/look_dev.tscn`, and Import-dock material overrides. | |
 
 A look pass is a Backlog issue assigned to Tristan, never an arc. If an agent's PR does change a role file, the
 look-dev scene or an `.import` override (the arc asked for it), the PR body says so and review calls it out
