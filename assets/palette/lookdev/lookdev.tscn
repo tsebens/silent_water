@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://src/lab/lookdev/lookdev_depth.gd" id="e99"]
-[ext_resource type="Script" path="res://src/lab/lookdev/lookdev_preview.gd" id="p0"]
+[ext_resource type="Script" path="res://src/lab/lookdev_depth.gd" id="e99"]
+[ext_resource type="Script" path="res://src/lab/lookdev_preview.gd" id="p0"]
 [ext_resource type="Resource" path="res://src/creature/clownfish_swim_tuning.tres" id="p1"]
 [ext_resource type="Resource" path="res://src/creature/angelfish_swim_tuning.tres" id="p2"]
 [ext_resource type="Resource" path="res://src/creature/herring_swim_tuning.tres" id="p3"]

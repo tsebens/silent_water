@@ -3,7 +3,7 @@ extends Node
 ##   xvfb-run -a godot --path . --resolution 1600x900 res://tests/look_dev_shot.tscn -- <out_prefix>
 ## Writes <prefix>_cabin.png, <prefix>_stealth.png and <prefix>_work.png.
 
-const SCENE: PackedScene = preload("res://src/lab/look_dev.tscn")
+const SCENE: PackedScene = preload("res://assets/palette/lookdev/look_dev.tscn")
 const NAMES: PackedStringArray = ["cabin", "stealth", "work"]
 const FRAMES: int = 8
 

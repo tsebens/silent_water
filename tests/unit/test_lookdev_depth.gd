@@ -1,7 +1,7 @@
 extends TestCase
 ## The look-dev depth and day/night node sets the same world globals SurfaceLighting does.
 
-const SCENE: String = "res://src/lab/lookdev/lookdev.tscn"
+const SCENE: String = "res://assets/palette/lookdev/lookdev.tscn"
 
 
 ## The value the node pushed for a global; where the renderer keeps globals, the real one must equal it.
