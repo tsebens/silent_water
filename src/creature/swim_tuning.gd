@@ -1,3 +1,4 @@
+@tool
 class_name SwimTuning
 extends Resource
 ## Every number that shapes how a fish swims. Tune here, not in code.
