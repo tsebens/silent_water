@@ -14,8 +14,12 @@ enum Mode { WAIT, FOLLOW }
 const GROUP: StringName = &"survivors"
 const SNAPSHOT_INTERVAL: float = 0.25
 const DEFAULT_TUNING: String = "res://src/survivor/survivor_tuning.tres"
+const DEFAULT_CARRY_TUNING: String = "res://src/survivor/survivor_carry_tuning.tres"
+## Carried survivor rides this far in front of the carrier's feet (sub-local, metres).
+const CARRY_OFFSET: Vector3 = Vector3(0.0, 0.0, -0.6)
 
 @export var tuning: SurvivorTuning
+@export var carry_tuning: SurvivorCarryTuning
 ## Test seam: behave as a client even where the peer is offline.
 var simulate_client: bool = false
 ## Test seam: where the leader stands, instead of the leading player's position.
@@ -26,6 +30,7 @@ var mode: Mode = Mode.WAIT
 var leader_id: int = InteractableState.NO_HOLDER
 var aboard: bool = false
 var follow: SurvivorFollow
+var carry: SurvivorCarry
 var condition: SurvivorState
 ## Counted as a body aboard (died while counted).
 var _body_counted: bool = false
@@ -37,7 +42,11 @@ func _ready() -> void:
 	super._ready()
 	if tuning == null:
 		tuning = load(DEFAULT_TUNING) as SurvivorTuning
+	if carry_tuning == null:
+		carry_tuning = load(DEFAULT_CARRY_TUNING) as SurvivorCarryTuning
 	follow = SurvivorFollow.new(tuning)
+	carry = SurvivorCarry.new(carry_tuning)
+	Net.peer_left.connect(_on_carrier_peer_left)
 	condition = SurvivorState.new(tuning.recover_hold)
 	add_to_group(GROUP)
 	if get_node_or_null(^"Breathing") == null:
@@ -69,7 +78,9 @@ func _breathing() -> BreathingNode:
 
 func interaction_hint() -> String:
 	if not condition.is_conscious():
-		return ""
+		if carry.is_carried():
+			return "press E to put down"
+		return "press E to pick up"
 	return "press E to wait" if mode == Mode.FOLLOW else "press E to follow"
 
 
@@ -81,12 +92,74 @@ func _online() -> bool:
 	return is_inside_tree() and Net.is_online()
 
 
-## A crew member's click: asks the host to toggle follow and wait.
+## A crew member's click: asks the host to toggle follow and wait, or, for an
+## unconscious survivor or a body, to pick them up or put them down.
 func request_toggle() -> void:
+	var carrying: bool = carry.is_carried() or not condition.is_conscious()
 	if _is_host():
-		toggle(Net.local_id() if is_inside_tree() else 1)
+		var me: int = Net.local_id() if is_inside_tree() else 1
+		if carrying:
+			toggle_carry(me)
+		else:
+			toggle(me)
+	elif carrying:
+		_rpc_toggle_carry.rpc_id(1)
 	else:
 		_rpc_toggle.rpc_id(1)
+
+
+## Host: [param by] picks up an unconscious survivor or body, or, if they are the
+## carrier, puts them down. Nobody else can take them from a carrier.
+func toggle_carry(by: int) -> void:
+	if not _is_host():
+		return
+	if carry.is_carried():
+		if not carry.put_down(by):
+			return
+	else:
+		if not carry.pick_up(by, condition):
+			return
+		mode = Mode.WAIT
+		leader_id = InteractableState.NO_HOLDER
+	_state_changed()
+
+
+## Host: drops the survivor where they are.
+func drop() -> void:
+	if not _is_host() or not carry.is_carried():
+		return
+	carry.drop()
+	_state_changed()
+
+
+func _on_carrier_peer_left(peer_id: int) -> void:
+	if carry != null and carry.carrier_id == peer_id:
+		drop()
+
+
+func _carrier_node() -> Node3D:
+	if is_inside_tree():
+		for n: Node in get_tree().get_nodes_in_group(&"players"):
+			if n.name.to_int() == carry.carrier_id and n is Node3D:
+				return n as Node3D
+	return null
+
+
+## Host: rides with the carrier; drops if the carrier is gone. A carried survivor
+## who wakes is put down.
+func tick_carry() -> void:
+	if not carry.is_carried():
+		return
+	if condition.is_conscious():
+		drop()
+		return
+	var c: Node3D = _carrier_node()
+	if c == null:
+		if is_inside_tree():
+			drop()
+		return
+	var target: Vector3 = c.global_position + c.global_transform.basis * CARRY_OFFSET
+	global_position = target
 
 
 ## Host: wait becomes follow with [param by] as leader; follow becomes wait.
@@ -155,6 +228,7 @@ func _physics_process(delta: float) -> void:
 	if not _is_host():
 		return
 	update_condition(delta)
+	tick_carry()
 	tick(delta)
 	if _online():
 		_timer += delta
@@ -207,7 +281,7 @@ func _state_changed() -> void:
 # -- Replication -------------------------------------------------------------
 
 func snapshot() -> Dictionary:
-	return {"mode": int(mode), "leader": leader_id, "aboard": aboard, "pos": position, "condition": int(condition.state)}
+	return {"mode": int(mode), "leader": leader_id, "aboard": aboard, "pos": position, "carrier": carry.carrier_id, "condition": int(condition.state)}
 
 
 func apply_snapshot(snap: Dictionary) -> void:
@@ -216,6 +290,7 @@ func apply_snapshot(snap: Dictionary) -> void:
 	leader_id = int(snap["leader"])
 	aboard = bool(snap["aboard"])
 	position = snap["pos"] as Vector3
+	carry.carrier_id = int(snap.get("carrier", InteractableState.NO_HOLDER))
 	condition.state = int(snap.get("condition", 0)) as SurvivorState.State
 	state_changed.emit(mode)
 
@@ -229,6 +304,12 @@ func _rpc_snapshot(snap: Dictionary) -> void:
 func _rpc_toggle() -> void:
 	if multiplayer.is_server():
 		toggle(multiplayer.get_remote_sender_id())
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _rpc_toggle_carry() -> void:
+	if multiplayer.is_server():
+		toggle_carry(multiplayer.get_remote_sender_id())
 
 
 func _on_peer_joined(peer_id: int) -> void:
