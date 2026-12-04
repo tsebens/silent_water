@@ -1,0 +1,122 @@
+# Heavy sub program (M30.1, #2176; concept #2166, design note #2142, sub classes #1915).
+# The heavy is the large, tough class: a manta form with swept wings, a tail boom and a full-height glass chin bubble.
+# Distinctly bigger than the workhorse, but not much roomier: the extra size is wings, ballast, propulsion, a thicker hull
+# and mounts, not floor area. The grey box and cadkit scenes read this file.
+# Units: metres. Frame: the workhorse's (sub_interior/program.yaml): sub-local, bow toward -Z, +X starboard, Y up,
+# origin at the hull envelope's centre (length, width and height are all centred on it).
+# Format: sections of `key: value` lines, values being numbers, [a, b, c] lists or words. Godot cannot read YAML, so
+# tests/unit/test_vehicle_heavy_program.gd parses this small subset itself: keep it to that shape.
+# A position is [x, y, z]. A box is [x0, x1, y0, y1, z0, z1] (compartments). A footprint is [along z, across x].
+# Door and hatch openings are checked after their scale, so a round hatch's opening is its diameter by its height.
+
+envelope:
+  length_m: 13.0             # hull body, bow tip (z -6.5) to the tail boom's root (z 6.5); the boom and duct lie beyond
+  wingspan_m: 11.0           # wing tip to wing tip (x -5.5 to 5.5)
+  body_width_m: 3.6          # the body between the wing roots
+  height_m: 5.7              # keel (y -3.0) to the top (y 2.7)
+  top_y_m: 2.7
+  bottom_y_m: -3.0
+  wall_m: 0.2                # thicker than the workhorse's 0.12, visible at every door
+  deck_slab_m: 0.2           # thickness of a deck between two levels
+
+# The workhorse's clearances (sub_interior/program.yaml), repeated so the test can compare. Walk areas use these.
+clearances:
+  head_clear_m: 2.0
+  aisle_min_m: 0.8
+  hatch_width_m: 0.75
+  hatch_height_m: 1.85
+
+# Opening sizes before scaling (the round wall hatch #2005/#2006 and the deck hatch #2004), and the scales that fit them to
+# the clearances: scaled opening = base x scale.
+openings:
+  door_width_m: 0.6
+  door_height_m: 1.5
+  door_scale: 1.3            # 0.78 x 1.95
+  hatch_diameter_m: 0.6
+  deck_hatch_scale: 1.4      # 0.84 round
+  wall_hatch_scale: 1.3
+
+# Hull side profile stations, bow to stern: [z, top_y, bottom_y, half_width]. Full height from the chin back to
+# engineering, tapering to the tail boom; the wings join low (see wings).
+profile:
+  s0: [-6.5, 0.9, -1.5, 0.6]     # bow, the chin bubble's tip
+  s1: [-5.5, 2.2, -2.5, 1.5]
+  s2: [-3.5, 2.7, -3.0, 1.8]
+  s3: [0.0, 2.7, -3.0, 1.8]      # widest and deepest
+  s4: [3.0, 2.7, -2.8, 1.8]
+  s5: [5.0, 2.3, -1.8, 1.2]      # engineering tapers
+  s6: [6.5, 1.5, -0.8, 0.5]      # root of the tail boom
+
+# The wings attach low: their rooms open off the lower deck.
+wings:
+  root_y: [-1.6, 0.4]
+  root_z: [-1.5, 0.5]
+  tip_x_m: 5.5
+
+# Decks. Each deck's floor y; the room above runs to the next slab or the top.
+decks:
+  upper_floor_y: 0.6
+  lower_floor_y: -1.6
+  hatch_bay_floor_y: -2.9
+
+# Compartments: boxes [x0, x1, y0, y1, z0, z1]. Neighbours are a deck slab or wall (at most 0.25 m) apart, so every shared
+# boundary needs a door or a deck hatch below. The cockpit is a step down from the upper deck; the hatch bay is low.
+compartments:
+  cockpit: [-1.5, 1.5, 0.0, 2.6, -6.3, -4.6]
+  upper_deck: [-1.6, 1.6, 0.6, 2.6, -4.5, 1.6]
+  lower_deck: [-1.6, 1.6, -1.6, 0.4, -4.2, 2.0]
+  hatch_bay: [-1.6, 1.6, -2.9, -1.7, -3.8, -1.0]
+  wing_port: [-5.3, -1.7, -1.6, 0.4, -1.5, 0.5]
+  wing_starboard: [1.7, 5.3, -1.6, 0.4, -1.5, 0.5]
+  engineering: [-1.6, 1.6, -1.6, 2.6, 2.2, 6.0]
+
+# Stations, seats and fixtures: position [x, y, z] (y is the floor under it), the compartment it is in, and a footprint
+# [along z, across x]. No two footprints overlap in plan within a compartment.
+stations:
+  pilot: {at: [-0.6, 0.0, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
+  copilot: {at: [0.6, 0.0, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
+  map_table: {at: [-0.8, 0.6, -2.4], compartment: upper_deck, kind: table, footprint: [1.8, 0.9]}
+  sonar_desk: {at: [1.2, 0.6, -3.4], compartment: upper_deck, kind: desk, footprint: [0.7, 0.65]}
+  life_support: {at: [1.2, 0.6, 0.6], compartment: upper_deck, kind: panel, footprint: [1.2, 0.45]}
+  science: {at: [1.2, -1.6, -3.3], compartment: lower_deck, kind: panel, footprint: [1.2, 0.45]}
+  jump_seat_1: {at: [-1.2, -1.6, -2.8], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_2: {at: [-1.2, -1.6, -2.2], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_3: {at: [-1.2, -1.6, -1.6], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_4: {at: [-1.2, -1.6, -1.0], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  cargo_stowage: {at: [0.6, -1.6, 1.0], compartment: lower_deck, kind: storage, footprint: [1.0, 1.0]}
+  wing_panel_port: {at: [-4.9, -1.6, -0.5], compartment: wing_port, kind: panel, footprint: [0.8, 0.4]}
+  wing_panel_starboard: {at: [4.9, -1.6, -0.5], compartment: wing_starboard, kind: panel, footprint: [0.8, 0.4]}
+  suit_locker_1: {at: [-1.3, -2.9, -3.5], compartment: hatch_bay, kind: storage, footprint: [0.26, 0.45]}
+  suit_locker_2: {at: [-1.3, -2.9, -3.2], compartment: hatch_bay, kind: storage, footprint: [0.26, 0.45]}
+  suit_locker_3: {at: [-1.3, -2.9, -2.9], compartment: hatch_bay, kind: storage, footprint: [0.26, 0.45]}
+  suit_locker_4: {at: [-1.3, -2.9, -2.6], compartment: hatch_bay, kind: storage, footprint: [0.26, 0.45]}
+  generator: {at: [1.0, -1.6, 3.6], compartment: engineering, kind: machine, footprint: [1.4, 0.9]}
+  batteries: {at: [-1.0, -1.6, 3.6], compartment: engineering, kind: machine, footprint: [1.4, 0.8]}
+  breaker_panel: {at: [1.3, -1.6, 5.4], compartment: engineering, kind: panel, footprint: [0.8, 0.4]}
+  spare_breakers: {at: [-1.3, -1.6, 5.4], compartment: engineering, kind: storage, footprint: [0.6, 0.4]}
+  ballast_backup: {at: [0.0, -1.6, 5.2], compartment: engineering, kind: panel, footprint: [0.5, 0.5]}
+  bilge_pumps: {at: [0.0, -1.6, 2.6], compartment: engineering, kind: machine, footprint: [0.5, 0.5]}
+
+# Connections: every watertight door (a round wall hatch), deck hatch and ladder, with the two compartments it joins.
+# The cockpit is reached only from the upper deck; the wing rooms, engineering and the hatch bay only from the lower deck.
+connections:
+  door_cockpit: {kind: door, a: cockpit, b: upper_deck, at: [0.0, 0.6, -4.55]}
+  ladder_decks: {kind: ladder, a: upper_deck, b: lower_deck, at: [-1.2, 0.6, 1.0]}
+  deck_hatch_decks: {kind: deck_hatch, a: upper_deck, b: lower_deck, at: [-1.2, 0.5, 1.0]}
+  door_wing_port: {kind: door, a: lower_deck, b: wing_port, at: [-1.65, -1.6, -0.5]}
+  door_wing_starboard: {kind: door, a: lower_deck, b: wing_starboard, at: [1.65, -1.6, -0.5]}
+  door_engineering: {kind: door, a: lower_deck, b: engineering, at: [0.0, -1.6, 2.1]}
+  deck_hatch_bay: {kind: deck_hatch, a: lower_deck, b: hatch_bay, at: [0.0, -1.7, -2.4]}
+
+# Exterior hatches (round, on the centreline, to the sea).
+exterior_hatches:
+  top_hatch: {compartment: upper_deck, at: [0.0, 2.7, -0.8], axis: [0.0, 1.0, 0.0]}
+  bottom_hatch: {compartment: hatch_bay, at: [0.0, -3.0, -2.4], axis: [0.0, -1.0, 0.0]}
+
+# Module mounts. Major mounts are the wing rooms' round hull bays (each has its control panel in its room); minor mounts
+# are exterior anchors only, under the chin beside the work arms.
+mounts:
+  major_port: {at: [-5.5, -0.6, -0.5], axis: [-1.0, 0.0, 0.0], compartment: wing_port, kind: major}
+  major_starboard: {at: [5.5, -0.6, -0.5], axis: [1.0, 0.0, 0.0], compartment: wing_starboard, kind: major}
+  minor_port: {at: [-0.9, -2.4, -5.6], axis: [0.0, -1.0, 0.0], kind: minor}
+  minor_starboard: {at: [0.9, -2.4, -5.6], axis: [0.0, -1.0, 0.0], kind: minor}
