@@ -94,6 +94,16 @@ or a custom material). It is saved in the GLB's `.glb.import`, keyed by the surf
 overwrites an existing `.import`, so the override survives rebuilds as long as the build script keeps the role name;
 `cadkit verify` warns (it does not fail) on an override naming a surface the GLB no longer has.
 
+## Baked maps and automatic MaterialInstances (M13.28, #2132)
+
+A part (a GLB named `<part>.glb`) with `<part>_normal.png`, `<part>_ao.png` and `<part>_edges.png` beside it gets, for
+each surface named after a role that has a look, `materials/<part>_<role>.tres` next to the GLB: a `MaterialInstance`
+whose parent is the look and whose overrides are the three maps (`baked_normal`, `ao_map`, `edge_map`). A role has a
+look when `assets/materials/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. The import creates the
+file only when absent and never overwrites it, so tweaks in the Inspector last. If the maps are not imported yet the
+surface keeps its role material until the next import. Parts without all three maps are unchanged, and an Import-dock
+override still wins.
+
 ## Swatches
 
 Values live in `palette.tres` and will be tuned; run `cadkit palette` for the current ones. Proposed values, for
@@ -234,7 +244,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `kelp_olive` | `kelp_olive` | The giant kelp's stipes and part of its blades. `kelp_olive` is a new olive paint swatch |
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
-| `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) is closed: see "Organic roles and families" |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
 | `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
 | `crab_carapace`, `crab_leg`, `crab_claw` | `creature_rust` / `creature_bone` (pattern: the other) | The crab (M28.14): smooth-shaded carapace, crisp legs, claws, underside, collars and eye stalks. Family `shell`, speckle and worn-edge masks. The legacy `creature_shell` and `creature_bone` roles stay as they were |
@@ -296,6 +306,18 @@ The interior is **worn, but well maintained** (concept #1678): paint is worn thr
 - The amount differs by role: `control_interface` the most (`wear_gain` 1.0, edge term 0.5), `deck` full along walkways (1.0), `hull_metal` the least (0.5), the rest default to 1.0 with the edge term off.
 
 How it is delivered (path B of #1686). `textured_role.gdshader` reads a **baked weight** from a mesh's `COLOR_0` where the mesh has one: weight in red, alpha 0 as the "baked" flag (an unbaked mesh reads opaque white), scaled by the role's `wear_gain`. Where `COLOR_0` is absent the role's uniform `wear` applies (`TexturedRoleMaterial.wear_at` states the rule). On top, a **shader-side edge term** raises the wear on creases of meshes with smooth normals, by `edge_wear`; flat-shaded generated meshes get their edge wear from the build script's bake or from a chamfer, not from it. No generated cadkit GLB is baked (the triangle cost, `docs/asset_process.md` 8.1); the baked weight is the hull's: `tools/build_sub_hull.py` writes it for the deck (the walkway down the centreline, 0.3 m either side at full wear, fading to the floor weight over 0.25 m), the step's ends, the bulkhead's margin round the hatch opening, the hatch frame and the dome rim; hull walls and tower carry the floor weight (0.05). It cuts the deck, step and bulkhead triangles along the few planes where the weight bends (about 5,400 triangles more than before).
+
+## Organic roles and families
+
+**Decision #371 (roles for organic assets), closed in M28.21 (#1777).** Organics use live roles: every organic surface is named for a role, and a swatch change reaches the asset with no rebuild. The old question was whether cleanup should snap colours into vertex colours; the cadkit route (one build script per asset, surfaces named after roles) made that snap obsolete.
+
+`tests/unit/test_organic_materials.gd` walks all 47 organic assets and holds three rules:
+
+- every surface has a role material;
+- every role has a family surface (`assets/organic_textures/surfaces/`: scales, smooth_skin, shell, gelatinous, porous, fibrous, spotted_glow, spiny, or an asset's own copy of one);
+- no role points at a sub, infrastructure or information swatch, as `swatch` or as `pattern`.
+
+The exceptions are listed, with reasons, in the test: eyes and pupils (small flat shapes), the plain fin roles of the reef fish and herring (thin membranes), the seagrass sand pad (a base, not an organism), `trim_black` (the shared interior trim role, still used by the angelfish, blue tang, clownfish and herring for markings) and `glass` (clear glass over a bioluminescent body). The test fails if an exception stops being used, so the list stays honest. Organics carry their detail in surface materials (family textures and pattern masks), not in geometry or vertex colour.
 
 ## Swatch sheets
 
