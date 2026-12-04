@@ -1,8 +1,10 @@
 """hard_suit: the upper body of the one-atmosphere hard suit (equipment). Concept #1908, arc #1911.
 
 A domed helmet with a wide dark visor and lamps, a rounded rigid torso with chest hoses and orange tabs, shoulder shells, and a
-backpack with orange straps and two downward nozzles. Limbs, hands, boots and the upper-arm bands are the next arc, so the
-scene stops at the waist. Anchors (Marker3D) mark the crew number: chest, both shoulders and the helmet's back.
+backpack with orange straps and two downward nozzles. Arc #1912 adds thick rigid-segment arms and legs, black rubberised joint
+covers (shoulder, elbow, wrist, hip, knee, ankle), gloved hands, heavy boots with orange tabs and an upper-arm band per arm
+(its own surface, role crew_band_1). Every limb piece is a separate named solid (see `limb_parts`), written to its own GLB
+(`hard_suit_limbs.glb`) so a later skeleton arc can bind them. Neutral pose, arms slightly away from the body. Anchors (Marker3D) mark the crew number: chest, both shoulders and the helmet's back.
 
 Frame (mm): feet on Y=0 (the suit stands about 2.1 m tall), centred on X and Z, front toward +Z. The torso's mid-plane is Z=0.
 """
@@ -40,6 +42,17 @@ PACK_Z0 = -TORSO_D / 2                           # the pack's front face against
 NOZZLE_R, NOZZLE_H, NOZZLE_X = 62.0, 140.0, 105.0
 NOZZLE_TILT = 10.0                               # degrees, toward the back
 
+# Limbs (mm). Joint centres; the arm hangs from the shoulder, angled out ARM_SPLAY degrees about Z.
+ARM_SPLAY = 9.0
+UPPER_ARM_L, FOREARM_L = 300.0, 290.0
+ARM_R, FOREARM_R, JOINT_R = 100.0, 86.0, 112.0
+HIP_X, HIP_Y = 140.0, 940.0
+THIGH_L, SHIN_L = 430.0, 400.0
+THIGH_R, SHIN_R, LEG_JOINT_R = 128.0, 106.0, 136.0
+ANKLE_Y = 150.0
+BOOT_L, BOOT_W, BOOT_H = 430.0, 230.0, 170.0
+BAND_H = 70.0
+
 HOSE_R = 20.0
 LAMP = 42.0
 
@@ -61,6 +74,64 @@ def hose(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float, r: fl
     ry = math.degrees(math.atan2(u[0], u[2]))
     rx = -math.degrees(math.asin(u[1]))
     return bd.Location((float(a[0]), float(a[1]), float(a[2])), (0, 0, 0)) * bd.Rot(rx, ry, 0) * p
+
+
+def seg(r: float, length: float, x: float, y: float, z: float = 0.0, sides: int = 12) -> bd.Shape:
+    """A rigid segment: a polygonal cylinder hanging down from (x, y), length mm."""
+    return vprism(sides, r, length, x, y - length, z)
+
+
+def limb_parts() -> dict[str, Solid]:
+    """Every limb solid by name: rigid segments, joint covers, hands, boots, bands. Left is -X, right +X."""
+    grey, dark, orange, black = "interior_panel", "interior_dark", "control_interface", "trim_black"
+    smooth = dict(shading="smooth")
+    parts: dict[str, Solid] = {}
+    for side, sx in (("L", -1), ("R", 1)):
+        # Arm: a chain hanging from the shoulder, tilted out by ARM_SPLAY about Z (the pivot is the shoulder joint).
+        sh = np.array([sx * SHOULDER_X, SHOULDER_Y - SHOULDER_H / 2 - 20.0])
+        tilt = sx * ARM_SPLAY
+        def arm_pt(d: float) -> tuple[float, float]:
+            a = math.radians(ARM_SPLAY)
+            return float(sh[0] + sx * d * math.sin(a)), float(sh[1] - d * math.cos(a))
+        def place(shape: bd.Shape, d: float) -> bd.Shape:
+            """Move a shape modelled with its top at the origin down the arm by d and tilt it."""
+            x, y = arm_pt(d)
+            return at(shape, x, y, 0.0, rz=tilt)
+        def hang(shape: bd.Shape, d: float) -> bd.Shape:
+            return place(shape, d)
+        d_el = UPPER_ARM_L
+        d_wr = UPPER_ARM_L + FOREARM_L
+        parts[f"shoulder_joint_{side}"] = Solid(hang(at(bd.Sphere(JOINT_R, align=(bd.Align.CENTER,) * 3), 0, -20, 0), 0), black, **smooth)
+        parts[f"upper_arm_{side}"] = Solid(hang(vprism(12, ARM_R, UPPER_ARM_L - 2 * 40, 0, -(UPPER_ARM_L - 40), 0), 0), grey, **smooth)
+        parts[f"band_{side}"] = Solid(hang(vprism(12, ARM_R + 8, BAND_H, 0, -150 - BAND_H / 2, 0), 0), "crew_band_1", **smooth)
+        parts[f"elbow_joint_{side}"] = Solid(hang(at(bd.Sphere(JOINT_R - 6, align=(bd.Align.CENTER,) * 3), 0, 0, 0), d_el), black, **smooth)
+        parts[f"forearm_{side}"] = Solid(hang(vprism(12, FOREARM_R, FOREARM_L - 2 * 40, 0, -(FOREARM_L - 40), 0), d_el), grey, **smooth)
+        parts[f"wrist_joint_{side}"] = Solid(hang(vprism(12, FOREARM_R * 0.8, 50, 0, -25, 0), d_wr), black, **smooth)
+        # Gloved hand: a palm block and four finger blocks, a thumb.
+        hand = [box(130, 100, 60, 14, base_z=False)]
+        hand = at(hand[0], 0, -60, 0)
+        parts[f"hand_{side}"] = Solid(hang(hand, d_wr), dark, **smooth)
+        fingers = at(box(120, 90, 50, 14, base_z=False), 0, -165, 0)
+        parts[f"fingers_{side}"] = Solid(hang(fingers, d_wr), dark, **smooth)
+        thumb = at(box(28, 60, 28, 8, base_z=False), -sx * 62, -80, 14, rz=-sx * 20)
+        parts[f"thumb_{side}"] = Solid(hang(thumb, d_wr), dark, **smooth)
+
+        # Leg: hip, thigh, knee, shin, ankle, boot.
+        hx = sx * HIP_X
+        knee_y = HIP_Y - THIGH_L
+        ank_y = knee_y - SHIN_L
+        parts[f"hip_joint_{side}"] = Solid(at(bd.Sphere(LEG_JOINT_R, align=(bd.Align.CENTER,) * 3), hx, HIP_Y - 20, 0), black, **smooth)
+        parts[f"thigh_{side}"] = Solid(seg(THIGH_R, THIGH_L - 2 * 50, hx, HIP_Y - 50), grey, **smooth)
+        parts[f"knee_joint_{side}"] = Solid(at(bd.Sphere(LEG_JOINT_R - 8, align=(bd.Align.CENTER,) * 3), hx, knee_y, 0), black, **smooth)
+        parts[f"knee_pad_{side}"] = Solid(at(box(120, 110, 50, 14), hx, knee_y + 5, LEG_JOINT_R - 20), grey)
+        parts[f"shin_{side}"] = Solid(seg(SHIN_R, SHIN_L - 2 * 50, hx, knee_y - 50), grey, **smooth)
+        parts[f"ankle_joint_{side}"] = Solid(vprism(12, SHIN_R + 6, 70, hx, ank_y - 20, 0), black, **smooth)
+        boot = box(BOOT_W, BOOT_H, BOOT_L, 30, base_z=False)
+        parts[f"boot_{side}"] = Solid(at(boot, hx, BOOT_H / 2, BOOT_L / 2 - 120), dark, shading="smooth", crease_deg=50.0)
+        parts[f"boot_sole_{side}"] = Solid(at(box(BOOT_W + 14, 36, BOOT_L + 14, 10, base_z=False), hx, 18, BOOT_L / 2 - 120), black)
+        parts[f"boot_tab_{side}"] = Solid(at(box(80, 70, 14, 4), hx, 120, BOOT_L / 2 - 120 + BOOT_L / 2 - 6), orange)
+        parts[f"boot_tab2_{side}"] = Solid(at(box(14, 90, 70, 4), hx + sx * (BOOT_W / 2 + 2), 110, -60), orange)
+    return parts
 
 
 def solids() -> tuple[list[Solid], dict]:
@@ -159,7 +230,8 @@ def solids() -> tuple[list[Solid], dict]:
         "NumberShoulderR": (((SHOULDER_X + SHOULDER_W / 2) / 1000, 1.67, 0.0), 90.0),
         "NumberHelmetBack": ((0.0, 1.87, -DOME_R / 1000), 180.0),
     }
-    fig = {"nozzles": nozzles, "pack": pack, "pack_bottom": pack_bottom}
+    limbs = limb_parts()
+    fig = {"limbs": limbs, "nozzles": nozzles, "pack": pack, "pack_bottom": pack_bottom}
     return out, {"anchors": anchors, **fig}
 
 
@@ -180,15 +252,38 @@ def build() -> dict:
         expect(hi[1] > lo[1] and n.center().Y < info["pack_bottom"] + 20, "a nozzle's mass is below the pack's underside")
         expect(abs(n.center().X) < PACK_W / 2, "a nozzle sits within the pack's width")
     lo = min(s.shape.bounding_box().min.Y for s in parts)
-    expect(lo > 600.0, f"the upper body reaches down to {lo:.0f} mm; the limbs arc owns the rest")
-    for s in parts:
+    expect(lo > 600.0, f"the upper body reaches down to {lo:.0f} mm; the limbs live in their own GLB")
+    limbs: dict[str, Solid] = info["limbs"]
+    for s in list(parts) + list(limbs.values()):
         expect(s.shape.volume > 0, "a solid has no volume")
+    allp = list(parts) + list(limbs.values())
+    floor = min(s.shape.bounding_box().min.Y for s in allp)
+    expect(abs(floor) < 1.0, f"the boots' soles are at {floor:.1f} mm; the feet stand on Y=0")
+    top = max(s.shape.bounding_box().max.Y for s in allp)
+    expect(abs(top - SUIT_H) <= HELMET_TOL, f"the suit is {top:.0f} mm tall; about {SUIT_H:.0f} expected")
+    xlo = min(s.shape.bounding_box().min.X for s in allp)
+    xhi = max(s.shape.bounding_box().max.X for s in allp)
+    expect(abs(xlo + xhi) < 20.0, f"the suit is centred on X (extent {xlo:.0f} to {xhi:.0f})")
+    expect(1000.0 < xhi - xlo < 1400.0, f"the suit is {xhi - xlo:.0f} mm wide across the arms; the turnaround shows about 1.2 m")
+    for n in ("shoulder", "elbow", "wrist", "hip", "knee", "ankle"):
+        for sd in "LR":
+            expect(f"{n}_joint_{sd}" in limbs and limbs[f"{n}_joint_{sd}"].role == "trim_black", f"{n} joint {sd} is a separate black cover")
+    for sd in "LR":
+        expect(limbs[f"band_{sd}"].role == "crew_band_1", "the upper-arm band is in the crew_band_1 surface")
+        expect(limbs[f"boot_{sd}"].shape.bounding_box().min.Y > -1.0, "a boot does not sink below the floor")
+        hand = limbs[f"fingers_{sd}"].shape.bounding_box()
+        expect(abs(hand.center().X) > SHOULDER_X, "a hand hangs outboard of the shoulder joint (arms slightly away from the body)")
+        expect(abs(hand.center().X) < SHOULDER_X + 250, "the arms hang only slightly away from the body")
+    expect(abs(limbs["boot_L"].shape.center().X + limbs["boot_R"].shape.center().X) < 1.0, "the boots are mirrored")
 
     rep = export_solids_glb(parts, d / f"{SLUG}_body.glb", "HardSuitBody", smooth_tol_mm=0.4, smooth_ang=0.6)
-    glo, ghi = rep["bbox_m"]
+    limb_rep = export_solids_glb(list(limbs.values()), d / f"{SLUG}_limbs.glb", "HardSuitLimbs", smooth_tol_mm=0.4, smooth_ang=0.6)
+    glo, ghi = [min(a, b) for a, b in zip(rep["bbox_m"][0], limb_rep["bbox_m"][0])], [max(a, b) for a, b in zip(rep["bbox_m"][1], limb_rep["bbox_m"][1])]
+    expect(rep["triangles"] + limb_rep["triangles"] < 15000, f"{rep['triangles'] + limb_rep['triangles']} triangles; the budget is 15,000")
 
     s = Scene("HardSuit")
     s.node("Body", instance=rep["glb"])
+    s.node("Limbs", instance=limb_rep["glb"])
     for name, (pos, yaw) in info["anchors"].items():
         s.node(name, type_="Marker3D", props={"transform": Xform(basis=rot_y(yaw), origin=pos)})
     s.write(d / f"{SLUG}.tscn")
@@ -209,18 +304,19 @@ def build() -> dict:
 
     write_entry(GROUP, SLUG, {
         "kind": "element",
-        "summary": "Hard suit, upper body only (limbs, hands and boots are the next arc): domed helmet with a dark visor and lamps, rounded "
-                   "torso with chest hoses and orange tabs, shoulder shells, backpack with orange straps and two downward nozzles. About 2.1 m "
-                   "tall from the floor frame; the waist is at about 0.93 m.",
+        "summary": "Hard suit, whole body: domed helmet with a dark visor and lamps, rounded "
+                   "torso with chest hoses and orange tabs, shoulder shells, backpack with orange straps and two downward nozzles, thick rigid arms and legs with black rubberised joint "
+                   "covers, gloved hands, heavy boots with orange tabs and an upper-arm band per arm in its own crew_band_1 surface. About 2.1 m tall, "
+                   "arms slightly away from the body.",
         "tags": ["suit", "hard suit", "equipment", "diver", "helmet", "backpack", "worn"],
         "scene": res(d / f"{SLUG}.tscn"),
         "anchors": {"NumberChest": "Marker3D, number plate on the chest, faces +Z",
                     "NumberShoulderL": "Marker3D on the left shoulder shell, faces -X",
                     "NumberShoulderR": "Marker3D on the right shoulder shell, faces +X",
                     "NumberHelmetBack": "Marker3D on the back of the helmet, faces -Z"},
-        "mount": "worn: feet on Y=0, centred on X/Z at the origin, front toward +Z; not yet modelled below the waist",
-        "frame": "feet on Y=0 (not yet modelled below the waist), centred, front toward +Z",
+        "mount": "worn: feet on Y=0, centred on X/Z at the origin, front toward +Z",
+        "frame": "feet on Y=0, centred, front toward +Z",
         "bounds_m": {"min": [round(c, 3) for c in glo], "max": [round(c, 3) for c in ghi]},
-        "triangles": rep["triangles"],
+        "triangles": rep["triangles"] + limb_rep["triangles"],
     })
-    return {"slug": SLUG, "triangles": rep["triangles"]}
+    return {"slug": SLUG, "triangles": rep["triangles"] + limb_rep["triangles"]}
