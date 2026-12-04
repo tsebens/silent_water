@@ -242,7 +242,7 @@ func test_engineering_panel_is_at_the_program_panel() -> void:
 
 func test_bilge_controls_are_on_the_ballast_panel_and_the_hose_reaches_the_well() -> void:
 	var fp: Rect2 = SubLayout.footprint(&"ballast")
-	for n: String in ["BilgeSwitch", "BilgeGauge", "HandPump"]:
+	for n: String in ["BilgeSwitch", "BilgeBar", "HandPump"]:
 		var p: Vector3 = _station_node("Stations/Ballast/Panel/" + n).global_position
 		expect(fp.grow(0.1).has_point(Vector2(p.x, p.z)), "%s on the engineering station (%s)" % [n, p])
 		expect(SubLayout.inside_hull(p.x, p.y, p.z), "%s inside the hull (%s)" % [n, p])
