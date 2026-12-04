@@ -3,8 +3,10 @@ group: vehicles
 kind: hull
 summary: 'Scout interior grey box: the hull shell of the scout program (8 m, 3 m wide, 4.6 m tall) with its two
   level floors, bulkheads, ladder shaft walls, a door from the cockpit to the lower forward room, a hatch from the
-  shaft into each of the four rooms and the round roof and bottom hatches. One mass, no fittings; anchors for rooms
-  and connections.'
+  shaft into each of the four rooms and the round roof and bottom hatches. Fitted with a capsule wall hatch at the
+  door and each shaft hatch, a pressure hatch at the roof and bottom, the cockpit dome''s glass, two seat blocks,
+  a placeholder block at every station, the module plate marker and a ClimbTransit up the shaft; anchors for rooms,
+  connections, stations and seats.'
 tags:
 - scout
 - sub
@@ -15,9 +17,18 @@ tags:
 - rooms
 - shaft
 - hatches
+- dome
+- glass
+- stations
+- climb
+uses:
+- capsule_wall_hatch
+- pressure_hatch
 scene: res://assets/models/vehicles/scout_grey_box/scout_grey_box.tscn
 behaviour:
   script: null
+  contains: a ClimbTransit (src/interact/climb_transit.gd) named Climb, foot and head at the shaft's lowest and
+    highest hatch floors
 anchors:
 - belly_hatch
 - door_cockpit
@@ -25,6 +36,7 @@ anchors:
 - hatch_lower_stern
 - hatch_upper_forward
 - hatch_upper_stern
+- module_plate
 - roof_hatch
 - room_cockpit
 - room_lower_forward
@@ -32,14 +44,24 @@ anchors:
 - room_tail
 - room_upper_forward
 - room_upper_stern
+- seat_port
+- seat_starboard
 - shaft_base
+- station_ballast_backup
+- station_bilge_pump
+- station_breaker_panel
+- station_life_support
+- station_map_table
+- station_science_module
+- station_suit_lockers
+- station_survivor_seat
 program: assets/models/vehicles/scout/program.yaml
 mount: 'sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull''s centre; metres'
 size_m:
 - 3.0
 - 4.6
 - 8.0
-triangles: 2402
+triangles: 3157
 built_by: tools/cadkit/scenes/scout_grey_box.py
 files:
 - component.yaml
@@ -47,3 +69,4 @@ files:
 - review/cameras.json
 - scout_grey_box.glb
 - scout_grey_box.tscn
+- scout_grey_box_fittings.glb

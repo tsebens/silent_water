@@ -14,6 +14,7 @@ const LIFT: float = 0.03
 const WALKED: Array[String] = ["lower_forward", "upper_forward", "upper_stern", "lower_stern"]
 
 var _tri: TriangleMesh = null
+var _fit: TriangleMesh = null
 
 
 ## A value: a number, a word, or a [a, b, ...] list of those.
@@ -49,12 +50,12 @@ func _parse(path: String) -> Dictionary:
 	return out
 
 
-## Every triangle of the scene's meshes, in the scene root's frame, as one TriangleMesh.
-func _load_triangles() -> TriangleMesh:
+## Every triangle of the meshes under the scene's child `part` ("Shell" or "Fittings"), in the scene root's frame.
+func _load_triangles(part: String) -> TriangleMesh:
 	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
 	runner.add_child(root)
 	var faces: PackedVector3Array = PackedVector3Array()
-	var stack: Array[Node] = [root]
+	var stack: Array[Node] = [root.get_node(part)]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
@@ -71,8 +72,14 @@ func _load_triangles() -> TriangleMesh:
 
 func _tris() -> TriangleMesh:
 	if _tri == null:
-		_tri = _load_triangles()
+		_tri = _load_triangles("Shell")
 	return _tri
+
+
+func _fittings() -> TriangleMesh:
+	if _fit == null:
+		_fit = _load_triangles("Fittings")
+	return _fit
 
 
 ## Is the straight line from a to b free of the shell?
@@ -286,3 +293,172 @@ func _reached(seen: Dictionary, origin: Vector3, step: float, target: Vector3) -
 		if (origin + Vector3(k) * step).distance_to(target) < 0.3:
 			return true
 	return false
+
+
+func _scene_root() -> Node3D:
+	var root: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(root)
+	return root
+
+
+func _vec(a: Array) -> Vector3:
+	return Vector3(a[0], a[1], a[2])
+
+
+## A hatch node for every connection of the program and the two exterior hatches, at its opening in plan, instancing the
+## right hatch scene: the capsule hatch for the door and the shaft's hatches, the pressure hatch for the roof and bottom.
+func test_a_hatch_node_exists_for_every_connection() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var root: Node3D = _scene_root()
+	var rooms: Dictionary = _rooms(p)
+	var s: Dictionary = p["shaft"]
+	var count: int = 0
+	for id: String in p["connections"]:
+		var c: Array = (p["connections"] as Dictionary)[id]
+		var n: Node3D = root.get_node_or_null("hatch_" + id) as Node3D
+		expect(n != null, "%s has a hatch node" % id)
+		if n == null:
+			continue
+		var o: Dictionary = _opening(p, id)
+		var at: Vector3 = o["at"]
+		expect(Vector2(n.position.x, n.position.z).distance_to(Vector2(at.x, at.z)) < 0.15, "%s is at its opening in plan" % id)
+		expect(absf(n.position.y - (float(o["floor"]) + float(c[3]) / 2.0)) < 0.01, "%s is centred on its opening's height" % id)
+		expect(n.scene_file_path.contains("capsule_wall_hatch"), "%s is a capsule hatch" % id)
+		expect(n.get_node_or_null("Leaf") != null, "%s has a leaf" % id)
+		# scaled so the clear opening (0.6 x 1.2 m) is the connection's width and height
+		expect_near(n.basis.get_scale().x * 0.6, float(c[2]), 0.002, "%s fills the opening's width" % id)
+		expect_near(n.basis.get_scale().y * 1.2, float(c[3]), 0.002, "%s fills the opening's height" % id)
+		count += 1
+	for id: String in ["roof_hatch", "belly_hatch"]:
+		var n: Node3D = root.get_node_or_null("hatch_" + id) as Node3D
+		expect(n != null, "%s has a hatch node" % id)
+		if n == null:
+			continue
+		var at: Vector3 = _vec((p["hatches"] as Dictionary)[id])
+		expect(Vector2(n.position.x, n.position.z).distance_to(Vector2(at.x, at.z)) < 0.01, "%s is at its opening in plan" % id)
+		expect(n.scene_file_path.contains("pressure_hatch"), "%s is a pressure hatch" % id)
+		expect(n.get_node_or_null("Leaf") != null, "%s has a leaf" % id)
+		expect_near(n.basis.get_scale().x * 0.7, float((p["hatches"] as Dictionary)["diameter_m"]), 0.002, "%s fills the opening" % id)
+		var want_y: float = float((s["y"] as Array)[1]) if id == "roof_hatch" else float((s["y"] as Array)[0])
+		expect(absf(n.position.y - want_y) < 0.01, "%s is on the shaft's ceiling or floor" % id)
+		count += 1
+	expect(count == 7, "the scout has five connections and two exterior hatches (%d)" % count)
+	expect(rooms.has("shaft"), "the shaft is a room here")
+	root.queue_free()
+
+
+## The cockpit has one way in, the door from the lower forward room: no connection and no hatch joins it to the shaft.
+func test_the_cockpit_has_no_hatch_to_the_shaft() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var root: Node3D = _scene_root()
+	var ways: int = 0
+	var shaft_hatches: int = 0
+	for id: String in p["connections"]:
+		var c: Array = (p["connections"] as Dictionary)[id]
+		if c.has("cockpit"):
+			ways += 1
+			expect(c.has("lower_forward") and not c.has("shaft"), "%s joins the cockpit only to the lower forward room" % id)
+		if c.has("shaft") and root.get_node_or_null("hatch_" + id) != null:
+			expect(not c.has("cockpit"), "no hatch joins the shaft and the cockpit")
+			shaft_hatches += 1
+	expect(ways == 1, "the cockpit has exactly one way in (%d)" % ways)
+	expect(shaft_hatches == 4, "the shaft has four fitted hatches (%d)" % shaft_hatches)
+	expect(root.get_node_or_null("hatch_door_cockpit") != null, "the cockpit door is fitted")
+	root.queue_free()
+
+
+## Every station position has a placeholder: a marker at the footprint's centre on the floor, and a block of the fittings mesh
+## standing on it. So has each seat.
+func test_every_station_and_seat_has_a_placeholder() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var rooms: Dictionary = _rooms(p)
+	var root: Node3D = _scene_root()
+	var spots: Dictionary = {}
+	for id: String in p["stations"]:
+		var st: Array = (p["stations"] as Dictionary)[id]
+		var r: Array = rooms[st[0]]
+		spots["station_" + id] = [Vector3((float(st[1]) + float(st[2])) / 2.0, float(r[3]), (float(st[3]) + float(st[4])) / 2.0), float(r[4])]
+	var ck: Array = rooms["cockpit"]
+	for id: String in ["seat_port", "seat_starboard"]:
+		spots[id] = [_vec((p["seats"] as Dictionary)[id]), (_vec((p["seats"] as Dictionary)[id])).y + 1.3]   # under the dome glass
+	expect(spots.size() == 10, "eight stations and two seats (%d)" % spots.size())
+	for id: String in spots:
+		var at: Vector3 = (spots[id] as Array)[0]
+		var m: Node3D = root.get_node_or_null(id) as Node3D
+		expect(m != null, "%s has a marker" % id)
+		if m != null:
+			expect(m.position.distance_to(at) < 0.001, "%s's marker is at its position" % id)
+		var from: Vector3 = at + Vector3(0, float((spots[id] as Array)[1]) - at.y - 0.06, 0)
+		var hit: Dictionary = _fittings().intersect_ray(from, Vector3.DOWN)
+		expect(not hit.is_empty(), "%s has a block" % id)
+		if not hit.is_empty():
+			var top: float = (hit["position"] as Vector3).y - at.y
+			expect(top > 0.4 and top < 2.0, "%s's block stands on its floor (top %.2f m)" % [id, top])
+	root.queue_free()
+
+
+## The dome's glass: from each seated eye, forward, up and to each side meet the fittings mesh before the hull does.
+func test_the_dome_glass_surrounds_the_seated_eyes() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var eye_h: float = float((p["seats"] as Dictionary)["eye_height_m"])
+	for id: String in ["seat_port", "seat_starboard"]:
+		var sit: Vector3 = _vec((p["seats"] as Dictionary)[id])
+		var eye: Vector3 = sit + Vector3(0, eye_h, 0)
+		for dir: Vector3 in [Vector3(0, 0, -1), Vector3.UP, Vector3.RIGHT, Vector3.LEFT]:
+			var g: Dictionary = _fittings().intersect_ray(eye, dir)
+			expect(not g.is_empty(), "%s: glass %s of the eye" % [id, str(dir)])
+			if not g.is_empty():
+				var gd: float = (g["position"] as Vector3).distance_to(eye)
+				expect(_clear(eye, eye + dir * (gd - 0.01)), "%s: nothing of the hull between the eye and the glass %s" % [id, str(dir)])
+	var down: Dictionary = _fittings().intersect_ray(Vector3(0.0, 0.5, -3.3), Vector3.UP)
+	expect(not down.is_empty(), "the glass arches over the cockpit")
+
+
+## The ClimbTransit joins the lowest and highest shaft hatches: its path runs from the lowest hatch's floor to the highest's,
+## up the shaft.
+func test_the_climb_joins_the_lowest_and_highest_shaft_hatches() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var rooms: Dictionary = _rooms(p)
+	var s: Dictionary = p["shaft"]
+	var floors: Array[float] = []
+	for id: String in p["connections"]:
+		var c: Array = (p["connections"] as Dictionary)[id]
+		if c[0] == "shaft":
+			floors.append(float((rooms[c[1]] as Array)[3]))
+	floors.sort()
+	var root: Node3D = _scene_root()
+	var climb: ClimbTransit = root.get_node_or_null("Climb") as ClimbTransit
+	expect(climb != null, "the scene has a ClimbTransit")
+	if climb != null:
+		var pts: PackedVector3Array = climb.world_points()
+		expect(pts.size() >= 2, "the climb has a path")
+		var foot: Vector3 = pts[0]
+		var head: Vector3 = pts[pts.size() - 1]
+		expect_near(foot.y, floors[0], 0.01, "the foot is at the lowest shaft hatch's floor")
+		expect_near(head.y, floors[floors.size() - 1], 0.01, "the head is at the highest shaft hatch's floor")
+		for q: Vector3 in pts:
+			expect(q.x > float((s["x"] as Array)[0]) and q.x < float((s["x"] as Array)[1]), "the climb stays in the shaft in x")
+			expect(q.z > float((s["z"] as Array)[0]) and q.z < float((s["z"] as Array)[1]), "the climb stays in the shaft in z")
+		expect(climb.path_length() > 2.0, "the climb is a ladder's length (%.2f m)" % climb.path_length())
+		expect(climb.get_node_or_null("Grab") != null, "the climb has a grab")
+	root.queue_free()
+
+
+## The module plate marker is on the starboard hull at the program's centre.
+func test_the_module_plate_marker_is_on_the_starboard_side() -> void:
+	var p: Dictionary = _parse(PROGRAM)
+	var root: Node3D = _scene_root()
+	var m: Node3D = root.get_node_or_null("module_plate") as Node3D
+	expect(m != null, "the module plate has a marker")
+	if m != null:
+		expect(m.position.distance_to(_vec((p["module_plate"] as Dictionary)["centre"])) < 0.001, "the marker is at the program's centre")
+		expect(m.position.x > 0.0, "the marker is on the starboard side")
+	root.queue_free()
+
+
+## Colours come from the palette: the scene text has no colour literal and no material or light colour override.
+func test_the_scene_holds_no_colour_literals() -> void:
+	var text: String = FileAccess.get_file_as_string(SCENE)
+	expect(not text.is_empty(), "the scene file reads")
+	for needle: String in ["Color(", "albedo", "light_color", "material_override", "surface_material_override", "Color8"]:
+		expect(not text.contains(needle), "the scene has no %s" % needle)
