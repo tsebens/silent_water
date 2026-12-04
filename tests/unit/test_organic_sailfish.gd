@@ -161,12 +161,12 @@ func test_spine_tail_sail_and_pectoral_bones_move_their_parts() -> void:
 	f.queue_free()
 
 
-const SURFACES: String = "res://assets/organic_textures/surfaces/%s.tres"
+const SURFACES: String = "res://assets/palette/textures/%s/%s.tres"
 
 
 ## True when `s` is the family's surface or the asset's own tuning of it: the same textures, its own tiling.
 func _is_family(s: RoleSurface, family: String) -> bool:
-	var f: RoleSurface = load(SURFACES % family) as RoleSurface
+	var f: RoleSurface = load(SURFACES % [family, family]) as RoleSurface
 	return s != null and s.detail == f.detail and s.normal == f.normal and s.roughness == f.roughness and s.mask == f.mask \
 			and s.orientation == f.orientation
 

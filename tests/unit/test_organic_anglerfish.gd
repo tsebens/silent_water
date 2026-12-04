@@ -140,12 +140,12 @@ func test_bending_a_lure_bone_moves_the_bulb() -> void:
 	root.queue_free()
 
 
-const SURFACES: String = "res://assets/organic_textures/surfaces/%s.tres"
+const SURFACES: String = "res://assets/palette/textures/%s/%s.tres"
 
 
 ## True when `s` is the family's surface or the asset's own tuning of it: the same textures, its own tiling.
 func _is_family(s: RoleSurface, family: String) -> bool:
-	var f: RoleSurface = load(SURFACES % family) as RoleSurface
+	var f: RoleSurface = load(SURFACES % [family, family]) as RoleSurface
 	return s != null and s.detail == f.detail and s.normal == f.normal and s.roughness == f.roughness and s.mask == f.mask \
 			and s.orientation == f.orientation
 
@@ -178,7 +178,7 @@ func test_every_role_has_its_family_surface() -> void:
 				expect(_is_family(m.surface, FAMILY[role]), "%s takes the %s surface" % [role, FAMILY[role]])
 	for role: String in GLOWING:
 		expect((used[role] as WorldRoleMaterial).glow == &"light_photophore", "%s glows" % role)
-		expect((used[role] as WorldRoleMaterial).surface.detail == (load(SURFACES % "spotted_glow") as RoleSurface).detail, "%s uses the spotted-glow family" % role)
+		expect((used[role] as WorldRoleMaterial).surface.detail == (load(SURFACES % ["spotted_glow", "spotted_glow"]) as RoleSurface).detail, "%s uses the spotted-glow family" % role)
 	root.queue_free()
 
 

@@ -5,7 +5,7 @@ extends Node3D
 ##   xvfb-run -a godot --path . res://tests/organic_family_sheet.tscn -- <out_dir> [family ...]
 ## (tools/organic_family_sheet.sh wraps this.) No game, no networking.
 
-const SURFACES_DIR: String = "res://assets/organic_textures/surfaces/"
+const SURFACES_DIR: String = "res://assets/palette/textures/"
 const FAMILIES: Array[String] = ["scales", "smooth_skin", "shell", "gelatinous", "porous", "fibrous", "spotted_glow", "spiny"]
 const HERRING: String = "res://assets/models/organics/herring/herring.tscn"
 ## Viewing distances (m) the game uses for a creature this size: close inspection and a fish passing the window.
@@ -55,7 +55,7 @@ func _ready() -> void:
 	_setup()
 	var failed: bool = false
 	for f: String in families:
-		var s: RoleSurface = load(SURFACES_DIR + f + ".tres") as RoleSurface
+		var s: RoleSurface = load(SURFACES_DIR + f + "/" + f + ".tres") as RoleSurface
 		if s == null:
 			push_error("no surface for %s" % f)
 			failed = true

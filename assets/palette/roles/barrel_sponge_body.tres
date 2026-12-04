@@ -2,10 +2,10 @@
 
 [ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
 [ext_resource type="Script" uid="uid://ctmtixsvf20pm" path="res://src/palette/role_surface.gd" id="2_rs"]
-[ext_resource type="Texture2D" path="res://assets/organic_textures/porous/porous_detail.png" id="3_d"]
-[ext_resource type="Texture2D" path="res://assets/organic_textures/porous/porous_normal.png" id="4_n"]
-[ext_resource type="Texture2D" path="res://assets/organic_textures/porous/porous_roughness.png" id="5_r"]
-[ext_resource type="Texture2D" path="res://assets/organic_textures/porous/porous_mask.png" id="6_m"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/porous/porous_detail.png" id="3_d"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/porous/porous_normal.png" id="4_n"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/porous/porous_roughness.png" id="5_r"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/porous/porous_mask.png" id="6_m"]
 
 [sub_resource type="Resource" id="Resource_surface"]
 script = ExtResource("2_rs")

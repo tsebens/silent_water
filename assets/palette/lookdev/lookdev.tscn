@@ -1,0 +1,1003 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/lab/lookdev_depth.gd" id="e99"]
+[ext_resource type="Script" path="res://src/lab/lookdev_preview.gd" id="p0"]
+[ext_resource type="Resource" path="res://src/creature/clownfish_swim_tuning.tres" id="p1"]
+[ext_resource type="Resource" path="res://src/creature/angelfish_swim_tuning.tres" id="p2"]
+[ext_resource type="Resource" path="res://src/creature/herring_swim_tuning.tres" id="p3"]
+[ext_resource type="Resource" path="res://src/creature/moon_jelly_pulse_tuning.tres" id="p4"]
+[ext_resource type="Resource" path="res://src/creature/giant_kelp_sway_tuning.tres" id="p5"]
+[ext_resource type="Resource" path="res://src/creature/seaweed_sway_tuning.tres" id="p6"]
+
+[ext_resource type="Shader" path="res://src/world/sky.gdshader" id="e1"]
+[ext_resource type="Script" path="res://src/palette/role_material.gd" id="e2"]
+[ext_resource type="Material" path="res://assets/palette/roles/mussel_rock.tres" id="e3"]
+[ext_resource type="Material" path="res://assets/palette/roles/seagrass_sand.tres" id="e4"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/sensor_post/sensor_post.tscn" id="e5"]
+[ext_resource type="Material" path="res://assets/palette/roles/hull_metal.tres" id="e6"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/staghorn_coral/staghorn_coral.tscn" id="e7"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/pillar_coral/pillar_coral.tscn" id="e8"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/table_coral/table_coral.tscn" id="e9"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/giant_kelp/giant_kelp_h8.tscn" id="e10"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/seaweed/seaweed.tscn" id="e11"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/vase_sponge/vase_sponge.tscn" id="e12"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/barrel_sponge/barrel_sponge.tscn" id="e13"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/clownfish/clownfish.tscn" id="e14"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/angelfish/angelfish.tscn" id="e15"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/herring/herring.tscn" id="e16"]
+[ext_resource type="PackedScene" path="res://assets/models/organics/moon_jelly/moon_jelly.tscn" id="e17"]
+
+[sub_resource type="ShaderMaterial" id="s1"]
+shader = ExtResource("e1")
+
+[sub_resource type="Sky" id="s2"]
+sky_material = SubResource("s1")
+
+[sub_resource type="Environment" id="s3"]
+background_mode = 2
+sky = SubResource("s2")
+ambient_light_source = 2
+ambient_light_energy = 0.15
+tonemap_mode = 2
+glow_enabled = true
+glow_intensity = 1.1
+glow_strength = 1.15
+glow_bloom = 0.05
+glow_hdr_threshold = 0.9
+fog_enabled = true
+fog_density = 0.001
+volumetric_fog_enabled = false
+
+[sub_resource type="SphereMesh" id="s4"]
+radius = 0.5
+height = 1.0
+
+[sub_resource type="StandardMaterial3D" id="s5"]
+albedo_color = Color(0.18, 0.18, 0.18, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="s6"]
+albedo_color = Color(0.9, 0.9, 0.9, 1)
+metallic = 1.0
+roughness = 0.05
+
+[sub_resource type="BoxMesh" id="s7"]
+size = Vector3(1.4, 0.6, 1.4)
+
+[sub_resource type="BoxMesh" id="s8"]
+size = Vector3(0.18, 0.18, 0.02)
+
+[sub_resource type="StandardMaterial3D" id="s9"]
+script = ExtResource("e2")
+swatch = &"fish_slate"
+
+[sub_resource type="StandardMaterial3D" id="s10"]
+script = ExtResource("e2")
+swatch = &"fish_silver"
+
+[sub_resource type="StandardMaterial3D" id="s11"]
+script = ExtResource("e2")
+swatch = &"fish_fin_smoke"
+
+[sub_resource type="StandardMaterial3D" id="s12"]
+script = ExtResource("e2")
+swatch = &"clown_orange"
+
+[sub_resource type="StandardMaterial3D" id="s13"]
+script = ExtResource("e2")
+swatch = &"fish_white"
+
+[sub_resource type="StandardMaterial3D" id="s14"]
+script = ExtResource("e2")
+swatch = &"tang_yellow"
+
+[sub_resource type="StandardMaterial3D" id="s15"]
+script = ExtResource("e2")
+swatch = &"organic_black"
+
+[sub_resource type="StandardMaterial3D" id="s16"]
+script = ExtResource("e2")
+swatch = &"octopus_umber"
+
+[sub_resource type="StandardMaterial3D" id="s17"]
+script = ExtResource("e2")
+swatch = &"octopus_teal"
+
+[sub_resource type="StandardMaterial3D" id="s18"]
+script = ExtResource("e2")
+swatch = &"sucker_cream"
+
+[sub_resource type="StandardMaterial3D" id="s19"]
+script = ExtResource("e2")
+swatch = &"squid_rose"
+
+[sub_resource type="StandardMaterial3D" id="s20"]
+script = ExtResource("e2")
+swatch = &"star_ochre"
+
+[sub_resource type="StandardMaterial3D" id="s21"]
+script = ExtResource("e2")
+swatch = &"coral_tan"
+
+[sub_resource type="StandardMaterial3D" id="s22"]
+script = ExtResource("e2")
+swatch = &"polyp_cream"
+
+[sub_resource type="StandardMaterial3D" id="s23"]
+script = ExtResource("e2")
+swatch = &"organic_umber"
+
+[sub_resource type="StandardMaterial3D" id="s24"]
+script = ExtResource("e2")
+swatch = &"sponge_amber"
+
+[sub_resource type="StandardMaterial3D" id="s25"]
+script = ExtResource("e2")
+swatch = &"urchin_purple"
+
+[sub_resource type="StandardMaterial3D" id="s26"]
+script = ExtResource("e2")
+swatch = &"jelly_milk"
+
+[sub_resource type="StandardMaterial3D" id="s27"]
+script = ExtResource("e2")
+swatch = &"nettle_maroon"
+
+[sub_resource type="StandardMaterial3D" id="s28"]
+script = ExtResource("e2")
+swatch = &"mane_crimson"
+
+[sub_resource type="StandardMaterial3D" id="s29"]
+script = ExtResource("e2")
+swatch = &"atolla_red"
+
+[sub_resource type="StandardMaterial3D" id="s30"]
+script = ExtResource("e2")
+swatch = &"stipe_brown"
+
+[sub_resource type="StandardMaterial3D" id="s31"]
+script = ExtResource("e2")
+swatch = &"mussel_shell"
+
+[sub_resource type="StandardMaterial3D" id="s32"]
+script = ExtResource("e2")
+swatch = &"creature_bone"
+
+[sub_resource type="StandardMaterial3D" id="s33"]
+script = ExtResource("e2")
+swatch = &"creature_lilac"
+
+[sub_resource type="StandardMaterial3D" id="s34"]
+script = ExtResource("e2")
+swatch = &"creature_rust"
+
+[sub_resource type="StandardMaterial3D" id="s35"]
+script = ExtResource("e2")
+swatch = &"kelp_gold"
+
+[sub_resource type="StandardMaterial3D" id="s36"]
+script = ExtResource("e2")
+swatch = &"kelp_olive"
+
+[sub_resource type="StandardMaterial3D" id="s37"]
+script = ExtResource("e2")
+swatch = &"env_abyss"
+
+[sub_resource type="StandardMaterial3D" id="s38"]
+script = ExtResource("e2")
+swatch = &"env_deep"
+
+[sub_resource type="StandardMaterial3D" id="s39"]
+script = ExtResource("e2")
+swatch = &"sky_day"
+
+[sub_resource type="StandardMaterial3D" id="s40"]
+script = ExtResource("e2")
+swatch = &"env_teal"
+
+[sub_resource type="StandardMaterial3D" id="s41"]
+script = ExtResource("e2")
+swatch = &"navball_sky"
+
+[sub_resource type="StandardMaterial3D" id="s42"]
+script = ExtResource("e2")
+swatch = &"env_water"
+
+[sub_resource type="StandardMaterial3D" id="s43"]
+script = ExtResource("e2")
+swatch = &"floor_cliff_rock"
+
+[sub_resource type="StandardMaterial3D" id="s44"]
+script = ExtResource("e2")
+swatch = &"floor_gravel"
+
+[sub_resource type="StandardMaterial3D" id="s45"]
+script = ExtResource("e2")
+swatch = &"floor_mud"
+
+[sub_resource type="StandardMaterial3D" id="s46"]
+script = ExtResource("e2")
+swatch = &"floor_rock"
+
+[sub_resource type="StandardMaterial3D" id="s47"]
+script = ExtResource("e2")
+swatch = &"floor_rock_black"
+
+[sub_resource type="StandardMaterial3D" id="s48"]
+script = ExtResource("e2")
+swatch = &"floor_rock_light"
+
+[sub_resource type="StandardMaterial3D" id="s49"]
+script = ExtResource("e2")
+swatch = &"vent_rust"
+
+[sub_resource type="StandardMaterial3D" id="s50"]
+script = ExtResource("e2")
+swatch = &"vent_ochre"
+
+[sub_resource type="StandardMaterial3D" id="s51"]
+script = ExtResource("e2")
+swatch = &"vent_sulphide"
+
+[sub_resource type="StandardMaterial3D" id="s52"]
+script = ExtResource("e2")
+swatch = &"floor_sand"
+
+[sub_resource type="StandardMaterial3D" id="s53"]
+script = ExtResource("e2")
+swatch = &"floor_silt"
+
+[sub_resource type="StandardMaterial3D" id="s54"]
+script = ExtResource("e2")
+swatch = &"fish_blue"
+
+[sub_resource type="StandardMaterial3D" id="s55"]
+script = ExtResource("e2")
+swatch = &"flora_deep"
+
+[sub_resource type="StandardMaterial3D" id="s56"]
+script = ExtResource("e2")
+swatch = &"flora_pale"
+
+[sub_resource type="StandardMaterial3D" id="s57"]
+script = ExtResource("e2")
+swatch = &"flora_sage"
+
+[sub_resource type="StandardMaterial3D" id="s58"]
+script = ExtResource("e2")
+swatch = &"info_black"
+
+[sub_resource type="StandardMaterial3D" id="s59"]
+script = ExtResource("e2")
+swatch = &"infra_concrete"
+
+[sub_resource type="StandardMaterial3D" id="s60"]
+script = ExtResource("e2")
+swatch = &"infra_concrete_dark"
+
+[sub_resource type="StandardMaterial3D" id="s61"]
+script = ExtResource("e2")
+swatch = &"infra_metal"
+
+[sub_resource type="StandardMaterial3D" id="s62"]
+script = ExtResource("e2")
+swatch = &"infra_metal_light"
+
+[sub_resource type="StandardMaterial3D" id="s63"]
+script = ExtResource("e2")
+swatch = &"life_coral"
+
+[sub_resource type="StandardMaterial3D" id="s64"]
+script = ExtResource("e2")
+swatch = &"life_jade"
+
+[sub_resource type="StandardMaterial3D" id="s65"]
+script = ExtResource("e2")
+swatch = &"life_magenta"
+
+[sub_resource type="StandardMaterial3D" id="s66"]
+script = ExtResource("e2")
+swatch = &"life_peach"
+
+[sub_resource type="StandardMaterial3D" id="s67"]
+script = ExtResource("e2")
+swatch = &"life_violet"
+
+[sub_resource type="StandardMaterial3D" id="s68"]
+script = ExtResource("e2")
+swatch = &"sub_aluminium"
+
+[sub_resource type="StandardMaterial3D" id="s69"]
+script = ExtResource("e2")
+swatch = &"sub_black"
+
+[sub_resource type="StandardMaterial3D" id="s70"]
+script = ExtResource("e2")
+swatch = &"sub_control_grey"
+
+[sub_resource type="StandardMaterial3D" id="s71"]
+script = ExtResource("e2")
+swatch = &"sub_glass"
+
+[sub_resource type="StandardMaterial3D" id="s72"]
+script = ExtResource("e2")
+swatch = &"sub_grey"
+
+[sub_resource type="StandardMaterial3D" id="s73"]
+script = ExtResource("e2")
+swatch = &"sub_grey_dark"
+
+[sub_resource type="StandardMaterial3D" id="s74"]
+script = ExtResource("e2")
+swatch = &"sub_orange"
+
+[sub_resource type="StandardMaterial3D" id="s75"]
+script = ExtResource("e2")
+swatch = &"sub_red"
+
+[sub_resource type="StandardMaterial3D" id="s76"]
+script = ExtResource("e2")
+swatch = &"sub_screen_off"
+
+[sub_resource type="StandardMaterial3D" id="s77"]
+script = ExtResource("e2")
+swatch = &"sub_yellow"
+
+[sub_resource type="StandardMaterial3D" id="s78"]
+script = ExtResource("e2")
+glow = &"light_alarm"
+
+[sub_resource type="StandardMaterial3D" id="s79"]
+script = ExtResource("e2")
+glow = &"light_cabin"
+
+[sub_resource type="StandardMaterial3D" id="s80"]
+script = ExtResource("e2")
+glow = &"light_infra_amber"
+
+[sub_resource type="StandardMaterial3D" id="s81"]
+script = ExtResource("e2")
+glow = &"light_infra_red"
+
+[sub_resource type="StandardMaterial3D" id="s82"]
+script = ExtResource("e2")
+glow = &"light_infra_yellow"
+
+[sub_resource type="StandardMaterial3D" id="s83"]
+script = ExtResource("e2")
+glow = &"light_marker"
+
+[sub_resource type="StandardMaterial3D" id="s84"]
+script = ExtResource("e2")
+glow = &"light_ok"
+
+[sub_resource type="StandardMaterial3D" id="s85"]
+script = ExtResource("e2")
+glow = &"light_readout"
+
+[sub_resource type="StandardMaterial3D" id="s86"]
+script = ExtResource("e2")
+glow = &"light_stealth_red"
+
+[sub_resource type="StandardMaterial3D" id="s87"]
+script = ExtResource("e2")
+glow = &"light_warn"
+
+[sub_resource type="StandardMaterial3D" id="s88"]
+script = ExtResource("e2")
+glow = &"light_work_white"
+
+[sub_resource type="StandardMaterial3D" id="s88b"]
+script = ExtResource("e2")
+glow = &"light_photophore"
+
+[sub_resource type="StandardMaterial3D" id="s88c"]
+script = ExtResource("e2")
+glow = &"gauge_mark_orange"
+
+[sub_resource type="StandardMaterial3D" id="s88d"]
+script = ExtResource("e2")
+glow = &"gauge_mark_red"
+
+[sub_resource type="BoxMesh" id="s89"]
+size = Vector3(10, 0.5, 8)
+
+[sub_resource type="BoxMesh" id="s90"]
+size = Vector3(3, 1.2, 2)
+
+[sub_resource type="BoxMesh" id="s91"]
+size = Vector3(12, 0.4, 8)
+
+[sub_resource type="CapsuleMesh" id="s92"]
+radius = 1.0
+height = 6.0
+
+[node name="Lookdev" type="Node3D"]
+
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("s3")
+
+[node name="Key" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.25, 0.433, 0, 0.866, 0.5, -0.5, -0.433, 0.75, 0, 8, 0)
+light_energy = 1.0
+shadow_enabled = true
+
+[node name="Depth" type="Node" parent="." node_paths=PackedStringArray("key_light")]
+script = ExtResource("e99")
+key_light = NodePath("../Key")
+
+[node name="Bench" type="Node3D" parent="."]
+
+
+[node name="GreyBall" type="MeshInstance3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1, 1.1, 0)
+mesh = SubResource("s4")
+surface_material_override/0 = SubResource("s5")
+
+[node name="ChromeBall" type="MeshInstance3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1, 1.1, 0)
+mesh = SubResource("s4")
+surface_material_override/0 = SubResource("s6")
+
+[node name="Plinth1" type="MeshInstance3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1, 0.3, 0)
+mesh = SubResource("s7")
+
+[node name="Plinth2" type="MeshInstance3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1, 0.3, 0)
+mesh = SubResource("s7")
+
+[node name="PlinthAsset" type="MeshInstance3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0, 0.3, -2)
+mesh = SubResource("s7")
+
+[node name="Tiles" type="Node3D" parent="Bench"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0, 0, 2.5)
+
+[node name="Tile_fish_slate" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.9, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s9")
+
+[node name="Tile_fish_silver" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.7, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s10")
+
+[node name="Tile_fish_fin_smoke" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.5, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s11")
+
+[node name="Tile_clown_orange" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.3, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s12")
+
+[node name="Tile_fish_white" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.1, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s13")
+
+[node name="Tile_tang_yellow" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.9, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s14")
+
+[node name="Tile_organic_black" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.7, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s15")
+
+[node name="Tile_octopus_umber" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.5, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s16")
+
+[node name="Tile_octopus_teal" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.3, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s17")
+
+[node name="Tile_sucker_cream" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.1, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s18")
+
+[node name="Tile_squid_rose" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.1, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s19")
+
+[node name="Tile_star_ochre" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.3, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s20")
+
+[node name="Tile_coral_tan" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.5, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s21")
+
+[node name="Tile_polyp_cream" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.7, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s22")
+
+[node name="Tile_organic_umber" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.9, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s23")
+
+[node name="Tile_sponge_amber" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.1, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s24")
+
+[node name="Tile_urchin_purple" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.3, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s25")
+
+[node name="Tile_jelly_milk" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.5, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s26")
+
+[node name="Tile_nettle_maroon" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.7, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s27")
+
+[node name="Tile_mane_crimson" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.9, 0.15, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s28")
+
+[node name="Tile_atolla_red" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.9, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s29")
+
+[node name="Tile_stipe_brown" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.7, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s30")
+
+[node name="Tile_mussel_shell" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.5, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s31")
+
+[node name="Tile_creature_bone" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.3, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s32")
+
+[node name="Tile_creature_lilac" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.1, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s33")
+
+[node name="Tile_creature_rust" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.9, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s34")
+
+[node name="Tile_kelp_gold" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.7, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s35")
+
+[node name="Tile_kelp_olive" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.5, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s36")
+
+[node name="Tile_env_abyss" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.3, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s37")
+
+[node name="Tile_env_deep" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.1, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s38")
+
+[node name="Tile_sky_day" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.1, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s39")
+
+[node name="Tile_env_teal" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.3, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s40")
+
+[node name="Tile_navball_sky" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.5, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s41")
+
+[node name="Tile_env_water" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.7, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s42")
+
+[node name="Tile_floor_cliff_rock" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.9, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s43")
+
+[node name="Tile_floor_gravel" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.1, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s44")
+
+[node name="Tile_floor_mud" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.3, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s45")
+
+[node name="Tile_floor_rock" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.5, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s46")
+
+[node name="Tile_floor_rock_black" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.7, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s47")
+
+[node name="Tile_floor_rock_light" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.9, 0.35, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s48")
+
+[node name="Tile_vent_rust" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.9, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s49")
+
+[node name="Tile_vent_ochre" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.7, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s50")
+
+[node name="Tile_vent_sulphide" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.5, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s51")
+
+[node name="Tile_floor_sand" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.3, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s52")
+
+[node name="Tile_floor_silt" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.1, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s53")
+
+[node name="Tile_fish_blue" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.9, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s54")
+
+[node name="Tile_flora_deep" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.7, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s55")
+
+[node name="Tile_flora_pale" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.5, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s56")
+
+[node name="Tile_flora_sage" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.3, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s57")
+
+[node name="Tile_info_black" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.1, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s58")
+
+[node name="Tile_infra_concrete" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.1, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s59")
+
+[node name="Tile_infra_concrete_dark" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.3, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s60")
+
+[node name="Tile_infra_metal" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.5, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s61")
+
+[node name="Tile_infra_metal_light" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.7, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s62")
+
+[node name="Tile_life_coral" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.9, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s63")
+
+[node name="Tile_life_jade" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.1, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s64")
+
+[node name="Tile_life_magenta" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.3, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s65")
+
+[node name="Tile_life_peach" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.5, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s66")
+
+[node name="Tile_life_violet" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.7, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s67")
+
+[node name="Tile_sub_aluminium" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.9, 0.55, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s68")
+
+[node name="Tile_sub_black" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.9, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s69")
+
+[node name="Tile_sub_control_grey" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.7, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s70")
+
+[node name="Tile_sub_glass" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.5, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s71")
+
+[node name="Tile_sub_grey" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.3, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s72")
+
+[node name="Tile_sub_grey_dark" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s73")
+
+[node name="Tile_sub_orange" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.9, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s74")
+
+[node name="Tile_sub_red" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.7, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s75")
+
+[node name="Tile_sub_screen_off" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.5, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s76")
+
+[node name="Tile_sub_yellow" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.3, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s77")
+
+[node name="Tile_light_alarm" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s78")
+
+[node name="Tile_light_cabin" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s79")
+
+[node name="Tile_light_infra_amber" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.3, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s80")
+
+[node name="Tile_light_infra_red" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.5, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s81")
+
+[node name="Tile_light_infra_yellow" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.7, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s82")
+
+[node name="Tile_light_marker" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.9, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s83")
+
+[node name="Tile_light_ok" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s84")
+
+[node name="Tile_light_readout" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.3, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s85")
+
+[node name="Tile_light_stealth_red" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.5, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s86")
+
+[node name="Tile_light_warn" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.7, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s87")
+
+[node name="Tile_light_work_white" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1.9, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88")
+
+[node name="Tile_light_photophore" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.1, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88b")
+
+[node name="Tile_gauge_mark_orange" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.3, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88c")
+
+[node name="Tile_gauge_mark_red" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.5, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88d")
+
+[node name="CamBench" type="Camera3D" parent="Bench"]
+transform = Transform3D(1, 0, 0, 0, 0.96, 0.28, 0, -0.28, 0.96, 0, 1.8, 5)
+
+[node name="Vignette" type="Node3D" parent="."]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0, 0, -20)
+
+[node name="Sand" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0, -0.2, 0)
+mesh = SubResource("s91")
+surface_material_override/0 = ExtResource("e4")
+
+[node name="Slope" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(0.966, 0.259, 0, -0.259, 0.966, 0, 0, 0, 1, -9, 1.0, 0)
+mesh = SubResource("s89")
+surface_material_override/0 = ExtResource("e4")
+
+[node name="Ledge" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -3, 0.6, -2)
+mesh = SubResource("s90")
+surface_material_override/0 = ExtResource("e3")
+
+[node name="Rock1" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(0.5, 0, 0, 0, 0.5, 0, 0, 0, 0.5, -1, 0.2, 2)
+mesh = SubResource("s4")
+surface_material_override/0 = ExtResource("e3")
+
+[node name="Rock2" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(0.8, 0, 0, 0, 0.8, 0, 0, 0, 0.8, 1.5, 0.2, -2.5)
+mesh = SubResource("s4")
+surface_material_override/0 = ExtResource("e3")
+
+[node name="Rock3" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(0.4, 0, 0, 0, 0.4, 0, 0, 0, 0.4, 4, 0.2, 1)
+mesh = SubResource("s4")
+surface_material_override/0 = ExtResource("e3")
+
+[node name="Station" parent="Vignette" instance=ExtResource("e5")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 5, 0.2, -2)
+
+
+[node name="Sub" type="MeshInstance3D" parent="Vignette"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 5, 3)
+mesh = SubResource("s92")
+surface_material_override/0 = ExtResource("e6")
+
+[node name="ScoutSlot" type="Marker3D" parent="Vignette"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 3, 4, 5)
+
+[node name="Staghorn" parent="Vignette" instance=ExtResource("e7")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1, 0.2, -3)
+
+
+[node name="PillarCoral" parent="Vignette" instance=ExtResource("e8")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -2, 0.2, 2)
+
+
+[node name="TableCoral" parent="Vignette" instance=ExtResource("e9")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2, 0.2, 3)
+
+
+[node name="Kelp" parent="Vignette" instance=ExtResource("e10")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 3, 0.2, -3)
+
+
+[node name="Seaweed" parent="Vignette" instance=ExtResource("e11")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 4.5, 0.2, 2)
+
+
+[node name="Sponge" parent="Vignette" instance=ExtResource("e12")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 0.5, 0.2, 1)
+
+
+[node name="BarrelSponge" parent="Vignette" instance=ExtResource("e13")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -3, 0.2, 3)
+
+
+[node name="Fish1" parent="Vignette" instance=ExtResource("e14")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 1, 2.5, 0)
+
+
+[node name="Fish2" parent="Vignette" instance=ExtResource("e15")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -0.5, 3, 1)
+
+
+[node name="Fish3" parent="Vignette" instance=ExtResource("e16")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2, 3.5, -1)
+
+
+[node name="Jelly" parent="Vignette" instance=ExtResource("e17")]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -2, 4, -1)
+
+
+[node name="PreviewKelp" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Kelp")
+tuning = ExtResource("p5")
+
+[node name="PreviewSeaweed" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Seaweed")
+tuning = ExtResource("p6")
+
+[node name="PreviewFish1" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish1")
+tuning = ExtResource("p1")
+
+[node name="PreviewFish2" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish2")
+tuning = ExtResource("p2")
+
+[node name="PreviewFish3" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Fish3")
+tuning = ExtResource("p3")
+
+[node name="PreviewJelly" type="Node" parent="Vignette" node_paths=PackedStringArray("target")]
+script = ExtResource("p0")
+target = NodePath("../Jelly")
+tuning = ExtResource("p4")
+intensity = 0.5
+
+[node name="CamVignetteWide" type="Camera3D" parent="Vignette"]
+transform = Transform3D(1, 0, 0, 0, 0.94, 0.34, 0, -0.34, 0.94, 0, 6, 16)
+
+[node name="CamSubThreeQuarter" type="Camera3D" parent="Vignette"]
+transform = Transform3D(0.8, -0.2, 0.56, 0, 0.94, 0.34, -0.6, -0.27, 0.75, 8, 6, 12)
+
+[node name="CamSeabedClose" type="Camera3D" parent="Vignette"]
+transform = Transform3D(1, 0, 0, 0, 0.9, 0.44, 0, -0.44, 0.9, 0, 2.5, 6)

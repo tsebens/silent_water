@@ -1,8 +1,8 @@
 extends TestCase
-## The look-dev diorama (src/lab/lookdev/lookdev.tscn): the bench, four saved cameras, and an environment that
+## The look-dev diorama (assets/palette/lookdev/lookdev.tscn): the bench, four saved cameras, and an environment that
 ## matches the game's.
 
-const SCENE: String = "res://src/lab/lookdev/lookdev.tscn"
+const SCENE: String = "res://assets/palette/lookdev/lookdev.tscn"
 const GAME: String = "res://src/game/game.tscn"
 ## The two colours are left out: SurfaceLighting sets them at runtime on the game's shared Environment.
 const SAME: PackedStringArray = ["background_mode", "ambient_light_source", "ambient_light_energy", "tonemap_mode",
