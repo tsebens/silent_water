@@ -131,8 +131,14 @@ features:
      notes: "Orders and dive status, above the bulkhead hatch."}
 
 displays:
-  # Two charts, not one shared view: the pilot's small locked hologram and sonar's own screen, plus the map table.
-  - The pilot has a 20 cm hologram locked centred on the sub, up and to the side of the apex gap, above the depth finder, clear of the forward view.
+  # Two charts, not one shared view: the pilot's hologram and sonar's own screen, plus the map table.
+  - The pilot has a hologram locked centred on the sub (#1850): a flat disc parallel to the deck, between the two forward control wings, its
+    far edge just shy of the dome glass, about three quarters of the gap between the wings across, floating at wing height, with no base
+    or puck. A small emitter on each wing's inner corner sends faint light rays to it (palette light swatches). It uses the map table's
+    display model (relief, network layers, cut edges, shader) with the sub's marker at the centre. Q (pilot_hologram_toggle) toggles it and
+    the mouse wheel zooms over the table's range, both only while seated. On or off, and the zoom, belong to the station, not the pilot:
+    on at start, kept when the pilot stands up, synced to every peer. Not covered here: the hologram never hiding the sub (#455) and
+    stipple marks (#1644), which are separate drafts. Review sheets: docs/shots/pilot_hologram.
   - Sonar has its own 2D screen, on a console against the starboard hull that its seated operator faces, sub-centred by default but free to zoom, pan and rotate; it is not shared with the pilot.
   - The map table covers every scale for the crew to plan around; its hologram is capped at 0.7 m to fit the headroom.
   - Everyone at the map table stands to the table and leans over it (MapTable.lean_eye, 0.25 m down and 0.15 m toward the
@@ -161,7 +167,7 @@ cameras:
   - {id: midships_forward, pos: [0.25, 0.70, 1.05], look: [0.0, 0.05, -4.6], lens_mm: 16, hide: [crew, dome],
      notes: "Hero. Standing aft by the trunk looking forward: trunk, lockers and map table (port), countermeasures, science and sonar (starboard), the pilot in the dome."}
   - {id: pilot_view, seat: pilot, look_dir: [0.0, -0.15, -1.0], lens_mm: 18, hide: [crew, dome],
-     notes: The pilot's view out of the dome, the small hologram up and to the side of the apex gap, above the depth finder.}
+     notes: The pilot's view out of the dome, the hologram floating between the two control wings.}
   - {id: sonar_view, seat: sonar_seat, look_dir: [1.0, -0.35, 0.0], lens_mm: 18, hide: [crew, dome],
      notes: Seated at the sonar console facing outboard, the screen ahead against the starboard hull.}
   - {id: science_view, pos: [0.95, 0.70, -1.4], look: [1.6, 0.35, -1.4], lens_mm: 18, hide: [crew, dome],
