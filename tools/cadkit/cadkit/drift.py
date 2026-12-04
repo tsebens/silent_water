@@ -536,10 +536,85 @@ def yaml_problems(committed: str, rebuilt: str) -> list[str]:
     return out
 
 
+PNG_MEAN_TOL = 2.0     # baked maps: mean absolute difference allowed, out of 255 (Cycles' AO sampling differs between CPUs)
+
+
+def png_problems(committed: Path, rebuilt: Path) -> list[str]:
+    """Baked maps match when they have the same size and mode and differ by little on average."""
+    if committed.read_bytes() == rebuilt.read_bytes():
+        return []
+    import numpy as np
+    from PIL import Image
+    a, b = Image.open(committed), Image.open(rebuilt)
+    if a.size != b.size or a.mode != b.mode:
+        return [f"image {a.size} {a.mode} vs {b.size} {b.mode}"]
+    mean = float(np.abs(np.asarray(a, dtype=float) - np.asarray(b, dtype=float)).mean())
+    return [f"image differs (mean {mean:.2f} of 255)"] if mean > PNG_MEAN_TOL else []
+
+
 def file_problems(committed: Path, rebuilt: Path) -> list[str]:
     """What differs between a committed file and its rebuilt twin, by kind. Empty means they match within tolerance."""
     if committed.suffix == ".glb":
         return glb_problems(committed.read_bytes(), rebuilt.read_bytes())
     if committed.name == "component.yaml":
         return yaml_problems(committed.read_text(), rebuilt.read_text())
+    if committed.suffix == ".png":
+        return png_problems(committed, rebuilt)
     return [] if committed.read_bytes() == rebuilt.read_bytes() else ["text differs"]
+
+
+# --- baked maps: checked against the GLB they were baked onto, not by comparing PNG bytes -------------------------------
+STAMP_KEY = "cadkit_bake"
+BBOX_STAMP_TOL_M = 0.001
+
+
+def glb_bbox(glb: Path) -> list[list[float]]:
+    """The bounding box (metres) of every POSITION in a GLB, as [[min xyz], [max xyz]]."""
+    import numpy as np
+    doc, blob = _parse(glb.read_bytes())
+    pts = [_accessor(doc, blob, prim["attributes"]["POSITION"]) for mesh in doc.get("meshes", []) for prim in mesh["primitives"]]
+    allp = np.concatenate(pts) if pts else np.zeros((1, 3))
+    return [allp.min(0).round(5).tolist(), allp.max(0).round(5).tolist()]
+
+
+def stamp_map(png: Path, glb: Path) -> None:
+    """Record in a baked map which GLB it was baked onto (its hash) and that GLB's bounds."""
+    import hashlib
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+    info = PngInfo()
+    info.add_text(STAMP_KEY, json.dumps({"glb_sha256": hashlib.sha256(glb.read_bytes()).hexdigest(), "bbox_m": glb_bbox(glb)}))
+    with Image.open(png) as im:
+        im.load()
+        im.save(png, pnginfo=info)
+
+
+def _stamp(png: Path) -> dict | None:
+    from PIL import Image
+    with Image.open(png) as im:
+        raw = im.text.get(STAMP_KEY) if hasattr(im, "text") else None
+    try:
+        return json.loads(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def map_problems(png: Path, glb: Path, rebuilt_glb: Path | None = None) -> list[str]:
+    """What is wrong with a baked map: missing, baked onto a different GLB than `glb`, or stale (baked from geometry whose
+    bounds are not those of `rebuilt_glb`, the GLB the build script makes now)."""
+    import hashlib
+    if not png.is_file():
+        return ["missing; run `cadkit build`"]
+    st = _stamp(png)
+    if st is None:
+        return ["carries no bake stamp; run `cadkit build`"]
+    if not glb.is_file():
+        return [f"its GLB {glb.name} is missing"]
+    if st.get("glb_sha256") != hashlib.sha256(glb.read_bytes()).hexdigest():
+        return [f"was baked for a different GLB than {glb.name}; run `cadkit build`"]
+    if rebuilt_glb is not None:
+        a, b = st.get("bbox_m"), glb_bbox(rebuilt_glb)
+        worst = max(abs(x - y) for ra, rb in zip(a, b) for x, y in zip(ra, rb))
+        if worst > BBOX_STAMP_TOL_M:
+            return [f"is stale: baked from geometry that differs from the build script's by {worst * 1000:.3g} mm; run `cadkit build`"]
+    return []

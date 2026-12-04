@@ -531,8 +531,21 @@ A scene opts in with `export_solids_glb(..., bake={"target_triangles": N, "cap":
 30000; unknown keys or non-positive values fail the build). Every solid is filleted at `r` mm (where OCCT cannot, at 90 %
 of the largest radius that fits), the finely tessellated high-poly goes to the git-ignored `.asset_work/bake/<slug>/`, and
 the game GLB is tessellated from the same shapes with absolute deflection to within 10 % of `N` triangles, never over `M`.
-The Blender maps that use the high-poly are a later arc. Not for skinned scenes, and not together with `wear`. See
-`tools/cadkit/cadkit/bake.py`.
+Not for skinned scenes, and not together with `wear`. See `tools/cadkit/cadkit/bake.py`.
+
+### 8.3 Bake maps (M13.30, #2134)
+
+For a `bake=` scene `cadkit build` then runs Blender headless (`cadkit/blender_bake.py`, script `blender_bake_bpy.py`,
+generalised from the look-dev `bake_wear_maps.py --low`): it unwraps the game mesh (Smart UV Project), bakes from the
+high-poly and writes beside the GLB `<stem>_normal.png` (tangent normal), `<stem>_ao.png` and `<stem>_edges.png` (convex-edge
+mask: Bevel node times short-range AO), each with its `.import`, and rewrites the GLB with the UVs and tangents. Map size is
+about 1024 px per metre of the longest side, a power of two from 256 to 2048. The runner is the asset pipeline's:
+`ASSET_BLENDER_RUNNER` (native, docker, auto), `ASSET_BLENDER_BIN`, `ASSET_BLENDER_IMAGE`. A build of a `bake=` scene fails
+if no Blender is available. Each map carries a stamp (PNG text `cadkit_bake`: the hash and bounds of the GLB it was baked onto). `cadkit verify` does not
+compare map pixels (Cycles' sampling differs between machines); it fails a map that is missing, was baked for a different GLB
+than the one committed, or is stale (its stamped bounds are not those of the GLB the build script makes now). The GLB's own
+sync check is unchanged. A baked scene's triangle budget is its `cap`; every other scene's is its group's. The CI cadkit
+job installs Blender (`setup-blender`) for the Blender-backed test.
 
 ## 9. Known limits of the alpha
 

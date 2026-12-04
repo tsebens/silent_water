@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cdr8btn5ny7lx"
-path="res://.godot/imported/hard_suit_limbs.glb-d2bc31bccebfae5e736e2a5a0634c098.scn"
+uid="uid://blhmcsnd0bdnn"
+path="res://.godot/imported/heavy_grey_box_fittings.glb-74fb20f2c54a603166d4cb0fa6cd7d78.scn"
 
 [deps]
 
-source_file="res://assets/models/equipment/hard_suit/hard_suit_limbs.glb"
-dest_files=["res://.godot/imported/hard_suit_limbs.glb-d2bc31bccebfae5e736e2a5a0634c098.scn"]
+source_file="res://assets/models/vehicles/heavy_grey_box/heavy_grey_box_fittings.glb"
+dest_files=["res://.godot/imported/heavy_grey_box_fittings.glb-74fb20f2c54a603166d4cb0fa6cd7d78.scn"]
 
 [params]
 
