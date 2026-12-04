@@ -4,7 +4,7 @@ extends TestCase
 
 const DIR: String = "res://assets/interior_textures/"
 const SURFACES: Array[String] = [
-	"hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint",
+	"hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint", "default_metal",
 ]
 const SIZE: int = 256
 
