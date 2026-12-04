@@ -18,6 +18,17 @@ the belly rises there; the lower corners of the stern rooms), the shell follows 
 and openings are the program's, the exterior is the hull shell scene's. The cockpit door is cut from the lower forward room's
 floor; the cockpit's own floor (the program's seat floor) is a step up behind it, for the fittings arcs to settle.
 
+Fittings (M29.15, #2188), in the same scene: a `pressure_hatch` at the roof and bottom hatches (on the shaft's ceiling and floor,
+scaled to the program's 0.9 m); a `capsule_wall_hatch` at the cockpit door and at each shaft hatch, scaled so its clear 0.6 x 1.2 m
+meets the connection's width and height (the operator side of a connection is its first room, so a shaft hatch stands on the shaft's
+wall and its leaf swings into the room); the cockpit dome's glass (the shell is cut away in the dome's hemisphere, from the
+cockpit's floor line up, and a thin acrylic shell fills it, so the seated eyes look forward, up and aside through it); two seat
+blocks; a block and a `station_<id>` marker at every station; the `module_plate` marker on the starboard hull; and a `ClimbTransit`
+(existing script) up the shaft between the lowest and highest hatch floors. Hatches, blocks and glass stay out of the shell mesh
+(`Shell`), so its openings stay open; the blocks and glass are one second mesh (`Fittings`). Hatch nodes are `hatch_<connection id>`
+(so `hatch_hatch_upper_stern`) and `hatch_roof_hatch`, `hatch_belly_hatch`. The program has no interior fixtures (its lights are
+exterior), so there is no fixture placeholder.
+
 Frame (the program's, `vehicles` group): sub-local, bow toward -Z, +X starboard, Y up, origin at the hull's centre. Built in
 millimetres; the scene is in metres. Anchors (Marker3D): one per room at its floor centre (`room_<id>`), one per connection
 (`door_...`, `hatch_...`), the shaft base and the roof and bottom hatches.
@@ -28,18 +39,25 @@ import math
 import build123d as bd
 import yaml
 
-from cadkit.library import REPO, note, out_dir, res, write_entry
+from cadkit.library import REPO, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb
-from cadkit.tscn import Scene, Xform
+from cadkit.tscn import Raw, Scene, Xform, grab_box
 
 SLUG, GROUP = "scout_grey_box", "vehicles"
-USES: list[str] = []
+USES: list[str] = ["capsule_wall_hatch", "pressure_hatch"]
 PROGRAM = REPO / "assets/models/vehicles/scout/program.yaml"
 PLAYER_RADIUS_MM, PLAYER_HEIGHT_MM = 300.0, 1750.0      # src/player/player.tscn: the capsule
 SEG = 36                                                # points round a hull section
 HATCH_SIDES = 16                                        # round openings are prisms
 EPS = 2.0                                               # probe margin, mm
 WALK_ROOMS = ("lower_forward", "upper_forward", "upper_stern", "lower_stern")
+CAPSULE_CLEAR = (0.6, 1.2)                              # capsule_wall_hatch's clear opening (m), see its catalogue entry
+PRESSURE_CLEAR = 0.70                                   # pressure_hatch's clear opening (m)
+DOME_GLASS_M = 0.05                                     # the acrylic shell's thickness
+SEAT_BLOCK = (0.42, 0.9, 0.5)                           # a seat's placeholder: x, y, z extents (m), on its sit point
+CLIMB_Z = -0.3                                          # the ladder's line in the shaft: the roof and bottom hatches' z
+STATION_HEIGHT = {"map_table": 0.9, "life_support": 1.8, "survivor_seat": 0.9, "science_module": 1.4,
+                  "breaker_panel": 1.8, "ballast_backup": 1.4, "suit_lockers": 1.8, "bilge_pump": 0.6}   # placeholder heights (m)
 SHAFT_HATCH_Z = {"lower_forward": -1, "upper_forward": -1, "upper_stern": 1, "lower_stern": 1}   # which side of the shaft
 
 
@@ -285,6 +303,146 @@ def lane_z(rooms: dict, room: str, wall: float) -> tuple[float, float]:
     return z0, z1
 
 
+def dome_volumes(p: dict) -> tuple[bd.Shape, bd.Shape]:
+    """(the dome's outer volume, its glass): the hemisphere in front of the ring's plane from the cockpit's floor line up, and the
+    acrylic shell of it. The ring's axis is -Z (the program's dome section)."""
+    d, c = p["dome"], p["rooms"]["cockpit"]
+    r = float(d["diameter_m"]) / 2
+    cx, cy, cz = (float(v) for v in d["ring_centre"])
+    clip = bx(cx - 2 * r, cx + 2 * r, float(c[3]), cy + 2 * r, cz - 2 * r, cz)
+    def ball(rad: float) -> bd.Shape:
+        return bd.Sphere(mm(rad)).moved(bd.Location((mm(cx), mm(cy), mm(cz))))
+    outer = ball(r) & clip
+    return outer, (ball(r) - ball(r - DOME_GLASS_M)) & clip
+
+
+def seat_boxes(p: dict) -> dict[str, tuple[float, float, float, float, float, float]]:
+    """Each seat's placeholder box in metres, standing on its sit point."""
+    out = {}
+    for k, v in p["seats"].items():
+        if k == "eye_height_m":
+            continue
+        x, y, z = (float(c) for c in v)
+        out[k] = (x - SEAT_BLOCK[0] / 2, x + SEAT_BLOCK[0] / 2, y, y + SEAT_BLOCK[1], z - SEAT_BLOCK[2] / 2, z + SEAT_BLOCK[2] / 2)
+    return out
+
+
+def station_boxes(p: dict) -> dict[str, tuple[float, float, float, float, float, float]]:
+    """Each station's placeholder box in metres: its footprint on the room's floor, as high as its kind, below the ceiling."""
+    out = {}
+    for sid, st in p["stations"].items():
+        r = p["rooms"][st[0]]
+        x0, x1, z0, z1 = (float(v) for v in st[1:])
+        floor, ceil = float(r[3]), float(r[4])
+        out[sid] = (x0, x1, floor, min(floor + STATION_HEIGHT[sid], ceil - 0.05), z0, z1)
+    return out
+
+
+def hatch_frames(p: dict) -> dict[str, dict]:
+    """Where each hatch stands, in metres: `centre`, the hatch's axes `x`, `y`, `z` (its +Z toward the operator, as the hatch
+    scenes are built) and the scale of each axis. A connection's operator side is its first room; its hatch stands on that room's
+    face of the wall and the leaf swings into the other. The roof hatch is inverted under the shaft's ceiling, the bottom hatch
+    upright on its floor, each scaled to the program's diameter."""
+    rooms, s, h = p["rooms"], p["shaft"], p["hatches"]
+    wall = float(p["envelope"]["wall_m"])
+    out: dict[str, dict] = {}
+    for cid, c in p["connections"].items():
+        a, b, w, ht = c
+        _, _, anchor, _ = connection_cut(p, cid, c)
+        if cid.startswith("door"):
+            face, toward_b = float(rooms[a][6]), True          # the cockpit's rear face; the room lies toward +Z
+            floor = float(rooms[b][3])
+            x = 0.0
+        else:
+            room = b
+            side = SHAFT_HATCH_Z[room]
+            face = float(s["z"][0]) if side < 0 else float(s["z"][1])      # the shaft's wall plane on the room's side
+            toward_b = side > 0
+            floor, x = float(rooms[room][3]), anchor[0]
+        d = -1.0 if toward_b else 1.0
+        out[cid] = {"centre": (x, floor + ht / 2, face), "x": (d, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, d),
+                    "scale": (w / CAPSULE_CLEAR[0], ht / CAPSULE_CLEAR[1], w / CAPSULE_CLEAR[0]), "clear": (w, ht), "kind": "capsule",
+                    "operator": a, "room": b, "wall": wall}
+    k = float(h["diameter_m"]) / PRESSURE_CLEAR
+    rx, _, rz = (float(v) for v in h["roof_hatch"])
+    bx_, _, bz = (float(v) for v in h["belly_hatch"])
+    out["roof_hatch"] = {"centre": (rx, float(s["y"][1]), rz), "x": (1.0, 0.0, 0.0), "y": (0.0, 0.0, 1.0), "z": (0.0, -1.0, 0.0),
+                         "scale": (k, k, k), "d": float(h["diameter_m"]), "kind": "pressure"}
+    out["belly_hatch"] = {"centre": (bx_, float(s["y"][0]), bz), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0),
+                          "scale": (k, k, k), "d": float(h["diameter_m"]), "kind": "pressure"}
+    return out
+
+
+def climb_path(p: dict) -> list[tuple[float, float, float]]:
+    """The ClimbTransit's foot and head in metres: the shaft's centreline from the lowest to the highest shaft hatch's floor."""
+    floors = [float(p["rooms"][c[1]][3]) for c in p["connections"].values() if c[0] == "shaft"]
+    s = p["shaft"]
+    x = (float(s["x"][0]) + float(s["x"][1])) / 2
+    return [(x, min(floors), CLIMB_Z), (x, max(floors), CLIMB_Z)]
+
+
+def fitting_checks(p: dict, mass: bd.Shape, cavities: dict, probes: list, glass: bd.Shape, frames: dict, seats: dict, stations: dict, blocks: dict) -> None:
+    rooms, s, eps = p["rooms"], p["shaft"], 0.001
+    pr = {cid: probe for cid, _, probe in probes}
+    for cid, f in frames.items():
+        cx, cy, cz = f["centre"]
+        if f["kind"] == "capsule":
+            w, ht = f["clear"]
+            expect(abs(f["scale"][0] * CAPSULE_CLEAR[0] - w) < eps and abs(f["scale"][1] * CAPSULE_CLEAR[1] - ht) < eps, f"{cid}: the hatch's clear opening is not the connection's")
+            expect(w >= p["clearances"]["hatch_width_m"] - eps and ht >= p["clearances"]["hatch_height_m"] - eps, f"{cid}: the hatch is under the program's opening size")
+            lo, hi = bbox_mm(pr[cid])
+            slack = 0.005       # the probe is the opening shrunk by EPS and starts a hair off the wall's face
+            expect(lo[0] / 1000 - slack <= cx <= hi[0] / 1000 + slack and lo[1] / 1000 - slack <= cy <= hi[1] / 1000 + slack
+                   and lo[2] / 1000 - slack <= cz <= hi[2] / 1000 + slack,
+                   f"{cid}: the hatch's centre is not inside its opening")
+            expect(abs((hi[0] + lo[0]) / 2000 - cx) < 0.01, f"{cid}: the hatch is not centred on its opening")
+            # the operator's side is the first room's: the hatch's +Z points into it, its -Z (the leaf's swing) into the second
+            z = f["z"]
+            near = bd.Vector(mm(cx + 0.3 * z[0]), mm(cy), mm(cz + 0.3 * z[2]))
+            far = bd.Vector(mm(cx - 0.3 * z[0]), mm(cy), mm(cz - 0.3 * z[2]))
+            op = f["operator"]
+            op_cav = cavities[op] if op in cavities else None
+            expect(op_cav is not None and op_cav.is_inside(near), f"{cid}: the hatch does not face its operator's room ({op})")
+            expect(cavities[f["room"]].is_inside(far), f"{cid}: the hatch's leaf does not swing into {f['room']}")
+        else:
+            expect(abs(f["scale"][0] * PRESSURE_CLEAR - f["d"]) < eps, f"{cid}: the hatch is not the exterior opening's size")
+            expect(f["d"] >= 2 * PLAYER_RADIUS_MM / 1000, f"{cid}: the hatch is too narrow for the player capsule")
+            expect(float(s["x"][0]) <= cx <= float(s["x"][1]) and float(s["z"][0]) <= cz <= float(s["z"][1]), f"{cid}: the hatch is outside the shaft in plan")
+            h = p["hatches"][cid]
+            expect(abs(cx - float(h[0])) < eps and abs(cz - float(h[2])) < eps, f"{cid}: the hatch is off the program's position")
+            expect(abs(cy - float(s["y"][1 if cid == "roof_hatch" else 0])) < eps, f"{cid}: the hatch is not on the shaft's ceiling or floor")
+    # the dome's glass spans the cockpit and surrounds each seated eye: a ray from the eye forward, up, and to each side meets it
+    c = rooms["cockpit"]
+    lo, hi = bbox_mm(glass)
+    expect(lo[0] <= mm(float(c[1])) + 1 and hi[0] >= mm(float(c[2])) - 1, "the dome glass is narrower than the cockpit")
+    expect(lo[2] <= mm(float(c[5])) + 1, "the dome glass does not reach the cockpit's front")
+    expect(hi[1] >= mm(float(c[4])) - 1, "the dome glass does not reach the cockpit's ceiling")
+    expect(vol(glass, mass) < 1.0, "the dome glass overlaps the shell")
+    eye_h, r = float(p["seats"]["eye_height_m"]), float(p["dome"]["diameter_m"]) / 2
+    ring = [float(v) for v in p["dome"]["ring_centre"]]
+    for name, (x0, x1, y0, _, z0, z1) in seats.items():
+        eye = ((x0 + x1) / 2, y0 + eye_h, (z0 + z1) / 2)
+        dist = math.dist(eye, ring)
+        expect(dist <= r - 0.2, f"{name}: the seated eye is {dist:.2f} m from the dome's centre, not well inside its {r:.2f} m radius")
+        expect(eye[2] <= ring[2] + eps, f"{name}: the seated eye is behind the dome's ring")
+        for dx, dy, dz in ((0, 0, -1), (0, 1, 0), (1, 0, 0), (-1, 0, 0)):
+            ray = bd.Box(mm(2.5 * abs(dx) + 0.02), mm(2.5 * abs(dy) + 0.02), mm(2.5 * abs(dz) + 0.02), align=(bd.Align.CENTER,) * 3).moved(
+                bd.Location((mm(eye[0] + 1.25 * dx), mm(eye[1] + 1.25 * dy), mm(eye[2] + 1.25 * dz))))
+            expect(vol(ray, glass) > 1.0, f"{name}: the seated eye does not see glass toward {(dx, dy, dz)}")
+    # every placeholder block is inside its room and clear of the shell
+    for sid, (x0, x1, y0, y1, z0, z1) in {**seats, **stations}.items():
+        room = rooms["cockpit"] if sid in seats else rooms[p["stations"][sid][0]]
+        expect(float(room[1]) - eps <= x0 and x1 <= float(room[2]) + eps and float(room[5]) - eps <= z0 and z1 <= float(room[6]) + eps
+               and float(room[3]) - eps <= y0 and y1 <= float(room[4]) + eps, f"the placeholder for {sid} is not inside its room")
+        expect(vol(blocks[sid], mass) < 1.0, f"the placeholder for {sid} overlaps the shell")
+    expect(len(stations) == len(p["stations"]) and len(seats) == 2, "a placeholder is missing")
+    # the climb joins the lowest and highest shaft hatch floors on the shaft's centreline
+    foot, head = climb_path(p)
+    lows = sorted(float(rooms[c[1]][3]) for c in p["connections"].values() if c[0] == "shaft")
+    expect(abs(foot[1] - lows[0]) < eps and abs(head[1] - lows[-1]) < eps, "the climb does not join the lowest and highest shaft hatches")
+    expect(float(s["x"][0]) < foot[0] < float(s["x"][1]) and float(s["z"][0]) < foot[2] < float(s["z"][1]), "the climb is outside the shaft")
+
+
 def anchors(p: dict) -> dict[str, tuple[float, float, float]]:
     out = {}
     for k, r in p["rooms"].items():
@@ -295,6 +453,11 @@ def anchors(p: dict) -> dict[str, tuple[float, float, float]]:
         out[cid] = connection_cut(p, cid, c)[2]
     out["roof_hatch"] = tuple(float(v) for v in p["hatches"]["roof_hatch"])
     out["belly_hatch"] = tuple(float(v) for v in p["hatches"]["belly_hatch"])
+    out["module_plate"] = tuple(float(v) for v in p["module_plate"]["centre"])
+    for sid, (x0, x1, y0, _, z0, z1) in station_boxes(p).items():
+        out[f"station_{sid}"] = ((x0 + x1) / 2, y0, (z0 + z1) / 2)
+    for sid in seat_boxes(p):
+        out[sid] = tuple(float(v) for v in p["seats"][sid])
     return out
 
 
@@ -314,10 +477,30 @@ def build() -> dict:
     p = load()
     mass, cavities, probes, ext = shell(p)
     check(p, mass, cavities, probes, ext)
+    dome, glass = dome_volumes(p)
+    mass = mass - dome
+    frames = hatch_frames(p)
+    seats, stations = seat_boxes(p), station_boxes(p)
+    # a station's footprint may run into the shaft's wall (the program's rooms touch it): the block is the footprint inside its room
+    blocks = {sid: bx(*b) & cavities[p["stations"][sid][0] if sid in stations else "cockpit"] for sid, b in {**seats, **stations}.items()}
+    fitting_checks(p, mass, cavities, probes, glass, frames, seats, stations, blocks)
     d = out_dir(GROUP, SLUG)
     rep = export_solids_glb([Solid(mass, "interior_panel")], d / f"{SLUG}.glb", "ScoutGreyBox")
+    fit = export_solids_glb([Solid(glass, "glass")] + [Solid(b, "interior_dark") for b in blocks.values()],
+                            d / f"{SLUG}_fittings.glb", "Fittings")
     s = Scene("ScoutGreyBox")
     s.node("Shell", instance=rep["glb"])
+    s.node("Fittings", instance=fit["glb"])
+    for hid, f in frames.items():
+        sx, sy, sz = f["scale"]
+        inst = scene_path("capsule_wall_hatch" if f["kind"] == "capsule" else "pressure_hatch")
+        s.node(f"hatch_{hid}", instance=inst, props={"transform": Xform.frame(
+            tuple(sx * v for v in f["x"]), tuple(sy * v for v in f["y"]), tuple(sz * v for v in f["z"]), f["centre"])})
+    foot, head = climb_path(p)
+    path = ", ".join(f"{v:g}" for pt in (foot, head) for v in pt)
+    s.node("Climb", script="res://src/interact/climb_transit.gd",
+           props={"path": Raw(f"PackedVector3Array({path})"), "label": "ladder shaft"})
+    grab_box(s, "Climb", (0.6, head[1] - foot[1], 0.4), ((foot[0] + head[0]) / 2, (foot[1] + head[1]) / 2, foot[2]))
     for name, pos in anchors(p).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     s.write(d / f"{SLUG}.tscn")
@@ -332,14 +515,17 @@ def build() -> dict:
         "kind": "hull",
         "summary": "Scout interior grey box: the hull shell of the scout program (8 m, 3 m wide, 4.6 m tall) with its two level floors, "
                    "bulkheads, ladder shaft walls, a door from the cockpit to the lower forward room, a hatch from the shaft into each "
-                   "of the four rooms and the round roof and bottom hatches. One mass, no fittings; anchors for rooms and connections.",
-        "tags": ["scout", "sub", "hull", "grey box", "interior", "shell", "rooms", "shaft", "hatches"],
+                   "of the four rooms and the round roof and bottom hatches. Fitted with a capsule wall hatch at the door and each shaft "
+                   "hatch, a pressure hatch at the roof and bottom, the cockpit dome's glass, two seat blocks, a placeholder block at every "
+                   "station, the module plate marker and a ClimbTransit up the shaft; anchors for rooms, connections, stations and seats.",
+        "tags": ["scout", "sub", "hull", "grey box", "interior", "shell", "rooms", "shaft", "hatches", "dome", "glass", "stations", "climb"],
+        "uses": USES,
         "scene": res(d / f"{SLUG}.tscn"),
-        "behaviour": {"script": None},
+        "behaviour": {"script": None, "contains": "a ClimbTransit (src/interact/climb_transit.gd) named Climb, foot and head at the shaft's lowest and highest hatch floors"},
         "anchors": sorted(anchors(p)),
         "program": "assets/models/vehicles/scout/program.yaml",
         "mount": "sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull's centre; metres",
         "size_m": [env["width_m"], env["belly_height_m"], env["length_m"]],
-        "triangles": rep["triangles"],
+        "triangles": rep["triangles"] + fit["triangles"],
     })
-    return {"slug": SLUG, "triangles": rep["triangles"]}
+    return {"slug": SLUG, "triangles": rep["triangles"] + fit["triangles"]}
