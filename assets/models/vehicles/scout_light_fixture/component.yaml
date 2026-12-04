@@ -1,0 +1,28 @@
+slug: scout_light_fixture
+group: vehicles
+kind: element
+summary: 'One scout LED work light: a 0.16 m round housing, 0.04 m deep, with a recessed lamp_work lens. Base plane
+  at Z=0, lens facing +Z out of the base; instance once per light position and turn +Z to point out of the hull.
+  Static; no script.'
+tags:
+- scout
+- light
+- lamp
+- exterior
+- static
+scene: res://assets/models/vehicles/scout_light_fixture/scout_light_fixture.tscn
+footprint_mm:
+- 160.0
+- 160.0
+stand_out_mm: 40.0
+mount: base plane at Z=0 against the hull; the housing rises along +Z and the lens faces +Z
+anchor: Base (Marker3D) at the origin, the centre of the base plane
+uses: []
+triangles: 216
+built_by: tools/cadkit/scenes/scout_light_fixture.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_light_fixture.tscn
+- scout_light_fixture_body.glb
