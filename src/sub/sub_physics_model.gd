@@ -51,6 +51,8 @@ var air_t: float = 60.0
 var bilge_water_t: float = 0.0
 ## Heights at which the hull's volume-by-height table is sampled (see [method bilge_height_m]).
 const _HEIGHT_STEPS: int = 96
+const _TABLE_STATIONS: int = 60
+const _TABLE_SLICES: int = 48
 
 # --- Engine ------------------------------------------------------------------
 ## Normalized engine output, -1 (full astern) .. 1 (full ahead).
@@ -194,7 +196,7 @@ static func _build_volume_table() -> void:
 	var e: float = SubLayout.hull_param("section_exponent")
 	var hmax: float = _max_inner_half_y()
 	var step: float = _height_step()
-	var stations: int = 60
+	var stations: int = _TABLE_STATIONS
 	var dz: float = length / float(stations)
 	var table: PackedFloat64Array = PackedFloat64Array()
 	table.resize(_HEIGHT_STEPS + 1)
@@ -203,7 +205,7 @@ static func _build_volume_table() -> void:
 		if half.x <= 0.0 or half.y <= 0.0:
 			continue
 		var lift: float = hmax - half.y  # this section's floor sits this far above the lowest point
-		var slices: int = 48
+		var slices: int = _TABLE_SLICES
 		var dy: float = 2.0 * half.y / float(slices)
 		var area: float = 0.0
 		var k: int = 0
