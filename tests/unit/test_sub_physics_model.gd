@@ -73,15 +73,94 @@ func test_heavier_payload_slows_climb() -> void:
 	expect(m.velocity.y < light - 0.1, "salvage weight should slow the climb (%f vs %f)" % [m.velocity.y, light])
 
 
-func test_full_ahead_top_speed_about_4_5() -> void:
+func test_full_ahead_top_speed_about_6_75() -> void:
 	_run(120.0, 1.0)
-	expect_near(m.forward_speed(), 4.5, 0.2, "top speed")
+	expect_near(m.forward_speed(), 6.75, 0.3, "top speed")
+
+
+## The old model's constants, to compare handling against (#1881).
+func _old_model() -> SubPhysicsModel:
+	var o: SubPhysicsModel = SubPhysicsModel.new()
+	o.thrust_accel = 0.45
+	o.drag.z = 0.0222
+	o.rudder_authority = 0.04
+	o.planes_authority = 0.02
+	o.heel_factor = 0.05
+	return o
+
+
+func test_steady_speed_at_ordered_output_is_6_75_root_e() -> void:
+	for e: float in [0.25, 0.5, 0.8, 1.0]:
+		var t: SubPhysicsModel = SubPhysicsModel.new()
+		t.position = Vector3(0, -50, 0)
+		t.tank_water_t = t.displacement_t - t.dry_mass_t - t.payload_t
+		for i: int in range(int(240.0 / DT)):
+			t.velocity.y = 0.0
+			t.step(DT, e, 0, 0, 0, 0)
+			t.position.y = -50.0
+		expect_near(t.forward_speed(), 6.75 * sqrt(e), 0.05, "steady speed at e=%f" % e)
+
+
+func _time_to_fraction(t: SubPhysicsModel, fraction: float) -> float:
+	t.position = Vector3(0, -50, 0)
+	t.tank_water_t = t.displacement_t - t.dry_mass_t - t.payload_t
+	var target: float = t.top_forward_speed() * fraction
+	var elapsed: float = 0.0
+	while t.forward_speed() < target and elapsed < 300.0:
+		t.velocity.y = 0.0
+		t.step(DT, 1.0, 0, 0, 0, 0)
+		t.position.y = -50.0
+		elapsed += DT
+	return elapsed
+
+
+func test_time_to_90_percent_of_top_speed_unchanged() -> void:
+	var old_t: float = _time_to_fraction(_old_model(), 0.9)
+	var new_t: float = _time_to_fraction(SubPhysicsModel.new(), 0.9)
+	expect_near(new_t, old_t, old_t * 0.03, "time to 90%% (%f vs old %f)" % [new_t, old_t])
+
+
+## Steady yaw rate at full rudder and the pitch rate at full planes, both with
+## the flow of the model's own top speed, against the old model at its own.
+func _full_speed_rates(t: SubPhysicsModel) -> Vector2:
+	t.position = Vector3(0, -50, 0)
+	t.tank_water_t = t.displacement_t - t.dry_mass_t - t.payload_t
+	var top: float = t.top_forward_speed()
+	var yaw: float = 0.0
+	var pitch: float = 0.0
+	for i: int in range(int(30.0 / DT)):
+		t.velocity = t.basis() * Vector3(0, 0, -top)
+		t.step(DT, 1.0, 1.0, 0, 0, 0)
+		t.position.y = -50.0
+	yaw = absf(t.angular_velocity.y)
+	var u: SubPhysicsModel = SubPhysicsModel.new()
+	u.thrust_accel = t.thrust_accel
+	u.drag = t.drag
+	u.rudder_authority = t.rudder_authority
+	u.planes_authority = t.planes_authority
+	u.heel_factor = t.heel_factor
+	u.position = Vector3(0, -50, 0)
+	u.tank_water_t = u.displacement_t - u.dry_mass_t - u.payload_t
+	for i: int in range(int(10.0 / DT)):
+		u.velocity = u.basis() * Vector3(0, 0, -top)
+		u.step(DT, 1.0, 0, 1.0, 0, 0)
+		u.position.y = -50.0
+		if i == int(2.0 / DT):
+			pitch = absf(u.angular_velocity.x)
+	return Vector2(yaw, pitch)
+
+
+func test_turn_and_pitch_rates_at_full_speed_match_old() -> void:
+	var old_r: Vector2 = _full_speed_rates(_old_model())
+	var new_r: Vector2 = _full_speed_rates(SubPhysicsModel.new())
+	expect_near(new_r.x, old_r.x, old_r.x * 0.05, "yaw rate %f vs old %f" % [new_r.x, old_r.x])
+	expect_near(new_r.y, old_r.y, old_r.y * 0.05, "pitch rate %f vs old %f" % [new_r.y, old_r.y])
 
 
 func test_vertical_drag_retune_leaves_forward_drag_alone() -> void:
-	expect_near(m.drag.z, 0.0222, 0.00001, "drag.z as retuned in #1330")
+	expect_near(m.drag.z, 0.0148, 0.00001, "drag.z as retuned in #1881")
 	expect_near(m.drag.x, 0.5, 0.00001, "sideways drag unchanged")
-	expect_near(m.top_forward_speed(), 4.5, 0.05, "terminal forward speed")
+	expect_near(m.top_forward_speed(), 6.75, 0.05, "terminal forward speed")
 
 
 func test_engine_spools_slowly() -> void:
@@ -93,7 +172,7 @@ func test_engine_spools_slowly() -> void:
 
 func test_astern_is_slower() -> void:
 	_run(120.0, -1.0)
-	expect(m.forward_speed() < -2.8 and m.forward_speed() > -3.5, "astern speed %f" % m.forward_speed())
+	expect(m.forward_speed() < -4.2 and m.forward_speed() > -5.25, "astern speed %f" % m.forward_speed())
 
 
 func test_thrusters_turn_in_place() -> void:
@@ -187,7 +266,7 @@ func test_responsive_speed_up_and_slow_down() -> void:
 	_run(10.0, 0.0)
 	# Quadratic drag: v = v0 / (1 + k v0 t). With k doubled, ~1.5 m/s after 10 s
 	# (it was ~2.0; ~2.4 m/s at the 4.5 m/s top speed of #1330, drag.z being lower). Throttling astern brakes harder still.
-	expect(m.forward_speed() < 2.6, "coasts down quickly (%f m/s after 10 s)" % m.forward_speed())
+	expect(m.forward_speed() < 3.9, "coasts down quickly (%f m/s after 10 s)" % m.forward_speed())
 
 
 func test_throttle_dead_zone_mapping() -> void:
@@ -285,10 +364,12 @@ func _time_to_speed(thrust: float, drag_z: float, target: float) -> float:
 
 
 func test_time_to_speed_about_two_thirds_of_before() -> void:
-	# Time to a given speed (2.0 m/s): about two thirds of before.
-	var before: float = _time_to_speed(0.3, 0.0333, 2.0)
-	var now: float = _time_to_speed(m.thrust_accel, m.drag.z, 2.0)
-	expect_near(now / before, 0.667, 0.08, "time to speed %f s vs %f s" % [now, before])
+	# Time to a given speed (2.0 m/s): about two thirds of before (#1330).
+	# #1881 scaled speeds by 1.5 at the same time constants, so 3.0 m/s now
+	# takes as long as 2.0 m/s did then.
+	var before: float = _time_to_speed(0.45, 0.0222, 2.0)
+	var now: float = _time_to_speed(m.thrust_accel, m.drag.z, 3.0)
+	expect_near(now / before, 1.0, 0.05, "time to speed %f s vs %f s" % [now, before])
 
 
 func _steady_yaw_rate(rudder_auth: float, thruster: float) -> float:
@@ -305,7 +386,7 @@ func test_steady_yaw_rate_doubled() -> void:
 	var now: float = _steady_yaw_rate(m.rudder_authority, m.thruster_yaw_accel)
 	var before: float = _steady_yaw_rate(0.02, 0.09)
 	expect_near(now / before, 2.0, 0.05, "thruster yaw rate doubled")
-	expect_near(m.rudder_authority, 0.04, 0.00001, "rudder authority")
+	expect_near(m.rudder_authority, 0.04 / 1.5, 0.00001, "rudder authority (per m/s, 1/1.5 since #1881)")
 	expect_near(m.thruster_yaw_accel, 0.18, 0.00001, "thruster yaw accel")
 
 
