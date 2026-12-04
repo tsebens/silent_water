@@ -541,7 +541,10 @@ high-poly and writes beside the GLB `<stem>_normal.png` (tangent normal), `<stem
 mask: Bevel node times short-range AO), each with its `.import`, and rewrites the GLB with the UVs and tangents. Map size is
 about 1024 px per metre of the longest side, a power of two from 256 to 2048. The runner is the asset pipeline's:
 `ASSET_BLENDER_RUNNER` (native, docker, auto), `ASSET_BLENDER_BIN`, `ASSET_BLENDER_IMAGE`. A build of a `bake=` scene fails
-if no Blender is available. `cadkit verify` compares maps by size and mean difference (AO sampling noise). The CI cadkit
+if no Blender is available. Each map carries a stamp (PNG text `cadkit_bake`: the hash and bounds of the GLB it was baked onto). `cadkit verify` does not
+compare map pixels (Cycles' sampling differs between machines); it fails a map that is missing, was baked for a different GLB
+than the one committed, or is stale (its stamped bounds are not those of the GLB the build script makes now). The GLB's own
+sync check is unchanged. A baked scene's triangle budget is its `cap`; every other scene's is its group's. The CI cadkit
 job installs Blender (`setup-blender`) for the Blender-backed test.
 
 ## 9. Known limits of the alpha
