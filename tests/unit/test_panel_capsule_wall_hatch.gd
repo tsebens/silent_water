@@ -125,3 +125,30 @@ func _first_mesh(n: Node) -> MeshInstance3D:
 			return c as MeshInstance3D
 		stack.append_array(c.get_children())
 	return null
+
+
+func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:
+	if n is MeshInstance3D:
+		out.append(n as MeshInstance3D)
+	for c: Node in n.get_children():
+		_meshes(c, out)
+
+
+## M13.32: the hatch's frame and leaf are on the baked route: each GLB has its normal, AO and edge maps beside it, and
+## every role surface is a MaterialInstance carrying them.
+func test_baked_maps_and_material_instances() -> void:
+	var dir: String = "res://assets/models/panels/capsule_wall_hatch/"
+	for side: String in SCENES:
+		for part: String in ["frame", "leaf"]:
+			var stem: String = "%s/capsule_wall_hatch_%s_%s" % [dir.trim_suffix("/"), side, part]
+			for kind: String in ["normal", "ao", "edges"]:
+				expect(ResourceLoader.exists("%s_%s.png" % [stem, kind]), "%s %s: %s map exists" % [side, part, kind])
+		var st: HingedHatch = _make(side)
+		for body: String in ["Frame", "Leaf/Body"]:
+			var meshes: Array[MeshInstance3D] = []
+			_meshes(st.get_node(body), meshes)
+			expect(not meshes.is_empty(), "%s %s: has meshes" % [side, body])
+			for mi: MeshInstance3D in meshes:
+				for i: int in mi.mesh.get_surface_count():
+					expect(mi.mesh.surface_get_material(i) is MaterialInstance, "%s %s surface %d is a MaterialInstance" % [side, body, i])
+		st.queue_free()
