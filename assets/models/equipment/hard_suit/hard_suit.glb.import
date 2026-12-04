@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ci5wi8i4i12hw"
-path="res://.godot/imported/hard_suit_body.glb-a71051cbe4f5dca5e46f9ec54a778117.scn"
+uid="uid://b28cap8epy15g"
+path="res://.godot/imported/hard_suit.glb-e0453d1e1a7e8c1cdc51dd6220ac9fac.scn"
 
 [deps]
 
-source_file="res://assets/models/equipment/hard_suit/hard_suit_body.glb"
-dest_files=["res://.godot/imported/hard_suit_body.glb-a71051cbe4f5dca5e46f9ec54a778117.scn"]
+source_file="res://assets/models/equipment/hard_suit/hard_suit.glb"
+dest_files=["res://.godot/imported/hard_suit.glb-e0453d1e1a7e8c1cdc51dd6220ac9fac.scn"]
 
 [params]
 
