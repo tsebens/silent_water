@@ -5,7 +5,10 @@ line, steeply dropping underside to a deep rounded belly, a narrow tail set high
 cut into it, each at its interface frame from the program: the dome ring, the roof hatch insert, the module plate, the two
 thruster pods and the stern duct. The safety-orange bands (`control_interface` for now; a dedicated hull accent role is a
 separate Decision) are thin skins over the program's `plates.band_z` ranges, and the belly hatch is a flush round hatch
-(#2004 is not built, so only its seam ring, `trim_black`). No plates, seams or fastener wells yet.
+(#2004 is not built, so only its seam ring, `trim_black`). The skin is divided into a few large panels by named seam
+grooves (program `plates`: dome collar, roof edges, side bay rings, belly line, tail break, centreline), with short runs of
+round recessed fastener wells at the tail break, the dome collar and the bay rings. Each seam is a thin slab or ring met with
+the skin shell; each well a cylinder met with the skin shell, so the cuts are few and cheap.
 
 The body is one closed solid: the interior is its own still scene, so nothing is hollowed here.
 Frame (the program's, metres in the scene, millimetres here): bow toward -Z, +X starboard, Y up, origin at the envelope centre.
@@ -70,6 +73,39 @@ def _hull(p: dict, grow: float) -> bd.Shape:
     return bd.Solid.make_loft(wires)
 
 
+def lerp_station(p: dict, z: float) -> tuple[float, float, float]:
+    """(centre y, half height, half width) in mm of the hull's section at `z` mm, linear between the program's stations."""
+    st = [tuple(1000.0 * float(v) for v in row) for row in p["profile"].values()]
+    for a, b in zip(st, st[1:]):
+        if a[0] <= z <= b[0]:
+            t = (z - a[0]) / (b[0] - a[0])
+            top, bot, hw = (a[i] + t * (b[i] - a[i]) for i in (1, 2, 3))
+            return (top + bot) / 2, (top - bot) / 2, hw
+    raise ValueError(f"z {z:.0f} mm is off the hull")
+
+
+def skin_point(p: dict, z: float, t_deg: float) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """A point (mm) on the superellipse section at `z`, at section parameter `t_deg`, and its outward normal in that plane."""
+    n = float(p["envelope"]["section_exponent"])
+    cy, ry, rx = lerp_station(p, z)
+    c, s = math.cos(math.radians(t_deg)), math.sin(math.radians(t_deg))
+    ex, ey = abs(c) ** (2 / n), abs(s) ** (2 / n)
+    x, y = rx * math.copysign(ex, c), cy + ry * math.copysign(ey, s)
+    nx = math.copysign(abs(x / rx) ** (n - 1), x) / rx
+    ny = math.copysign(abs((y - cy) / ry) ** (n - 1), y - cy) / ry
+    m = math.hypot(nx, ny)
+    return (x, y, z), (nx / m, ny / m, 0.0)
+
+
+def param_at(p: dict, z: float, y: float, side: float) -> float:
+    """Section parameter (deg) of the skin point at height `y` on the `side` (+1 starboard, -1 port) of the section at `z`."""
+    n = float(p["envelope"]["section_exponent"])
+    cy, ry, _ = lerp_station(p, z)
+    s = math.copysign(min(1.0, abs((y - cy) / ry)) ** (n / 2), y - cy)
+    t = math.degrees(math.asin(s))
+    return t if side > 0 else 180.0 - t
+
+
 def frame_solid(shape: bd.Shape, pos, axis) -> bd.Shape:
     """Move a shape built along +Z at the origin to `pos`, its +Z turned onto `axis`."""
     ax = bd.Vector(*axis).normalized()
@@ -114,14 +150,96 @@ def seats(p: dict) -> dict[str, dict]:
     return out
 
 
-def parts(p: dict) -> tuple[bd.Shape, bd.Shape, bd.Shape, dict]:
-    """(hull body with seats cut, bands, belly hatch seam ring, seats)."""
+WELL_PROUD = 2.0                             # a well's cutter starts this far above the skin, so no face of it is coplanar with the skin
+WELL_REACH = 250.0                           # a well's cutter reaches this far each side of its skin point (the shell trims it)
+
+
+def seam_cutters(p: dict) -> dict[str, bd.Shape]:
+    """Each named seam's cutter (a thin slab or ring, mm); meeting the skin shell turns it into a groove."""
+    pl, w = p["plates"], 1000.0 * float(p["plates"]["groove_width_m"])
+    box = lambda dx, dy, dz: bd.Box(dx, dy, dz, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.CENTER))   # long along +X from the origin
+    out: dict[str, bd.Shape] = {}
+    z0, y0, tilt = (float(v) for v in pl["seam_dome_collar"])
+    slab = bd.Box(8000, 8000, w, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER))
+    out["dome_collar"] = at(slab, 0, 1000 * y0, 1000 * z0, rx=-tilt)       # tilted about X through (y0, z0)
+    for name, key in (("roof_edge", "seam_roof_edge"), ("belly_line", "seam_belly_line")):
+        ang, a, b = (float(v) for v in pl[key])
+        for side, sgn in (("starboard", 1.0), ("port", -1.0)):
+            arm = at(box(5000, w, 1000 * (b - a)), 0, 0, 1000 * (a + b) / 2)
+            arm = arm.moved(bd.Location((0, 0, 0), (0, 0, ang if sgn > 0 else 180.0 - ang)))
+            out[f"{name}_{side}"] = at(arm, 0, 200.0, 0)                  # about the section's mid height
+    a, b = (float(v) for v in pl["seam_centreline"])
+    out["centreline"] = at(bd.Box(w, 3000, 1000 * (b - a), align=(bd.Align.CENTER, bd.Align.MIN, bd.Align.CENTER)), 0, 800.0, 1000 * (a + b) / 2)
+    z, y, r = (float(v) for v in pl["seam_side_bay"])
+    for side, sgn in (("starboard", 1.0), ("port", -1.0)):
+        ring = bd.Cylinder(1000 * r + w / 2, 2000, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)) \
+            - bd.Cylinder(1000 * r - w / 2, 2000, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN))
+        out[f"side_bay_{side}"] = frame_solid(ring, (sgn * 700.0, 1000 * y, 1000 * z), (sgn, 0, 0))
+    # An exactly upright slab at this station makes the boolean return nothing (an OpenCascade degeneracy against the loft); a tenth of a degree (4 mm over the section) avoids it.
+    out["tail_break"] = at(bd.Box(8000, 8000, w, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER)), 0, 0, 1000 * float(pl["seam_tail_break"][0]), rx=0.1)
+    return out
+
+
+def well_points(p: dict) -> dict[str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]]:
+    """Each well run's (skin point, outward normal) list in mm, in fixed counts: `well_count` pockets `well_pitch_m` apart."""
+    pl = p["plates"]
+    cnt, pitch, off = int(pl["well_count"]), 1000.0 * float(pl["well_pitch_m"]), 1000.0 * float(pl["well_offset_m"])
+    runs: dict[str, list] = {}
+    zt = 1000.0 * float(pl["seam_tail_break"][0]) + off
+    _, ry, rx = lerp_station(p, zt)
+    for name, centre in (("tail_break_roof", 90.0), ("tail_break_belly", 270.0)):
+        step = math.degrees(pitch / rx)                                   # about the section's half width: the pitch along the arc
+        runs[name] = [skin_point(p, zt, centre + (k - (cnt - 1) / 2) * step) for k in range(cnt)]
+    z0, y0, tilt = (float(v) for v in pl["seam_dome_collar"])
+    for side, sgn in (("starboard", 1.0), ("port", -1.0)):
+        pts = []
+        for k in range(cnt):
+            y = -400.0 - k * pitch * 0.95                                  # down the cheek toward the chin, spaced along the seam
+            z = 1000 * z0 + (y - 1000 * y0) * math.tan(math.radians(tilt)) + off      # aft of the seam, on its plane
+            pts.append(skin_point(p, z, param_at(p, z, y, sgn)))
+        runs[f"dome_collar_{side}"] = pts
+    bz, by, br = (1000.0 * float(v) for v in pl["seam_side_bay"])
+    for side, sgn in (("starboard", 1.0), ("port", -1.0)):
+        pts = []
+        for k in range(cnt):
+            a = math.radians((k - (cnt - 1) / 2) * math.degrees(pitch / (br + off)))
+            z, y = bz + (br + off) * math.cos(a), by + (br + off) * math.sin(a)
+            pts.append(skin_point(p, z, param_at(p, z, y, sgn)))
+        runs[f"side_bay_{side}"] = pts
+    return runs
+
+
+def well_cutters(p: dict, runs: dict) -> bd.Shape:
+    """All wells as one cutter: round cylinders along the skin normals, met with the skin shell `well_depth_m` deep."""
+    pl = p["plates"]
+    d, depth = 1000.0 * float(pl["well_diameter_m"]), 1000.0 * float(pl["well_depth_m"])
+    cyls = []
+    for pts in runs.values():
+        for (x, y, z), nrm in pts:
+            c = bd.Cylinder(d / 2, 2 * WELL_REACH, align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.CENTER))
+            cyls.append(frame_solid(c, (x, y, z), nrm))
+    shell = hull(p, WELL_PROUD) - hull(p, -depth)
+    return bd.Compound(cyls) & shell
+
+
+def parts(p: dict) -> tuple[bd.Shape, bd.Shape, bd.Shape, dict, dict]:
+    """(hull body with seats, seams and wells cut, bands, belly hatch seam ring, seats, plate layout for the checks)."""
     body = hull(p)
     ss = seats(p)
     for k, s in ss.items():
         cutter = frame_solid(s["cutter"], s["pos"], s["axis"])
         s["removed_mm3"] = (hull(p) & cutter).volume        # what the pocket takes from the hull (a volume difference of the whole body is too noisy)
         body = body - cutter
+    # Seams: each named cutter met with the skin shell (the hull to the groove's depth); wells: round pockets in the same shell.
+    shell = hull(p) - hull(p, -1000.0 * float(p["plates"]["groove_depth_m"]))
+    grooves = {k: shell & c for k, c in seam_cutters(p).items()}
+    runs = well_points(p)
+    wells = well_cutters(p, runs)
+    for g in grooves.values():              # one at a time: a compound of crossing grooves is far slower
+        body = body - g
+    for w in wells.solids():
+        body = body - w
+    layout = {"grooves": grooves, "runs": runs, "wells": wells}
     # Bands: a thin skin, the grown hull cut to the band's z range, less the hull itself.
     grown = hull(p, BAND_T)
     bands = None
@@ -140,10 +258,10 @@ def parts(p: dict) -> tuple[bd.Shape, bd.Shape, bd.Shape, dict]:
     inner = hull(p, -SEAM_D)
     seam = seam - inner                                                 # only SEAM_D deep from the surface
     body = body - seam
-    return body, bands, seam, ss
+    return body, bands, seam, ss, layout
 
 
-def checks(p: dict, body: bd.Shape, bands: bd.Shape, seam: bd.Shape, ss: dict) -> None:
+def checks(p: dict, body: bd.Shape, bands: bd.Shape, seam: bd.Shape, ss: dict, layout: dict) -> None:
     env = p["envelope"]
     lo, hi = bbox_mm(body)
     length, width, height = hi[2] - lo[2], hi[0] - lo[0], hi[1] - lo[1]
@@ -169,6 +287,41 @@ def checks(p: dict, body: bd.Shape, bands: bd.Shape, seam: bd.Shape, ss: dict) -
     expect(sb[0][2] > dome[2] + 1000 * p["dome"]["diameter_m"] / 2 - 1, "belly hatch seam clear of the dome ring seat")
     expect(seam.volume > 1e4, "the belly hatch seam ring is on the hull")
     expect(bands.volume > 1e4, "the bands are on the hull")
+    plate_checks(p, ss, bands, layout)
+
+
+def plate_checks(p: dict, ss: dict, bands: bd.Shape, layout: dict) -> None:
+    pl = p["plates"]
+    hl, hh = bbox_mm(hull(p, 1.0))
+    expect(1000 * float(pl["groove_width_m"]) >= 15.0, "groove width at least 15 mm")
+    expect(1000 * float(pl["well_diameter_m"]) >= 40.0, "well diameter at least 40 mm")
+    expect(0 < 1000 * float(pl["well_depth_m"]) < 1000 * float(pl["groove_depth_m"]) * 2, "wells are recessed, and shallow")
+    for name, g in layout["grooves"].items():
+        gl, gh = bbox_mm(g)
+        expect(g.volume > 2e3, f"seam {name} lies on the skin (it cuts {g.volume:.0f} mm3, nothing)")
+        expect(all(gl[i] >= hl[i] and gh[i] <= hh[i] for i in range(3)), f"seam {name} floats off the hull")
+    runs = layout["runs"]
+    total = sum(len(v) for v in runs.values())
+    expect(total <= 150, f"{total} wells; the arc allows at most 150")
+    wells = layout["wells"]
+    expect(len(wells.solids()) == total, f"{len(wells.solids())} well pockets were cut, not the {total} placed (one is off the skin or two overlap)")
+    # Each pocket is the well's cylinder met with the skin shell from WELL_PROUD above the skin to the well depth below it, so
+    # none reaches below the depth; its volume must be a full round recess (none is off the skin or half-missing).
+    depth, dia = 1000.0 * float(pl["well_depth_m"]), 1000.0 * float(pl["well_diameter_m"])
+    one = math.pi * (dia / 2) ** 2 * (depth + WELL_PROUD)
+    for w in wells.solids():
+        expect(0.9 * one <= w.volume <= 1.3 * one, f"a well pocket is {w.volume:.0f} mm3, not a round recess of {one:.0f}")
+    seats = bd.Compound([frame_solid(s["cutter"], s["pos"], s["axis"]) for s in ss.values()])
+    expect((wells & seats).volume < 1.0, "a fastener well sits in a seat")
+    for lo, hi in pl["band_z"]:
+        for name, pts in runs.items():
+            for (x, y, z), _ in pts:
+                expect(not (1000 * lo - 60 <= z <= 1000 * hi + 60), f"a well of run {name} is within 60 mm of an orange band")
+    hatch = mm(p["hatches"]["belly_hatch"])
+    r = 1000 * p["hatches"]["diameter_m"] / 2 + SEAM_W
+    for name, pts in runs.items():
+        for (x, y, z), _ in pts:
+            expect(math.hypot(x - hatch[0], z - hatch[2]) > r + 40 or y > -1500, f"a well of run {name} sits on the belly hatch")
 
 
 def cameras() -> list[dict]:
@@ -182,12 +335,12 @@ def cameras() -> list[dict]:
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     p = load()
-    body, bands, seam, ss = parts(p)
-    checks(p, body, bands, seam, ss)
+    body, bands, seam, ss, layout = parts(p)
+    checks(p, body, bands, seam, ss, layout)
     solids = [Solid(body, "hull_metal", shading="smooth", crease_deg=50.0),
               Solid(bands, "control_interface"),
               Solid(seam, "trim_black")]
-    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=1.0, smooth_ang=0.3)
+    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=1.0, smooth_ang=0.8)
     expect(rep["triangles"] <= TRIANGLE_BUDGET, f"{rep['triangles']} triangles; the shell stays at or under {TRIANGLE_BUDGET}")
     s = Scene("ScoutHullShell")
     s.node("Shell", instance=rep["glb"])
@@ -199,7 +352,7 @@ def build() -> dict:
     note(review / ".gdignore")
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
-        "kind": "element", "summary": "The scout's outer hull: lofted body, orange bands, belly hatch seam, seats for the dome, roof insert, module plate, pods and stern duct.",
+        "kind": "element", "summary": "The scout's outer hull: lofted body divided by seam grooves with short runs of fastener wells, orange bands, belly hatch seam, seats for the dome, roof insert, module plate, pods and stern duct.",
         "tags": ["vehicle", "scout", "hull", "exterior"], "scene": res(d / f"{SLUG}.tscn"),
         "mount": "placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard, Y up); components mount to its seats",
         "program": "assets/models/vehicles/scout/program.yaml",
@@ -207,5 +360,6 @@ def build() -> dict:
         "seats": {k: {"position_m": [round(c / 1000.0, 4) for c in s["pos"]], "axis": [float(a) for a in s["axis"]]} for k, s in ss.items()},
         "belly_hatch": {"position_m": [round(c / 1000.0, 4) for c in mm(p["hatches"]["belly_hatch"])], "axis": [0.0, -1.0, 0.0],
                         "diameter_m": p["hatches"]["diameter_m"], "note": "flush; #2004 is not built, so only its seam ring"},
+        "seams": sorted(layout["grooves"]), "wells": {"well_count": sum(len(v) for v in layout["runs"].values()), "runs": sorted(layout["runs"])},
         "frame": "the program's: bow -Z, +X starboard, Y up, origin at the envelope centre"})
     return {"slug": SLUG, "triangles": rep["triangles"]}

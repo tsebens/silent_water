@@ -1,24 +1,25 @@
 slug: scout_hull_shell
 group: vehicles
 kind: element
-summary: 'The scout''s outer hull: lofted body, orange bands, belly hatch seam, seats for the dome, roof insert,
-  module plate, pods and stern duct.'
+summary: 'The scout''s outer hull: lofted body divided by seam grooves with short runs of fastener wells, orange
+  bands, belly hatch seam, seats for the dome, roof insert, module plate, pods and stern duct.'
 tags:
 - vehicle
 - scout
 - hull
 - exterior
 scene: res://assets/models/vehicles/scout_hull_shell/scout_hull_shell.tscn
-mount: placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard, Y up); components mount to its seats
+mount: placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard,
+  Y up); components mount to its seats
 program: assets/models/vehicles/scout/program.yaml
 bbox_m:
 - - -1.5091999769210815
-  - -2.137200117111206
+  - -2.128700017929077
   - -4.0
 - - 1.5092999935150146
   - 2.5185999870300293
   - 4.0
-triangles: 3416
+triangles: 7024
 seats:
   dome_ring:
     position_m:
@@ -85,6 +86,25 @@ belly_hatch:
   - 0.0
   diameter_m: 0.9
   note: 'flush; #2004 is not built, so only its seam ring'
+seams:
+- belly_line_port
+- belly_line_starboard
+- centreline
+- dome_collar
+- roof_edge_port
+- roof_edge_starboard
+- side_bay_port
+- side_bay_starboard
+- tail_break
+wells:
+  well_count: 48
+  runs:
+  - dome_collar_port
+  - dome_collar_starboard
+  - side_bay_port
+  - side_bay_starboard
+  - tail_break_belly
+  - tail_break_roof
 frame: 'the program''s: bow -Z, +X starboard, Y up, origin at the envelope centre'
 built_by: tools/cadkit/scenes/scout_hull_shell.py
 files:
