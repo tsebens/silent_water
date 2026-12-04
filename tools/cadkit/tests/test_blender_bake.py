@@ -124,3 +124,9 @@ def test_blender_bakes_a_real_part(tmp_path, monkeypatch):
     for k in blender_bake.KINDS:
         png = out.parent / f"part_{k}.png"
         assert png.is_file() and Image.open(png).size[0] >= 256
+    # the rewritten GLB keeps the role as the material name (no Blender ".001" suffix), so the importer finds the role
+    import json, struct
+    blob = out.read_bytes()
+    jlen = struct.unpack("<I", blob[12:16])[0]
+    names = [m["name"] for m in json.loads(blob[20:20 + jlen])["materials"]]
+    assert names == [role]

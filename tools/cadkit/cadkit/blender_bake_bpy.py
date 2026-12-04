@@ -16,6 +16,7 @@ The map size follows the texel-density rule: about 1024 px per metre of the long
 """
 import argparse
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -130,6 +131,8 @@ def main():
 
     bpy.ops.import_scene.gltf(filepath=a.hi)
     hi = [o for o in bpy.context.scene.objects if o.type == "MESH"][0]
+    for m in hi.data.materials:         # so the part's own materials, imported next, keep the role name (no ".001")
+        m.name = "HI_" + m.name
     select_only(hi)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -177,6 +180,8 @@ def main():
         nt = slot.material.node_tree
         for n in [n for n in nt.nodes if n.name == "BAKE_TARGET"]:
             nt.nodes.remove(n)
+    for slot in lo.material_slots:      # the high-poly was imported first, so Blender suffixed these ("hull_metal.001"); the role is the name
+        slot.material.name = re.sub(r"\.\d{3}$", "", slot.material.name)
     select_only(lo)
     bpy.ops.export_scene.gltf(filepath=str(out / f"{tag}.glb"), use_selection=True, export_format="GLB",
                               export_texcoords=True, export_normals=True, export_tangents=True,

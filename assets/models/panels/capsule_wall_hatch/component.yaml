@@ -62,17 +62,20 @@ uses:
 - prime_lever
 - indicator_lamp
 - led_strip_alarm
-triangles: 1996
-triangle_budget: 4000
+triangles: 20850
+bake:
+  target_triangles: 20000
+  cap: 30000
+  fillet_mm: 3
 triangles_by_part:
   left:
-    frame: 876
-    leaf: 668
-    total: 1996
+    frame: 10168
+    leaf: 10230
+    total: 20850
   right:
-    frame: 876
-    leaf: 668
-    total: 1996
+    frame: 10168
+    leaf: 10230
+    total: 20850
 checks:
   width_mm: 890.0
   height_mm: 1360.0
@@ -102,10 +105,22 @@ built_by: tools/cadkit/scenes/capsule_wall_hatch.py
 files:
 - capsule_wall_hatch_left.tscn
 - capsule_wall_hatch_left_frame.glb
+- capsule_wall_hatch_left_frame_ao.png
+- capsule_wall_hatch_left_frame_edges.png
+- capsule_wall_hatch_left_frame_normal.png
 - capsule_wall_hatch_left_leaf.glb
+- capsule_wall_hatch_left_leaf_ao.png
+- capsule_wall_hatch_left_leaf_edges.png
+- capsule_wall_hatch_left_leaf_normal.png
 - capsule_wall_hatch_right.tscn
 - capsule_wall_hatch_right_frame.glb
+- capsule_wall_hatch_right_frame_ao.png
+- capsule_wall_hatch_right_frame_edges.png
+- capsule_wall_hatch_right_frame_normal.png
 - capsule_wall_hatch_right_leaf.glb
+- capsule_wall_hatch_right_leaf_ao.png
+- capsule_wall_hatch_right_leaf_edges.png
+- capsule_wall_hatch_right_leaf_normal.png
 - component.yaml
 - review/.gdignore
 - review/cameras.json
