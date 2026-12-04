@@ -55,7 +55,8 @@ jobs:
   # palette; always on a push. It is the one job verdict lets be skipped.
   cadkit:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The suite takes about 19 min on dev (2026-12-04); 40 leaves room until it is made faster (#2244).
+    timeout-minutes: 40
     permissions:
       contents: read
     steps:
