@@ -101,6 +101,11 @@ lights:
   Light_Nav_Starboard: [1.45, 1.6, -1.0]
   Light_Nav_Stern: [0.0, 1.9, 3.9]
 
+# The envelope of one work-light fixture (M29.11, #2104): a round housing on its base plane, the lens facing out of it.
+light_fixture:
+  diameter_m: 0.16
+  depth_m: 0.05              # base plane to the lens face
+
 # Plate and seam layout for the hull shell: plates are cut by rings (across the hull) and longitudinal strakes; seams are
 # shallow grooves, fastener wells are recessed (machined and clean, never raised or domed).
 plates:
