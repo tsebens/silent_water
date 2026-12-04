@@ -42,7 +42,7 @@ func _vec(v: String) -> Vector3:
 
 func test_file_parses_with_every_section() -> void:
 	var p: Dictionary = _parse(SCOUT)
-	for s: String in ["envelope", "profile", "dome", "seats", "hatches", "module_plate", "pods", "stern_duct", "arm_mount", "lights", "plates"]:
+	for s: String in ["envelope", "profile", "dome", "seats", "hatches", "module_plate", "pods", "stern_duct", "arm_mount", "lights", "plates", "clearances", "levels", "shaft", "rooms", "stations", "connections"]:
 		expect(p.has(s) and not (p[s] as Dictionary).is_empty(), "section %s is present" % s)
 
 
@@ -53,7 +53,9 @@ func test_envelope_dimensions() -> void:
 	var belly: float = _num(e["belly_height_m"])
 	expect(length >= 7.5 and length <= 8.5, "length %.2f m is 7.5 to 8.5" % length)
 	expect(width >= 2.7 and width <= 3.3, "width %.2f m is 2.7 to 3.3" % width)
-	expect(belly >= 2.6 and belly <= 3.0, "belly height %.2f m is 2.6 to 3.0" % belly)
+	var hull: Dictionary = _parse(WORKHORSE)["hull"]
+	expect(length < _num(hull["length_m"]) and width < _num(hull["width_m"]), "still shorter and narrower than the workhorse")
+	expect(belly >= 4.2 and belly <= 4.8, "belly height %.2f m is 4.2 to 4.8" % belly)
 	expect_near(_num(e["top_y_m"]) - _num(e["belly_y_m"]), belly, 0.001, "top and belly levels give the belly height")
 
 
@@ -122,3 +124,160 @@ func test_seats_sit_at_the_workhorse_eye_height() -> void:
 	var eye_y: float = port.y + work_eye
 	var centre_y: float = _vec(d["ring_centre"]).y
 	expect_near(eye_y - centre_y, _num(d["centre_below_eye_m"]), 0.005, "eye sits centre_below_eye_m above the dome's centre")
+
+
+# ---- Interior (M29.13, #2186) ----
+
+func _list(v: String) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	for t: String in v.trim_prefix("[").trim_suffix("]").split(","):
+		out.append(t.strip_edges())
+	return out
+
+
+func _range(v: String) -> Vector2:
+	var l: PackedStringArray = _list(v)
+	return Vector2(l[0].to_float(), l[1].to_float())
+
+
+func _clear() -> Dictionary:
+	var out: Dictionary = {}
+	for k: String in ["aisle_min_m", "head_clear_m", "hatch_width_m", "hatch_height_m"]:
+		out[k] = _num((_parse(WORKHORSE)["clearances"] as Dictionary)[k])
+	return out
+
+
+## room id -> {level, x: Vector2, y: Vector2, z: Vector2}
+func _rooms() -> Dictionary:
+	var out: Dictionary = {}
+	var r: Dictionary = _parse(SCOUT)["rooms"]
+	for k: String in r:
+		var l: PackedStringArray = _list(r[k])
+		out[k] = {"level": l[0], "x": Vector2(l[1].to_float(), l[2].to_float()), "y": Vector2(l[3].to_float(), l[4].to_float()), "z": Vector2(l[5].to_float(), l[6].to_float())}
+	return out
+
+
+func test_scout_clearances_match_the_workhorse() -> void:
+	var c: Dictionary = _parse(SCOUT)["clearances"]
+	var work: Dictionary = _clear()
+	for k: String in work:
+		expect_near(_num(c[k]), work[k], 0.0001, "%s equals the workhorse's" % k)
+
+
+func test_each_level_has_head_clearance() -> void:
+	var p: Dictionary = _parse(SCOUT)
+	var work: Dictionary = _clear()
+	var lv: Dictionary = p["levels"]
+	var env: Dictionary = p["envelope"]
+	var lower: float = _num(lv["lower_floor_y_m"])
+	var upper: float = _num(lv["upper_floor_y_m"])
+	var roof_in: float = _num(env["top_y_m"]) - _num(env["wall_m"])
+	expect(upper - _num(lv["slab_m"]) - lower >= work["head_clear_m"], "lower level clear %.2f m" % (upper - _num(lv["slab_m"]) - lower))
+	expect(roof_in - upper >= work["head_clear_m"], "upper level clear %.2f m under the roof" % (roof_in - upper))
+	var rooms: Dictionary = _rooms()
+	for id: String in rooms:
+		var room: Dictionary = rooms[id]
+		var level: String = room["level"]
+		if level != "lower" and level != "upper":
+			continue
+		var floor_y: float = lower if level == "lower" else upper
+		expect_near((room["y"] as Vector2).x, floor_y, 0.0001, "%s floor is its level's floor" % id)
+		expect((room["y"] as Vector2).y - (room["y"] as Vector2).x >= work["head_clear_m"], "%s has head clearance" % id)
+		expect((room["y"] as Vector2).y <= roof_in + 0.0001, "%s stays under the roof" % id)
+
+
+func test_shaft_runs_from_roof_hatch_to_bottom_hatch() -> void:
+	var p: Dictionary = _parse(SCOUT)
+	var sh: Dictionary = p["shaft"]
+	var h: Dictionary = p["hatches"]
+	var wall: float = _num((p["envelope"] as Dictionary)["wall_m"])
+	var y: Vector2 = _range(sh["y"])
+	var roof: Vector3 = _vec(h["roof_hatch"])
+	var belly: Vector3 = _vec(h["belly_hatch"])
+	expect_near(y.y, roof.y - wall, 0.0001, "shaft top meets the roof hatch")
+	expect_near(y.x, belly.y + wall, 0.0001, "shaft foot meets the bottom hatch")
+	var x: Vector2 = _range(sh["x"])
+	var z: Vector2 = _range(sh["z"])
+	expect(roof.x >= x.x and roof.x <= x.y and roof.z >= z.x and roof.z <= z.y, "roof hatch is inside the shaft's plan")
+	expect(belly.z >= z.x and belly.z <= z.y, "bottom hatch is inside the shaft's plan")
+	expect(x.y - x.x >= _num(h["diameter_m"]) and z.y - z.x >= _num(h["diameter_m"]), "shaft is wide enough for the round hatch")
+	expect(z.y < 0.5 and z.x > -1.5, "shaft sits amidships, a little aft of the old centre")
+
+
+func test_connection_graph() -> void:
+	var p: Dictionary = _parse(SCOUT)
+	var work: Dictionary = _clear()
+	var rooms: Dictionary = _rooms()
+	var cons: Dictionary = p["connections"]
+	var links: Dictionary = {}
+	for k: String in cons:
+		var l: PackedStringArray = _list(cons[k])
+		var a: String = l[0]
+		var b: String = l[1]
+		expect((a == "shaft" or rooms.has(a)) and (b == "shaft" or rooms.has(b)), "%s joins known spaces" % k)
+		expect(l[2].to_float() >= work["hatch_width_m"], "%s is at least hatch_width_m wide" % k)
+		expect(l[3].to_float() >= work["hatch_height_m"], "%s is at least hatch_height_m high" % k)
+		for pair: Array in [[a, b], [b, a]]:
+			if not links.has(pair[0]):
+				links[pair[0]] = []
+			(links[pair[0]] as Array).append(pair[1])
+	expect(links.get("cockpit", []) == ["lower_forward"], "the cockpit connects only to the lower forward room")
+	for id: String in rooms:
+		if id == "cockpit" or id == "tail":
+			continue
+		expect(links.get(id, []) == ["shaft"] or (id == "lower_forward" and (links[id] as Array).size() == 2 and (links[id] as Array).has("shaft")), "%s connects only to the shaft%s" % [id, " (and the cockpit)" if id == "lower_forward" else ""])
+	expect(not links.has("tail"), "the tail has no access")
+	var wall_z: float = (rooms["cockpit"]["z"] as Vector2).y
+	expect(wall_z <= _vec((p["dome"] as Dictionary)["ring_centre"]).z + 0.5, "the cockpit wall sits toward the dome")
+
+
+func test_stations_do_not_overlap_and_leave_aisles() -> void:
+	var work: Dictionary = _clear()
+	var rooms: Dictionary = _rooms()
+	var st: Dictionary = _parse(SCOUT)["stations"]
+	var boxes: Dictionary = {}
+	for k: String in st:
+		var l: PackedStringArray = _list(st[k])
+		var room: Dictionary = rooms[l[0]]
+		var b: Rect2 = Rect2(l[1].to_float(), l[3].to_float(), l[2].to_float() - l[1].to_float(), l[4].to_float() - l[3].to_float())
+		var rx: Vector2 = room["x"]
+		var rz: Vector2 = room["z"]
+		expect(b.position.x >= rx.x - 0.0001 and b.end.x <= rx.y + 0.0001 and b.position.y >= rz.x - 0.0001 and b.end.y <= rz.y + 0.0001, "%s is inside %s" % [k, l[0]])
+		boxes[k] = {"rect": b, "room": l[0], "level": room["level"]}
+	var ids: Array = boxes.keys()
+	for i: int in ids.size():
+		for j: int in range(i + 1, ids.size()):
+			var a: Dictionary = boxes[ids[i]]
+			var c: Dictionary = boxes[ids[j]]
+			if a["level"] == c["level"]:
+				expect(not (a["rect"] as Rect2).intersects(c["rect"] as Rect2), "%s and %s footprints do not overlap" % [ids[i], ids[j]])
+	for id: String in rooms:
+		var room: Dictionary = rooms[id]
+		if room["level"] == "none" or room["level"] == "seated":
+			continue
+		var rx: Vector2 = room["x"]
+		var rz: Vector2 = room["z"]
+		expect(rx.y - rx.x >= work["aisle_min_m"], "%s is wider than an aisle" % id)
+		var z: float = rz.x
+		while z <= rz.y:
+			var gaps: Array[Vector2] = [rx]
+			for k: String in boxes:
+				var bx: Dictionary = boxes[k]
+				var r: Rect2 = bx["rect"]
+				if bx["room"] != id or z < r.position.y or z > r.end.y:
+					continue
+				var next: Array[Vector2] = []
+				for g: Vector2 in gaps:
+					if r.end.x <= g.x or r.position.x >= g.y:
+						next.append(g)
+						continue
+					if r.position.x > g.x:
+						next.append(Vector2(g.x, r.position.x))
+					if r.end.x < g.y:
+						next.append(Vector2(r.end.x, g.y))
+				gaps = next
+			var best: float = 0.0
+			for g: Vector2 in gaps:
+				best = maxf(best, g.y - g.x)
+			expect(best >= work["aisle_min_m"] - 0.0001, "%s keeps an aisle at z %.2f (%.2f m)" % [id, z, best])
+			z += 0.1
