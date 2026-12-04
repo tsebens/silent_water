@@ -201,6 +201,7 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "element", "summary": "The scout's outer hull: lofted body, orange bands, belly hatch seam, seats for the dome, roof insert, module plate, pods and stern duct.",
         "tags": ["vehicle", "scout", "hull", "exterior"], "scene": res(d / f"{SLUG}.tscn"),
+        "mount": "placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard, Y up); components mount to its seats",
         "program": "assets/models/vehicles/scout/program.yaml",
         "bbox_m": rep["bbox_m"], "triangles": rep["triangles"],
         "seats": {k: {"position_m": [round(c / 1000.0, 4) for c in s["pos"]], "axis": [float(a) for a in s["axis"]]} for k, s in ss.items()},

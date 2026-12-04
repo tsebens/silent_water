@@ -9,6 +9,7 @@ tags:
 - hull
 - exterior
 scene: res://assets/models/vehicles/scout_hull_shell/scout_hull_shell.tscn
+mount: placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard, Y up); components mount to its seats
 program: assets/models/vehicles/scout/program.yaml
 bbox_m:
 - - -1.5091999769210815
