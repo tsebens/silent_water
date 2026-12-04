@@ -6,7 +6,7 @@ game. No custom editor tooling.
 
 ## Opening it
 
-Open `res://src/lab/lookdev/lookdev.tscn` in the editor (FileSystem dock, double-click). Do not run it as the game.
+Open `res://assets/palette/lookdev/lookdev.tscn` in the editor (FileSystem dock, double-click). Do not run it as the game.
 
 ## What is in it
 
@@ -24,7 +24,7 @@ Depth absorption and ambient come from global shader parameters; see "Depth and 
 
 ## Depth and day/night
 
-Select the `Depth` node (`lookdev_depth.gd`, a `@tool` script) and use its inspector:
+Select the `Depth` node (`src/lab/lookdev_depth.gd`, a `@tool` script) and use its inspector:
 
 - **Depth M** (0 to 250 m): how far below the waterline the diorama sits. The scene's depth is the diorama's own y
   offset, the convention the world shader reads (`y_world = dot(row.xyz, p) + row.w`, with the identity row): the
@@ -37,7 +37,7 @@ Changes show live in the viewport. Set the depth back to 0 before saving if you 
 
 ## Animation in place
 
-Rigged assets move in the editor viewport with no travel. A `LookdevPreview` node (`lookdev_preview.gd`, a `@tool`
+Rigged assets move in the editor viewport with no travel. A `LookdevPreview` node (`src/lab/lookdev_preview.gd`, a `@tool`
 script, `Vignette/Preview*`) points at an instanced asset (`target`) and a tuning Resource (`tuning`); the tuning's
 type picks the behaviour, which it makes and ticks every frame, posing bones only:
 
@@ -86,5 +86,5 @@ primitive capsule in `hull_metal`. Instance the scout as a child of `ScoutSlot` 
 
 ## See also
 
-The interior look-dev scene of #2079, `src/lab/look_dev.tscn`, does the same job for the sub's interior.
+The interior look-dev scene of #2079, `assets/palette/lookdev/look_dev.tscn`, does the same job for the sub's interior.
 Target renders: `assets/media/render_style/`.
