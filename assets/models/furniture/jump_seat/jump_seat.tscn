@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/furniture/jump_seat/jump_seat.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/furniture/jump_seat/jump_seat_pad.glb" id="2"]
 
 [sub_resource type="BoxShape3D" id="grab"]
 size = Vector3(0.42, 0.8, 0.42)
@@ -11,6 +12,9 @@ size = Vector3(0.42, 0.8, 0.42)
 
 [node name="SeatHinge" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.42, -0.035)
+
+[node name="Pad" parent="SeatHinge" instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.42, 0.035)
 
 [node name="SitPoint" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, -0.19)

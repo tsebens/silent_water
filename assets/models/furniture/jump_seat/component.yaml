@@ -12,7 +12,8 @@ tags:
 scene: res://assets/models/furniture/jump_seat/jump_seat.tscn
 behaviour:
   script: null
-  bind_on_parent: a seating script; sit_point = <instance>/SitPoint, folds about <instance>/SeatHinge (X)
+  bind_on_parent: a seating script; sit_point = <instance>/SitPoint, folds about <instance>/SeatHinge (X); the seat
+    and back pads are children of SeatHinge
 footprint_mm:
 - 420.0
 - 360.0
@@ -25,3 +26,4 @@ files:
 - component.yaml
 - jump_seat.glb
 - jump_seat.tscn
+- jump_seat_pad.glb

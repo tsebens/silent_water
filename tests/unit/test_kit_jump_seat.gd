@@ -38,3 +38,11 @@ func test_within_furniture_triangle_budget() -> void:
 	var t: int = _tris(seat)
 	expect(t > 0 and t <= BUDGET, "%d triangles within %d" % [t, BUDGET])
 	seat.free()
+
+
+func test_pad_folds_with_the_hinge() -> void:
+	var seat: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	var hinge: Node3D = seat.get_node_or_null("SeatHinge") as Node3D
+	expect(hinge != null and hinge.get_node_or_null("Pad") != null, "the pad hangs under SeatHinge")
+	expect(seat.get_node_or_null("Model/Pad") == null, "the pad is not part of the fixed model")
+	seat.free()
