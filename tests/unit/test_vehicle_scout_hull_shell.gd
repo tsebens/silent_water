@@ -52,10 +52,10 @@ func test_envelope_matches_the_program() -> void:
 	root.queue_free()
 
 
-func test_shell_is_within_its_triangle_budget() -> void:
+func test_shell_is_within_its_pro_forma_triangle_budget() -> void:
 	var root: Node3D = _load()
 	var n: int = _triangles(root)
-	expect(n > 0 and n <= 10000, "at most 10,000 triangles (%d)" % n)
+	expect(n > 0 and n <= 500000, "at most the pro-forma 500,000 triangles (%d)" % n)
 	root.queue_free()
 
 
@@ -96,9 +96,66 @@ func test_entry_records_the_seams_and_a_bounded_well_count() -> void:
 	expect(n > 0 and n <= 150, "wells are counted and at most 150 (%d)" % n)
 
 
-func test_seams_and_wells_add_surface_without_blowing_the_budget() -> void:
+func test_smooth_skin_is_finely_tessellated() -> void:
 	var root: Node3D = _load()
 	var n: int = _triangles(root)
-	expect(n > 3500, "the seams and wells add triangles over the bare shell (%d)" % n)
-	expect(n <= 9000, "and leave room under the 10,000 budget for the components (%d)" % n)
+	expect(n > 30000, "fine tessellation reads smooth in the close three-quarter view (%d triangles)" % n)
+	expect(n <= 500000, "and stays inside the pro-forma budget (%d)" % n)
 	root.queue_free()
+
+
+## Seat frames of the previous entry (7,024-triangle build, M29.5): the smooth-skin rebuild changes none of them.
+const PREVIOUS_SEATS: Dictionary = {
+	"dome_ring": [Vector3(0.0, -0.45, -2.9), Vector3(0, 0, -1)],
+	"roof_insert": [Vector3(0.0, 2.5, -0.3), Vector3(0, 1, 0)],
+	"module_plate": [Vector3(1.5, 0.9, -1.8), Vector3(1, 0, 0)],
+	"pod_port": [Vector3(-1.55, -1.4, 1.2), Vector3(-1, 0, 0)],
+	"pod_starboard": [Vector3(1.55, -1.4, 1.2), Vector3(1, 0, 0)],
+	"stern_duct": [Vector3(0.0, 1.1, 4.0), Vector3(0, 0, 1)],
+}
+
+
+func test_seats_are_unchanged_from_the_previous_entry() -> void:
+	var entry: Dictionary = _parse_seats(FileAccess.get_file_as_string(ENTRY))
+	for seat: String in PREVIOUS_SEATS:
+		var want: Array = PREVIOUS_SEATS[seat]
+		expect(entry.has(seat), "the entry records seat %s" % seat)
+		if not entry.has(seat):
+			continue
+		var pos: Vector3 = entry[seat]["position_m"]
+		var axis: Vector3 = entry[seat]["axis"]
+		expect(pos.is_equal_approx(want[0]), "seat %s position unchanged (%s)" % [seat, pos])
+		expect(axis.is_equal_approx(want[1]), "seat %s axis unchanged (%s)" % [seat, axis])
+
+
+func test_entry_records_the_budget() -> void:
+	var text: String = FileAccess.get_file_as_string(ENTRY)
+	expect(text.contains("triangle_budget: 500000"), "the entry records the pro-forma budget")
+
+
+## Reads `seats:` of the entry: `  name:` then `position_m:` and `axis:` lists of three numbers.
+func _parse_seats(text: String) -> Dictionary:
+	var out: Dictionary = {}
+	var seat: String = ""
+	var key: String = ""
+	var vals: Array[float] = []
+	var in_seats: bool = false
+	for raw: String in text.split("\n"):
+		if not raw.begins_with(" ") and raw.strip_edges() != "":
+			in_seats = raw.begins_with("seats:")
+			continue
+		if not in_seats:
+			continue
+		var line: String = raw.strip_edges()
+		if raw.begins_with("  ") and not raw.begins_with("   ") and line.ends_with(":"):
+			seat = line.trim_suffix(":")
+			out[seat] = {}
+		elif line == "position_m:" or line == "axis:":
+			key = line.trim_suffix(":")
+			vals = []
+		elif line.begins_with("- ") and key != "":
+			vals.append(line.substr(2).to_float())
+			if vals.size() == 3:
+				out[seat][key] = Vector3(vals[0], vals[1], vals[2])
+				key = ""
+	return out
