@@ -60,9 +60,9 @@ decks:
   hatch_bay_floor_y: -2.9
 
 # Compartments: boxes [x0, x1, y0, y1, z0, z1]. Neighbours are a deck slab or wall (at most 0.25 m) apart, so every shared
-# boundary needs a door or a deck hatch below. The cockpit is a step down from the upper deck; the hatch bay is low.
+# boundary needs a door or a deck hatch below. The cockpit floor is flush with the upper deck (no sill step at its door); the hatch bay is low.
 compartments:
-  cockpit: [-1.5, 1.5, 0.0, 2.6, -6.3, -4.6]
+  cockpit: [-1.5, 1.5, 0.6, 2.6, -6.3, -4.6]
   upper_deck: [-1.6, 1.6, 0.6, 2.6, -4.5, 1.6]
   lower_deck: [-1.6, 1.6, -1.6, 0.4, -4.2, 2.0]
   hatch_bay: [-1.6, 1.6, -2.9, -1.7, -3.8, -1.0]
@@ -72,17 +72,18 @@ compartments:
 
 # Stations, seats and fixtures: position [x, y, z] (y is the floor under it), the compartment it is in, and a footprint
 # [along z, across x]. No two footprints overlap in plan within a compartment.
+# No footprint stands in a door's approach (its opening width, 0.4 m deep, on either side of the wall).
 stations:
-  pilot: {at: [-0.6, 0.0, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
-  copilot: {at: [0.6, 0.0, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
+  pilot: {at: [-0.6, 0.6, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
+  copilot: {at: [0.6, 0.6, -5.4], compartment: cockpit, kind: seat, footprint: [0.8, 0.7]}
   map_table: {at: [-0.8, 0.6, -2.4], compartment: upper_deck, kind: table, footprint: [1.8, 0.9]}
   sonar_desk: {at: [1.2, 0.6, -3.4], compartment: upper_deck, kind: desk, footprint: [0.7, 0.65]}
   life_support: {at: [1.2, 0.6, 0.6], compartment: upper_deck, kind: panel, footprint: [1.2, 0.45]}
   science: {at: [1.2, -1.6, -3.3], compartment: lower_deck, kind: panel, footprint: [1.2, 0.45]}
-  jump_seat_1: {at: [-1.2, -1.6, -2.8], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
-  jump_seat_2: {at: [-1.2, -1.6, -2.2], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
-  jump_seat_3: {at: [-1.2, -1.6, -1.6], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
-  jump_seat_4: {at: [-1.2, -1.6, -1.0], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_1: {at: [-1.2, -1.6, -3.4], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_2: {at: [-1.2, -1.6, -2.8], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_3: {at: [-1.2, -1.6, -2.2], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
+  jump_seat_4: {at: [-1.2, -1.6, -1.6], compartment: lower_deck, kind: seat, footprint: [0.5, 0.5]}
   cargo_stowage: {at: [0.6, -1.6, 1.0], compartment: lower_deck, kind: storage, footprint: [1.0, 1.0]}
   wing_panel_port: {at: [-4.9, -1.6, -0.5], compartment: wing_port, kind: panel, footprint: [0.8, 0.4]}
   wing_panel_starboard: {at: [4.9, -1.6, -0.5], compartment: wing_starboard, kind: panel, footprint: [0.8, 0.4]}
@@ -95,7 +96,7 @@ stations:
   breaker_panel: {at: [1.3, -1.6, 5.4], compartment: engineering, kind: panel, footprint: [0.8, 0.4]}
   spare_breakers: {at: [-1.3, -1.6, 5.4], compartment: engineering, kind: storage, footprint: [0.6, 0.4]}
   ballast_backup: {at: [0.0, -1.6, 5.2], compartment: engineering, kind: panel, footprint: [0.5, 0.5]}
-  bilge_pumps: {at: [0.0, -1.6, 2.6], compartment: engineering, kind: machine, footprint: [0.5, 0.5]}
+  bilge_pumps: {at: [0.0, -1.6, 4.6], compartment: engineering, kind: machine, footprint: [0.5, 0.5]}
 
 # Connections: every watertight door (a round wall hatch), deck hatch and ladder, with the two compartments it joins.
 # The cockpit is reached only from the upper deck; the wing rooms, engineering and the hatch bay only from the lower deck.

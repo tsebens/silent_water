@@ -264,3 +264,57 @@ func test_scaled_openings_meet_the_clearances() -> void:
 	for s: String in ["deck_hatch_scale", "wall_hatch_scale"]:
 		var d: float = float(o["hatch_diameter_m"]) * float(o[s])
 		expect(d >= float(c["hatch_width_m"]) - 0.0001, "%s opening %.2f m reaches the hatch width" % [s, d])
+
+
+func test_door_sills_are_level_with_both_floors() -> void:
+	var conns: Dictionary = _sec("connections")
+	var comps: Dictionary = _sec("compartments")
+	for k: String in conns:
+		var c: Dictionary = conns[k]
+		if c["kind"] != "door":
+			continue
+		var sill: float = (c["at"] as Array)[1]
+		for side: String in ["a", "b"]:
+			var floor_y: float = (comps[c[side]] as Array)[2]
+			expect_near(sill, floor_y, 0.001, "%s sill is level with the %s floor" % [k, c[side]])
+
+
+## The plan rectangle in front of a door on one side of its wall: the opening's width across, APPROACH_M deep.
+const APPROACH_M: float = 0.4
+
+
+func test_no_station_blocks_a_door_approach() -> void:
+	var conns: Dictionary = _sec("connections")
+	var comps: Dictionary = _sec("compartments")
+	var st: Dictionary = _sec("stations")
+	var o: Dictionary = _sec("openings")
+	var half: float = float(o["door_width_m"]) * float(o["door_scale"]) / 2.0
+	for k: String in conns:
+		var c: Dictionary = conns[k]
+		if c["kind"] != "door":
+			continue
+		var at: Array = c["at"]
+		var dx: float = at[0]
+		var dz: float = at[2]
+		for side: String in ["a", "b"]:
+			var box: Array = comps[c[side]]
+			# The wall lies on the x faces (wing doors) or the z faces (the others); the room is on the box's side of it.
+			var x_wall: bool = absf(dx) > 1.6
+			var rect: Array[float] = []
+			if x_wall:
+				var dir: float = 1.0 if (float(box[0]) + float(box[1])) / 2.0 > dx else -1.0
+				rect = [minf(dx, dx + dir * APPROACH_M), maxf(dx, dx + dir * APPROACH_M), dz - half, dz + half]
+			else:
+				var dirz: float = 1.0 if (float(box[4]) + float(box[5])) / 2.0 > dz else -1.0
+				rect = [dx - half, dx + half, minf(dz, dz + dirz * APPROACH_M), maxf(dz, dz + dirz * APPROACH_M)]
+			for sk: String in st:
+				var s: Dictionary = st[sk]
+				if s["compartment"] != c[side]:
+					continue
+				var sat: Array = s["at"]
+				var fp: Array = s["footprint"]
+				var sx: float = sat[0]
+				var sz: float = sat[2]
+				var ox: float = _overlap(sx - float(fp[1]) / 2.0, sx + float(fp[1]) / 2.0, rect[0], rect[1])
+				var oz: float = _overlap(sz - float(fp[0]) / 2.0, sz + float(fp[0]) / 2.0, rect[2], rect[3])
+				expect(not (ox > 0.0 and oz > 0.0), "%s does not block %s from the %s side" % [sk, k, c[side]])
