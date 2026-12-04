@@ -2,6 +2,8 @@
 import shutil
 from pathlib import Path
 
+import pytest
+
 from cadkit import build, library
 
 SLUGS = ("giant_kelp", "hermit_crab")   # the scenes that drifted by a triangle or two before #1639
@@ -20,6 +22,8 @@ def _build_into(tmp_path, name: str, scenes_dir: Path) -> dict[str, bytes]:
     return _glbs(models)
 
 
+@pytest.mark.slow
+@pytest.mark.scenes("*")
 def test_a_scene_built_alone_matches_the_same_scene_inside_a_full_build(tmp_path):
     alone_dir = tmp_path / "alone_scenes"
     alone_dir.mkdir()
@@ -32,6 +36,8 @@ def test_a_scene_built_alone_matches_the_same_scene_inside_a_full_build(tmp_path
         assert alone[rel] == full[rel], f"{rel} depends on what was built before it"
 
 
+@pytest.mark.slow
+@pytest.mark.scenes("navball", "multidisplay")
 def test_the_navball_reticle_is_built_without_a_boolean_and_is_the_same_twice(tmp_path):
     """The reticle was once a sphere shell cut by prisms, whose OCCT boolean differed from process to process."""
     scenes = tmp_path / "scenes"

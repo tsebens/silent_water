@@ -14,7 +14,10 @@ dependencies = [
 cadkit = "cadkit.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+    "pytest>=8.0",
+    "pytest-xdist>=3.8.0",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -25,3 +28,7 @@ packages = ["cadkit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = [
+    "slow: full scene builds and other minutes-long tests; `-m \"not slow\"` skips them",
+    "scenes(*slugs): scenes a slow test covers; \"*\" means any scene change selects it",
+]
