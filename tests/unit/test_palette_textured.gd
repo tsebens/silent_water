@@ -112,8 +112,8 @@ func test_uniform_wear_role_does_not_sample_its_worn_maps() -> void:
 	expect(not m.blends_wear(), "no baked weight and no crease term: uniform")
 	expect(m.sample_count() == TexturedRoleMaterial.PLANES * TexturedRoleMaterial.MAPS, "one map set: 6 samples")
 	expect(not m.shader.code.contains("#define WEAR_BLEND"), "the uniform permutation has no blend")
-	m.detail = load("res://assets/interior_textures/tread_plate_detail.png") as Texture2D
-	m.worn_detail = load("res://assets/interior_textures/tread_plate_worn_detail.png") as Texture2D
+	m.detail = load("res://assets/palette/textures/tread_plate/tread_plate_detail.png") as Texture2D
+	m.worn_detail = load("res://assets/palette/textures/tread_plate/tread_plate_worn_detail.png") as Texture2D
 	m.wear = 0.2
 	expect(m.get_shader_parameter(&"detail_map") == m.detail, "low uniform wear reads the base set")
 	m.wear = 0.8
@@ -158,8 +158,8 @@ func test_dark_seat_and_trim_roles_share_the_default_metal_maps() -> void:
 
 
 func test_default_metal_is_glossier_than_matte_panel() -> void:
-	var dm: Image = (load("res://assets/interior_textures/default_metal_roughness.png") as Texture2D).get_image()
-	var mp: Image = (load("res://assets/interior_textures/matte_panel_roughness.png") as Texture2D).get_image()
+	var dm: Image = (load("res://assets/palette/textures/default_metal/default_metal_roughness.png") as Texture2D).get_image()
+	var mp: Image = (load("res://assets/palette/textures/matte_panel/matte_panel_roughness.png") as Texture2D).get_image()
 	var a: float = 0.0
 	var b: float = 0.0
 	for y: int in range(0, 256, 4):
