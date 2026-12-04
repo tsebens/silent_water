@@ -1,0 +1,30 @@
+slug: scout_thruster_pod
+group: vehicles
+kind: element
+summary: 'The scout''s small side thruster pod: a 0.8 m by 0.4 m ducted pod (shroud, hub, two stators) on a short
+  stub ending in a flange plate. Built for starboard; mirror it (scale X by -1) for port. Static; no script. Centre
+  is the duct''s axis, 0.35 m out from the flange.'
+tags:
+- scout
+- thruster
+- pod
+- duct
+- exterior
+- static
+scene: res://assets/models/vehicles/scout_thruster_pod/scout_thruster_pod.tscn
+footprint_mm:
+- 550.0
+- 800.0
+stand_out_mm: 550.0
+mount: flange plane at X=0 on the hull side, stub and pod reaching out along +X (starboard); axis fore and aft along
+  Z
+anchor: Flange (Marker3D) at the origin; Centre (Marker3D) at (0.35, 0, 0), the duct's axis
+uses: []
+triangles: 444
+built_by: tools/cadkit/scenes/scout_thruster_pod.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_thruster_pod.tscn
+- scout_thruster_pod_body.glb
