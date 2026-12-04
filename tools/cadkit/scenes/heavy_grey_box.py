@@ -9,8 +9,16 @@ separate rooms when walked.
 How it is made: every compartment's interior box is grown by the hull wall (0.2 m) and the boxes are joined with the
 main body's fill, clipped to the envelope box; the interiors are then cut out, and the openings. Where the program leaves
 less than the wall between two rooms or to the roof or keel, the program's own gap is the wall (the cockpit door's wall is
-0.1 m, the roof and keel are 0.1 m). The chin bubble, the profile's taper and the wings' shape are the look arcs' work: this
-is a rectilinear shell whose rooms and openings are the program's.
+0.1 m, the roof and keel are 0.1 m). The profile's taper and the wings' shape are the look arcs' work: this is a rectilinear shell whose rooms and
+openings are the program's.
+
+Fittings (M30.3, #2178), in the same scene: a `capsule_wall_hatch` in every door opening and a `pressure_hatch` in every deck
+hatch and in the top and bottom exterior hatches; a placeholder ladder at each ladder connection; the glass chin bubble over the
+cockpit (the shell is cut away in the bubble's volume and the glass fills it, full height, so the pilots see forward and down);
+and a placeholder block at every station, seat and fixture. Hatches and blocks stay out of the shell mesh (`Shell`), so the
+openings in it stay open; the blocks, ladders and glass are one second mesh (`Fittings`). Each hatch is scaled to its opening:
+the capsule hatch's clear 0.6 x 1.2 m by (door width / 0.6, door height / 1.2) so it fills the program's 0.78 x 1.95 door, and the
+pressure hatch's clear 0.70 m by (opening diameter / 0.70). The operator side of a door is room `a`.
 
 Frame (the program's, `vehicles` group): sub-local, bow toward -Z, +X starboard, Y up, origin at the hull's centre. Built in
 millimetres; the scene is in metres. Anchors (Marker3D): one per compartment at its floor centre (`room_<id>`), one per
@@ -23,17 +31,24 @@ from pathlib import Path
 import build123d as bd
 import yaml
 
-from cadkit.library import note, out_dir, res, write_entry, REPO
+from cadkit.library import note, out_dir, res, scene_path, write_entry, REPO
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb
 from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "heavy_grey_box", "vehicles"
-USES: list[str] = []
+USES: list[str] = ["capsule_wall_hatch", "pressure_hatch"]
 
 PROGRAM = REPO / "assets" / "models" / "vehicles" / "heavy" / "program.yaml"
 PLAYER_RADIUS_MM, PLAYER_HEIGHT_MM = 300.0, 1750.0      # src/player/player.tscn: the capsule
 EPS = 2.0                                               # probe margin, mm
 HATCH_SIDES = 16                                        # round openings are prisms
+CAPSULE_CLEAR = (0.6, 1.2)                              # capsule_wall_hatch's clear opening (m), see its catalogue entry
+PRESSURE_CLEAR = 0.70                                   # pressure_hatch's clear opening (m)
+CHIN_CENTRE = (0.0, 1.3, -4.6)                          # the chin bubble's ellipsoid: centred on the cockpit's rear glass line
+CHIN_SEMI = (1.7, 1.7, 1.9)                             # reaches the bow (z -6.5) and a wall's width past the sides; clipped to the cockpit's floor line and the roof
+LADDER_Z_OFF, LADDER_HALF_W = 0.3, 0.2                  # the ladder stands inside the deck hatch's round, toward +Z
+LADDER_TOP_M = 1.0                                      # reaches this far above the upper floor
+STATION_HEIGHT = {"seat": 0.9, "table": 0.9, "desk": 1.0, "panel": 1.8, "storage": 1.0, "machine": 1.4}
 
 
 def mm(v: float) -> float:
@@ -91,8 +106,22 @@ def door_axis(c: dict, rooms: dict) -> str:
     return "x" if gx > gz else "z"
 
 
-def shell(p: dict) -> tuple[bd.Shape, dict[str, bd.Shape], list[tuple[str, dict, bd.Shape]]]:
-    """(the shell solid, the cavity of each room, [(connection id, connection, its probe)])."""
+def ellipsoid(centre: tuple[float, float, float], semi: tuple[float, float, float]) -> bd.Shape:
+    """An ellipsoid in mm, from metre centre and semi-axes."""
+    e = bd.scale(bd.Sphere(1000.0), by=tuple(mm(a) / 1000.0 for a in semi))
+    return e.moved(bd.Location(tuple(mm(c) for c in centre)))
+
+
+def chin_volume(p: dict) -> bd.Shape:
+    """The bubble's outer volume: the ellipsoid, the half in front of the cockpit's rear line."""
+    r = p["compartments"]["cockpit"]
+    env = p["envelope"]
+    half = bx(-10, 10, r[2] - env["wall_m"], env["top_y_m"], -10, r[5])        # the floor's wall below, the roof above
+    return ellipsoid(CHIN_CENTRE, CHIN_SEMI) & half
+
+
+def shell(p: dict) -> tuple[bd.Shape, dict[str, bd.Shape], list[tuple[str, dict, bd.Shape]], bd.Shape]:
+    """(the shell solid, the cavity of each room, [(connection id, connection, its probe)], the chin glass)."""
     env, rooms = p["envelope"], p["compartments"]
     wall = env["wall_m"]
     half_span = env["wingspan_m"] / 2
@@ -105,7 +134,10 @@ def shell(p: dict) -> tuple[bd.Shape, dict[str, bd.Shape], list[tuple[str, dict,
     bz0, bz1 = min(r[4] for r in body) - wall, max(r[5] for r in body) + wall
     mass = mass + bx(-1.6 - wall, 1.6 + wall, env["bottom_y_m"], env["top_y_m"], bz0, bz1)
     mass = mass & clip
+    chin = chin_volume(p)
+    mass = mass - chin
     cavities = {k: bx(*r) for k, r in rooms.items()}
+    glass = chin - cavities["cockpit"]
     for cav in cavities.values():
         mass = mass - cav
     probes = []
@@ -125,7 +157,7 @@ def shell(p: dict) -> tuple[bd.Shape, dict[str, bd.Shape], list[tuple[str, dict,
         mass = mass - column(x, z, y - 0.3 if up else y - 0.05, y + 0.05 if up else y + 0.3, hatch_d)
         # the cut runs from the room's ceiling or floor through the wall
         mass = mass - (column(x, z, y - 0.4, y + 0.05, hatch_d) if up else column(x, z, y - 0.05, y + 0.4, hatch_d))
-    return mass, cavities, probes
+    return mass, cavities, probes, glass
 
 
 def check(p: dict, mass: bd.Shape, cavities: dict, probes: list) -> None:
@@ -137,7 +169,7 @@ def check(p: dict, mass: bd.Shape, cavities: dict, probes: list) -> None:
     expect(abs(lo[2] + mm(env["length_m"]) / 2) <= 250 and hi[2] <= mm(env["length_m"]) / 2 + 1, f"hull runs z {lo[2]:.0f} to {hi[2]:.0f} mm; the program's body is {mm(env['length_m']):.0f} long")
     expect(lo[1] >= mm(env["bottom_y_m"]) - 1 and hi[1] <= mm(env["top_y_m"]) + 1, "hull stays inside the program's keel and top")
     # wall: 0.2 m at the bow, the flanks and the stern (the roof and keel are the program's gap, see the module note)
-    for room, side, edge in (("cockpit", "bow", (-1, 4)), ("wing_port", "port tip", (-1, 0)), ("wing_starboard", "starboard tip", (1, 1)),
+    for room, side, edge in (("wing_port", "port tip", (-1, 0)), ("wing_starboard", "starboard tip", (1, 1)),
                              ("engineering", "port flank", (-1, 0)), ("engineering", "starboard flank", (1, 1)), ("engineering", "stern", (1, 5))):
         r = rooms[room]
         sign, i = edge
@@ -195,6 +227,128 @@ def check(p: dict, mass: bd.Shape, cavities: dict, probes: list) -> None:
             expect(min(r[1] - r[0], r[5] - r[4]) >= clr["aisle_min_m"], f"{room} is narrower than the aisle minimum")
 
 
+def door_frame(p: dict, c: dict) -> dict:
+    """Where a door's capsule hatch stands: the opening's centre on the face of room `a` (the operator's side), the hatch's +Z
+    toward the operator, X right as the operator faces the wall. Metres."""
+    rooms, o = p["compartments"], p["openings"]
+    ra, rb = rooms[c["a"]], rooms[c["b"]]
+    x, y, z = c["at"]
+    w, h = o["door_width_m"] * o["door_scale"], o["door_height_m"] * o["door_scale"]
+    if door_axis(c, rooms) == "x":
+        toward_b = rb[0] >= ra[1] - 1e-6
+        face = ra[1] if toward_b else ra[0]
+        d = (-1.0, 0.0, 0.0) if toward_b else (1.0, 0.0, 0.0)
+        centre = (face, y + h / 2, z)
+    else:
+        toward_b = rb[4] >= ra[5] - 1e-6
+        face = ra[5] if toward_b else ra[4]
+        d = (0.0, 0.0, -1.0) if toward_b else (0.0, 0.0, 1.0)
+        centre = (x, y + h / 2, face)
+    right = (d[2], 0.0, -d[0])                      # up x d
+    return {"centre": centre, "z": d, "x": right, "scale": (w / CAPSULE_CLEAR[0], h / CAPSULE_CLEAR[1], w / CAPSULE_CLEAR[0]),
+            "clear": (w, h), "room": c["a"]}
+
+
+def pressure_frames(p: dict) -> dict[str, dict]:
+    """The pressure hatches: the deck hatches (upright, on the floor of the upper room, leaf swinging down) and the two exterior
+    hatches (top: inverted under the ceiling; bottom: upright on the bay floor), each scaled to its opening's diameter."""
+    o, rooms = p["openings"], p["compartments"]
+    out: dict[str, dict] = {}
+    d_deck = o["hatch_diameter_m"] * o["deck_hatch_scale"]
+    d_wall = o["hatch_diameter_m"] * o["wall_hatch_scale"]
+    for cid, c in p["connections"].items():
+        if c["kind"] == "deck_hatch":
+            x, y, z = c["at"]
+            out[cid] = {"centre": (x, y + p["envelope"]["deck_slab_m"] / 2, z), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0),
+                        "d": d_deck, "room": c["a"]}
+    for hid, h in p["exterior_hatches"].items():
+        x, y, z = h["at"]
+        r = rooms[h["compartment"]]
+        if h["axis"][1] > 0:
+            out[hid] = {"centre": (x, r[3], z), "x": (1.0, 0.0, 0.0), "y": (0.0, 0.0, 1.0), "z": (0.0, -1.0, 0.0), "d": d_wall, "room": h["compartment"]}
+        else:
+            out[hid] = {"centre": (x, r[2], z), "x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0), "d": d_wall, "room": h["compartment"]}
+    return out
+
+
+def ladder_solids(p: dict) -> list[Solid]:
+    """A placeholder ladder at each ladder connection: two rails and rungs from the lower room's floor to LADDER_TOP_M above the
+    upper room's floor, inside the deck hatch's round."""
+    rooms, out = p["compartments"], []
+    for cid, c in p["connections"].items():
+        if c["kind"] != "ladder":
+            continue
+        x, y, z = c["at"]
+        y0, y1 = rooms[c["b"]][2], rooms[c["a"]][2] + LADDER_TOP_M
+        zc = z + LADDER_Z_OFF
+        for sx in (-1, 1):
+            out.append(Solid(bx(x + sx * LADDER_HALF_W - 0.02, x + sx * LADDER_HALF_W + 0.02, y0, y1, zc - 0.02, zc + 0.02), "control_grey"))
+        k = 0
+        while y0 + 0.25 + 0.3 * k < y1 - 0.05:
+            ry = y0 + 0.25 + 0.3 * k
+            out.append(Solid(bx(x - LADDER_HALF_W, x + LADDER_HALF_W, ry - 0.015, ry + 0.015, zc - 0.015, zc + 0.015), "control_grey"))
+            k += 1
+    return out
+
+
+def station_blocks(p: dict) -> list[tuple[str, tuple[float, float, float, float, float, float], Solid]]:
+    """(station id, its box in metres, the solid): a block on the footprint at each station's position, as high as its kind (less
+    than the room)."""
+    out = []
+    for sid, st in p["stations"].items():
+        x, y, z = st["at"]
+        fz, fx = st["footprint"]
+        r = p["compartments"][st["compartment"]]
+        top = min(y + STATION_HEIGHT[st["kind"]], r[3] - 0.05)
+        box_m = (x - fx / 2, x + fx / 2, y, top, z - fz / 2, z + fz / 2)
+        out.append((sid, box_m, Solid(bx(*box_m), "interior_dark")))
+    return out
+
+
+def fitting_checks(p: dict, mass: bd.Shape, glass: bd.Shape, blocks: list, doors: dict, presses: dict) -> None:
+    rooms, o = p["compartments"], p["openings"]
+    eps = 0.001
+    # each hatch sits in its opening: the opening's centre, the operator's room, and the hatch's clear opening is the opening
+    for cid, f in doors.items():
+        c = p["connections"][cid]
+        cut = o["door_width_m"] * o["door_scale"], o["door_height_m"] * o["door_scale"]
+        expect(abs(f["clear"][0] - cut[0]) < eps and abs(f["clear"][1] - cut[1]) < eps, f"{cid}: hatch clear opening differs from the door opening")
+        expect(abs(f["scale"][0] * CAPSULE_CLEAR[0] - cut[0]) < eps and abs(f["scale"][1] * CAPSULE_CLEAR[1] - cut[1]) < eps, f"{cid}: scale does not fit the opening")
+        cx, cy, cz = f["centre"]
+        r = rooms[f["room"]]
+        expect(r[0] - eps <= cx <= r[1] + eps and r[4] - eps <= cz <= r[5] + eps, f"{cid}: hatch is not on the face of its room")
+        expect(abs(cy - (c["at"][1] + cut[1] / 2)) < eps, f"{cid}: hatch is not centred on the opening's height")
+        on_wall = (abs(cx - r[0]) < eps or abs(cx - r[1]) < eps) if abs(f["z"][0]) > 0.5 else (abs(cz - r[4]) < eps or abs(cz - r[5]) < eps)
+        expect(on_wall, f"{cid}: hatch is not on its room's wall plane")
+    for hid, f in presses.items():
+        cx, cy, cz = f["centre"]
+        r = rooms[f["room"]]
+        expect(r[0] - eps <= cx <= r[1] + eps and r[4] - eps <= cz <= r[5] + eps, f"{hid}: hatch is outside its room in plan")
+        if hid in p["exterior_hatches"]:
+            h = p["exterior_hatches"][hid]
+            expect(abs(cx - h["at"][0]) < eps and abs(cz - h["at"][2]) < eps, f"{hid}: hatch is off the program's position")
+            expect(abs(cy - (r[3] if h["axis"][1] > 0 else r[2])) < eps, f"{hid}: hatch is not on its room's ceiling or floor")
+            expect(abs(f["d"] - o["hatch_diameter_m"] * o["wall_hatch_scale"]) < eps, f"{hid}: hatch is not the exterior opening's size")
+        else:
+            c = p["connections"][hid]
+            expect(abs(cx - c["at"][0]) < eps and abs(cz - c["at"][2]) < eps, f"{hid}: hatch is off the program's position")
+            expect(abs(cy - (rooms[c["a"]][2] - p["envelope"]["deck_slab_m"] / 2)) < 0.11, f"{hid}: hatch is not on the deck's slab")
+        expect(f["d"] >= 2 * PLAYER_RADIUS_MM / 1000, f"{hid}: hatch opening is too narrow for the player capsule")
+    # the chin bubble spans the cockpit's full height, width and length, and does not overlap the shell
+    c = rooms["cockpit"]
+    lo, hi = bbox_mm(glass)
+    expect(lo[1] <= mm(c[2]) + 1 and hi[1] >= mm(c[3]) - 1, f"the chin bubble spans y {lo[1]:.0f} to {hi[1]:.0f} mm; the cockpit is {mm(c[2]):.0f} to {mm(c[3]):.0f}")
+    expect(lo[0] <= mm(c[0]) + 1 and hi[0] >= mm(c[1]) - 1, "the chin bubble is narrower than the cockpit")
+    expect(lo[2] <= mm(c[4]) + 1, "the chin bubble does not reach the cockpit's front")
+    expect(hi[1] <= mm(p["envelope"]["top_y_m"]) + 1 and lo[1] >= mm(p["envelope"]["bottom_y_m"]) - 1, "the chin bubble leaves the hull envelope")
+    expect(vol(glass, mass) < 1.0, "the chin bubble overlaps the shell")
+    # each block is inside its room
+    for sid, b, _ in blocks:
+        r = rooms[p["stations"][sid]["compartment"]]
+        expect(r[0] - eps <= b[0] and b[1] <= r[1] + eps and r[4] - eps <= b[4] and b[5] <= r[5] + eps and r[2] - eps <= b[2] and b[3] <= r[3] + eps,
+               f"the placeholder for {sid} is not inside {p['stations'][sid]['compartment']}")
+
+
 def anchors(p: dict) -> dict[str, tuple[float, float, float]]:
     out = {f"room_{k}": ((r[0] + r[1]) / 2, r[2], (r[4] + r[5]) / 2) for k, r in p["compartments"].items()}
     out.update({k: tuple(c["at"]) for k, c in p["connections"].items()})
@@ -217,12 +371,30 @@ def cameras() -> list[dict]:
 
 def build() -> dict:
     p = load()
-    mass, cavities, probes = shell(p)
+    mass, cavities, probes, glass = shell(p)
     check(p, mass, cavities, probes)
+    doors = {cid: door_frame(p, {**c, "axis": None}) for cid, c in p["connections"].items() if c["kind"] == "door"}
+    presses = pressure_frames(p)
+    blocks = station_blocks(p)
+    fitting_checks(p, mass, glass, blocks, doors, presses)
     d = out_dir(GROUP, SLUG)
     rep = export_solids_glb([Solid(mass, "interior_panel")], d / f"{SLUG}.glb", "HeavyGreyBox")
+    fit = export_solids_glb([Solid(glass, "glass")] + ladder_solids(p) + [b[2] for b in blocks], d / f"{SLUG}_fittings.glb", "Fittings")
     s = Scene("HeavyGreyBox")
     s.node("Shell", instance=rep["glb"])
+    s.node("Fittings", instance=fit["glb"])
+    capsule = scene_path("capsule_wall_hatch")
+    pressure = scene_path("pressure_hatch")
+    for cid, f in doors.items():
+        sx, sy, sz = f["scale"]
+        s.node(f"hatch_{cid}", instance=capsule, props={"transform": Xform.frame(
+            tuple(sx * v for v in f["x"]), (0.0, sy, 0.0), tuple(sz * v for v in f["z"]), f["centre"])})
+    for hid, f in presses.items():
+        k = f["d"] / PRESSURE_CLEAR
+        s.node(f"hatch_{hid}", instance=pressure, props={"transform": Xform.frame(
+            tuple(k * v for v in f["x"]), tuple(k * v for v in f["y"]), tuple(k * v for v in f["z"]), f["centre"])})
+    for sid, st in p["stations"].items():
+        s.node(f"station_{sid}", type_="Marker3D", props={"transform": Xform(origin=tuple(st["at"]))})
     for name, pos in anchors(p).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     s.write(d / f"{SLUG}.tscn")
@@ -237,14 +409,17 @@ def build() -> dict:
         "kind": "hull",
         "summary": "Heavy sub interior grey box: the hull shell of the heavy program (13 m body, 11 m span, 0.2 m wall) with two decks, "
                    "the bulkheads, a watertight-door opening at every wall boundary and a deck-hatch opening at every slab boundary, and the "
-                   "round top and bottom hatches. One mass, no fittings; anchors for rooms and connections.",
-        "tags": ["heavy", "sub", "hull", "grey box", "interior", "shell", "compartments", "bulkhead", "doors"],
+                   "round top and bottom hatches. Fitted with a capsule wall hatch in every door, a pressure hatch in every deck hatch and the "
+                   "top and bottom hatches, placeholder ladders, the full-height glass chin bubble over the cockpit and a placeholder block at "
+                   "every station; anchors for rooms, connections and stations.",
+        "tags": ["heavy", "sub", "hull", "grey box", "interior", "shell", "compartments", "bulkhead", "doors", "hatches", "ladders", "chin bubble", "glass", "stations"],
+        "uses": USES,
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
-        "anchors": sorted(anchors(p)),
+        "anchors": sorted(list(anchors(p)) + [f"station_{k}" for k in p["stations"]]),
         "program": "assets/models/vehicles/heavy/program.yaml",
         "mount": "sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull's centre; metres",
         "size_m": [env["wingspan_m"], env["height_m"], env["length_m"]],
-        "triangles": rep["triangles"],
+        "triangles": rep["triangles"] + fit["triangles"],
     })
-    return {"slug": SLUG, "triangles": rep["triangles"]}
+    return {"slug": SLUG, "triangles": rep["triangles"] + fit["triangles"]}
