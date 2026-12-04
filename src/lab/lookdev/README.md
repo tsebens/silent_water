@@ -35,6 +35,31 @@ Select the `Depth` node (`lookdev_depth.gd`, a `@tool` script) and use its inspe
 
 Changes show live in the viewport. Set the depth back to 0 before saving if you want the scene saved at the surface.
 
+## Animation in place
+
+Rigged assets move in the editor viewport with no travel. A `LookdevPreview` node (`lookdev_preview.gd`, a `@tool`
+script, `Vignette/Preview*`) points at an instanced asset (`target`) and a tuning Resource (`tuning`); the tuning's
+type picks the behaviour, which it makes and ticks every frame, posing bones only:
+
+| Previewed | Node | Behaviour |
+|---|---|---|
+| Clownfish, angelfish, herring (`Fish1` to `Fish3`) | `PreviewFish1` to `3` | `SwimModifier`: swim on the spot |
+| Moon jelly (`Jelly`) | `PreviewJelly` | `PulseModifier`: pulse in place |
+| Giant kelp (`Kelp`), seaweed (`Seaweed`) | `PreviewKelp`, `PreviewSeaweed` | `SeaweedSway`: sway |
+
+Inspector knobs: `intensity` (swim speed or pulse strength), `current` and `current_direction` (sway), `running`
+(untick to freeze a pose). To animate another rigged asset, add a `LookdevPreview` node, set `target` and drop its
+tuning Resource in `tuning`. After changing `tuning` or `target` in the inspector, reload the scene to rebuild.
+
+The behaviours are made by the preview and never saved into the scene, and the skeleton returns to rest when the
+node leaves the tree. To make them run in the editor, `SwimModifier`, `PulseModifier`, `SeaweedSway`, `SwimWave` and
+their tuning scripts in `src/creature/` carry `@tool`; game behaviour is unchanged.
+
+**Left static:** corals (`Staghorn`, `PillarCoral`, `TableCoral`) and sponges (`Sponge`, `BarrelSponge`) have no
+behaviour to preview (no sway or pulse script is attached to them). The sea anemone swayer
+(`AnemoneSway`) and the crawlers and walkers (crab, octopus, brittle star and others, which are travel) are not
+used in the diorama and were not made editor-safe.
+
 ## Camera viewpoints
 
 Four `Camera3D` nodes: `Bench/CamBench` (bench close-up), `Vignette/CamVignetteWide`, `Vignette/CamSubThreeQuarter`
