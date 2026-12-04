@@ -132,7 +132,8 @@ features:
 
 displays:
   # Two charts, not one shared view: the pilot's hologram and sonar's own screen, plus the map table.
-  - The pilot has a hologram locked centred on the sub (#1850): a flat disc parallel to the deck, between the two forward control wings, its
+  - >-
+    The pilot has a hologram locked centred on the sub (#1850): a flat disc parallel to the deck, between the two forward control wings, its
     far edge just shy of the dome glass, about three quarters of the gap between the wings across, floating at wing height, with no base
     or puck. A small emitter on each wing's inner corner sends faint light rays to it (palette light swatches). It uses the map table's
     display model (relief, network layers, cut edges, shader) with the sub's marker at the centre. Q (pilot_hologram_toggle) toggles it and
