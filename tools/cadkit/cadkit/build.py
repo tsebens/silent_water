@@ -110,9 +110,12 @@ def _check_budget(slug: str, group: str) -> None:
     counts = [entry["triangles"]] if "triangles" in entry else [s["triangles"] for s in entry.get("sizes", {}).values()]
     if not counts:
         raise BuildFailed(slug, "its catalogue entry has no `triangles`")
-    budget = entry.get("triangle_budget", library.TRIANGLE_BUDGET[group])   # a scene may carry its own approved budget
+    if "bake" in entry:         # a baked scene's budget is its own `cap`
+        budget, what = entry["bake"]["cap"], "the bake cap"
+    else:
+        budget, what = entry.get("triangle_budget", library.TRIANGLE_BUDGET[group]), f"the budget for {group}"   # a scene may carry its own approved budget
     if max(counts) > budget:
-        raise BuildFailed(slug, f"{max(counts)} triangles; the budget for {group} is {budget}")
+        raise BuildFailed(slug, f"{max(counts)} triangles; {what} is {budget}")
 
 
 def _check_facility_checks(slug: str, group: str) -> None:
@@ -144,6 +147,9 @@ def _previous_files(models: Path, group: str, slug: str) -> set[str]:
     return {f"{group}/{slug}/{name}" for name in doc.get("files", [])}
 
 
+BAKED_MAP_SUFFIXES = ("_normal.png", "_ao.png", "_edges.png")
+
+
 def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[str]:
     """Copy a passing staged build into the repository. Returns the paths that changed (relative to the models folder)."""
     changed = []
@@ -154,9 +160,10 @@ def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
                 if victim.is_file():
                     victim.unlink()
                     changed.append(stale)
-        for rel in files:
+        for rel in sorted(files, key=lambda r: not r.endswith(".glb")):      # GLBs first: a map follows its GLB
             src, dst = staging / rel, models / rel
-            if not dst.is_file() or (dst.read_bytes() != src.read_bytes() and drift.file_problems(dst, src)):
+            follows = rel.endswith(BAKED_MAP_SUFFIXES) and rel.rsplit("_", 1)[0] + ".glb" in changed
+            if not dst.is_file() or (dst.read_bytes() != src.read_bytes() and (follows or drift.file_problems(dst, src))):
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dst)
                 changed.append(rel)
@@ -173,7 +180,10 @@ def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
         group = built[slug]["group"]
         for rel in files:
             src, dst = staging / rel, models / rel
-            if not dst.is_file():
+            if rel.endswith(BAKED_MAP_SUFFIXES):
+                glb = dst.with_name(dst.name.rsplit("_", 1)[0] + ".glb")
+                problems += [f"{rel}: {p}" for p in drift.map_problems(dst, glb, src.with_name(glb.name))]
+            elif not dst.is_file():
                 problems.append(f"{rel}: missing; run `cadkit build`")
             else:
                 found = drift.file_problems(dst, src)

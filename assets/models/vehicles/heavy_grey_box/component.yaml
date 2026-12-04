@@ -3,7 +3,9 @@ group: vehicles
 kind: hull
 summary: 'Heavy sub interior grey box: the hull shell of the heavy program (13 m body, 11 m span, 0.2 m wall) with
   two decks, the bulkheads, a watertight-door opening at every wall boundary and a deck-hatch opening at every slab
-  boundary, and the round top and bottom hatches. One mass, no fittings; anchors for rooms and connections.'
+  boundary, and the round top and bottom hatches. Fitted with a capsule wall hatch in every door, a pressure hatch
+  in every deck hatch and the top and bottom hatches, placeholder ladders, the full-height glass chin bubble over
+  the cockpit and a placeholder block at every station; anchors for rooms, connections and stations.'
 tags:
 - heavy
 - sub
@@ -14,6 +16,14 @@ tags:
 - compartments
 - bulkhead
 - doors
+- hatches
+- ladders
+- chin bubble
+- glass
+- stations
+uses:
+- capsule_wall_hatch
+- pressure_hatch
 scene: res://assets/models/vehicles/heavy_grey_box/heavy_grey_box.tscn
 behaviour:
   script: null
@@ -33,6 +43,29 @@ anchors:
 - room_upper_deck
 - room_wing_port
 - room_wing_starboard
+- station_ballast_backup
+- station_batteries
+- station_bilge_pumps
+- station_breaker_panel
+- station_cargo_stowage
+- station_copilot
+- station_generator
+- station_jump_seat_1
+- station_jump_seat_2
+- station_jump_seat_3
+- station_jump_seat_4
+- station_life_support
+- station_map_table
+- station_pilot
+- station_science
+- station_sonar_desk
+- station_spare_breakers
+- station_suit_locker_1
+- station_suit_locker_2
+- station_suit_locker_3
+- station_suit_locker_4
+- station_wing_panel_port
+- station_wing_panel_starboard
 - top_hatch
 program: assets/models/vehicles/heavy/program.yaml
 mount: 'sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull''s centre; metres'
@@ -40,11 +73,12 @@ size_m:
 - 11.0
 - 5.7
 - 13.0
-triangles: 512
+triangles: 1500
 built_by: tools/cadkit/scenes/heavy_grey_box.py
 files:
 - component.yaml
 - heavy_grey_box.glb
 - heavy_grey_box.tscn
+- heavy_grey_box_fittings.glb
 - review/.gdignore
 - review/cameras.json

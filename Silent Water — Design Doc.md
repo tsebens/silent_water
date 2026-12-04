@@ -364,6 +364,17 @@ Keep the roster small: a few carefully designed creatures, each needing a differ
 
 **Fightable tiers** (Tristan, 2026-12-01, #1915): the nuisance and mid tiers can be fought off with the crew's tools; the sub-threat tier can be deterred or dodged; the apex is untouchable. Tools and combat are a design thread of their own.
 
+### Creatures and the sub
+
+Every free-swimming creature reacts to the sub the same way, whatever its tier (#1849). The reaction is separate from the escalation ladder below, which covers what a hunter does about noise.
+
+- **Flee is the default.** Inside a trigger radius around the sub's hull, the creature turns away and speeds up. It resumes its normal pattern once it is clear. A school flees as a school.
+- **Curious is the exception.** The creature approaches to a stand-off distance, holds there for a few seconds, then loses interest and leaves. If the sub closes on it faster than a set speed, it flees instead. **Sharks are curious.**
+- **The tuning Resource is the switch.** One `AvoidanceTuning` per species holds the mode (flee or curious), trigger radius, flee speed and push, body radius, stand-off distance, approach speed, hold time and the give-up closing speed. Changing a species is a Resource edit, not code.
+- **The sub pushes creatures out of its hull.** The hull is a capsule, and each creature is a sphere sized to its body, so its padding is the body radius. A creature inside the padded hull is moved to the nearest point outside it, within a frame or two. This covers swimmers, schools and floor crawlers. Floor crawlers (octopus and the like) only push out or take a short flee. Ground walkers (hermit crabs, isopods) are kept out of the hull by the ground creature guard.
+- **The rule is one way.** The sub is never pushed by a creature and never stops for one. Avoidance only reads the sub's pose and velocity and writes to the creature.
+- **Cheap and shared.** The host simulates it, so every crew member sees the same thing. Each creature does one distance check against the sub, and the hull is tested only when the sub is near. There is no physics between creatures.
+
 ### The apex monster
 
 - Huge, blind, and hunts by sound; the original concept describes something like a coelacanth. It dwarfs the sub.
