@@ -1,0 +1,20 @@
+# Brief for the hard suit's upper body (concept #1908, arc #1911), from the arc issue.
+station: hard_suit
+
+concept:
+  images:
+    - path: assets/models/concepts/equipment/hard_suit/concept/hard_suit_turnaround.png
+      role: primary
+      view: front, side and back of the whole suit; this arc builds the upper body
+      camera: concept_turnaround
+    - path: assets/models/concepts/equipment/hard_suit/concept/hard_suit_helmet_backpack.png
+      role: context
+      view: helmet and backpack close-ups
+      camera: concept_helmet_backpack
+  compare_on:
+    - a domed helmet with a wide dark visor and lamps
+    - a rounded rigid torso with chest hoses and orange tabs
+    - a backpack with orange straps and two downward nozzles
+  ignore:
+    - the limbs, hands, boots and the upper-arm bands (the next arc)
+    - the number lettering (anchors only)
