@@ -14,12 +14,13 @@ mount: placed once at the envelope centre of the scout frame (origin at the enve
 program: assets/models/vehicles/scout/program.yaml
 bbox_m:
 - - -1.5091999769210815
-  - -2.128700017929077
+  - -2.15339994430542
   - -4.0
 - - 1.5092999935150146
   - 2.5185999870300293
   - 4.0
-triangles: 7024
+triangles: 105910
+triangle_budget: 500000
 seats:
   dome_ring:
     position_m:

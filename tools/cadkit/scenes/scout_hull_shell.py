@@ -26,7 +26,8 @@ from cadkit.tscn import Scene
 SLUG, GROUP = "scout_hull_shell", "vehicles"
 USES: list[str] = []
 PROGRAM = REPO / "assets/models/vehicles/scout/program.yaml"
-TRIANGLE_BUDGET = 10000                      # the shell alone; room is left for plates and components
+TRIANGLE_BUDGET = 500000                     # pro-forma (decision #2250): the scout's budget policy is paused; the shell need not use it
+SMOOTH_TOL_MM, SMOOTH_ANG = 0.2, 0.05       # the hull's tessellation: fine enough to read smooth in the close three-quarter view (was 1.0 mm, 0.8 rad)
 
 SEG = 36                                     # points round a section
 BAND_T = 6.0                                 # an orange band stands this far proud of the hull
@@ -34,6 +35,17 @@ SEAM_W, SEAM_D = 14.0, 8.0                   # the belly hatch's seam ring: widt
 SEAT_IN, SEAT_OUT = 350.0, 60.0              # a seat's pocket reaches this far inward and outward of its frame
 POD_IN = 700.0                               # the pods' frames float off the hull (the underside is narrow at their height): reach in to it
 SEAT_MARGIN = 20.0                           # a seat's pocket is this much wider than the component
+
+
+# The seat frames (m) of the previous entry (the 7,024-triangle build): the smooth-skin rebuild keeps every one.
+PREVIOUS_SEATS = {
+    "dome_ring": ((0.0, -0.45, -2.9), (0.0, 0.0, -1.0)),
+    "roof_insert": ((0.0, 2.5, -0.3), (0.0, 1.0, 0.0)),
+    "module_plate": ((1.5, 0.9, -1.8), (1.0, 0.0, 0.0)),
+    "pod_port": ((-1.55, -1.4, 1.2), (-1.0, 0.0, 0.0)),
+    "pod_starboard": ((1.55, -1.4, 1.2), (1.0, 0.0, 0.0)),
+    "stern_duct": ((0.0, 1.1, 4.0), (0.0, 0.0, 1.0)),
+}
 
 
 def load() -> dict:
@@ -281,6 +293,9 @@ def checks(p: dict, body: bd.Shape, bands: bd.Shape, seam: bd.Shape, ss: dict, l
     expect(hatch[0] == 0.0, "belly hatch on the centreline")
     gap = math.dist((hatch[0], hatch[2]), (dome[0], dome[2])) - 1000 * p["hatches"]["diameter_m"] / 2 - 1000 * p["dome"]["diameter_m"] / 2
     expect(gap > 0, f"belly hatch overlaps the dome ring seat by {-gap:.0f} mm in plan")
+    for k, want in PREVIOUS_SEATS.items():
+        expect(k in ss and tuple(round(c / 1000.0, 4) for c in ss[k]["pos"]) == want[0] and tuple(float(a) for a in ss[k]["axis"]) == want[1],
+               f"seat {k} moved from its previous frame {want}")
     for k, s in ss.items():
         expect(s["removed_mm3"] > 1e5, f"seat {k} cuts nothing from the hull: it is not inside the shell")
     sb = bbox_mm(seam)
@@ -328,6 +343,8 @@ def cameras() -> list[dict]:
     return [
         {"name": "three_quarter_front_right", "pos": [11.0, 4.0, -13.0], "look_at": [0.0, 0.2, 0.0], "fov": 40.0, "light": "sea", "reach": 40.0},
         {"name": "side", "pos": [18.0, 0.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 10.0, "light": "sea", "reach": 40.0},
+        {"name": "three_quarter_close", "pos": [5.5, 1.8, -8.5], "look_at": [0.0, -0.2, -1.5], "fov": 40.0, "light": "sea", "reach": 40.0},
+        {"name": "side_20m", "pos": [20.0, 0.0, 0.0], "look_at": [0.0, 0.0, 0.0], "fov": 30.0, "light": "sea", "reach": 40.0},
         {"name": "from_below", "pos": [7.0, -11.0, -9.0], "look_at": [0.0, -0.5, 0.0], "fov": 40.0, "light": "sea", "reach": 40.0},
     ]
 
@@ -340,8 +357,8 @@ def build() -> dict:
     solids = [Solid(body, "hull_metal", shading="smooth", crease_deg=50.0),
               Solid(bands, "control_interface"),
               Solid(seam, "trim_black")]
-    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=1.0, smooth_ang=0.8)
-    expect(rep["triangles"] <= TRIANGLE_BUDGET, f"{rep['triangles']} triangles; the shell stays at or under {TRIANGLE_BUDGET}")
+    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=SMOOTH_TOL_MM, smooth_ang=SMOOTH_ANG)
+    expect(rep["triangles"] <= TRIANGLE_BUDGET, f"{rep['triangles']} triangles; the shell stays at or under the pro-forma {TRIANGLE_BUDGET}")
     s = Scene("ScoutHullShell")
     s.node("Shell", instance=rep["glb"])
     s.write(d / f"{SLUG}.tscn")
@@ -356,7 +373,7 @@ def build() -> dict:
         "tags": ["vehicle", "scout", "hull", "exterior"], "scene": res(d / f"{SLUG}.tscn"),
         "mount": "placed once at the envelope centre of the scout frame (origin at the envelope centre, bow -Z, +X starboard, Y up); components mount to its seats",
         "program": "assets/models/vehicles/scout/program.yaml",
-        "bbox_m": rep["bbox_m"], "triangles": rep["triangles"],
+        "bbox_m": rep["bbox_m"], "triangles": rep["triangles"], "triangle_budget": TRIANGLE_BUDGET,
         "seats": {k: {"position_m": [round(c / 1000.0, 4) for c in s["pos"]], "axis": [float(a) for a in s["axis"]]} for k, s in ss.items()},
         "belly_hatch": {"position_m": [round(c / 1000.0, 4) for c in mm(p["hatches"]["belly_hatch"])], "axis": [0.0, -1.0, 0.0],
                         "diameter_m": p["hatches"]["diameter_m"], "note": "flush; #2004 is not built, so only its seam ring"},
