@@ -218,6 +218,7 @@ def build() -> dict:
                     "NumberShoulderL": "Marker3D on the left shoulder shell, faces -X",
                     "NumberShoulderR": "Marker3D on the right shoulder shell, faces +X",
                     "NumberHelmetBack": "Marker3D on the back of the helmet, faces -Z"},
+        "mount": "worn: feet on Y=0, centred on X/Z at the origin, front toward +Z; not yet modelled below the waist",
         "frame": "feet on Y=0 (not yet modelled below the waist), centred, front toward +Z",
         "bounds_m": {"min": [round(c, 3) for c in glo], "max": [round(c, 3) for c in ghi]},
         "triangles": rep["triangles"],
