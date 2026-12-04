@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
 [ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
-[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/gelatinous.tres" id="2_surf"]
+[ext_resource type="Resource" path="res://assets/palette/textures/gelatinous/gelatinous.tres" id="2_surf"]
 
 [resource]
 resource_name = "sea_anemone_column"

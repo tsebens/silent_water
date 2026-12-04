@@ -155,7 +155,7 @@ func test_every_role_has_its_family_surface() -> void:
 		if not FAMILY.has(role):
 			continue
 		var m: WorldRoleMaterial = used[role]
-		var f: RoleSurface = load("res://assets/organic_textures/surfaces/%s.tres" % FAMILY[role]) as RoleSurface
+		var f: RoleSurface = load("res://assets/palette/textures/%s/%s.tres" % [FAMILY[role], FAMILY[role]]) as RoleSurface
 		expect(m.surface != null and m.surface.detail == f.detail and m.surface.mask == f.mask, "%s takes the %s surface" % [role, FAMILY[role]])
 		var k: Array = KEPT[role]
 		expect_near(m.opacity, k[0], 0.0001, "%s opacity kept" % role)
