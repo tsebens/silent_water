@@ -190,8 +190,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `label_plate` | `sub_aluminium` | Label plates (dark text on them) |
 | `hazard_stripe` | `sub_yellow`, stripes `sub_black` | Yellow and black hazard stripes |
 | `crew_suit` | `sub_orange` | Crew suits and diver gear |
+| `crew_band_1` | `sub_yellow` | Crew slot 1's colour band (upper arms of the suit) |
+| `crew_band_2` | `fish_blue` | Crew slot 2's colour band |
+| `crew_band_3` | `life_jade` | Crew slot 3's colour band |
+| `crew_band_4` | `life_magenta` | Crew slot 4's colour band |
 | `screen_off` | `sub_screen_off` | A screen that is off |
 | `glass` | `sub_glass` | Glass: nearly clear, a little rim light |
+
+**Crew bands (M18.71, #1910).** The four band roles are yellow, blue, green and magenta: four distinct hues, none in the reserved information cyan, and all clear of the suit's orange. They are separate roles so the crew-slot arc can swap a band's material per slot; no colour is in the mesh. **Suit assignment:** the suit body, straps and thruster trim are `crew_suit` (orange accents) on the `interior_panel` grey; joint covers and fixings are `trim_black`; the visor is `glass` with a dark `screen_off` backing; helmet LEDs are `lamp_work`. A band is paint, never a light.
 
 **Information and indicators**
 
