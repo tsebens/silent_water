@@ -1,12 +1,12 @@
 [gd_resource type="ShaderMaterial" script_class="TexturedRoleMaterial" format=3]
 
 [ext_resource type="Script" path="res://src/palette/textured_role_material.gd" id="1_tex"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_detail.png" id="2_d"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_normal.png" id="3_n"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_roughness.png" id="4_r"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_worn_detail.png" id="5_wd"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_worn_normal.png" id="6_wn"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/dark_paint_worn_roughness.png" id="7_wr"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_detail.png" id="2_d"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_normal.png" id="3_n"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_roughness.png" id="4_r"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_worn_detail.png" id="5_wd"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_worn_normal.png" id="6_wn"]
+[ext_resource type="Texture2D" path="res://assets/interior_textures/default_metal_worn_roughness.png" id="7_wr"]
 
 [resource]
 resource_name = "interior_dark"
