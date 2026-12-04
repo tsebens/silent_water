@@ -1,0 +1,38 @@
+slug: hard_suit
+group: equipment
+kind: element
+summary: 'Hard suit, upper body only (limbs, hands and boots are the next arc): domed helmet with a dark visor and
+  lamps, rounded torso with chest hoses and orange tabs, shoulder shells, backpack with orange straps and two downward
+  nozzles. About 2.1 m tall from the floor frame; the waist is at about 0.93 m.'
+tags:
+- suit
+- hard suit
+- equipment
+- diver
+- helmet
+- backpack
+- worn
+scene: res://assets/models/equipment/hard_suit/hard_suit.tscn
+anchors:
+  NumberChest: Marker3D, number plate on the chest, faces +Z
+  NumberShoulderL: Marker3D on the left shoulder shell, faces -X
+  NumberShoulderR: Marker3D on the right shoulder shell, faces +X
+  NumberHelmetBack: Marker3D on the back of the helmet, faces -Z
+frame: feet on Y=0 (not yet modelled below the waist), centred, front toward +Z
+bounds_m:
+  min:
+  - -0.465
+  - 0.93
+  - -0.428
+  max:
+  - 0.465
+  - 2.098
+  - 0.265
+triangles: 2702
+built_by: tools/cadkit/scenes/hard_suit.py
+files:
+- component.yaml
+- hard_suit.tscn
+- hard_suit_body.glb
+- review/.gdignore
+- review/cameras.json
