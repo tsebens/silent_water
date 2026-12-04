@@ -301,10 +301,25 @@ func test_bilge_is_uncapped_and_floors_at_zero() -> void:
 func test_bilge_height_from_tonnage() -> void:
 	expect_eq(SubPhysicsModel.bilge_height_m(0.0), 0.0)
 	expect(SubPhysicsModel.bilge_height_m(1.0) < SubPhysicsModel.bilge_height_m(2.0), "monotonic")
+	var prev: float = 0.0
+	for t: float in [0.5, 1.0, 3.0, 8.0, 20.0, 60.0]:
+		var h: float = SubPhysicsModel.bilge_height_m(t)
+		expect(h > prev, "monotonic at %f t: %f" % [t, h])
+		prev = h
 	var h3: float = SubPhysicsModel.bilge_height_m(3.0)
-	var h4: float = SubPhysicsModel.bilge_height_m(4.0)
-	expect(h3 >= 0.15 and h3 <= 0.20, "3 t height %f" % h3)
-	expect(h4 >= 0.15 and h4 <= 0.20, "4 t height %f" % h4)
+	expect(h3 > 0.0 and h3 < 1.0, "3 t height %f" % h3)
+
+
+func test_bilge_height_follows_hull_section() -> void:
+	var full: float = m.floodable_volume_t()
+	var hull_h: float = 2.0 * SubLayout.hull_inner_half(0.0).y
+	expect_near(SubPhysicsModel.bilge_height_m(full), hull_h, hull_h * 0.03, "full hull fills the inner height")
+	# The curved bottom is narrow: the first tonnes rise faster than the same tonnes across the middle.
+	var low: float = SubPhysicsModel.bilge_height_m(2.0) - SubPhysicsModel.bilge_height_m(0.0)
+	var mid_t: float = full / 2.0
+	var mid: float = SubPhysicsModel.bilge_height_m(mid_t + 2.0) - SubPhysicsModel.bilge_height_m(mid_t)
+	expect(low > mid, "narrow bottom rises faster: %f vs %f" % [low, mid])
+	expect(SubPhysicsModel.bilge_height_m(full * 1.5) > hull_h, "keeps rising past full")
 
 
 func test_enough_bilge_defeats_blown_tanks() -> void:
