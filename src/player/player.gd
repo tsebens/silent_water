@@ -140,6 +140,18 @@ static func walk_speed(speed: float, impairment_model: ImpairmentModel, suit_mod
 	return out
 
 
+## Walk speed multiplier from carrying an unconscious survivor or a body (1 when not).
+func carry_speed_multiplier() -> float:
+	if not is_inside_tree():
+		return 1.0
+	var peer: int = name.to_int()
+	for n: Node in get_tree().get_nodes_in_group(Survivor.GROUP):
+		var sv: Survivor = n as Survivor
+		if sv != null and sv.carry != null and sv.carry.carrier_id == peer:
+			return sv.carry.speed_multiplier_for(peer)
+	return 1.0
+
+
 ## The dive suit this player wears, or null.
 func worn_suit() -> DiveSuit:
 	return _worn as DiveSuit
@@ -343,6 +355,7 @@ func _simulate(delta: float) -> void:
 		input = impaired_input(input, impairment.model, Time.get_ticks_msec() / 1000.0)
 	var suit: DiveSuit = worn_suit()
 	speed = walk_speed(speed, impairment.model if impairment != null else null, suit.model if suit != null else null)
+	speed *= carry_speed_multiplier()
 	# Part of gravity along the deck. The deck is flat in the sub frame, so the
 	# physics engine never sees a slope; tilt is handled here instead.
 	var along_deck: Vector3 = Vector3(gravity.x, 0.0, gravity.z)
