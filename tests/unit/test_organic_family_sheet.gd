@@ -1,14 +1,22 @@
 extends TestCase
 ## The family sheet script covers every organic surface and every default is set (M28.9).
 
-const DIR: String = "res://assets/organic_textures/surfaces/"
+const DIR: String = "res://assets/palette/textures/"
+
+
+## Every surface resource, `<surface>/<name>.tres` under the textures folder, as name -> path.
+func _surface_paths() -> Dictionary[String, String]:
+	var out: Dictionary[String, String] = {}
+	for d: String in DirAccess.get_directories_at(DIR):
+		for f: String in DirAccess.get_files_at(DIR + d):
+			if f.ends_with(".tres"):
+				out[f.get_basename()] = DIR + d + "/" + f
+	return out
 
 
 func _surface_files() -> Array[String]:
 	var out: Array[String] = []
-	for f: String in DirAccess.get_files_at(DIR):
-		if f.ends_with(".tres"):
-			out.append(f.get_basename())
+	out.assign(_surface_paths().keys())
 	out.sort()
 	return out
 
@@ -40,8 +48,9 @@ func _is_asset_copy(file: String, fam: Array[String]) -> bool:
 
 
 func test_every_default_is_set() -> void:
+	var paths: Dictionary[String, String] = _surface_paths()
 	for f: String in _surface_files():
-		var problems: Array[String] = OrganicFamilySheet.surface_problems(load(DIR + f + ".tres") as RoleSurface)
+		var problems: Array[String] = OrganicFamilySheet.surface_problems(load(paths[f]) as RoleSurface)
 		expect(problems.is_empty(), "%s: %s" % [f, ", ".join(problems)])
 
 

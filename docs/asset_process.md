@@ -393,6 +393,32 @@ that was a leaf under a gated arc) is a short follow-up concept that names the a
 organization agent routes it to the scene that owns the problem, at the cheapest tier, and that concept's own arc is
 gated at its level.
 
+### 6.8 Who owns the look (M13.21, #2080)
+
+The split is the same for every generated asset, and it is what lets Tristan's choices survive the pipeline.
+
+| Owner | Owns | Never |
+| --- | --- | --- |
+| **Agents** | Geometry: the build scripts, and the **default role** each part is given (`Solid(back, "upholstery")`). | Change a role `.tres`, `src/lab/look_dev.tscn` or an Import-dock override (an `.import` that names an external material) unless the arc or issue asks for it. |
+| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/materials/looks/`), the look-dev scene `res://src/lab/look_dev.tscn`, and Import-dock material overrides. | |
+
+A look pass is a Backlog issue assigned to Tristan, never an arc. If an agent's PR does change a role file, the
+look-dev scene or an `.import` override (the arc asked for it), the PR body says so and review calls it out
+(`.github/agents/review.md`).
+
+**Overriding one surface's material (Import dock).** Double-click the `.glb`, Advanced Import Settings, Materials, pick
+the surface, **Use External**, and choose a `.tres` (another role's, or a custom material). Godot saves it in the GLB's
+`.glb.import`, keyed by the surface's material name, which is its role. Tune the roles themselves, and see the result
+under cabin, stealth-red and work light, in the look-dev scene; see `docs/palette.md`, "Per-asset material overrides".
+
+- **What survives a rebuild.** `VertexColorFix` leaves any surface with an external material exactly as it is, and
+  `cadkit build` never overwrites an existing `.import`, so the override stays as long as the build script keeps the
+  surface's role name. Geometry changes do not matter.
+- **Stale overrides.** If a build script renames or drops a role, the override is keyed to a name the GLB no longer
+  has and is ignored silently by Godot. `cadkit build` and `cadkit verify` warn about it (`<file>.glb.import: external
+  material override for surface '<name>', which <file>.glb no longer has`). It is a warning, never a failure, because
+  the override is Tristan's. The agent who renamed the role says so in the PR so he can re-point the override.
+
 ## 7. Tooling
 
 `tools/cadkit/` is its own `uv` project (build123d, pinned). In the pipeline, `cadkit` is on `PATH` for the roles that

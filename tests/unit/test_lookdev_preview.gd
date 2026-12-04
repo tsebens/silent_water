@@ -1,7 +1,7 @@
 extends TestCase
 ## The look-dev preview ticks creature behaviour in place: the root keeps its position while bones move.
 
-const SCENE: String = "res://src/lab/lookdev/lookdev.tscn"
+const SCENE: String = "res://assets/palette/lookdev/lookdev.tscn"
 
 
 func _previews(root: Node) -> Array[LookdevPreview]:

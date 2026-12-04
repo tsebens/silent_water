@@ -2,7 +2,7 @@ extends TestCase
 ## Wear in the role shader (docs/palette.md, "Wear"): a baked weight in COLOR_0 where the mesh has one, the role's
 ## uniform wear where it does not; the wear carries no colour; the shader still reads the swatch alone.
 
-const SHADER_FILE: String = "res://src/palette/textured_role.gdshader"
+const SHADER_FILE: String = "res://src/palette/shaders/textured_role.gdshader"
 const NO_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)      # what the engine reads for a mesh without COLOR_0
 
 
