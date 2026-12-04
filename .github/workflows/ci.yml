@@ -67,7 +67,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
           changed=$(git diff --name-only HEAD^1 HEAD)
-          if echo "$changed" | grep -qE '^(tools/cadkit/|assets/models/|assets/palette/|\.github/actions/setup-(cadkit|render)/)'; then
+          if echo "$changed" | grep -qE '^(tools/cadkit/|assets/models/|assets/palette/|\.github/actions/setup-(cadkit|render|blender)/)'; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
@@ -75,6 +75,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         if: steps.cad.outputs.run == 'true'
       - uses: ./.github/actions/setup-cadkit
+        if: steps.cad.outputs.run == 'true'
+      - uses: ./.github/actions/setup-blender      # the bake's Blender-backed test (tools/cadkit/tests/test_blender_bake.py)
         if: steps.cad.outputs.run == 'true'
       - name: cadkit tests
         if: steps.cad.outputs.run == 'true'

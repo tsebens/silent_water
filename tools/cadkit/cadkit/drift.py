@@ -536,10 +536,28 @@ def yaml_problems(committed: str, rebuilt: str) -> list[str]:
     return out
 
 
+PNG_MEAN_TOL = 2.0     # baked maps: mean absolute difference allowed, out of 255 (Cycles' AO sampling differs between CPUs)
+
+
+def png_problems(committed: Path, rebuilt: Path) -> list[str]:
+    """Baked maps match when they have the same size and mode and differ by little on average."""
+    if committed.read_bytes() == rebuilt.read_bytes():
+        return []
+    import numpy as np
+    from PIL import Image
+    a, b = Image.open(committed), Image.open(rebuilt)
+    if a.size != b.size or a.mode != b.mode:
+        return [f"image {a.size} {a.mode} vs {b.size} {b.mode}"]
+    mean = float(np.abs(np.asarray(a, dtype=float) - np.asarray(b, dtype=float)).mean())
+    return [f"image differs (mean {mean:.2f} of 255)"] if mean > PNG_MEAN_TOL else []
+
+
 def file_problems(committed: Path, rebuilt: Path) -> list[str]:
     """What differs between a committed file and its rebuilt twin, by kind. Empty means they match within tolerance."""
     if committed.suffix == ".glb":
         return glb_problems(committed.read_bytes(), rebuilt.read_bytes())
     if committed.name == "component.yaml":
         return yaml_problems(committed.read_text(), rebuilt.read_text())
+    if committed.suffix == ".png":
+        return png_problems(committed, rebuilt)
     return [] if committed.read_bytes() == rebuilt.read_bytes() else ["text differs"]
