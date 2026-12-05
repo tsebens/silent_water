@@ -58,10 +58,10 @@ anchors:
 program: assets/models/vehicles/scout/program.yaml
 mount: 'sub-local frame of the program: bow toward -Z, +X starboard, Y up, origin at the hull''s centre; metres'
 size_m:
-- 3.0
+- 3.6
 - 4.6
 - 8.0
-triangles: 3157
+triangles: 3481
 built_by: tools/cadkit/scenes/scout_grey_box.py
 files:
 - component.yaml

@@ -25,11 +25,11 @@ uses:
 - scout_stern_duct
 - scout_manipulator_arm
 - scout_light_fixture
-triangles: 24472
+triangles: 25980
 hull_mm:
-- 8000
-- 3018
-- 4647
+- 7026
+- 3608
+- 4606
 lights:
 - Light_Dome_00
 - Light_Dome_01

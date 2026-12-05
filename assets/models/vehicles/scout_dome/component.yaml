@@ -1,9 +1,9 @@
 slug: scout_dome
 group: vehicles
 kind: element
-summary: 'Scout cockpit dome: a hemisphere of clear acrylic (glass role, 2.2 m across) seated in a flat steel ring
-  (hull_metal). A component of the scout hull; the parent places it by the ring''s frame. Static; no script. The
-  clear opening seats two side by side; the seated eye is 0.1 m above the ring centre.'
+summary: 'Scout cockpit dome: a hemisphere of clear acrylic (glass role, as wide as the program''s dome) seated
+  in a flat steel ring (hull_metal). A component of the scout hull; the parent places it by the ring''s frame. Static;
+  no script. The clear opening seats two side by side; the seated eye is 0.1 m above the ring centre.'
 tags:
 - scout
 - dome
@@ -14,9 +14,9 @@ tags:
 - static
 scene: res://assets/models/vehicles/scout_dome/scout_dome.tscn
 footprint_mm:
-- 2240.0
-- 2240.0
-stand_out_mm: 1100.0
+- 2640.0
+- 2640.0
+stand_out_mm: 1300.0
 mount: ring centre at the origin, ring plane at Z=0, the bubble bulging toward -Z (the ring's axis, out through
   the glass); Y up, X starboard
 interface:
@@ -28,12 +28,12 @@ interface:
   - 0.0
   - 0.0
   - -1.0
-  ring_outer_diameter_mm: 2240.0
-  clear_opening_mm: 1960.0
-  glass_radius_mm: 1100.0
+  ring_outer_diameter_mm: 2640.0
+  clear_opening_mm: 2360.0
+  glass_radius_mm: 1300.0
   seated_eye_above_centre_mm: 100.0
   floor_below_centre_mm: 1050.0
-  head_clearance_mm: 906.0
+  head_clearance_mm: 1121.5
   ring_depth_mm:
   - 60.0
   - 70.0

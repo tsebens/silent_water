@@ -18,46 +18,46 @@
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
 
 [node name="Dome" parent="." instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, -2.9)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.45, -2.7)
 
 [node name="RoofInsert" parent="." instance=ExtResource("3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, -0.3)
 
 [node name="ModulePlate" parent="." instance=ExtResource("4")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0.9, -1.8)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.8, 0.9, -1.8)
 
 [node name="PodStarboard" parent="." instance=ExtResource("5")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, -1.4, 1.2)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.6, 0.1, 0.9)
 
 [node name="PodPort" parent="." instance=ExtResource("5")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -1.55, -1.4, 1.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, 1, -1.6, 0.1, 0.9)
 
 [node name="SternDuct" parent="." instance=ExtResource("6")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 3.3)
 
 [node name="Arm" parent="." instance=ExtResource("7")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.65, -2.4)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.95, -2.9)
 
 [node name="Light_Dome_00" parent="." instance=ExtResource("8")]
-transform = Transform3D(-1, 0, 0, 0, 0.943858, 0.33035, 0, 0.33035, -0.943858, 0, 0.645445, -3)
+transform = Transform3D(-1, 0, 0, 0, 0.943858, 0.33035, 0, 0.33035, -0.943858, 0, 1.05, -3.17)
 
 [node name="Light_Dome_01" parent="." instance=ExtResource("8")]
-transform = Transform3D(-0.954331, 0.0441369, -0.295474, 0, 0.989027, 0.147737, 0.298753, 0.14099, -0.943858, -1, 0.05, -3)
+transform = Transform3D(-0.956989, 0.0478949, -0.286145, 0, 0.98628, 0.165084, 0.290125, 0.157983, -0.943858, -1.3, 0.3, -3.12)
 
 [node name="Light_Dome_02" parent="." instance=ExtResource("8")]
-transform = Transform3D(-0.954331, -0.0441369, 0.295474, 0, 0.989027, 0.147737, -0.298753, 0.14099, -0.943858, 1, 0.05, -3)
+transform = Transform3D(-0.956989, -0.0478949, 0.286145, 0, 0.98628, 0.165084, -0.290125, 0.157983, -0.943858, 1.3, 0.3, -3.12)
 
 [node name="Light_Dome_03" parent="." instance=ExtResource("8")]
-transform = Transform3D(-0.954331, -0.0441369, -0.295474, 0, 0.989027, -0.147737, 0.298753, -0.14099, -0.943858, -1, -0.95, -3)
+transform = Transform3D(-0.956989, -0.0478949, -0.286145, 0, 0.98628, -0.165084, 0.290125, -0.157983, -0.943858, -1.3, -1.2, -2.97)
 
 [node name="Light_Dome_04" parent="." instance=ExtResource("8")]
-transform = Transform3D(-0.954331, 0.0441369, 0.295474, 0, 0.989027, -0.147737, -0.298753, -0.14099, -0.943858, 1, -0.95, -3)
+transform = Transform3D(-0.956989, 0.0478949, 0.286145, 0, 0.98628, -0.165084, -0.290125, -0.157983, -0.943858, 1.3, -1.2, -2.97)
 
 [node name="Light_Nav_Port" parent="." instance=ExtResource("9")]
-transform = Transform3D(0, 0.373011, -0.927827, 0, 0.927827, 0.373011, 1, 0, 0, -1.28994, 1.6, -1)
+transform = Transform3D(0, 0.433116, -0.901338, 0, 0.901338, 0.433116, 1, 0, 0, -1.54181, 1.6, -1)
 
 [node name="Light_Nav_Starboard" parent="." instance=ExtResource("10")]
-transform = Transform3D(0, -0.373011, 0.927827, 0, 0.927827, 0.373011, -1, 0, 0, 1.28994, 1.6, -1)
+transform = Transform3D(0, -0.433116, 0.901338, 0, 0.901338, 0.433116, -1, 0, 0, 1.54181, 1.6, -1)
 
 [node name="Light_Nav_Stern" parent="." instance=ExtResource("11")]
-transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 1.61924e-14, 2.15, 3.9)
+transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 1.91224e-14, 2.05, 3.3)

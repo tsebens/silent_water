@@ -13,19 +13,19 @@ mount: placed once at the envelope centre of the scout frame (origin at the enve
   Y up); components mount to its seats
 program: assets/models/vehicles/scout/program.yaml
 bbox_m:
-- - -1.5091999769210815
-  - -2.128700017929077
-  - -4.0
-- - 1.5092999935150146
-  - 2.5185999870300293
-  - 4.0
-triangles: 7024
+- - -1.80239999294281
+  - -2.1024999618530273
+  - -3.269200086593628
+- - 1.805299997329712
+  - 2.503700017929077
+  - 3.756999969482422
+triangles: 8532
 seats:
   dome_ring:
     position_m:
     - 0.0
     - -0.45
-    - -2.9
+    - -2.7
     axis:
     - 0.0
     - 0.0
@@ -41,7 +41,7 @@ seats:
     - 0.0
   module_plate:
     position_m:
-    - 1.5
+    - 1.8
     - 0.9
     - -1.8
     axis:
@@ -50,18 +50,18 @@ seats:
     - 0.0
   pod_port:
     position_m:
-    - -1.55
-    - -1.4
-    - 1.2
+    - -1.6
+    - 0.1
+    - 0.9
     axis:
     - -1.0
     - 0.0
     - 0.0
   pod_starboard:
     position_m:
-    - 1.55
-    - -1.4
-    - 1.2
+    - 1.6
+    - 0.1
+    - 0.9
     axis:
     - 1.0
     - 0.0
