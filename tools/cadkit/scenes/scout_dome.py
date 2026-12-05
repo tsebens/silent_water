@@ -120,7 +120,7 @@ def build() -> dict:
     _review(d)
     write_entry(GROUP, SLUG, {
         "kind": "element",
-        "summary": "Scout cockpit dome: a hemisphere of clear acrylic (glass role, 2.2 m across) seated in a flat steel ring "
+        "summary": "Scout cockpit dome: a hemisphere of clear acrylic (glass role, as wide as the program's dome) seated in a flat steel ring "
                    "(hull_metal). A component of the scout hull; the parent places it by the ring's frame. Static; no script. "
                    "The clear opening seats two side by side; the seated eye is 0.1 m above the ring centre.",
         "tags": ["scout", "dome", "cockpit", "glass", "ring", "vehicle", "static"],

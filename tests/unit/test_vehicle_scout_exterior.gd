@@ -112,8 +112,8 @@ func test_pods_are_present_and_mirrored() -> void:
 func test_size_matches_the_program() -> void:
 	var root: Node3D = _load()
 	var hull: AABB = _bounds(root.get_node("Hull") as Node3D, root)
-	expect(hull.size.z >= 7.5 and hull.size.z <= 8.5, "hull length 7.5 to 8.5 m (%.2f)" % hull.size.z)
-	expect(hull.size.x >= 2.7 and hull.size.x <= 3.3, "hull width 2.7 to 3.3 m (%.2f)" % hull.size.x)
+	expect(hull.size.z >= 6.8 and hull.size.z <= 8.5, "hull shell 6.8 to 8.5 m long (%.2f)" % hull.size.z)
+	expect(hull.size.x >= 3.3 and hull.size.x <= 3.7, "hull width 3.3 to 3.7 m (%.2f)" % hull.size.x)
 	expect(hull.size.y >= 4.4 and hull.size.y <= 4.8, "hull height about 4.6 m (%.2f)" % hull.size.y)
 	var whole: AABB = _bounds(root, root)
 	expect(whole.size.z >= 7.5 and whole.size.z <= 8.5, "the whole is 7.5 to 8.5 m long (%.2f)" % whole.size.z)
@@ -123,9 +123,9 @@ func test_size_matches_the_program() -> void:
 func test_parts_sit_on_their_seats() -> void:
 	var root: Node3D = _load()
 	var dome: Node3D = root.get_node("Dome") as Node3D
-	expect(dome.position.is_equal_approx(Vector3(0.0, -0.45, -2.9)), "the dome's ring centre")
+	expect(dome.position.is_equal_approx(Vector3(0.0, -0.45, -2.7)), "the dome's ring centre")
 	expect((root.get_node("RoofInsert") as Node3D).position.is_equal_approx(Vector3(0.0, 2.5, -0.3)), "the roof insert at the roof hatch")
-	expect((root.get_node("ModulePlate") as Node3D).position.is_equal_approx(Vector3(1.5, 0.9, -1.8)), "the module plate at its seat")
+	expect((root.get_node("ModulePlate") as Node3D).position.is_equal_approx(Vector3(1.8, 0.9, -1.8)), "the module plate at its seat")
 	var duct: AABB = _bounds(root.get_node("SternDuct") as Node3D, root)
 	expect(absf(duct.end.z - 4.0) < 0.01, "the stern duct's lip is at z 4 (%.3f)" % duct.end.z)
 	root.queue_free()

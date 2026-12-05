@@ -241,7 +241,7 @@ def check(p: dict, mass: bd.Shape, cavities: dict, probes: list, ext: list) -> N
     rooms = p["rooms"]
     lo, hi = bbox_mm(mass)
     expect(abs((hi[0] - lo[0]) - mm(env["width_m"])) <= 300, f"shell width {hi[0]-lo[0]:.0f} mm; the program's is {mm(env['width_m']):.0f}")
-    expect(abs((hi[2] - lo[2]) - mm(env["length_m"])) <= 100, f"shell length {hi[2]-lo[2]:.0f} mm; the program's is {mm(env['length_m']):.0f}")
+    expect(-300 <= (hi[2] - lo[2]) - mm(env["length_m"]) <= 100, f"shell length {hi[2]-lo[2]:.0f} mm; the program's is {mm(env['length_m']):.0f} (the stern duct's lip completes it, #2260)")
     expect(abs((hi[1] - lo[1]) - mm(env["belly_height_m"])) <= 200, f"shell height {hi[1]-lo[1]:.0f} mm; the program's is {mm(env['belly_height_m']):.0f}")
     # head clearance on each level: a column of the head clearance stands at every walked room's centre
     head = mm(clr["head_clear_m"])

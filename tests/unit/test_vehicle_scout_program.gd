@@ -52,7 +52,7 @@ func test_envelope_dimensions() -> void:
 	var width: float = _num(e["width_m"])
 	var belly: float = _num(e["belly_height_m"])
 	expect(length >= 7.5 and length <= 8.5, "length %.2f m is 7.5 to 8.5" % length)
-	expect(width >= 2.7 and width <= 3.3, "width %.2f m is 2.7 to 3.3" % width)
+	expect(width >= 3.3 and width <= 3.7, "width %.2f m is 3.3 to 3.7 (scaled with the taller hull, #2260)" % width)
 	var hull: Dictionary = _parse(WORKHORSE)["hull"]
 	expect(length < _num(hull["length_m"]) and width < _num(hull["width_m"]), "still shorter and narrower than the workhorse")
 	expect(belly >= 4.2 and belly <= 4.8, "belly height %.2f m is 4.2 to 4.8" % belly)

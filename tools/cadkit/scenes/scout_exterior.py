@@ -178,8 +178,8 @@ def checks(p: dict, xf: dict[str, Xform], navs: dict, nav_boxes: dict) -> dict:
     # Size: the hull is as in the program (arc 4's envelope); the whole is within the program's length.
     env = p["envelope"]
     length, width, height = (1000.0 * float(hh[2] - hl[2]), 1000.0 * float(hh[0] - hl[0]), 1000.0 * float(hh[1] - hl[1]))
-    expect(7500 <= length <= 8500, f"hull length {length:.0f} mm; the arc allows 7.5 to 8.5 m")
-    expect(2700 <= width <= 3300, f"hull width {width:.0f} mm; the arc allows 2.7 to 3.3 m")
+    expect(6800 <= length <= 8500, f"hull length {length:.0f} mm; the shell alone is 6.8 to 8.5 m (the dome and duct complete it)")
+    expect(3300 <= width <= 3700, f"hull width {width:.0f} mm; the program allows 3.3 to 3.7 m (#2260)")
     bh = 1000.0 * env["belly_height_m"]
     expect(bh - 200 <= height <= bh + 200, f"hull height {height:.0f} mm; the program says {bh:.0f}")
     allb = [hl, hh] + [b for pair in boxes.values() for b in pair]

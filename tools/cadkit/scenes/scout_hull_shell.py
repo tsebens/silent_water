@@ -29,11 +29,13 @@ PROGRAM = REPO / "assets/models/vehicles/scout/program.yaml"
 TRIANGLE_BUDGET = 10000                      # the shell alone; room is left for plates and components
 
 SEG = 36                                     # points round a section
+LOFT_BETWEEN = 2                             # loft sections added between each pair of the program's stations
 BAND_T = 6.0                                 # an orange band stands this far proud of the hull
 SEAM_W, SEAM_D = 14.0, 8.0                   # the belly hatch's seam ring: width, depth (flush with the hull)
 SEAT_IN, SEAT_OUT = 350.0, 60.0              # a seat's pocket reaches this far inward and outward of its frame
 POD_IN = 700.0                               # the pods' frames float off the hull (the underside is narrow at their height): reach in to it
 SEAT_MARGIN = 20.0                           # a seat's pocket is this much wider than the component
+DOME_OUT = 1600.0                            # the dome seat reaches this far forward of its ring: past the bow, so the cowl ahead of the ring is open
 
 
 def load() -> dict:
@@ -64,18 +66,52 @@ def hull(p: dict, grow: float = 0.0) -> bd.Shape:
     return _HULLS[grow]
 
 
+def _pchip(xs: list[float], ys: list[float], x: float) -> float:
+    """Monotone cubic through (xs, ys) at `x` (Fritsch-Carlson): smooth, and never beyond the values either side."""
+    n = len(xs)
+    h = [xs[i + 1] - xs[i] for i in range(n - 1)]
+    d = [(ys[i + 1] - ys[i]) / h[i] for i in range(n - 1)]
+    m = [d[0]]
+    for i in range(1, n - 1):
+        if d[i - 1] * d[i] <= 0:
+            m.append(0.0)
+        else:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m.append((w1 + w2) / (w1 / d[i - 1] + w2 / d[i]))
+    m.append(d[-1])
+    i = max(0, min(n - 2, sum(1 for v in xs[1:-1] if x >= v)))
+    t = (x - xs[i]) / h[i]
+    return ((2 * t ** 3 - 3 * t ** 2 + 1) * ys[i] + (t ** 3 - 2 * t ** 2 + t) * h[i] * m[i]
+            + (-2 * t ** 3 + 3 * t ** 2) * ys[i + 1] + (t ** 3 - t ** 2) * h[i] * m[i + 1])
+
+
+_STATIONS: list = []
+
+
+def stations(p: dict) -> list[tuple[float, float, float, float]]:
+    """The loft's sections (z, top, bottom, half width) in mm: the program's stations, with LOFT_BETWEEN more between each
+    pair on a monotone curve. A loft through the program's few stations alone swings past them (the belly came out 60 mm
+    below the keel); through these it stays inside the envelope."""
+    if not _STATIONS:
+        st = [tuple(1000.0 * float(v) for v in row) for row in p["profile"].values()]
+        zs = [s[0] for s in st]
+        cols = [[s[c] for s in st] for c in (1, 2, 3)]
+        for a, b in zip(zs, zs[1:]):
+            for k in range(LOFT_BETWEEN + 1):
+                z = a + (b - a) * k / (LOFT_BETWEEN + 1)
+                _STATIONS.append((z, *(_pchip(zs, col, z) for col in cols)))
+        _STATIONS.append(st[-1])
+    return _STATIONS
+
+
 def _hull(p: dict, grow: float) -> bd.Shape:
     n = float(p["envelope"]["section_exponent"])
-    wires = []
-    for st in p["profile"].values():
-        z, top, bot, hw = (1000.0 * float(v) for v in st)
-        wires.append(section(z, top, bot, hw, n, grow))
-    return bd.Solid.make_loft(wires)
+    return bd.Solid.make_loft([section(z, top, bot, hw, n, grow) for z, top, bot, hw in stations(p)])
 
 
 def lerp_station(p: dict, z: float) -> tuple[float, float, float]:
-    """(centre y, half height, half width) in mm of the hull's section at `z` mm, linear between the program's stations."""
-    st = [tuple(1000.0 * float(v) for v in row) for row in p["profile"].values()]
+    """(centre y, half height, half width) in mm of the hull's section at `z` mm, linear between the loft's sections."""
+    st = stations(p)
     for a, b in zip(st, st[1:]):
         if a[0] <= z <= b[0]:
             t = (z - a[0]) / (b[0] - a[0])
@@ -131,7 +167,7 @@ def seats(p: dict) -> dict[str, dict]:
     out = {}
     d = p["dome"]
     out["dome_ring"] = {"pos": mm(d["ring_centre"]), "axis": tuple(d["ring_axis"]),
-                        "cutter": cyl(1000 * d["diameter_m"] + SEAT_MARGIN, 1200.0)}
+                        "cutter": cyl(1000 * d["diameter_m"] + SEAT_MARGIN, DOME_OUT)}
     h = p["hatches"]
     out["roof_insert"] = {"pos": mm(h["roof_hatch"]), "axis": tuple(h["roof_axis"]),
                           "cutter": cyl(1000 * h["collar_diameter_m"])}
@@ -244,7 +280,8 @@ def parts(p: dict) -> tuple[bd.Shape, bd.Shape, bd.Shape, dict, dict]:
     grown = hull(p, BAND_T)
     bands = None
     for z0, z1 in p["plates"]["band_z"]:
-        slab = at(bd.Box(6000, 6000, 1000 * (z1 - z0), align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)), 0, 0, 1000 * z0)
+        # Tilted a tenth of a degree, as the tail break's slab: an exactly upright slab aft of the belly returns nothing against the loft.
+        slab = at(bd.Box(6000, 6000, 1000 * (z1 - z0), align=(bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)), 0, 0, 1000 * z0, rx=0.1)
         b = (grown & slab) - hull(p)
         bands = b if bands is None else bands + b
     # Belly hatch seam: an annulus ground into the underside on the centreline, flush with it.
@@ -265,8 +302,9 @@ def checks(p: dict, body: bd.Shape, bands: bd.Shape, seam: bd.Shape, ss: dict, l
     env = p["envelope"]
     lo, hi = bbox_mm(body)
     length, width, height = hi[2] - lo[2], hi[0] - lo[0], hi[1] - lo[1]
-    expect(7500 <= length <= 8500, f"length {length:.0f} mm; the arc allows 7.5 to 8.5 m")
-    expect(2700 <= width <= 3300, f"width {width:.0f} mm; the arc allows 2.7 to 3.3 m")
+    # The shell alone, seats cut: the dome and the stern duct stand proud of it and make up the 8 m (#2260; the exterior checks the whole).
+    expect(6800 <= length <= 8500, f"length {length:.0f} mm; the shell with its seats cut is 6.8 to 8.5 m")
+    expect(3300 <= width <= 3700, f"width {width:.0f} mm; the program allows 3.3 to 3.7 m (#2260)")
     bh = 1000 * env["belly_height_m"]
     # The arc's 2.6 to 3.0 m predates decision #2183 (taller hull, M29.13): the program's 4.6 m is the authority.
     expect(bh - 200 <= height <= bh + 200, f"belly height {height:.0f} mm; the program says {bh:.0f} (4.4 to 4.8 m)")
@@ -340,7 +378,8 @@ def build() -> dict:
     solids = [Solid(body, "hull_metal", shading="smooth", crease_deg=50.0),
               Solid(bands, "control_interface"),
               Solid(seam, "trim_black")]
-    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=1.0, smooth_ang=0.8)
+    # 0.6 rad, not 0.8: at 0.8 the mesher leaves one grooved face of the reshaped hull (#2260) without triangles.
+    rep = export_solids_glb(solids, d / f"{SLUG}.glb", "ScoutHullShell", smooth_tol_mm=1.0, smooth_ang=0.6)
     expect(rep["triangles"] <= TRIANGLE_BUDGET, f"{rep['triangles']} triangles; the shell stays at or under {TRIANGLE_BUDGET}")
     s = Scene("ScoutHullShell")
     s.node("Shell", instance=rep["glb"])

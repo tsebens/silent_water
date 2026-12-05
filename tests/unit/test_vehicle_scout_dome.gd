@@ -41,10 +41,10 @@ func test_bounds_are_a_hemisphere_in_a_ring() -> void:
 	var n: Node3D = _make()
 	var mi: MeshInstance3D = _mesh(n)
 	var b: AABB = n.global_transform.affine_inverse() * mi.global_transform * mi.get_aabb()
-	expect(b.size.x > 2.2 and b.size.x < 2.3, "ring outer diameter near 2.24 m: %s" % b.size.x)
+	expect(b.size.x > 2.6 and b.size.x < 2.7, "ring outer diameter near 2.64 m: %s" % b.size.x)
 	expect(absf(b.size.y - b.size.x) < 0.01, "round: height %s, width %s" % [b.size.y, b.size.x])
 	expect(absf(b.get_center().x) < 0.01 and absf(b.get_center().y) < 0.01, "centred on the ring axis")
-	expect_near(b.position.z, -1.1, 0.01, "the bubble reaches 1.1 m toward -Z")
+	expect_near(b.position.z, -1.3, 0.01, "the bubble reaches 1.3 m toward -Z")
 	expect(b.end.z > 0.0 and b.end.z < 0.1, "the ring stands just behind its plane: %s" % b.end.z)
 	n.queue_free()
 

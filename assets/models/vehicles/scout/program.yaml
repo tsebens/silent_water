@@ -1,9 +1,12 @@
 # Scout exterior and interior program (M29.1, #2094; concept #2086, sub classes #1915, layout #1998).
 # Taller hull (M29.13, #2186; decision #2183, concept #2185): about 4.6 m belly to top where the two levels stack, so both
-# are walkable at the workhorse's head clearance. Length (8 m) and width (3 m) are unchanged: still the shortest, narrowest hull.
+# are walkable at the workhorse's head clearance. Reshaped toward the concept art (#2260; the render-style sheet,
+# assets/media/render_style/): the width grew with the height (3.0 to 3.6 m, still narrower than the workhorse's 3.8) so the
+# section is no longer a tall slot, the bow is a full cowl round a larger dome, and the tail tapers in a long rise. The length
+# (8 m) is unchanged: still the shortest hull.
 # The interior sections (clearances, levels, shaft, rooms, stations, connections) are at the end of the file.
-# The scout is the small, fast class: a level top, a high narrow tail ending in a shrouded duct, a deep rounded belly and
-# one large acrylic dome low at the bow. The cadkit scenes (hull shell, dome, pods, duct, lights...) read this file, and the
+# The scout is the small, fast class: a bulbous bow dominated by one large acrylic dome, a level top, a deep rounded belly
+# forward, then a long taper to a high narrow tail ending in a shrouded duct. The cadkit scenes (hull shell, dome, pods, duct, lights...) read this file, and the
 # interior grey box builds on it later.
 # Units: metres. Frame: the workhorse's (sub_interior/program.yaml): sub-local, bow toward -Z, +X starboard, Y up,
 # origin at the hull envelope's centre (length, width and the belly-to-top height are all centred on it).
@@ -13,7 +16,7 @@
 
 envelope:
   length_m: 8.0              # bow tip (z -4) to stern duct lip (z +4)
-  width_m: 3.0               # at the widest station, amidships
+  width_m: 3.6               # at the widest station, a little forward of amidships (#2260: scaled with the taller hull)
   belly_height_m: 4.6        # top line to belly's lowest point, at the deepest station (taller, #2183)
   top_y_m: 2.5               # the level top line
   belly_y_m: -2.1            # the keel's lowest point (top_y_m - belly_height_m)
@@ -21,24 +24,29 @@ envelope:
   section_exponent: 2.4
   wall_m: 0.1
 
-# Side profile stations, bow to stern: [z, top_y, bottom_y, half_width]. The top stays level until the tail; the bottom
-# drops steeply to the deep belly, then climbs hard to the high tail, which stays narrow.
+# Side profile stations, bow to stern: [z, top_y, bottom_y, half_width]. In plan and in side view a teardrop, fullest a third
+# of the way back. The dome is the bow: the stations ahead of its ring lie inside the dome's circle until just before the
+# ring, where the hull flares out to its full section, so the dome's seat leaves a short rounded brow over the glass and a
+# rim round it. The top stays level until the tail, the belly is deepest forward and stays deep under the lower stern room,
+# then rises to the high, narrow tail. The tail ends smaller than the stern duct, which stands proud of it as a shroud.
 profile:
-  s0: [-4.0, 1.9, -0.6, 0.55]     # bow, under the dome's front
-  s1: [-3.0, 2.5, -1.2, 1.2]
-  s2: [-1.6, 2.5, -2.1, 1.5]      # the belly deepens
-  s3: [-0.4, 2.5, -2.1, 1.5]      # deepest and widest
-  s4: [1.6, 2.5, -2.0, 1.35]
-  s5: [2.8, 2.5, -1.0, 0.9]       # the tail rises
-  s6: [3.6, 2.3, -0.2, 0.6]
-  s7: [4.0, 2.1, 0.1, 0.5]        # stern, at the duct lip
+  s0: [-4.0, 0.3, -1.2, 0.7]      # bow: inside the dome's circle, so the seat cuts it away
+  s1: [-3.3, 0.75, -1.65, 1.2]    # still inside the circle
+  s2: [-2.6, 2.45, -2.08, 1.75]   # just aft of the dome ring: nearly the full section (the brow is between s1 and s2)
+  s3: [-1.4, 2.5, -2.1, 1.8]      # deepest and widest
+  s4: [-0.2, 2.5, -2.1, 1.75]
+  s5: [1.6, 2.5, -2.0, 1.4]       # still deep under the lower stern room
+  s6: [2.6, 2.4, -1.0, 0.95]      # the tail rises
+  s7: [3.3, 2.05, 0.15, 0.62]
+  s8: [3.8, 1.5, 0.7, 0.4]        # the tail's end, inside the stern duct's circle: the duct's seat takes it
 
 # The cockpit dome (as the workhorse's, #594): a hemisphere of clear acrylic bulging forward of a steel ring. The ring's
 # plane is z ring_z_m; the sphere's centre is on the centreline in that plane, centre_below_eye_m under the seated eye.
-# The ring's tip reaches forward to ring_z_m - diameter_m / 2 = the bow (z -4.0), forward third of the hull.
+# The ring's tip reaches forward to ring_z_m - diameter_m / 2 = the bow (z -4.0), forward third of the hull. 2.6 m across
+# (#2260): over half the hull's height, as in the concept art, where the dome is the bow.
 dome:
-  diameter_m: 2.2
-  ring_centre: [0.0, -0.45, -2.9]
+  diameter_m: 2.6
+  ring_centre: [0.0, -0.45, -2.7]
   ring_axis: [0.0, 0.0, -1.0]     # out through the glass
   ring_width_m: 0.12
   centre_below_eye_m: 0.1
@@ -63,15 +71,16 @@ hatches:
 
 # The side module interface (#1998): a framed square plate on the starboard hull at upper-deck height. No module is fitted.
 module_plate:
-  centre: [1.5, 0.9, -1.8]   # beside the upper forward room's module station
+  centre: [1.8, 0.9, -1.8]   # beside the upper forward room's module station, on the skin
   axis: [1.0, 0.0, 0.0]
   size_m: 1.0
   frame_m: 0.08
 
-# Side thruster pods, one scene instanced twice (the port one mirrored).
+# Side thruster pods, one scene instanced twice (the port one mirrored). Each sits in its flank's side bay ring (plates,
+# seam_side_bay), on the skin at mid height, as in the concept art (#2260).
 pods:
-  pod_port: [-1.55, -1.4, 1.2]
-  pod_starboard: [1.55, -1.4, 1.2]
+  pod_port: [-1.6, 0.1, 0.9]
+  pod_starboard: [1.6, 0.1, 0.9]
   length_m: 0.8
   diameter_m: 0.4
 
@@ -86,20 +95,21 @@ stern_duct:
 
 # The folding manipulator arm, stowed under the chin.
 arm_mount:
-  position: [0.0, -1.65, -2.4]
+  position: [0.0, -1.95, -2.9]
   axis: [0.0, 0.0, -1.0]
 
-# Exterior lights, each its own node so a light can be attached later. The dome work lights ring the steel ring; the
+# Exterior lights, each its own node so a light can be attached later. The dome work lights sit on the brow and rim round
+# the dome, on the skin 1.5 m from the ring's axis (#2260); the
 # navigation lights are small (port red, starboard green, stern white).
 lights:
-  Light_Dome_00: [0.0, 0.55, -3.0]
-  Light_Dome_01: [-1.0, 0.05, -3.0]
-  Light_Dome_02: [1.0, 0.05, -3.0]
-  Light_Dome_03: [-1.0, -0.95, -3.0]
-  Light_Dome_04: [1.0, -0.95, -3.0]
-  Light_Nav_Port: [-1.45, 1.6, -1.0]
-  Light_Nav_Starboard: [1.45, 1.6, -1.0]
-  Light_Nav_Stern: [0.0, 1.9, 3.9]
+  Light_Dome_00: [0.0, 1.05, -3.17]
+  Light_Dome_01: [-1.3, 0.3, -3.12]
+  Light_Dome_02: [1.3, 0.3, -3.12]
+  Light_Dome_03: [-1.3, -1.2, -2.97]
+  Light_Dome_04: [1.3, -1.2, -2.97]
+  Light_Nav_Port: [-1.75, 1.6, -1.0]
+  Light_Nav_Starboard: [1.75, 1.6, -1.0]
+  Light_Nav_Stern: [0.0, 2.05, 3.3]
 
 # The envelope of one work-light fixture (M29.11, #2104): a round housing on its base plane, the lens facing out of it.
 light_fixture:
@@ -128,7 +138,7 @@ plates:
   well_count: 8              # per run; 6 runs, so 48 wells (at most 150)
   well_offset_m: 0.07
   seam_dome_collar: [-2.2, -0.2, 15.0]
-  seam_roof_edge: [60.0, -2.8, 2.4]
+  seam_roof_edge: [58.0, -2.8, 2.4]    # 58, not 60: at 60 the starboard groove leaves a face that cannot be meshed (#2260)
   seam_belly_line: [-35.0, -2.4, 2.2]
   seam_centreline: [-2.6, -0.95]
   seam_side_bay: [0.9, 0.1, 0.75]
@@ -163,7 +173,7 @@ shaft:
 rooms:
   cockpit: [seated, -1.0, 1.0, -1.5, 0.65, -3.9, -2.6]
   lower_forward: [lower, -1.0, 1.0, -1.9, 0.2, -2.6, -0.85]
-  upper_forward: [upper, -1.2, 1.2, 0.3, 2.4, -2.9, -0.85]
+  upper_forward: [upper, -1.2, 1.2, 0.3, 2.4, -2.6, -0.85]
   upper_stern: [upper, -1.0, 1.0, 0.3, 2.4, 0.25, 2.0]
   lower_stern: [lower, -0.9, 0.9, -1.9, 0.2, 0.25, 1.5]
   tail: [none, -0.5, 0.5, -1.0, 2.1, 2.0, 4.0]

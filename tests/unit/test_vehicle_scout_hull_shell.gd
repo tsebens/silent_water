@@ -44,8 +44,8 @@ func _triangles(node: Node) -> int:
 func test_envelope_matches_the_program() -> void:
 	var root: Node3D = _load()
 	var box: AABB = _aabb_of(root)
-	expect(box.size.z >= 7.5 and box.size.z <= 8.5, "length 7.5 to 8.5 m (%.2f)" % box.size.z)
-	expect(box.size.x >= 2.7 and box.size.x <= 3.3, "width 2.7 to 3.3 m (%.2f)" % box.size.x)
+	expect(box.size.z >= 6.8 and box.size.z <= 8.5, "the shell alone is 6.8 to 8.5 m long: the dome and duct complete the 8 m (%.2f)" % box.size.z)
+	expect(box.size.x >= 3.3 and box.size.x <= 3.7, "width 3.3 to 3.7 m (%.2f)" % box.size.x)
 	expect(box.size.y >= 4.4 and box.size.y <= 4.8, "belly to top about 4.6 m, as the program says (%.2f)" % box.size.y)
 	expect(absf(box.end.y - 2.5) < 0.1, "level top line at y 2.5 (%.2f)" % box.end.y)
 	expect(absf(box.position.y + 2.1) < 0.1, "belly bottom at y -2.1 (%.2f)" % box.position.y)
@@ -81,7 +81,7 @@ func test_entry_records_every_seat_frame() -> void:
 		expect(text.contains("  %s:" % s), "the entry records seat %s" % s)
 	expect(text.contains("belly_hatch:"), "the entry records the belly hatch")
 	var scout: String = FileAccess.get_file_as_string("res://assets/models/vehicles/scout/program.yaml")
-	expect(scout.contains("pod_port: [-1.55, -1.4, 1.2]") and text.contains("-1.55"), "pod frames come from the program")
+	expect(scout.contains("pod_port: [-1.6, 0.1, 0.9]") and text.contains("-1.6"), "pod frames come from the program")
 
 
 func test_entry_records_the_seams_and_a_bounded_well_count() -> void:
