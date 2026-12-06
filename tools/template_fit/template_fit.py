@@ -106,7 +106,7 @@ def cmd_template(args: argparse.Namespace) -> None:
     solid = np.concatenate([keep[::-1], keep], axis=0)
     np.savez_compressed(out / "solid.npz", solid=solid, origin=grid.origin, shape=grid.shape, pitch=PITCH)
     mesh = skin(solid, grid); mesh.export(out / "skin.glb")
-    info = {"source": str(args.raw), "centre": centre.tolist(), "scale": float(scale), "kept_side": args.keep,
+    info = {"source": str(args.raw), "centre": centre.tolist(), "scale": float(scale), "bow_plus_z": bool(args.bow_plus_z), "kept_side": args.keep,
             "pitch_m": PITCH, "grid": shape.tolist(), "volume_m3": round(float(solid.sum() * PITCH ** 3), 2),
             "skin_triangles": len(mesh.faces), "bounds_m": np.round(mesh.bounds, 3).tolist()}
     (out / "template.json").write_text(json.dumps(info, indent=2) + "\n")
