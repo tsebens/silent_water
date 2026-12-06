@@ -1,5 +1,5 @@
-"""Exploratory: render the fitted side thruster alone in Blender with the fitted camera.
-Run: blender -b -P scout_blender_thruster.py -- <thruster_fit.json> <out.png>"""
+"""Exploratory: render a parts JSON (from dump_parts.py) in Blender with its camera.
+Run: blender -b -P scout_blender_parts.py -- <parts.json> <out.png>"""
 import json
 import math
 import sys
@@ -9,17 +9,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import bpy
 from mathutils import Vector
 
-import thruster as TH
 from scout_blender import new_object
 
-COLOURS = {"thruster_body": ((0.42, 0.44, 0.46), 0.45), "thruster_nozzle": ((0.10, 0.10, 0.11), 0.4), "thruster_lip": ((0.12, 0.12, 0.13), 0.4)}
 args = sys.argv[sys.argv.index("--") + 1:]
-fit = json.loads(Path(args[0]).read_text())
-c = fit["camera"]
+data = json.loads(Path(args[0]).read_text())
+c = data["camera"]
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, (verts, quads) in TH.build(dict(TH.DEFAULTS, **fit["thruster"]), na=64).items():
-    col, rough = COLOURS[name]
-    new_object(name, [(v[2], v[0], v[1]) for v in verts], [tuple(int(i) for i in q) for q in quads], col, rough=rough)
+for name, p in data["parts"].items():
+    new_object(name, [(v[2], v[0], v[1]) for v in p["verts"]], [tuple(q) for q in p["quads"]], tuple(p["colour"]), smooth=p["smooth"], rough=p["rough"])
 scene = bpy.context.scene
 cd = bpy.data.cameras.new("Cam")
 cd.lens, cd.shift_x, cd.shift_y = c["focal_mm"], c["shift_x"], c["shift_y"]
@@ -40,3 +37,4 @@ scene.render.film_transparent = True
 scene.render.resolution_x, scene.render.resolution_y = 1376, 768
 scene.render.filepath = args[1]
 bpy.ops.render.render(write_still=True)
+bpy.ops.wm.save_as_mainfile(filepath=args[1].replace(".png", ".blend"))

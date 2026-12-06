@@ -25,3 +25,13 @@ THRUSTER_LANDMARKS = {
     "nozzle_left": 455,                                             # aft end of the nozzle
     "collar_x": 505,                                                # where the nozzle meets the body, along the top edge
 }
+
+# The thruster's mount: the round bay in the starboard flank (orange ring, dark recess) and the rectangular yoke
+# frame round the pod. Extremes and corners read off the art; parts hidden by the pod are left out.
+MOUNT_LANDMARKS = {
+    "ring_outer": {"left": 547.5, "right": 744.0, "top": 195.5, "bottom": 445.5,
+                   # where those extremes sit along the other axis (the ring's tilt); left is half hidden, so rougher
+                   "left_at_y": 355.0, "right_at_y": 296.0, "top_at_x": 642.0, "bottom_at_x": 629.0},
+    "ring_inner": {"right": 717.5, "top": 212.0, "bottom": 420.0},
+    "frame": {"aft_top": (574.0, 245.5), "fwd_top": (697.0, 257.0), "fwd_bottom": (680.0, 391.0), "aft_bottom": (561.0, 372.0)},
+}
