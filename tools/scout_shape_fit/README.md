@@ -28,4 +28,17 @@ uv run --project ../cadkit python fit.py scout_program_6m.yaml out 10
 blender -b -P scout_blender_fit.py -- scout_program_6m.yaml out/fit.json "$PWD/out/blender_fit.png"
 ```
 
+Assembly (hull + starboard and port thruster and mount), after the three fits:
+
+```bash
+uv run --project ../cadkit python dump_parts.py out/parts_all.json hull thruster mount mirror
+```
+
+```bash
+blender -b -P scout_blender_parts.py -- out/parts_all.json "$PWD/out/blender_assembly.png"
+```
+
+The pod is held in the yoke: `fit_thruster.py ... results/mount_fit.json` puts its centre on the yoke's centre line
+and lets it slide along it. `results/thruster_fit_free.json` is the earlier fit with the pod placed freely.
+
 Known limits: the hull's width (4.4 m) and the lens (50 mm) are not determined by this one view.

@@ -1,5 +1,6 @@
 """Exploratory: fit the side thruster's key dimensions and placement to its outline in the cinematic art, with the
-camera fixed from the hull fit. Run (cadkit venv): python fit_thruster.py <hull_fit.json> <out_dir> [iterations]"""
+camera fixed from the hull fit. Run (cadkit venv): python fit_thruster.py <hull_fit.json> <out_dir> [iterations] [mount_fit.json]
+With a mount fit, the pod is held in the yoke (centre on the yoke's centre line) and only slides along it."""
 import json
 import sys
 import time
@@ -13,6 +14,7 @@ from scipy.optimize import minimize
 import art_trace as A
 import shape as S
 import thruster as TH
+import mount as MT
 
 ART_PATH = Path(__file__).resolve().parents[2] / "assets/media/render_style/style_4_cinematic.png"
 RES = (1376, 768)
@@ -60,8 +62,13 @@ def landmark_errors(T, cam):
     return e
 
 
+SEAT = None      # (mount numbers, hull numbers) when the pod is held in the yoke
+
+
 def terms(x, names, T0, cam):
     T = dict(T0, **dict(zip(names, x)))
+    if SEAT:
+        T["cx"], T["cy"], T["cz"] = (float(q) for q in MT.pod_seat(SEAT[0], SEAT[1], T["slide"]))
     sil = silhouette(T, cam)
     miss = float(((sil ^ ART) * WEIGHT).sum() / ART.sum())
     iou = float((sil & ART).sum() / (sil | ART).sum())
@@ -92,6 +99,12 @@ def main():
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     iters = int(sys.argv[3]) if len(sys.argv) > 3 else 8
     cam, T0 = hull["camera"], dict(TH.DEFAULTS)
+    global SEAT
+    if len(sys.argv) > 4:        # a mount fit: hold the pod's centre in the yoke, free to slide along it
+        P = S.defaults(Path(__file__).parent / "scout_program_6m.yaml")
+        P.update({k: (np.array(v) if isinstance(v, list) else v) for k, v in hull["shape"].items()})
+        SEAT = (dict(MT.DEFAULTS, **json.loads(Path(sys.argv[4]).read_text())["mount"]), P)
+        FREE.pop("cy"); FREE.pop("cz"); FREE["slide"] = (-0.8, 0.8); T0["slide"] = 0.0
     names = list(FREE)
     x0 = np.array([T0[n] for n in names])
     bounds = [(T0[n] + FREE[n][0], T0[n] + FREE[n][1]) for n in names]
@@ -113,6 +126,8 @@ def main():
     overlay(T, cam, out / "thruster_overlay_end.png")
     (out / "thruster_fit.json").write_text(json.dumps(
         {"camera": cam, "thruster": {k: round(float(x), 4) for k, x in T.items()}, "start": info0, "end": info}, indent=1))
+    if SEAT:
+        info["clearance_m"] = MT.clearance(SEAT[0], SEAT[1], np.concatenate([v for v, _ in TH.build(T).values()]))
     print(json.dumps({"thruster": {k: round(float(x), 3) for k, x in T.items()}, "end": info}, default=float))
 
 

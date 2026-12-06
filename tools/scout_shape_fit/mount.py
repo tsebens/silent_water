@@ -19,7 +19,9 @@ DEFAULTS = {
     "frame_u": 0.0, "frame_v": 0.0,      # centre offset: u forward along the hull, v up the flank
     "frame_len": 1.6, "frame_h": 1.5,    # outer size along the hull and up the flank
     "frame_roll_deg": 0.0,               # rotation in its plane (+ lifts the forward end)
-    "frame_standoff": 0.35,              # assumed: its mid-plane's distance out from the flank (this view cannot see it)
+    "frame_standoff": 0.55,              # assumed: its mid-plane's distance out from the flank, set so the pod
+                                         # centred in it clears the hull (this view cannot see it)
+    "post_w": 0.12,                      # assumed: square posts from the yoke's corners back to the hull
     "bar_w": 0.14, "bar_t": 0.12,        # assumed bar width and thickness
 }
 
@@ -90,6 +92,15 @@ def build(M, P, nseg=64) -> dict:
     bars = [box(c + (b - w / 2) * fv, fu, a, fv, w / 2, n, t), box(c - (b - w / 2) * fv, fu, a, fv, w / 2, n, t),
             box(c + (a - w / 2) * fu, fu, w / 2, fv, b, n, t), box(c - (a - w / 2) * fu, fu, w / 2, fv, b, n, t)]
     parts["mount_frame"] = (np.concatenate([bv for bv, _ in bars]), np.concatenate([bq + 8 * i for i, (_, bq) in enumerate(bars)]))
+    # Posts: from each corner of the yoke straight back (along -n) to a little inside the hull's surface.
+    posts = []
+    for su in (-1, 1):
+        for sv in (-1, 1):
+            pc = c + su * (a - w / 2) * fu + sv * (b - w / 2) * fv
+            lo_x = float(flank_x(tab, np.array(pc[2]), np.array(pc[1]))) - 0.05
+            length = max(0.05, (pc[0] - lo_x) / n[0])
+            posts.append(box(pc - n * length / 2, fu, M["post_w"] / 2, fv, M["post_w"] / 2, n, length / 2))
+    parts["mount_posts"] = (np.concatenate([bv for bv, _ in posts]), np.concatenate([bq + 8 * i for i, (_, bq) in enumerate(posts)]))
     return parts
 
 
@@ -98,3 +109,19 @@ def landmarks(M, P) -> dict:
     return {"ring_outer": drape(tab, o, u, v, circle_uv(M["ring_r"], 720, M["ring_v_ratio"]), M["ring_proud"]),
             "ring_inner": drape(tab, o, u, v, circle_uv(M["ring_r"] * M["inner_ratio"], 720, M["ring_v_ratio"]), M["ring_proud"]),
             "frame": frame_corners(M, o, u, v, n)[0]}
+
+
+def pod_seat(M, P, slide=0.0):
+    """Where a pod centred in the yoke sits: the yoke's centre, slid `slide` forward along the yoke's long side."""
+    tab, o, u, v, n = bay_frame(M, P)
+    _, c, fu, fv = frame_corners(M, o, u, v, n)
+    return c + slide * fu
+
+
+def clearance(M, P, pod_verts) -> float:
+    """Smallest gap (m, along x) between pod points and the hull, counting the recess inside the bay."""
+    tab, o, u, v, n = bay_frame(M, P)
+    surf = flank_x(tab, pod_verts[:, 2], pod_verts[:, 1])
+    d = pod_verts - o
+    inside = (d @ u) ** 2 + ((d @ v) / M["ring_v_ratio"]) ** 2 < (M["ring_r"] * M["inner_ratio"] * 0.96) ** 2
+    return float((pod_verts[:, 0] - (surf - np.where(inside, M["recess_depth"], 0.0))).min())
