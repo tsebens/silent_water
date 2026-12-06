@@ -26,7 +26,7 @@ from scipy import ndimage as ndi
 from shapely.geometry import Polygon
 from skimage import measure
 
-from template_fit import Grid, load_template
+from template_fit import Grid, load_template, skin
 
 AX = "xyz"
 PAD = 3
@@ -242,7 +242,7 @@ class Builder:
             vol = self.t[tuple(slice(b, b + n) for b, n in zip(base, vol.shape))]
         self.count += 1
         tloc = self.t[tuple(slice(b, b + n) for b, n in zip(base, vol.shape))]
-        node = {"name": name, "shape": p, "base": base, "children": [], "cuts": [],
+        node = {"name": name, "shape": p, "base": base, "children": [], "cuts": [], "lump": vol,
                 "explains": round(float((solid & vol).sum() / max(vol.sum(), 1)), 3)}
         if not recurse:
             return node
@@ -349,6 +349,18 @@ def main() -> None:
         m = mesh.copy(); m.visual.face_colors = [*PALETTE[top.get(key, 0) % len(PALETTE)], 255]
         tinted.add_geometry(m, node_name=name, geom_name=name)
     scene.export(out / "model.glb"); tinted.export(out / "parts_coloured.glb")
+    # Each top-level lump as its own small template, with the fitter's parts for it, so one part can be scored alone.
+    for c in root["children"]:
+        d = out / "lumps" / c["name"]; d.mkdir(parents=True, exist_ok=True)
+        lump = np.pad(c["lump"], 12)
+        lg = Grid(grid.origin + (np.array(c["base"]) - 12) * grid.pitch, lump.shape, grid.pitch)
+        np.savez_compressed(d / "solid.npz", solid=lump, origin=lg.origin, shape=lg.shape, pitch=lg.pitch)
+        skin(lump, lg).export(d / "skin.glb")
+        sub = trimesh.Scene()
+        for name, mesh in parts.items():
+            if (name == c["name"] or name.startswith(c["name"] + "_")) and not name.endswith("_port"):
+                sub.add_geometry(mesh, node_name=name, geom_name=name)
+        sub.export(d / "fitter.glb")
     recipe = b.describe(root)
     (out / "recipe.json").write_text(json.dumps(recipe, indent=1) + "\n")
     def walk(n: dict, d: int = 0) -> None:
