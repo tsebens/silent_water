@@ -13,6 +13,7 @@ part of the build. The numbers here are candidates for the scout's `program.yaml
 | `scout_blender_fit.py` | Renders a fit in Blender with the fitted camera (`scout_blender.py` holds helpers and the first hand fit) |
 | `overlay_hd.py` | Lays a render over the art |
 | `scout_shell_6m.py`, `render_views.py` | The earlier build123d loft of the side-profile trace, and its orthographic views |
+| `thruster.py`, `fit_thruster.py`, `scout_blender_thruster.py` | The side thruster pod on its own: key dimensions, fit to its outline (camera from the hull fit), render |
 | `results/` | The fitted numbers and overlays |
 
 Run from this folder (outputs go to the git-ignored `out/`):

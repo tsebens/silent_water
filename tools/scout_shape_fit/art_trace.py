@@ -14,3 +14,14 @@ LANDMARKS = {
     "bay": {"centre": (647, 321), "width": 195, "height": 248},   # outer edge of the round side bay's orange ring
     "duct_rim": {"left": 202, "centre_y": 250, "height": 184},    # the duct's aft rim
 }
+
+# The starboard side thruster (the pod in the round side bay), outline only: nozzle, body and intake lip, without the
+# mount frame behind it.
+THRUSTER_OUTLINE = [(458,285),(462,272),(475,268),(492,266),(500,264),(517,262),(550,259),(580,257),(620,261),(650,266),
+                    (672,271),(684,285),(688,320),(684,352),(672,368),(655,371),(605,370),(555,360),(520,351),(505,347),
+                    (490,346),(470,340),(458,325),(455,305)]
+THRUSTER_LANDMARKS = {
+    "intake": {"centre": (668, 320), "width": 42, "height": 104},   # the intake lip's outer edge
+    "nozzle_left": 455,                                             # aft end of the nozzle
+    "collar_x": 505,                                                # where the nozzle meets the body, along the top edge
+}
