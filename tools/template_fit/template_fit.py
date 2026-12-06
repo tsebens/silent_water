@@ -45,9 +45,9 @@ class Grid:
         ok = np.all((idx >= 0) & (idx < self.shape), axis=1)
         return idx, ok
 
-    def occupancy(self, mesh: trimesh.Trimesh) -> tuple[np.ndarray, float]:
+    def occupancy(self, mesh: trimesh.Trimesh, min_count: float = 2e6) -> tuple[np.ndarray, float]:
         """Surface voxels of a mesh, and the share of its surface that fell outside the grid."""
-        count = int(min(4e7, max(2e6, mesh.area / self.pitch ** 2 * 12)))
+        count = int(min(4e7, max(min_count, mesh.area / self.pitch ** 2 * 12)))
         pts, _ = trimesh.sample.sample_surface(mesh, count)
         idx, ok = self.index(np.asarray(pts))
         occ = np.zeros(self.shape, bool)

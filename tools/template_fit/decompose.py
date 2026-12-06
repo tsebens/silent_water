@@ -361,6 +361,17 @@ def main() -> None:
             if (name == c["name"] or name.startswith(c["name"] + "_")) and not name.endswith("_port"):
                 sub.add_geometry(mesh, node_name=name, geom_name=name)
         sub.export(d / "fitter.glb")
+    # The body's own target: the template without the children's lumps.
+    rest = solid.copy()
+    for c in root["children"]:
+        sl = tuple(slice(o, o + n) for o, n in zip(c["base"], c["lump"].shape))
+        rest[sl] &= ~c["lump"]
+        if c.get("mirror"):
+            mx = tuple([slice(solid.shape[0] - sl[0].stop, solid.shape[0] - sl[0].start), sl[1], sl[2]])
+            rest[mx] &= ~c["lump"][::-1]
+    d = out / "lumps" / "body"; d.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(d / "solid.npz", solid=rest, origin=grid.origin, shape=grid.shape, pitch=grid.pitch)
+    body = trimesh.Scene(); body.add_geometry(parts["body"], node_name="body", geom_name="body"); body.export(d / "fitter.glb")
     recipe = b.describe(root)
     (out / "recipe.json").write_text(json.dumps(recipe, indent=1) + "\n")
     def walk(n: dict, d: int = 0) -> None:

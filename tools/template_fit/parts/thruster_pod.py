@@ -9,6 +9,7 @@ import math
 import build123d as bd
 
 NAME = "thruster_pod"
+MIRROR = True
 LUMP = "body_2"
 KEEP = {"y_min": 0.27}          # the lump's lower blob is hull trim, not pod: left out of the target
 INBOARD_X = 1.55                # buried in the hull
@@ -21,7 +22,7 @@ PARAMS = {
     "height":        (0.86, 0.60, 1.10, 0.01),
     "front_z":       (-1.20, -1.40, -1.00, 0.01),
     "length":        (1.36, 1.00, 1.70, 0.01),
-    "corner_r":      (0.15, 0.03, 0.30, 0.01),
+    "corner_r":      (0.12, 0.03, 0.15, 0.01),
     "nose_taper":    (0.30, 0.02, 0.60, 0.01),    # how far back the nose's slanted face runs
     "nose_depth":    (0.30, 0.02, 0.50, 0.01),    # how far in toward the hull it cuts
     "neck_r":        (0.27, 0.15, 0.40, 0.005),
@@ -31,6 +32,10 @@ PARAMS = {
     "nozzle_x":      (1.81, 1.65, 1.95, 0.01),
     "nozzle_y":      (0.69, 0.55, 0.90, 0.01),
 }
+
+
+def check(p: dict) -> bool:
+    return p["neck_r"] <= p["nozzle_r"] - 0.02          # a neck is narrower than what it carries
 
 
 def build(p: dict) -> dict[str, bd.Shape]:
