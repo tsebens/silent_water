@@ -1,0 +1,94 @@
+# Template fit: from an image-to-3D mesh to scripted parts
+
+An experimental route (#2262) for turning concept art into a game-ready asset when the shape is too free for a
+brief-and-greybox build. An image-to-3D model makes a rough mesh from the art. That mesh is never shipped. It is a
+**template**: something to measure scripted parts against until they match it.
+
+The tools are in `tools/template_fit/`, one script per step, each run with `uv run <script>.py` and each documented
+in its own docstring. Work files go in a git-ignored folder under `.asset_work/`. So far the route has been used
+once, on the scout sub's exterior (`assets/models/vehicles/scout_template/`).
+
+## The rule
+
+**The source mesh helps find parts. Nothing from it reaches the final asset.**
+
+- Its shape, colour and surface relief are evidence: they say where a part is, how big it is, and where one part
+  ends and the next begins.
+- Its texture and normals are not usable as a finish. They carry baked-in shading, smeared edges and the images of
+  neighbouring parts, and they do not map cleanly onto clean geometry. We tried carrying them across, as baked maps
+  and as redrawn paint, and dropped both.
+- The final asset is an independent set of scripted parts. Every solid names a known finish, and that finish alone
+  decides how it looks.
+
+## The steps
+
+Frame throughout: the scout's (bow -Z, +X starboard, Y up, metres).
+
+### 1. Make the template
+
+`template_fit.py template <raw.glb> <template_dir>` aligns the raw mesh to the frame, fills it solid and mirrors the
+side the art shows, so the template is symmetric. `template_fit.py score` compares any candidate model with it, as
+filled solids and as outer skins; `template_fit.py sheet` renders eight views of any GLB.
+
+### 2. Find the parts
+
+Three kinds of evidence, each for what the others cannot see:
+
+| Evidence | Tool | Finds |
+|---|---|---|
+| Volume | `decompose.py` | The big lumps: fits one simple shape to the template, subtracts it, and repeats on what is left. |
+| Colour | `regions.py`, `materials.py` | Boundaries the shape does not show (where glass ends and hull begins), and which finish each solid has in the art. |
+| Relief | `relief.py` | Wide, shallow things the volume step folds into the solid under them (a collar, a frame, a raised strip). |
+
+### 3. Script each part and fit it
+
+A part is a short script in `tools/template_fit/parts/`: `PARAMS` (first guess, bounds, snap step) and
+`build(params)`, which returns named build123d solids. Which fitter tunes it depends on how the part was found:
+
+- `fit_part.py`: a part found by volume, tuned against its lump of the template, then snapped to round numbers.
+- `region_part.py`: a part found by colour (the dome), built at its script's numbers and checked against its region.
+- `fit_feature.py`: a feature found by relief (the pod collar), a height profile laid on its host solid.
+
+A part script also says how the part joins the rest: `MIRROR` (a port copy), `CUTS` (solids it is cut out of),
+`HOST` (the solid a feature sits on), and `MATERIALS` (step 5).
+
+### 4. Build the model
+
+`build_model.py <work_dir> <out_dir>` rebuilds every part from its script and tuned numbers, tessellates each solid
+to a triangle budget, applies the cuts, and writes one GLB per part, the whole model, and `model.json`.
+
+### 5. Name the finishes
+
+Each solid names its finish in its part script: `MATERIALS = {"Nozzle": "dark"}`. A solid that names nothing gets
+the default. The finishes are listed in `tools/template_fit/finishes.json`: a colour over a pre-made surface, worn
+through to a second surface on exposed edges; or glass. The pre-made surfaces are CC0 downloads
+(`material_library.json`, `fetch_materials.py`); the ones in use are committed under `assets/materials/library/`.
+
+`materials.py` reports what finish the art shows on each solid. That is a suggestion to read, not an input: the
+part script is the only authority.
+
+### 6. Bake the wear maps
+
+`bake_parts.py <model_dir> <out_dir>` unwraps each part (its solids share one layout) and bakes two maps from the
+part's own geometry in Blender: ambient occlusion with every part in place, and a soft convex-edge mask. Nothing is
+baked from the source mesh.
+
+### 7. Export to Godot
+
+`godot_export.py <work_dir> <asset_dir>` writes the mesh, one wear map per part, one material per part and finish,
+and a scene that assigns them. The materials use `assets/materials/shaders/edge_wear_paint.gdshader`: the finish's
+coat, worn to bare metal where the edge mask passes a noisy threshold and occlusion does not protect it.
+
+Check the result with `tests/material_stills.tscn`, which renders a scene from five sun angles (and, with `--mask`,
+the wear mask alone). `wear_test_block.py` makes a small block with every finish for trying shader changes quickly.
+
+## What is not settled
+
+- **Where this sits beside cadkit.** These parts are build123d scripts like cadkit's, but they are not cadkit
+  scenes: no `component.yaml`, no palette roles, no entry in `cadkit catalogue`. The finishes here are a stand-in
+  for palette roles ([`palette.md`](palette.md)), and the look is Tristan's to own
+  ([`asset_process.md`](asset_process.md), 6.8). Folding the route into cadkit is undecided.
+- **Painted detail** (stripes, rings, panels) is designed and scripted by us, later. It is not recovered from the art.
+- **Hull plates.** The scout's hull is one solid; the art shows several plates (#2263).
+- **Parts that poke through each other** are not detected by any step (#2264).
+- **Interiors.** The template is filled solid, so the route only covers what the art shows from outside.
