@@ -1,0 +1,11 @@
+Repaint this exact image as a colour-coded parts diagram of the diving suit. Keep the figure's pose, outline, proportions, every shape and the plain grey background exactly as they are; change only the colours. Each part of the suit becomes one solid, saturated colour all over, as if moulded in coloured plastic, keeping soft shading so its form still reads:
+- helmet shell: red
+- helmet visor (the glass dome): cyan
+- torso, from collar to belt, including the chest plate and shoulders: yellow
+- arms, from shoulder to wrist: green
+- hands and gloves: magenta
+- legs, from belt to ankle, including knee pads: blue
+- boots: orange
+- backpack, including its nozzles: purple
+- hoses: white
+Remove every stripe, strap, arm band, number, logo, panel line and weathering mark, so no part contains any colour but its own. Boundaries between parts are crisp. No text, no labels, no legend.

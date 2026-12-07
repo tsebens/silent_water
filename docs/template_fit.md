@@ -32,6 +32,22 @@ $0.30 a run. It reads the key from `FAL_KEY`: in the git-ignored `tools/asset_pi
 environment variable of that name in the cloud environment. (A cloud session started before the variable was
 renamed has it as `FAL_API_KEY` and must pass it through: `FAL_KEY="$FAL_API_KEY" uv run ...`.)
 
+#### Colour-coded art
+
+Before the image goes to the 3D model, it can be repainted as a parts diagram: the same pose and shapes, every
+part we want one saturated colour, and all stripes, straps, numbers and bands removed. The 3D model carries those
+colours all the way round the mesh, including the sides the image never showed, so the mesh arrives with the parts
+list painted on it. `colour_split.py` (step 2) then cuts the template along the colours.
+
+- Repaint on Nano Banana 2.1 from the image that would have gone to the 3D model. The prompt lists each part and
+  its colour, and says what belongs to it ("torso, from collar to belt, including the chest plate and shoulders").
+  The dive suit's prompt is in `tools/template_fit/parts/dive_suit/colour_prompt.txt`.
+- Choose colours far apart in hue. Two that come back alike (the suit's hands and backpack both came back violet)
+  can still be told apart by where they are, but distinct colours are simpler.
+- The repaint redraws the subject a little: proportions hold, surface detail is simplified. That suits a template.
+  The original art stays the reference for what each part looks like.
+- A part the prompt does not name is absorbed by a neighbour (the suit's hips went to the torso).
+
 ### 1. Make the template
 
 `template_fit.py template <raw.glb> <template_dir>` aligns the raw mesh to the frame, fills it solid and mirrors the
@@ -46,6 +62,8 @@ Three kinds of evidence, each for what the others cannot see:
 |---|---|---|
 | Volume | `decompose.py` | The big lumps: fits one simple shape to the template, subtracts it, and repeats on what is left. |
 | Colour | `regions.py`, `materials.py` | Boundaries the shape does not show (where glass ends and hull begins), and which finish each solid has in the art. |
+| Painted parts | `colour_split.py` | Everything, when the art was colour-coded (above): one target per named part, cut along the colours. |
+| Joints | `segment_figure.py` | For a standing figure without colour coding: cuts at the joints, one segment per bone. Rougher than painted parts. |
 | Relief | `relief.py` | Wide, shallow things the volume step folds into the solid under them (a collar, a frame, a raised strip). |
 
 ### 3. Script each part and fit it

@@ -1,0 +1,11 @@
+{
+ "helmet": {"colour": "#b01208", "mirror": false},
+ "visor": {"colour": "#13bff3", "mirror": false},
+ "torso": {"colour": "#c8a004", "mirror": false},
+ "arm": {"colour": "#1d6a02", "mirror": true},
+ "hand": {"colour": "#7504c1", "mirror": true, "abs_x_min": 0.25},
+ "leg": {"colour": "#0d3180", "mirror": true},
+ "boot": {"colour": "#d06410", "mirror": true},
+ "backpack": {"colour": "#50398c", "mirror": false, "abs_x_max": 0.25},
+ "hoses": {"colour": "#c6cbd5", "mirror": false}
+}
