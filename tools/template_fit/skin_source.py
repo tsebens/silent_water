@@ -34,7 +34,7 @@ def main() -> None:
     (out / "blender.log").write_text(done.stdout + done.stderr)
     if done.returncode or "DONE" not in done.stdout:
         raise SystemExit("Blender failed; see " + str(out / "blender.log") + "\n" + (done.stdout + done.stderr)[-3000:])
-    print("\n".join(l for l in done.stdout.splitlines() if l.startswith("REDUCED")))
+    print("\n".join(l for l in done.stdout.splitlines() if l.startswith(("REDUCED", "WELDS"))))
 
 
 if __name__ == "__main__":

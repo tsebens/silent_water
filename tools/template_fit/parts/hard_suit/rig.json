@@ -2,6 +2,8 @@
  "comment": "Joints of the hard suit's source mesh in the crew frame (metres; feet on Y=0, front +Z, +X is the right side), at height_m. Heights follow the shared crew skeleton (#2270) to within 3 cm; the shoulders and hips sit further out, the hard suit's own offset. Bound by hand, without a colour-coded twin: each vertex follows the bone whose capsule (the bone's line, with its radius) it is nearest to, counting distance in radii; a bone with radius 0 takes nothing that way. A box gives everything inside it to one bone. A bone ending in _R is mirrored to _L.",
  "height_m": 1.96,
  "blend_rounds": 4,
+ "cut_welds": true,
+ "joint_reach": 1.8,
  "bones": [
   {
    "name": "root",
@@ -63,7 +65,7 @@
    "parent": "shoulder_R",
    "head": [0.25, 1.46, 0.03],
    "tail": [0.34, 1.2, -0.01],
-   "radius": 0.1
+   "radius": 0.12
   },
   {
    "name": "forearm_R",

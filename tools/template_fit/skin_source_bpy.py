@@ -61,70 +61,7 @@ bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.mesh.remove_doubles(threshold=1e-5); bpy.ops.object.mode_set(mode="OBJECT")
 mod = low.modifiers.new("Reduce", "DECIMATE"); mod.ratio = TRIS / max(len(low.data.polygons), 1)
 bpy.ops.object.modifier_apply(modifier=mod.name)
-bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.mesh.normals_make_consistent(inside=False)
-bpy.ops.uv.smart_project(angle_limit=math.radians(85), island_margin=0.003)
-bpy.ops.object.mode_set(mode="OBJECT"); bpy.ops.object.shade_smooth()
-low.data.validate()
-print("REDUCED", len(high.data.polygons), "->", len(low.data.polygons))
-
-# 3. Bake the source's surface onto the reduced copy.
-scene = bpy.context.scene
-scene.render.engine = "CYCLES"; scene.cycles.device = "CPU"; scene.cycles.samples = 1
-scene.render.bake.use_selected_to_active = True; scene.render.bake.cage_extrusion = 0.012; scene.render.bake.max_ray_distance = 0.03
-scene.render.bake.margin = 8
-mat = bpy.data.materials.new("Suit"); mat.use_nodes = True; low.data.materials.append(mat)
-nodes, links = mat.node_tree.nodes, mat.node_tree.links
-shader = nodes["Principled BSDF"]
-images = {}
-for kind in ("colour", "normal", "roughness", "metallic"):
-    img = bpy.data.images.new(f"suit_{kind}", MAP, MAP, alpha=False)
-    if kind != "colour":
-        img.colorspace_settings.name = "Non-Color"
-    node = nodes.new("ShaderNodeTexImage"); node.image = img; node.name = kind
-    images[kind] = img
-
-
-def bake(kind: str, **kw) -> None:
-    for n in nodes:
-        n.select = False
-    nodes[kind].select = True; nodes.active = nodes[kind]
-    only(low, also=high)
-    bpy.ops.object.bake(**kw)
-    images[kind].filepath_raw = str(OUT / f"suit_{kind}.png"); images[kind].file_format = "PNG"; images[kind].save()
-
-
-def emit(socket_name: str) -> None:
-    """Rewire each of the source's materials to glow with what feeds one input, so it bakes without lighting."""
-    for m in high.data.materials:
-        nt = m.node_tree
-        p = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
-        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
-        sock = p.inputs[socket_name]
-        e = nt.nodes.new("ShaderNodeEmission")
-        if sock.is_linked:
-            nt.links.new(sock.links[0].from_socket, e.inputs["Color"])
-        else:
-            v = sock.default_value
-            e.inputs["Color"].default_value = (v, v, v, 1.0) if isinstance(v, float) else tuple(v)
-        nt.links.new(e.outputs[0], out.inputs["Surface"])
-
-
-bake("normal", type="NORMAL")
-bake("roughness", type="ROUGHNESS")
-emit("Metallic"); bake("metallic", type="EMIT")
-emit("Base Color"); bake("colour", type="EMIT")
-for kind in images:                                              # use the saved files from here on: a baked image loses its pixels once saved
-    fresh = bpy.data.images.load(str(OUT / f"suit_{kind}.png"))
-    fresh.colorspace_settings.name = "sRGB" if kind == "colour" else "Non-Color"
-    nodes[kind].image = fresh; fresh.pack()
-links.new(nodes["colour"].outputs["Color"], shader.inputs["Base Color"])
-links.new(nodes["roughness"].outputs["Color"], shader.inputs["Roughness"])
-links.new(nodes["metallic"].outputs["Color"], shader.inputs["Metallic"])
-nm = nodes.new("ShaderNodeNormalMap"); links.new(nodes["normal"].outputs["Color"], nm.inputs["Color"]); links.new(nm.outputs[0], shader.inputs["Normal"])
-high.hide_render = True; high.hide_set(True)
-
-# 4. The skeleton.
+# The rig's bones.
 rig = json.loads(Path(RIG).read_text())
 bones = []
 for bn in rig["bones"]:
@@ -136,13 +73,6 @@ for bn in rig["bones"]:
                           "head": np.array(bn["head"]) * flip, "tail": np.array(bn["tail"]) * flip})
     else:
         bones.append({"name": bn["name"], "parent": bn.get("parent", ""), "head": np.array(bn["head"], float), "tail": np.array(bn["tail"], float)})
-arm_data = bpy.data.armatures.new("CrewSkeleton"); arm = bpy.data.objects.new("CrewSkeleton", arm_data); scene.collection.objects.link(arm)
-only(arm); bpy.ops.object.mode_set(mode="EDIT")
-for bn in bones:
-    eb = arm_data.edit_bones.new(bn["name"]); eb.head = Vector(to_blender(bn["head"])); eb.tail = Vector(to_blender(bn["tail"]))
-    if bn["parent"]:
-        eb.parent = arm_data.edit_bones[bn["parent"]]
-bpy.ops.object.mode_set(mode="OBJECT")
 
 # 5. Which bone each vertex follows.
 vb = coords(low); vc = np.stack([vb[:, 0], vb[:, 2], -vb[:, 1]], axis=1)
@@ -210,7 +140,132 @@ def by_capsules() -> None:
 
 
 by_capsules() if LABELS == "none" else by_labels()
+
+# Cut the welds. An image-to-3D mesh is one skin: an arm hanging against the body is fused to it, and would drag a
+# sheet of surface with it when it moves. A face whose corners follow bones that do not meet at a joint is removed,
+# and the hole it leaves on each side is closed.
+if rig.get("cut_welds"):
+    import bmesh
+    parent = {bn["name"]: bn["parent"] for bn in bones}
+    head = {bn["name"]: bn["head"] for bn in bones}
+    reach = {}
+    for bn in rig["bones"]:
+        for n in ([bn["name"][:-1] + "R", bn["name"][:-1] + "L"] if bn["name"].endswith("_R") else [bn["name"]]):
+            reach[n] = rig.get("joint_reach", 1.8) * bn.get("radius", 0.0)
+
+    def joined(a: int, b: int, centre: np.ndarray) -> bool:
+        if a == b:
+            return True
+        na, nb = bone_names[a], bone_names[b]
+        if not na.startswith(SIDED) and not nb.startswith(SIDED):
+            return True                                        # head, trunk and backpack are one column
+        for child, other in ((na, nb), (nb, na)):
+            p = parent[child]
+            while p.startswith("shoulder"):
+                p = parent[p]
+            if p == other:                                     # a limb meets the trunk only round its joint
+                limb_root = child.startswith(("upper_arm", "thigh"))
+                return not (limb_root and reach[child] > 0) or float(np.linalg.norm(centre - head[child])) <= reach[child]
+        return False
+
+    def welded(bm) -> list:
+        out = []
+        for f in bm.faces:
+            ids = [v.index for v in f.verts]
+            centre = vc[ids].mean(0)
+            if not all(joined(owner[i], owner[j], centre) for k, i in enumerate(ids) for j in ids[k + 1:]):
+                out.append(f)
+        return out
+
+    bm = bmesh.new(); bm.from_mesh(low.data); bm.verts.ensure_lookup_table()
+    cut = welded(bm)
+    bmesh.ops.delete(bm, geom=cut, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if e.is_wire], context="EDGES")
+    bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    again = welded(bm)                                         # a patch that bridged the two sides again
+    bmesh.ops.delete(bm, geom=again, context="FACES_ONLY")
+    bmesh.ops.delete(bm, geom=[e for e in bm.edges if e.is_wire], context="EDGES")
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    assert len(bm.verts) == len(vc), "cutting welds must not renumber vertices"
+    bm.to_mesh(low.data); bm.free(); low.data.update()
+    print("WELDS", len(cut), "faces cut,", len(again), "left open")
+
 np.save(OUT / "owner.npy", owner)
+
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.mesh.normals_make_consistent(inside=False)
+bpy.ops.uv.smart_project(angle_limit=math.radians(85), island_margin=0.003)
+bpy.ops.object.mode_set(mode="OBJECT"); bpy.ops.object.shade_smooth()
+low.data.validate()
+print("REDUCED", len(high.data.polygons), "->", len(low.data.polygons))
+
+
+# 3. Bake the source's surface onto the reduced copy.
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"; scene.cycles.device = "CPU"; scene.cycles.samples = 1
+scene.render.bake.use_selected_to_active = True; scene.render.bake.cage_extrusion = 0.012; scene.render.bake.max_ray_distance = 0.03
+scene.render.bake.margin = 8
+mat = bpy.data.materials.new("Suit"); mat.use_nodes = True; low.data.materials.append(mat)
+nodes, links = mat.node_tree.nodes, mat.node_tree.links
+shader = nodes["Principled BSDF"]
+images = {}
+for kind in ("colour", "normal", "roughness", "metallic"):
+    img = bpy.data.images.new(f"suit_{kind}", MAP, MAP, alpha=False)
+    if kind != "colour":
+        img.colorspace_settings.name = "Non-Color"
+    node = nodes.new("ShaderNodeTexImage"); node.image = img; node.name = kind
+    images[kind] = img
+
+
+def bake(kind: str, **kw) -> None:
+    for n in nodes:
+        n.select = False
+    nodes[kind].select = True; nodes.active = nodes[kind]
+    only(low, also=high)
+    bpy.ops.object.bake(**kw)
+    images[kind].filepath_raw = str(OUT / f"suit_{kind}.png"); images[kind].file_format = "PNG"; images[kind].save()
+
+
+def emit(socket_name: str) -> None:
+    """Rewire each of the source's materials to glow with what feeds one input, so it bakes without lighting."""
+    for m in high.data.materials:
+        nt = m.node_tree
+        p = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        sock = p.inputs[socket_name]
+        e = nt.nodes.new("ShaderNodeEmission")
+        if sock.is_linked:
+            nt.links.new(sock.links[0].from_socket, e.inputs["Color"])
+        else:
+            v = sock.default_value
+            e.inputs["Color"].default_value = (v, v, v, 1.0) if isinstance(v, float) else tuple(v)
+        nt.links.new(e.outputs[0], out.inputs["Surface"])
+
+
+bake("normal", type="NORMAL")
+bake("roughness", type="ROUGHNESS")
+emit("Metallic"); bake("metallic", type="EMIT")
+emit("Base Color"); bake("colour", type="EMIT")
+for kind in images:                                              # use the saved files from here on: a baked image loses its pixels once saved
+    fresh = bpy.data.images.load(str(OUT / f"suit_{kind}.png"))
+    fresh.colorspace_settings.name = "sRGB" if kind == "colour" else "Non-Color"
+    nodes[kind].image = fresh; fresh.pack()
+links.new(nodes["colour"].outputs["Color"], shader.inputs["Base Color"])
+links.new(nodes["roughness"].outputs["Color"], shader.inputs["Roughness"])
+links.new(nodes["metallic"].outputs["Color"], shader.inputs["Metallic"])
+nm = nodes.new("ShaderNodeNormalMap"); links.new(nodes["normal"].outputs["Color"], nm.inputs["Color"]); links.new(nm.outputs[0], shader.inputs["Normal"])
+high.hide_render = True; high.hide_set(True)
+
+# The skeleton.
+arm_data = bpy.data.armatures.new("CrewSkeleton"); arm = bpy.data.objects.new("CrewSkeleton", arm_data); scene.collection.objects.link(arm)
+only(arm); bpy.ops.object.mode_set(mode="EDIT")
+for bn in bones:
+    eb = arm_data.edit_bones.new(bn["name"]); eb.head = Vector(to_blender(bn["head"])); eb.tail = Vector(to_blender(bn["tail"]))
+    if bn["parent"]:
+        eb.parent = arm_data.edit_bones[bn["parent"]]
+bpy.ops.object.mode_set(mode="OBJECT")
+
+
 w = np.zeros((len(vc), len(bone_names))); w[np.arange(len(vc)), owner] = 1.0
 for i, (j, share) in mix.items():
     w[i, owner[i]] = 1.0 - share; w[i, j] = share
