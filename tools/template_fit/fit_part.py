@@ -46,7 +46,7 @@ def to_mesh(shape, tol: float = 0.004, ang: float = 0.35) -> trimesh.Trimesh:
 def voxels(meshes: list[trimesh.Trimesh], grid: Grid) -> np.ndarray:
     out = np.zeros(grid.shape, bool)
     for m in meshes:
-        occ, _ = grid.occupancy(m, min_count=1e5)
+        occ, _ = grid.occupancy(m, min_count=max(1e5, m.area / grid.pitch ** 2 * 40))   # dense enough that the skin has no pinholes to leak through
         out |= ndi.binary_fill_holes(occ)
     return out
 
