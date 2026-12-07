@@ -7,5 +7,5 @@
  "leg": {"colour": "#0d3180", "mirror": true},
  "boot": {"colour": "#d06410", "mirror": true},
  "backpack": {"colour": "#50398c", "mirror": false, "abs_x_max": 0.25},
- "hoses": {"colour": "#c6cbd5", "mirror": false}
+ "hoses": {"colour": "#c6cbd5", "mirror": false, "max_depth_m": 0.05}
 }

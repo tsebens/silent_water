@@ -1,7 +1,8 @@
 """Dive suit torso (written from the colour-split target `torso` and the concept turnaround; #2266).
 
-Three rigid pieces that move as one: the trunk shell from belt to collar, lofted smoothly through four rounded
-sections; a shoulder cap each side; and the apron, a plate tapering to a point over the front of the hips.
+Rigid pieces that move as one: the trunk shell from belt to collar, lofted smoothly through four rounded sections; a
+belt band round its foot; a shoulder pad each side, a flattened plate sloping down and outward over the arm; and the
+apron, a rounded guard hanging from the belt over the hips.
 Crew frame, metres: feet on Y = 0, front +Z, left -X. Rides on the `chest` bone.
 """
 import build123d as bd
@@ -9,6 +10,7 @@ import build123d as bd
 NAME = "torso"
 LUMP = "torso"
 BONE = "chest"
+MATERIALS = {"Belt": "dark", "PadStarboard": "trim", "PadPort": "trim"}
 GRID_STEP = 2
 
 # name: (first guess, low, high, snap step)
@@ -26,15 +28,20 @@ PARAMS = {
     "top_y":        (1.65, 1.58, 1.70, 0.01),
     "top_w":        (0.36, 0.26, 0.46, 0.01),
     "top_d":        (0.18, 0.10, 0.30, 0.01),
-    "cap_x":        (0.23, 0.20, 0.32, 0.005),     # shoulder cap: centre, and half sizes across, up, fore and aft
-    "cap_y":        (1.47, 1.38, 1.52, 0.005),
-    "cap_w":        (0.075, 0.04, 0.12, 0.005),
-    "cap_h":        (0.085, 0.05, 0.14, 0.005),
-    "cap_d":        (0.07, 0.06, 0.16, 0.005),
-    "apron_tip_y":  (0.81, 0.76, 0.92, 0.01),
-    "apron_w":      (0.39, 0.30, 0.50, 0.01),      # its width where it leaves the belt
-    "apron_d":      (0.09, 0.08, 0.22, 0.01),      # its thickness, back from the trunk's front
+    "pad_x":        (0.25, 0.20, 0.30, 0.005),     # shoulder pad: centre, half sizes (along its slope, thickness, fore-aft), slope
+    "pad_y":        (1.52, 1.44, 1.58, 0.005),
+    "pad_len":      (0.120, 0.08, 0.16, 0.005),
+    "pad_thick":    (0.050, 0.03, 0.08, 0.005),
+    "pad_d":        (0.130, 0.09, 0.17, 0.005),
+    "pad_slope":    (35.0, 10.0, 60.0, 1.0),       # degrees down from level, outward
+    "apron_tip_y":  (0.80, 0.76, 0.92, 0.01),      # the apron's lowest point
+    "apron_w":      (0.34, 0.24, 0.44, 0.01),      # its width at the belt
+    "apron_z":      (0.10, 0.04, 0.16, 0.005),     # its centre and half depth, fore and aft
+    "apron_d":      (0.15, 0.08, 0.20, 0.005),
 }
+
+BELT_H = 0.07                                      # the belt band's height
+BELT_PROUD = 0.03                                  # and how much wider and deeper than the shell it is
 
 
 def section(y: float, w: float, d: float, z: float) -> bd.Sketch:
@@ -48,8 +55,9 @@ def check(p: dict) -> bool:
 def build(p: dict) -> dict[str, bd.Shape]:
     shell = bd.loft([section(p["belt_y"], p["belt_w"], p["belt_d"], p["z"]), section(p["ribs_y"], p["ribs_w"], p["ribs_d"], p["z"]),
                      section(p["chest_y"], p["chest_w"], p["chest_d"], p["z"]), section(p["top_y"], p["top_w"], p["top_d"], p["z"])])
-    cap = bd.scale(bd.Sphere(1.0), by=(p["cap_w"], p["cap_h"], p["cap_d"]))
-    front = p["z"] + p["belt_d"] / 2
-    tri = bd.Polygon((-p["apron_w"] / 2, p["belt_y"] + 0.04), (p["apron_w"] / 2, p["belt_y"] + 0.04), (0.0, p["apron_tip_y"]), align=None)
-    apron = bd.Pos(0, 0, front - p["apron_d"]) * bd.extrude(tri, p["apron_d"])
-    return {"Shell": shell, "CapStarboard": bd.Pos(p["cap_x"], p["cap_y"], p["z"]) * cap, "CapPort": bd.Pos(-p["cap_x"], p["cap_y"], p["z"]) * cap, "Apron": apron}
+    belt = bd.extrude(section(p["belt_y"], p["belt_w"] + BELT_PROUD, p["belt_d"] + BELT_PROUD, p["z"]), BELT_H)
+    pad = bd.scale(bd.Sphere(1.0), by=(p["pad_len"], p["pad_thick"], p["pad_d"]))
+    starboard = bd.Pos(p["pad_x"], p["pad_y"], p["z"]) * bd.Rot(0, 0, -p["pad_slope"]) * pad
+    port = bd.Pos(-p["pad_x"], p["pad_y"], p["z"]) * bd.Rot(0, 0, p["pad_slope"]) * pad
+    apron = bd.Pos(0, p["belt_y"], p["apron_z"]) * bd.scale(bd.Sphere(1.0), by=(p["apron_w"] / 2, p["belt_y"] - p["apron_tip_y"], p["apron_d"]))
+    return {"Shell": shell, "Belt": belt, "PadStarboard": starboard, "PadPort": port, "Apron": apron}

@@ -11,9 +11,11 @@ one saturated colour (docs/template_fit.md, "Colour-coded art"). The mesh then c
 all the way round, and no part has to be guessed from shape.
 
 <colour_key.json> names the parts: {"<part>": {"colour": "#rrggbb", "mirror": true|false, "abs_x_min": m,
-"abs_x_max": m}}. `colour` is the colour asked for in the art, or better the one the mesh came back with. `mirror`
+"abs_x_max": m,
+"max_depth_m": m}}. `colour` is the colour asked for in the art, or better the one the mesh came back with. `mirror`
 marks a part that exists once per side (an arm). The optional `abs_x_*` bounds keep a part to a band of distance
-from the centre plane, to tell apart two parts that came back the same colour (hands and a backpack).
+from the centre plane, to tell apart two parts that came back the same colour (hands and a backpack). The optional
+`max_depth_m` is for a thin part lying on the surface (a hose): it owns nothing deeper inside the figure than that.
 
 Each sample of the source's surface goes to the part whose colour is nearest, comparing mostly hue and saturation so
 that shading does not move it (lightness counts for LIGHTNESS_WEIGHT). Each filled voxel of the template then takes
@@ -90,6 +92,11 @@ def main() -> None:
         pieces = label(lab == i, connectivity=1)
         sizes = np.bincount(pieces.ravel()); sizes[0] = 0
         keep |= (sizes >= least)[pieces]
+    # A thin part (a hose) cannot own volume deep inside the figure: past its max_depth_m, the voxels go to a neighbour.
+    depth = ndi.distance_transform_edt(solid) * grid.pitch
+    for i, n in enumerate(names):
+        if "max_depth_m" in key[n]:
+            keep &= ~((lab == i) & (depth > key[n]["max_depth_m"]))
     near = ndi.distance_transform_edt(~keep, return_distances=False, return_indices=True)
     lost = (lab >= 0) & ~keep
     lab[lost] = lab[tuple(n[lost] for n in near)]
