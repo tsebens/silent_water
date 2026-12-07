@@ -16,21 +16,21 @@
    "parent": "root",
    "head": [0, 0.9, 0.04],
    "tail": [0, 1.07, 0.04],
-   "radius": 0.3
+   "radius": 0.24
   },
   {
    "name": "spine",
    "parent": "hips",
    "head": [0, 1.07, 0.04],
    "tail": [0, 1.24, 0.04],
-   "radius": 0.3
+   "radius": 0.22
   },
   {
    "name": "chest",
    "parent": "spine",
    "head": [0, 1.24, 0.04],
    "tail": [0, 1.57, 0.04],
-   "radius": 0.3
+   "radius": 0.22
   },
   {
    "name": "neck",
@@ -72,14 +72,14 @@
    "parent": "upper_arm_R",
    "head": [0.34, 1.2, -0.01],
    "tail": [0.37, 0.93, 0.075],
-   "radius": 0.09
+   "radius": 0.11
   },
   {
    "name": "hand_R",
    "parent": "forearm_R",
    "head": [0.37, 0.93, 0.075],
    "tail": [0.35, 0.72, 0.12],
-   "radius": 0.07
+   "radius": 0.09
   },
   {
    "name": "thigh_R",
