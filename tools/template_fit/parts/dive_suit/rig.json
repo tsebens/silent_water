@@ -1,0 +1,22 @@
+{
+ "comment": "Joints of the dive suit's source mesh in the crew frame (metres; feet on Y=0, front +Z, +X is the right side). Bone names follow docs/crew_skeleton.md. A bone ending in _R is mirrored to _L.",
+ "arm_swing_deg": 8.5,
+ "bones": [
+  {"name": "root", "head": [0, 0, 0.05], "tail": [0, 0.70, 0.05]},
+  {"name": "hips", "parent": "root", "head": [0, 0.80, 0.05], "tail": [0, 1.02, 0.05]},
+  {"name": "spine", "parent": "hips", "head": [0, 1.02, 0.05], "tail": [0, 1.25, 0.05]},
+  {"name": "chest", "parent": "spine", "head": [0, 1.25, 0.05], "tail": [0, 1.60, 0.05]},
+  {"name": "neck", "parent": "chest", "head": [0, 1.60, 0.05], "tail": [0, 1.68, 0.07]},
+  {"name": "head", "parent": "neck", "head": [0, 1.68, 0.07], "tail": [0, 1.95, 0.07]},
+  {"name": "backpack", "parent": "chest", "head": [0, 1.45, -0.18], "tail": [0, 1.25, -0.18]},
+  {"name": "shoulder_R", "parent": "chest", "head": [0.08, 1.52, 0.04], "tail": [0.20, 1.45, 0.03]},
+  {"name": "upper_arm_R", "parent": "shoulder_R", "head": [0.20, 1.45, 0.03], "tail": [0.322, 1.246, 0.0]},
+  {"name": "forearm_R", "parent": "upper_arm_R", "head": [0.322, 1.246, 0.0], "tail": [0.383, 0.972, 0.08]},
+  {"name": "hand_R", "parent": "forearm_R", "head": [0.383, 0.972, 0.08], "tail": [0.41, 0.80, 0.11]},
+  {"name": "thigh_R", "parent": "hips", "head": [0.12, 0.70, 0.07], "tail": [0.113, 0.40, 0.04]},
+  {"name": "shin_R", "parent": "thigh_R", "head": [0.113, 0.40, 0.04], "tail": [0.107, 0.12, 0.01]},
+  {"name": "foot_R", "parent": "shin_R", "head": [0.107, 0.12, 0.01], "tail": [0.107, 0.03, 0.22]}
+ ],
+ "bands": {"torso": [[1.02, "hips"], [1.25, "spine"], [9, "chest"]], "leg": [[0.40, "shin"], [0.72, "thigh"], [9, "hips"]]},
+ "labels": {"helmet": "head", "visor": "head", "hoses": "chest", "backpack": "backpack", "hand": "hand", "boot": "foot"}
+}
