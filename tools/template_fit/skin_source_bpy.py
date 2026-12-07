@@ -245,8 +245,10 @@ for name, moves in POSES.items():
     for bone, axis, deg in moves:
         turn(bone, axis, deg)
     arm.location.z = 0.0; bpy.context.view_layer.update()
-    posed = low.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    dg = bpy.context.evaluated_depsgraph_get(); dg.update()
+    posed = low.evaluated_get(dg)
     arm.location.z = -min((posed.matrix_world @ v.co).z for v in posed.data.vertices)   # stand the pose on the floor
+    bpy.context.view_layer.update()
     for view, yaw in (("front", 30), ("back", 150)):
         look(yaw)
         scene.render.filepath = str(OUT / f"pose_{name}_{view}.png")
