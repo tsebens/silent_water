@@ -15,22 +15,22 @@ STAND = (bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)
 
 # name: (first guess, low, high, snap step)
 PARAMS = {
-    "y":          (1.76, 1.70, 1.82, 0.005),     # the shell's centre
-    "z":          (0.105, 0.05, 0.15, 0.005),
+    "y":          (1.755, 1.70, 1.82, 0.005),     # the shell's centre
+    "z":          (0.1, 0.05, 0.15, 0.005),
     "half_w":     (0.15, 0.13, 0.20, 0.005),    # the shell's half sizes: across, up, fore and aft
-    "half_h":     (0.2, 0.14, 0.23, 0.005),
-    "half_d":     (0.16, 0.13, 0.21, 0.005),
-    "guard_y":    (1.415, 1.36, 1.50, 0.005),     # the neck guard's lower tip
-    "guard_r":    (0.17, 0.10, 0.19, 0.005),    # its radius where it meets the shell
+    "half_h":     (0.205, 0.14, 0.23, 0.005),
+    "half_d":     (0.155, 0.13, 0.21, 0.005),
+    "guard_y":    (1.365, 1.36, 1.50, 0.005),     # the neck guard's lower tip
+    "guard_r":    (0.165, 0.10, 0.19, 0.005),    # its radius where it meets the shell
     "guard_tip":  (0.1, 0.01, 0.10, 0.005),    # and at its tip
     "guard_z":    (0.08, 0.04, 0.14, 0.005),
-    "frame_y":    (1.75, 1.70, 1.80, 0.005),     # the visor frame: centre, half sizes across and up, depth back from its front
-    "frame_z":    (0.25, 0.20, 0.28, 0.005),
-    "frame_rx":   (0.150, 0.12, 0.17, 0.005),
-    "frame_ry":   (0.140, 0.11, 0.17, 0.005),
-    "frame_d":    (0.10, 0.05, 0.16, 0.005),
-    "jaw_y":      (1.54, 1.48, 1.60, 0.005),     # the jaw piece: centre height, width, how far forward it reaches
-    "jaw_w":      (0.14, 0.08, 0.20, 0.005),
+    "frame_y":    (1.8, 1.70, 1.80, 0.005),     # the visor frame: centre, half sizes across and up, depth back from its front
+    "frame_z":    (0.21, 0.20, 0.28, 0.005),
+    "frame_rx":   (0.13, 0.12, 0.17, 0.005),
+    "frame_ry":   (0.125, 0.11, 0.17, 0.005),
+    "frame_d":    (0.12, 0.05, 0.16, 0.005),
+    "jaw_y":      (1.595, 1.48, 1.60, 0.005),     # the jaw piece: centre height, width, how far forward it reaches
+    "jaw_w":      (0.1, 0.08, 0.20, 0.005),
     "jaw_z":      (0.27, 0.22, 0.29, 0.005),
 }
 

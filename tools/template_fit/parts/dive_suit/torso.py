@@ -16,28 +16,28 @@ GRID_STEP = 2
 # name: (first guess, low, high, snap step)
 PARAMS = {
     "z":            (0.07, 0.05, 0.14, 0.005),    # the sections' shared centre, fore and aft
-    "belt_y":       (1.04, 1.02, 1.12, 0.01),
-    "belt_w":       (0.38, 0.34, 0.50, 0.01),
-    "belt_d":       (0.38, 0.26, 0.40, 0.01),
-    "ribs_y":       (1.25, 1.20, 1.34, 0.01),
+    "belt_y":       (1.09, 1.02, 1.12, 0.01),
+    "belt_w":       (0.37, 0.34, 0.50, 0.01),
+    "belt_d":       (0.31, 0.26, 0.40, 0.01),
+    "ribs_y":       (1.21, 1.20, 1.34, 0.01),
     "ribs_w":       (0.38, 0.38, 0.56, 0.01),
-    "ribs_d":       (0.35, 0.28, 0.42, 0.01),
-    "chest_y":      (1.49, 1.42, 1.56, 0.01),
-    "chest_w":      (0.44, 0.40, 0.60, 0.01),
-    "chest_d":      (0.36, 0.26, 0.42, 0.01),
+    "ribs_d":       (0.38, 0.28, 0.42, 0.01),
+    "chest_y":      (1.48, 1.42, 1.56, 0.01),
+    "chest_w":      (0.4, 0.40, 0.60, 0.01),
+    "chest_d":      (0.37, 0.26, 0.42, 0.01),
     "top_y":        (1.65, 1.58, 1.70, 0.01),
     "top_w":        (0.36, 0.26, 0.46, 0.01),
     "top_d":        (0.18, 0.10, 0.30, 0.01),
-    "pad_x":        (0.25, 0.20, 0.30, 0.005),     # shoulder pad: centre, half sizes (along its slope, thickness, fore-aft), slope
-    "pad_y":        (1.52, 1.44, 1.58, 0.005),
-    "pad_len":      (0.120, 0.08, 0.16, 0.005),
-    "pad_thick":    (0.050, 0.03, 0.08, 0.005),
-    "pad_d":        (0.130, 0.09, 0.17, 0.005),
-    "pad_slope":    (35.0, 10.0, 60.0, 1.0),       # degrees down from level, outward
-    "apron_tip_y":  (0.80, 0.76, 0.92, 0.01),      # the apron's lowest point
-    "apron_w":      (0.34, 0.24, 0.44, 0.01),      # its width at the belt
-    "apron_z":      (0.10, 0.04, 0.16, 0.005),     # its centre and half depth, fore and aft
-    "apron_d":      (0.15, 0.08, 0.20, 0.005),
+    "pad_x":        (0.225, 0.20, 0.30, 0.005),     # shoulder pad: centre, half sizes (along its slope, thickness, fore-aft), slope
+    "pad_y":        (1.525, 1.44, 1.58, 0.005),
+    "pad_len":      (0.125, 0.08, 0.16, 0.005),
+    "pad_thick":    (0.04, 0.03, 0.08, 0.005),
+    "pad_d":        (0.11, 0.09, 0.17, 0.005),
+    "pad_slope":    (48.0, 10.0, 60.0, 1.0),       # degrees down from level, outward
+    "apron_tip_y":  (0.78, 0.76, 0.92, 0.01),      # the apron's lowest point
+    "apron_w":      (0.39, 0.24, 0.44, 0.01),      # its width at the belt
+    "apron_z":      (0.11, 0.04, 0.16, 0.005),     # its centre and half depth, fore and aft
+    "apron_d":      (0.155, 0.08, 0.20, 0.005),
 }
 
 BELT_H = 0.07                                      # the belt band's height
