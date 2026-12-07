@@ -63,8 +63,9 @@ mod = low.modifiers.new("Reduce", "DECIMATE"); mod.ratio = TRIS / max(len(low.da
 bpy.ops.object.modifier_apply(modifier=mod.name)
 bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.mesh.normals_make_consistent(inside=False)
-bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
+bpy.ops.uv.smart_project(angle_limit=math.radians(85), island_margin=0.003)
 bpy.ops.object.mode_set(mode="OBJECT"); bpy.ops.object.shade_smooth()
+low.data.validate()
 print("REDUCED", len(high.data.polygons), "->", len(low.data.polygons))
 
 # 3. Bake the source's surface onto the reduced copy.
@@ -91,6 +92,7 @@ def bake(kind: str, **kw) -> None:
     only(low, also=high)
     bpy.ops.object.bake(**kw)
     images[kind].filepath_raw = str(OUT / f"suit_{kind}.png"); images[kind].file_format = "PNG"; images[kind].save()
+    images[kind].source = "FILE"; images[kind].filepath = str(OUT / f"suit_{kind}.png"); images[kind].reload()
 
 
 def emit(socket_name: str) -> None:
