@@ -1,0 +1,142 @@
+[gd_scene load_steps=18 format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_template/scout_template.glb" id="model"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/arm_cradle.tres" id="arm_cradle"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/belly_port.tres" id="belly_port"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/bow_blister.tres" id="bow_blister"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/dome.tres" id="dome"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/flank_plate.tres" id="flank_plate"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/flank_sill.tres" id="flank_sill"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/hull.tres" id="hull"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/pod_collar.tres" id="pod_collar"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/prop_hub.tres" id="prop_hub"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/roof_hatch.tres" id="roof_hatch"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/roof_rail.tres" id="roof_rail"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/roof_tank.tres" id="roof_tank"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/stern_duct.tres" id="stern_duct"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/tail_collar.tres" id="tail_collar"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/thruster_pod.tres" id="thruster_pod"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/glass.tres" id="glass"]
+
+[node name="scout_template" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("model")]
+
+[node name="arm_cradle__Base" parent="Model"]
+surface_material_override/0 = ExtResource("arm_cradle")
+
+[node name="arm_cradle__Lens" parent="Model"]
+surface_material_override/0 = ExtResource("arm_cradle")
+
+[node name="arm_cradle__SidePort" parent="Model"]
+surface_material_override/0 = ExtResource("arm_cradle")
+
+[node name="arm_cradle__SideStarboard" parent="Model"]
+surface_material_override/0 = ExtResource("arm_cradle")
+
+[node name="arm_cradle__Turret" parent="Model"]
+surface_material_override/0 = ExtResource("arm_cradle")
+
+[node name="belly_port__Disc" parent="Model"]
+surface_material_override/0 = ExtResource("belly_port")
+
+[node name="belly_port__Disc_port" parent="Model"]
+surface_material_override/0 = ExtResource("belly_port")
+
+[node name="bow_blister__Blister" parent="Model"]
+surface_material_override/0 = ExtResource("bow_blister")
+
+[node name="bow_blister__Blister_port" parent="Model"]
+surface_material_override/0 = ExtResource("bow_blister")
+
+[node name="dome__Glass" parent="Model"]
+surface_material_override/0 = ExtResource("glass")
+
+[node name="dome__Rim" parent="Model"]
+surface_material_override/0 = ExtResource("dome")
+
+[node name="flank_plate__Block" parent="Model"]
+surface_material_override/0 = ExtResource("flank_plate")
+
+[node name="flank_plate__Block_port" parent="Model"]
+surface_material_override/0 = ExtResource("flank_plate")
+
+[node name="flank_sill__Block" parent="Model"]
+surface_material_override/0 = ExtResource("flank_sill")
+
+[node name="flank_sill__Block_port" parent="Model"]
+surface_material_override/0 = ExtResource("flank_sill")
+
+[node name="hull__Hull" parent="Model"]
+surface_material_override/0 = ExtResource("hull")
+
+[node name="hull__RoofSlab" parent="Model"]
+surface_material_override/0 = ExtResource("hull")
+
+[node name="pod_collar__Face" parent="Model"]
+surface_material_override/0 = ExtResource("pod_collar")
+
+[node name="pod_collar__Face_port" parent="Model"]
+surface_material_override/0 = ExtResource("pod_collar")
+
+[node name="pod_collar__Lip" parent="Model"]
+surface_material_override/0 = ExtResource("pod_collar")
+
+[node name="pod_collar__Lip_port" parent="Model"]
+surface_material_override/0 = ExtResource("pod_collar")
+
+[node name="prop_hub__Hub" parent="Model"]
+surface_material_override/0 = ExtResource("prop_hub")
+
+[node name="prop_hub__StrutA" parent="Model"]
+surface_material_override/0 = ExtResource("prop_hub")
+
+[node name="prop_hub__StrutB" parent="Model"]
+surface_material_override/0 = ExtResource("prop_hub")
+
+[node name="roof_hatch__Hatch" parent="Model"]
+surface_material_override/0 = ExtResource("roof_hatch")
+
+[node name="roof_hatch__Housing" parent="Model"]
+surface_material_override/0 = ExtResource("roof_hatch")
+
+[node name="roof_hatch__Plinth" parent="Model"]
+surface_material_override/0 = ExtResource("roof_hatch")
+
+[node name="roof_rail__Rail" parent="Model"]
+surface_material_override/0 = ExtResource("roof_rail")
+
+[node name="roof_rail__Rail_port" parent="Model"]
+surface_material_override/0 = ExtResource("roof_rail")
+
+[node name="roof_tank__Tank" parent="Model"]
+surface_material_override/0 = ExtResource("roof_tank")
+
+[node name="roof_tank__Tank_port" parent="Model"]
+surface_material_override/0 = ExtResource("roof_tank")
+
+[node name="stern_duct__Shroud" parent="Model"]
+surface_material_override/0 = ExtResource("stern_duct")
+
+[node name="tail_collar__Collar" parent="Model"]
+surface_material_override/0 = ExtResource("tail_collar")
+
+[node name="thruster_pod__Housing" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[node name="thruster_pod__Housing_port" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[node name="thruster_pod__Neck" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[node name="thruster_pod__Neck_port" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[node name="thruster_pod__Nozzle" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[node name="thruster_pod__Nozzle_port" parent="Model"]
+surface_material_override/0 = ExtResource("thruster_pod")
+
+[editable path="Model"]
