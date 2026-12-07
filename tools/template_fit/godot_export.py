@@ -19,6 +19,13 @@
 - `materials/glass.tres` for the dome's glass, and `<name>.tscn`, which instances the GLB and gives every mesh its
   material.
 
+Also writes a plain version, `<name>_plain.tscn` with `materials_plain/<part>__<Solid>.tres`: the same mesh and
+shader with nothing carried over from the source's surface. The baked normal map is switched off and each solid is
+one finish all over (body paint, trim or dark), taken from materials.py's verdict for the solid
+(<work_dir>/materials/materials.json) or else the part script's MATERIALS (model/model.json). Only the wear map, which
+is baked from the scripted geometry itself, is kept. This is the constructed model as it is, without the source's
+detail painted onto it.
+
 The chosen library surfaces are copied to assets/materials/library/<id>/ if they are not there yet.
 """
 import argparse
@@ -145,6 +152,37 @@ def main() -> None:
                                                           + f'\n\n[resource]\nresource_name = "{part}"\nshader = ExtResource("1")\n' + "\n".join(body) + "\n")
     (asset / "materials" / "glass.tres").write_text('[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\nresource_name = "glass"\n'
                                                     f"albedo_color = {colour(tints['dark'] * 0.6)}\nmetallic = 0.0\nroughness = 0.06\nclearcoat_enabled = true\nclearcoat = 0.6\n")
+
+    # The plain version: one finish per solid, no baked normals.
+    (asset / "materials_plain").mkdir(exist_ok=True)
+    for finish, rgb in (("paint", (0, 0, 0)), ("trim", (255, 0, 0)), ("dark", (0, 255, 0))):
+        Image.new("RGB", (4, 4), rgb).save(asset / "maps" / f"finish_{finish}.png")
+    verdict = {}
+    if (work / "materials/materials.json").exists():
+        for r in json.loads((work / "materials/materials.json").read_text())["solids"]:
+            verdict[r["solid"].replace("/", "__") if "/" in r["solid"] else f"{r['part']}__{r['solid']}"] = r["material"].replace("dark_warm", "dark")
+    for entry in json.loads((work / "model/model.json").read_text())["parts"]:
+        for solid, finish in entry.get("materials", {}).items():
+            verdict[f"{entry['part']}__{solid}"] = finish               # the part script's own word wins
+    finishes = {}
+    for n in nodes:
+        solid = n.removesuffix("_port")
+        if solid in finishes or n in GLASS_NODES:
+            continue
+        finishes[solid] = verdict.get(solid, "paint")
+        text = (asset / "materials" / f"{solid.split('__')[0]}.tres").read_text()
+        text = text.replace(res(asset / "maps" / f"{solid.split('__')[0]}_paint.png"), res(asset / "maps" / f"finish_{finishes[solid]}.png"))
+        text = text.replace(f'resource_name = "{solid.split("__")[0]}"', f'resource_name = "{solid}"') + "shader_parameter/baked_normal_strength = 0.0\n"
+        (asset / "materials_plain" / f"{solid}.tres").write_text(text)
+    lines = [f'[gd_scene load_steps={len(finishes) + 3} format=3]', "", f'[ext_resource type="PackedScene" path="{res(asset / (name + ".glb"))}" id="model"]',
+             f'[ext_resource type="Material" path="{res(asset / "materials" / "glass.tres")}" id="glass"]']
+    lines += [f'[ext_resource type="Material" path="{res(asset / "materials_plain" / (k + ".tres"))}" id="{k}"]' for k in finishes]
+    lines += ["", f'[node name="{name}_plain" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
+    for n in nodes:
+        lines += [f'[node name="{n}" parent="Model"]', f'surface_material_override/0 = ExtResource("{"glass" if n in GLASS_NODES else n.removesuffix("_port")}")', ""]
+    lines += ['[editable path="Model"]', ""]
+    (asset / f"{name}_plain.tscn").write_text("\n".join(lines))
+    print(json.dumps({"plain_finishes": finishes}, indent=1))
 
     # The scene.
     used = parts + ["glass"]

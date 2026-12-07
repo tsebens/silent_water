@@ -1,0 +1,38 @@
+[gd_resource type="ShaderMaterial" load_steps=14 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/edge_wear_paint.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/thruster_pod_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/thruster_pod_wear.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/finish_dark.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/basecolor.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/normal.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/roughness.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal046B/basecolor.jpg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal046B/normal.jpg" id="9"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal046B/roughness.jpg" id="10"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/basecolor.jpg" id="11"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/normal.jpg" id="12"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/roughness.jpg" id="13"]
+
+[resource]
+resource_name = "thruster_pod__Neck"
+shader = ExtResource("1")
+shader_parameter/baked_normal = ExtResource("2")
+shader_parameter/wear_map = ExtResource("3")
+shader_parameter/paint_map = ExtResource("4")
+shader_parameter/paint_albedo = ExtResource("5")
+shader_parameter/paint_normal = ExtResource("6")
+shader_parameter/paint_roughness = ExtResource("7")
+shader_parameter/paint_albedo_mean = 0.5438
+shader_parameter/dark_albedo = ExtResource("8")
+shader_parameter/dark_normal = ExtResource("9")
+shader_parameter/dark_roughness = ExtResource("10")
+shader_parameter/dark_albedo_mean = 0.0470
+shader_parameter/worn_albedo = ExtResource("11")
+shader_parameter/worn_normal = ExtResource("12")
+shader_parameter/worn_roughness = ExtResource("13")
+shader_parameter/worn_albedo_mean = 0.5248
+shader_parameter/paint_color = Color(0.4060, 0.4226, 0.4359, 1)
+shader_parameter/trim_color = Color(0.5861, 0.4263, 0.2345, 1)
+shader_parameter/dark_color = Color(0.1662, 0.1781, 0.1876, 1)
+shader_parameter/baked_normal_strength = 0.0
