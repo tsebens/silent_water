@@ -6,6 +6,7 @@ its top hidden under the roof slab, so this is an oval ring, complete all the wa
 import build123d as bd
 
 NAME = "tail_collar"
+MATERIALS = {"Collar": "dark"}          # a solid not named here is body paint (finishes.json)
 LUMP = "body_1"
 KEEP: dict = {}
 

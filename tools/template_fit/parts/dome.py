@@ -15,7 +15,7 @@ NAME = "dome"
 REGION = "dome"                     # the region in regions.py's output this part is checked against
 MIRROR = False
 CUTS = "hull/Hull"                 # the solid `cutter` is taken out of
-MATERIALS = {"Glass": "dark", "Rim": "trim"}
+MATERIALS = {"Glass": "glass", "Rim": "trim"}
 
 # name: (first guess, low, high, snap step). First guesses are regions.py's fit, snapped to the step.
 PARAMS = {

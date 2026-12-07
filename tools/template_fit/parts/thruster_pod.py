@@ -9,6 +9,7 @@ import math
 import build123d as bd
 
 NAME = "thruster_pod"
+MATERIALS = {"Neck": "dark", "Nozzle": "dark"}          # a solid not named here is body paint (finishes.json)
 MIRROR = True
 LUMP = "body_2"
 KEEP = {"y_min": 0.27}          # the lump's lower blob is hull trim, not pod: left out of the target

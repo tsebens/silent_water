@@ -8,6 +8,7 @@ import build123d as bd
 from _shapes import LOW
 
 NAME = "prop_hub"
+MATERIALS = {"Hub": "dark", "StrutA": "dark", "StrutB": "dark"}          # a solid not named here is body paint (finishes.json)
 LUMP = "body_5"
 KEEP: dict = {}
 

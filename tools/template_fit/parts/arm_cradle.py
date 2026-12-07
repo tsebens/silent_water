@@ -9,6 +9,7 @@ import build123d as bd
 from _shapes import LOW, post, slab
 
 NAME = "arm_cradle"
+MATERIALS = {"Base": "dark", "Turret": "dark", "SideStarboard": "dark", "SidePort": "dark", "Lens": "dark"}          # a solid not named here is body paint (finishes.json)
 LUMP = "body_0"
 KEEP: dict = {}
 

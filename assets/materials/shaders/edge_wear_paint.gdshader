@@ -1,43 +1,30 @@
 shader_type spatial;
 // Painted metal that wears to polished metal on exposed edges (#2262). For meshes built by tools/template_fit, which
-// bake two mask maps and a normal map per part (godot_export.py):
-//   wear_map:  R ambient occlusion (1 open, 0 enclosed), G convex-edge mask (0 open faces and creases, 1 outside edges).
-//   paint_map: R trim paint (0 body colour, 1 trim colour), G dark coating (1 where the surface is the dark finish).
-//   baked_normal: tangent-space normal carried over from the source mesh.
-// Three pre-made surfaces (assets/materials/library) supply the grain: paint, dark, worn. Their base colour maps are
-// used as brightness only (divided by *_albedo_mean) and tinted by the colours here, so the colours stay knobs.
+// bakes one mask map per part from the part's own geometry (bake_parts.py, godot_export.py):
+//   wear_map: R ambient occlusion (1 open, 0 enclosed), G convex-edge mask (0 open faces and creases, 1 outside edges).
+// A material is one finish: a coat (its colour, and a pre-made surface from assets/materials/library for the grain)
+// over the worn metal underneath (another library surface). The surfaces' base colour maps are used as brightness
+// only (divided by *_albedo_mean) and tinted by the colours here, so the colours stay knobs.
 // The surfaces are laid on in model space, two planes per fragment (biplanar), so every part has the same grain size
-// whatever its UV layout: 9 maps x 2 planes + 3 part maps = 21 samples.
-// Wear: paint is worn through where the edge mask, held back by occlusion, passes a threshold. Noise at three sizes
-// moves the threshold between edge_lo and edge_hi: broad patches decide where an edge is heavily worn and where it
-// is barely touched, chips widen and narrow the band, and a fine grain makes its boundary ragged. edge_hi may go
-// above 1, the mask's value on the very crest, so that in places the paint survives right over the edge and the
-// worn line breaks. The boundary itself is crisp (paint is either there or not). exposed_wear adds scuffs on open,
+// whatever its UV layout: 6 maps x 2 planes + the wear map = 13 samples.
+// Wear: the coat is worn through where the edge mask, held back by occlusion, passes a threshold. Noise at three
+// sizes moves the threshold between edge_lo and edge_hi: broad patches decide where an edge is heavily worn and where
+// it is barely touched, chips widen and narrow the band, and a fine grain makes its boundary ragged. edge_hi may go
+// above 1, the mask's value on the very crest, so that in places the coat survives right over the edge and the
+// worn line breaks. The boundary itself is crisp (the coat is either there or not). exposed_wear adds scuffs on open,
 // exposed faces away from edges (off by default). Worn metal is the worn surface: metallic and smooth.
 render_mode specular_schlick_ggx;
 
 group_uniforms part_maps;
-uniform sampler2D baked_normal : hint_normal, filter_linear_mipmap;
 uniform sampler2D wear_map : hint_default_white, filter_linear_mipmap;
-uniform sampler2D paint_map : hint_default_black, filter_linear_mipmap;
-uniform float baked_normal_strength : hint_range(0.0, 2.0) = 1.0;
 
-group_uniforms paint;
-uniform vec4 paint_color : source_color = vec4(0.42, 0.44, 0.46, 1.0);
-uniform vec4 trim_color : source_color = vec4(0.80, 0.45, 0.10, 1.0);
-uniform sampler2D paint_albedo : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D paint_normal : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D paint_roughness : hint_roughness_r, filter_linear_mipmap, repeat_enable;
-uniform float paint_albedo_mean : hint_range(0.05, 1.0) = 0.5;
-uniform float paint_roughness_scale : hint_range(0.0, 2.0) = 1.0;
-
-group_uniforms dark;
-uniform vec4 dark_color : source_color = vec4(0.10, 0.11, 0.12, 1.0);
-uniform sampler2D dark_albedo : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D dark_normal : hint_normal, filter_linear_mipmap, repeat_enable;
-uniform sampler2D dark_roughness : hint_roughness_r, filter_linear_mipmap, repeat_enable;
-uniform float dark_albedo_mean : hint_range(0.05, 1.0) = 0.2;
-uniform float dark_roughness_scale : hint_range(0.0, 2.0) = 1.0;
+group_uniforms coat;
+uniform vec4 coat_color : source_color = vec4(0.42, 0.44, 0.46, 1.0);
+uniform sampler2D coat_albedo : source_color, hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D coat_normal : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D coat_roughness : hint_roughness_r, filter_linear_mipmap, repeat_enable;
+uniform float coat_albedo_mean : hint_range(0.05, 1.0) = 0.5;
+uniform float coat_roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
 group_uniforms worn;
 uniform vec4 worn_color : source_color = vec4(0.78, 0.78, 0.76, 1.0);
@@ -67,7 +54,7 @@ uniform float grain_scale = 110.0;                             // ragged boundar
 uniform float patch_strength : hint_range(0.0, 1.0) = 0.55;    // share of the variation each size carries
 uniform float chip_strength : hint_range(0.0, 1.0) = 0.35;
 uniform float grain_strength : hint_range(0.0, 1.0) = 0.10;
-uniform float ao_darken : hint_range(0.0, 1.0) = 0.3;          // how much occlusion darkens the paint
+uniform float ao_darken : hint_range(0.0, 1.0) = 0.3;          // how much occlusion darkens the coat
 uniform bool show_mask = false;                                // debug: draw the wear amount in grey
 
 varying vec3 model_pos;
@@ -130,11 +117,8 @@ void fragment() {
 	vec2 dby = vec2(dpdy[me.y], dpdy[me.z]);
 
 	vec3 part_wear = texture(wear_map, UV).rgb;
-	vec3 part_paint = texture(paint_map, UV).rgb;
 	float ao = part_wear.r;
 	float edge = part_wear.g;
-	float trim = part_paint.r;
-	float dark = part_paint.g;
 
 	// Wear amount. Each noise is stretched to use its whole range (value noise bunches round the middle).
 	float patches = smoothstep(0.25, 0.75, value_noise(model_pos * patch_scale + vec3(17.0)));
@@ -148,23 +132,18 @@ void fragment() {
 	wear = max(wear, exposure * smoothstep(1.0 - exposed_wear * 0.5, 1.0 - exposed_wear * 0.5 + 0.03, value_noise(model_pos * chip_scale * 3.1)));
 	wear = clamp(wear, 0.0, 1.0);
 
-	// The three surfaces, two planes each.
-	float paint_l = dot(textureGrad(paint_albedo, uv_a, dax, day).rgb * w.x + textureGrad(paint_albedo, uv_b, dbx, dby).rgb * w.y, vec3(0.2126, 0.7152, 0.0722));
-	float dark_l = dot(textureGrad(dark_albedo, uv_a, dax, day).rgb * w.x + textureGrad(dark_albedo, uv_b, dbx, dby).rgb * w.y, vec3(0.2126, 0.7152, 0.0722));
+	// The two surfaces, two planes each.
+	float coat_l = dot(textureGrad(coat_albedo, uv_a, dax, day).rgb * w.x + textureGrad(coat_albedo, uv_b, dbx, dby).rgb * w.y, vec3(0.2126, 0.7152, 0.0722));
 	float worn_l = dot(textureGrad(worn_albedo, uv_a, dax, day).rgb * w.x + textureGrad(worn_albedo, uv_b, dbx, dby).rgb * w.y, vec3(0.2126, 0.7152, 0.0722));
-	float paint_r = textureGrad(paint_roughness, uv_a, dax, day).r * w.x + textureGrad(paint_roughness, uv_b, dbx, dby).r * w.y;
-	float dark_r = textureGrad(dark_roughness, uv_a, dax, day).r * w.x + textureGrad(dark_roughness, uv_b, dbx, dby).r * w.y;
+	float coat_r = textureGrad(coat_roughness, uv_a, dax, day).r * w.x + textureGrad(coat_roughness, uv_b, dbx, dby).r * w.y;
 	float worn_r = textureGrad(worn_roughness, uv_a, dax, day).r * w.x + textureGrad(worn_roughness, uv_b, dbx, dby).r * w.y;
-	vec2 paint_na = textureGrad(paint_normal, uv_a, dax, day).xy * 2.0 - 1.0;
-	vec2 paint_nb = textureGrad(paint_normal, uv_b, dbx, dby).xy * 2.0 - 1.0;
-	vec2 dark_na = textureGrad(dark_normal, uv_a, dax, day).xy * 2.0 - 1.0;
-	vec2 dark_nb = textureGrad(dark_normal, uv_b, dbx, dby).xy * 2.0 - 1.0;
+	vec2 coat_na = textureGrad(coat_normal, uv_a, dax, day).xy * 2.0 - 1.0;
+	vec2 coat_nb = textureGrad(coat_normal, uv_b, dbx, dby).xy * 2.0 - 1.0;
 	vec2 worn_na = textureGrad(worn_normal, uv_a, dax, day).xy * 2.0 - 1.0;
 	vec2 worn_nb = textureGrad(worn_normal, uv_b, dbx, dby).xy * 2.0 - 1.0;
 
-	vec3 base_albedo = mix(mix(paint_color.rgb, trim_color.rgb, trim) * (paint_l / paint_albedo_mean), dark_color.rgb * (dark_l / dark_albedo_mean), dark);
-	base_albedo *= mix(1.0, ao, ao_darken);
-	float base_rough = mix(paint_r * paint_roughness_scale, dark_r * dark_roughness_scale, dark);
+	vec3 base_albedo = coat_color.rgb * (coat_l / coat_albedo_mean) * mix(1.0, ao, ao_darken);
+	float base_rough = coat_r * coat_roughness_scale;
 	vec3 worn_albedo_c = worn_color.rgb * (worn_l / worn_albedo_mean);
 
 	ALBEDO = show_mask ? vec3(wear) : mix(base_albedo, worn_albedo_c, wear);
@@ -173,16 +152,13 @@ void fragment() {
 	AO = ao;
 	AO_LIGHT_AFFECT = 0.3;
 
-	// Normal: the baked map in tangent space, then the surface grain, which lives in model space.
-	vec3 bn = texture(baked_normal, UV).xyz * 2.0 - 1.0;
-	bn.xy *= baked_normal_strength;
-	vec3 n = normalize(TANGENT * bn.x + BINORMAL * bn.y + NORMAL * bn.z);
-	vec2 grain_a = mix(mix(paint_na, dark_na, dark), worn_na, wear) * w.x;
-	vec2 grain_b = mix(mix(paint_nb, dark_nb, dark), worn_nb, wear) * w.y;
+	// Normal: the surface grain, which lives in model space, added to the mesh's own normal.
+	vec2 grain_a = mix(coat_na, worn_na, wear) * w.x;
+	vec2 grain_b = mix(coat_nb, worn_nb, wear) * w.y;
 	vec3 grain = vec3(0.0);
 	grain[ma.y] += grain_a.x;
 	grain[ma.z] += grain_a.y;
 	grain[me.y] += grain_b.x;
 	grain[me.z] += grain_b.y;
-	NORMAL = normalize(n + mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * grain) * detail_normal_strength);
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * grain) * detail_normal_strength);
 }

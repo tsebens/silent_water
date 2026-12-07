@@ -8,6 +8,7 @@ import build123d as bd
 from _shapes import UP, post, slab
 
 NAME = "roof_hatch"
+MATERIALS = {"Plinth": "trim"}          # a solid not named here is body paint (finishes.json)
 LUMP = "body_4"
 KEEP: dict = {}
 BURIED_Y = 1.70

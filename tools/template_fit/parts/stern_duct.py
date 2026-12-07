@@ -7,6 +7,7 @@ circle and a full ring. Sub frame, metres: bow -Z, +X starboard, Y up.
 import build123d as bd
 
 NAME = "stern_duct"
+MATERIALS = {"Shroud": "dark"}          # a solid not named here is body paint (finishes.json)
 LUMP = "body_3"
 KEEP: dict = {}
 
