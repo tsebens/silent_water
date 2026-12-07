@@ -28,9 +28,10 @@ detail painted onto it.
 
 And a painted version, `<name>_painted.tscn` with `materials_painted/<part>.tres` and `maps/<part>_painted.png`: the
 plain version plus the source's paintwork redrawn cleanly. Each solid keeps its one finish, and on body-paint solids
-the trim stripes and dark panels the source shows are painted on: the classified base colour smoothed (about 1.5 cm),
-patches under 0.03 m2 dropped, small holes filled. A dark patch must also be compact (it fills most of its convex
-outline), which keeps window panels and drops shading blotches. Needs the solid map (`bake_parts.py --kinds solid`).
+the source's paintwork is painted on. Trim stripes come from colour: the classified base colour smoothed (about
+1.5 cm), patches under 0.03 m2 dropped, small holes filled. Dark panels come from scripts, because dark in the source
+is as often shading as paint: each fitted painted feature in <work_dir>/paint/ (paint_feature.py) is drawn where its
+outline meets the part. Needs the solid and position maps (`bake_parts.py --kinds solid position`).
 
 The chosen library surfaces are copied to assets/materials/library/<id>/ if they are not there yet.
 """
@@ -54,7 +55,6 @@ LIBRARY = REPO / "assets/materials/library"
 GLASS_NODES = {"dome__Glass"}
 FEATURE_BLUR_M = 0.015          # painted features are smoothed by this much
 FEATURE_MIN_M2 = 0.03           # and dropped when smaller than this
-DARK_SOLIDITY = 0.75            # a dark patch counts as a panel when it fills this much of its convex outline
 STRIP = '''
 import bpy, sys
 src, out = sys.argv[sys.argv.index("--") + 1:]
@@ -91,6 +91,17 @@ def clean_features(raw: np.ndarray, allowed: np.ndarray, px_per_m: float, solidi
     for r in regionprops(lab):
         keep[r.label] = r.area >= least and r.solidity >= solidity
     return keep[lab]
+
+
+def classify(work: Path, part: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A part's baked base colour, the same in Lab, and each pixel's material (paint, trim or dark) by nearest colour group."""
+    groups = json.loads((work / "regions/regions.json").read_text())["groups"]
+    centres = np.array([[int(g["colour"][i:i + 2], 16) for i in (1, 3, 5)] for g in groups], float)
+    centre_lab = rgb2lab(centres[None] / 255.0)[0]
+    kinds = np.array([material_of(c) for c in centres])
+    base = np.asarray(Image.open(work / f"baked/{part}_basecolor.png").convert("RGB"), float)
+    lab = rgb2lab(base / 255.0)
+    return base, lab, kinds[np.argmin(((lab[:, :, None, :] - centre_lab[None, None]) ** 2).sum(-1), axis=-1)]
 
 
 def res(path: Path) -> str:
@@ -130,18 +141,11 @@ def main() -> None:
         raise SystemExit("Blender failed:\n" + (done.stdout + done.stderr)[-2000:])
 
     # The part maps, and the colours each material has in the source.
-    groups = json.loads((work / "regions/regions.json").read_text())["groups"]
-    centres = np.array([[int(g["colour"][i:i + 2], 16) for i in (1, 3, 5)] for g in groups], float)
-    centre_lab = rgb2lab(centres[None] / 255.0)[0]
-    kinds = np.array([material_of(c) for c in centres])
     parts = sorted({n.split("__")[0] for n in nodes})
     pools: dict[str, list] = {"paint": [], "trim": [], "dark": []}
     raw = {}
     for part in parts:
-        base = np.asarray(Image.open(work / f"baked/{part}_basecolor.png").convert("RGB"), float)
-        lab = rgb2lab(base / 255.0)
-        nearest = np.argmin(((lab[:, :, None, :] - centre_lab[None, None]) ** 2).sum(-1), axis=-1)
-        kind = kinds[nearest]
+        base, lab, kind = classify(work, part)
         found = base.sum(-1) > 12
         raw[part] = ((kind == "trim") & found, (kind == "dark") & found)
         size = max(3, base.shape[0] // 256) | 1                    # a smoothing window of about 4 mm on the map, odd
@@ -215,6 +219,8 @@ def main() -> None:
     (asset / "materials_painted").mkdir(exist_ok=True)
     px_per_m = {p["part"]: p["px_per_m"] for p in json.loads((work / "baked/bake.json").read_text())}
     painted = {}
+    from paint_feature import covers                 # here, because paint_feature imports this module
+    scripted = [json.loads(f.read_text()) for f in sorted((work / "paint").glob("*.json"))]
     for part in parts:
         ids = np.asarray(Image.open(work / f"baked/{part}_solid.png").convert("L"))
         index = np.rint(ids / 20.0).astype(int) * (np.abs(ids - np.rint(ids / 20.0) * 20) < 3)      # in-between greys are island margins
@@ -223,7 +229,13 @@ def main() -> None:
         names = json.loads((work / f"baked/{part}_solids.json").read_text())
         base = np.array(["paint"] + [finishes.get(f"{part}__{n}", "paint") for n in names])[index]
         trim = clean_features(raw[part][0], base == "paint", px_per_m[part])
-        dark = clean_features(raw[part][1] & ~trim, base == "paint", px_per_m[part], DARK_SOLIDITY)
+        dark = np.zeros_like(trim)
+        for feature in scripted:
+            if part in feature["hosts"]:
+                on = covers(np.load(work / f"baked/{part}_position.npz")["position"], feature)
+                if feature["solids"]:
+                    on &= np.isin(index, [names.index(n) + 1 for n in feature["solids"] if n in names])
+                dark |= on & (feature["paint"] == "dark"); trim = (trim | (on & (feature["paint"] == "trim"))) & ~dark
         painted[part] = {"trim_m2": round(float(trim.sum()) / px_per_m[part] ** 2, 3), "dark_m2": round(float(dark.sum()) / px_per_m[part] ** 2, 3)}
         trim |= base == "trim"; dark = (dark | (base == "dark")) & ~trim
         Image.fromarray(np.dstack([trim * 255, dark * 255, np.zeros_like(trim)]).astype(np.uint8)).save(asset / "maps" / f"{part}_painted.png")

@@ -34,6 +34,7 @@ CAGE_M = 0.10                       # rays start this far outside the scripted s
 REACH_M = 0.50                      # ...and look this far in for the source
 EDGE_RADIUS_M = 0.05
 EDGE_GAIN = 3.5                     # 1 - cos(45 deg) is 0.29: a square edge just reaches 1 at its crest
+POSITION_SPAN_M = 16.0              # the position map covers a cube this wide about the origin
 AO_DISTANCE_M = 1.0
 
 
@@ -97,6 +98,20 @@ def white_material():
     return m
 
 
+def position_material():
+    """Emits where the surface is, in Blender's world frame, squeezed into 0..1 (POSITION_SPAN_M across, centred)."""
+    m = bpy.data.materials.new("POSITION"); m.use_nodes = True
+    nt = m.node_tree; nt.nodes.clear()
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    mul = nt.nodes.new("ShaderNodeVectorMath"); mul.operation = "SCALE"; mul.inputs["Scale"].default_value = 1.0 / POSITION_SPAN_M
+    add = nt.nodes.new("ShaderNodeVectorMath"); add.operation = "ADD"; add.inputs[1].default_value = (0.5, 0.5, 0.5)
+    em = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes.new("ShaderNodeOutputMaterial")
+    for a, b in [(geo.outputs["Position"], mul.inputs[0]), (mul.outputs["Vector"], add.inputs[0]), (add.outputs["Vector"], em.inputs["Color"]),
+                 (em.outputs[0], out.inputs["Surface"])]:
+        nt.links.new(a, b)
+    return m
+
+
 def target(mat, img):
     nt = mat.node_tree
     n = nt.nodes.get("BAKE_TARGET") or nt.nodes.new("ShaderNodeTexImage")
@@ -127,7 +142,7 @@ def main():
     src_emit = []
     for m in src_mats:
         e = m.copy(); emission_of_base_colour(e); src_emit.append(e)
-    edges, white = edge_material(EDGE_RADIUS_M), white_material()
+    edges, white, position = edge_material(EDGE_RADIUS_M), white_material(), position_material()
 
     parts = {}
     for entry in manifest:
@@ -163,10 +178,10 @@ def main():
         size, mat, obs = p["size"], p["mat"], p["obs"]
         maps = {}
         for kind in a.kinds or ("mask", "hit", "basecolor", "normal", "ao", "edges"):
-            img = bpy.data.images.new(f"{name}_{kind}", size, size, alpha=True, float_buffer=False)
+            img = bpy.data.images.new(f"{name}_{kind}", size, size, alpha=True, float_buffer=kind == "position")
             img.generated_color = (0, 0, 0, 0)
             img.colorspace_settings.name = "sRGB" if kind == "basecolor" else "Non-Color"
-            target({"mask": white, "edges": edges}.get(kind, mat), img)
+            target({"mask": white, "edges": edges, "position": position}.get(kind, mat), img)
             if kind == "solid":
                 (out / f"{name}_solids.json").write_text(json.dumps([o.name.split("/")[-1] for o in obs]) + "\n")
             from_source = kind in ("hit", "basecolor", "normal")
@@ -178,8 +193,8 @@ def main():
                 s.material = e if kind == "basecolor" else white if kind == "hit" else m
             for i, o in enumerate(obs):
                 bake.use_clear = i == 0
-                if kind in ("mask", "edges"):
-                    o.data.materials[0] = white if kind == "mask" else edges
+                if kind in ("mask", "edges", "position"):
+                    o.data.materials[0] = {"mask": white, "edges": edges, "position": position}[kind]
                 if kind == "solid":
                     tag = white.copy(); level = (i + 1) * 20 / 255.0
                     tag.node_tree.nodes["Emission"].inputs["Color"].default_value = (level, level, level, 1.0)
@@ -188,7 +203,11 @@ def main():
                 bpy.ops.object.bake(type={"normal": "NORMAL", "ao": "AO"}.get(kind, "EMIT"))
                 o.data.materials[0] = mat
             maps[kind] = img
-            if kind not in ("mask", "hit"):
+            if kind == "position":         # as numbers, in the model's own frame (glTF: Y up), rows from the top like the PNGs
+                px = np.array(img.pixels[:], dtype=np.float32).reshape(size, size, 4)[::-1]
+                b = (px[:, :, :3] - 0.5) * POSITION_SPAN_M
+                np.savez_compressed(out / f"{name}_position.npz", position=np.dstack([b[:, :, 0], b[:, :, 2], -b[:, :, 1]]).astype(np.float32))
+            elif kind not in ("mask", "hit"):
                 img.filepath_raw = str(out / f"{name}_{kind}.png"); img.file_format = "PNG"; img.save()
             print(f"[bake] {name} {kind} {size}px", flush=True)
         if a.kinds:
