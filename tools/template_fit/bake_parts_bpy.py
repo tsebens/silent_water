@@ -8,8 +8,10 @@ build_model.py's output. For each part (its solids stay separate objects but sha
 - `<part>_basecolor.png`: the source's texture, carried across (selected to active, the source shown as pure emission);
 - `<part>_normal.png`: tangent normals from the source, so its surface detail shades the plain scripted faces;
 - `<part>_ao.png`: ambient occlusion of the scripted model itself, all parts in place (port copies included);
-- `<part>_edges.png`: the convex-edge mask of the scripted part, as cadkit's bake makes it (Bevel node times
-  short-range AO): 0 on open faces and in creases, 1 on outside edges and corners. For wear.
+- `<part>_edges.png`: the convex-edge mask of the scripted part, by cadkit's recipe (Bevel node times short-range
+  AO): 0 on open faces and in creases, 1 on outside edges and corners. For wear. Unlike cadkit's, which is a hard
+  1 cm line, this one is wide and soft (EDGE_RADIUS_M, EDGE_GAIN): it falls away over about 5 cm, so a shader can
+  choose how far from the edge the wear reaches, and vary it.
 
 Occlusion and edges come from the scripted geometry, not the source: its edges are clean, the source's are lumpy.
 Map size follows the part's surface area at `density` pixels per metre, a power of two from 256 to 2048.
@@ -27,7 +29,8 @@ import numpy as np
 
 CAGE_M = 0.10                       # rays start this far outside the scripted surface...
 REACH_M = 0.50                      # ...and look this far in for the source
-EDGE_RADIUS_M = 0.02
+EDGE_RADIUS_M = 0.05
+EDGE_GAIN = 3.5                     # 1 - cos(45 deg) is 0.29: a square edge just reaches 1 at its crest
 AO_DISTANCE_M = 1.0
 
 
@@ -37,6 +40,7 @@ def args():
     ap.add_argument("source"); ap.add_argument("model"); ap.add_argument("out")
     ap.add_argument("--density", type=float, default=256.0); ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--ao-samples", type=int, default=64)
+    ap.add_argument("--kinds", nargs="*", default=None, help="re-bake only these maps (normal, ao, edges); nothing else is rewritten")
     return ap.parse_args(argv)
 
 
@@ -62,7 +66,7 @@ def emission_of_base_colour(mat):
     nt.links.new(em.outputs[0], out.inputs["Surface"])
 
 
-def edge_material(radius: float, gain: float = 12.0, ao_power: float = 4.0):
+def edge_material(radius: float, gain: float = EDGE_GAIN, ao_power: float = 4.0):
     """cadkit's convex-edge mask (tools/cadkit/cadkit/blender_bake_bpy.py, `emit_edges`), as a material."""
     m = bpy.data.materials.new("EDGES"); m.use_nodes = True
     nt = m.node_tree; nt.nodes.clear()
@@ -71,7 +75,7 @@ def edge_material(radius: float, gain: float = 12.0, ao_power: float = 4.0):
     dot = nt.nodes.new("ShaderNodeVectorMath"); dot.operation = "DOT_PRODUCT"
     inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
     mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = gain; mul.use_clamp = True
-    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.only_local = True; ao.inputs["Distance"].default_value = radius * 3.0
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion"); ao.samples = 16; ao.only_local = True; ao.inputs["Distance"].default_value = radius * 1.5
     pw = nt.nodes.new("ShaderNodeMath"); pw.operation = "POWER"; pw.inputs[1].default_value = ao_power
     conv = nt.nodes.new("ShaderNodeMath"); conv.operation = "MULTIPLY"
     em = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -155,7 +159,7 @@ def main():
             continue
         size, mat, obs = p["size"], p["mat"], p["obs"]
         maps = {}
-        for kind in ("mask", "hit", "basecolor", "normal", "ao", "edges"):
+        for kind in a.kinds or ("mask", "hit", "basecolor", "normal", "ao", "edges"):
             img = bpy.data.images.new(f"{name}_{kind}", size, size, alpha=True, float_buffer=False)
             img.generated_color = (0, 0, 0, 0)
             img.colorspace_settings.name = "sRGB" if kind == "basecolor" else "Non-Color"
@@ -178,6 +182,8 @@ def main():
             if kind not in ("mask", "hit"):
                 img.filepath_raw = str(out / f"{name}_{kind}.png"); img.file_format = "PNG"; img.save()
             print(f"[bake] {name} {kind} {size}px", flush=True)
+        if a.kinds:
+            continue
         px = lambda im: np.array(im.pixels[:], dtype=np.float32).reshape(size, size, 4)
         inside = px(maps["mask"])[:, :, 0] > 0.5                    # pixels the layout uses
         missed = inside & (px(maps["hit"])[:, :, 0] < 0.5)          # of those, where no source surface was found
@@ -196,6 +202,8 @@ def main():
         select_only(*obs)
         bpy.ops.export_scene.gltf(filepath=str(out / f"{name}.glb"), use_selection=True, export_format="GLB", export_tangents=True, export_yup=True, export_apply=True)
 
+    if a.kinds:
+        return
     (out / "bake.json").write_text(json.dumps(report, indent=1) + "\n")
     if not a.only:
         everything = [o for p in parts.values() for o in p["obs"] + p["twins"]]

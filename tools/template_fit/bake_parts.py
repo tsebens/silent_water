@@ -44,15 +44,18 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("template"); ap.add_argument("model"); ap.add_argument("out")
     ap.add_argument("--density", type=float, default=256.0); ap.add_argument("--only", nargs="*", default=None); ap.add_argument("--no-render", action="store_true")
+    ap.add_argument("--kinds", nargs="*", default=None, help="re-bake only these maps (normal, ao, edges)")
     args = ap.parse_args()
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     source = out / "source_symmetric.glb"
     if not source.exists():
         symmetric_source(Path(args.template), source)
     cmd = [os.environ.get("BLENDER_BIN", "blender"), "-b", "--factory-startup", "-P", str(Path(__file__).parent / "bake_parts_bpy.py"), "--",
-           str(source), args.model, str(out), "--density", str(args.density)] + (["--only", *args.only] if args.only else [])
+           str(source), args.model, str(out), "--density", str(args.density)] + (["--only", *args.only] if args.only else []) + (["--kinds", *args.kinds] if args.kinds else [])
     done = subprocess.run(cmd, capture_output=True, text=True)
     (out / "blender.log").write_text(done.stdout + done.stderr)
+    if args.kinds and not done.returncode:
+        print("re-baked", args.kinds); return
     if done.returncode or not (out / "bake.json").exists():
         raise SystemExit("Blender failed; see " + str(out / "blender.log") + "\n" + (done.stdout + done.stderr)[-3000:])
     print((out / "bake.json").read_text())

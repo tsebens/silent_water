@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "glass"
+albedo_color = Color(0.0894, 0.1059, 0.1200, 1)
+metallic = 0.0
+roughness = 0.06
+clearcoat_enabled = true
+clearcoat = 0.6
