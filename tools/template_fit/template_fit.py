@@ -5,6 +5,7 @@
 """Template fit: score a scripted model against an image-to-3D mesh used as a template (#2262).
 
     uv run template_fit.py template <raw.glb> <template_dir>      build the template (align, fill solid, mirror)
+                                    [--length 8 | --height 1.95] [--pitch 0.02] [--pad 0.6] [--bow-plus-z] [--keep starboard|port]
     uv run template_fit.py flatten <scene.tscn> <out.glb>         one GLB from a Godot scene of GLB instances
     uv run template_fit.py score <template_dir> <candidate.glb> <out_dir> [--align]
     uv run template_fit.py sheet <any.glb> <sheet.png> [--title ...]   eight views of a GLB
@@ -27,7 +28,7 @@ from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 from skimage import measure
 
-PITCH = 0.02          # voxel size, metres
+PITCH = 0.02          # default voxel size, metres (template --pitch)
 SEAL_LIGHT = 2        # voxels: closes cracks before the outside is flooded
 SEAL_ENVELOPE = 6     # voxels (12 cm): closes the larger openings, only to find the interior
 CORE_DEPTH = 8        # voxels: how far inside the sealed envelope the interior fill starts
@@ -94,20 +95,23 @@ def cmd_template(args: argparse.Namespace) -> None:
     raw = load_mesh(Path(args.raw))
     lo, hi = raw.vertices.min(0), raw.vertices.max(0)
     centre, scale = (lo + hi) / 2, args.length / (hi[2] - lo[2])
+    if args.height:                                                         # a standing figure: scaled by height, feet on Y = 0
+        centre, scale = np.array([centre[0], lo[1], centre[2]]), args.height / (hi[1] - lo[1])
     sign = np.array([-1.0, 1.0, -1.0]) if args.bow_plus_z else np.ones(3)   # half-turn about Y puts the bow at -Z
     raw.vertices = (raw.vertices - centre) * scale * sign
+    pitch = args.pitch
     half = np.abs(raw.vertices).max(0) + args.pad
-    shape = (np.ceil(2 * half / PITCH).astype(int) // 2) * 2                # even: x = 0 lies between two voxels
-    grid = Grid(-shape * PITCH / 2, shape, PITCH)
+    shape = (np.ceil(2 * half / pitch).astype(int) // 2) * 2                # even: x = 0 lies between two voxels
+    grid = Grid(-shape * pitch / 2, shape, pitch)
     occ, _ = grid.occupancy(raw)
     solid = fill_solid(occ)
     h = shape[0] // 2
     keep = solid[h:] if args.keep == "starboard" else solid[:h][::-1]
     solid = np.concatenate([keep[::-1], keep], axis=0)
-    np.savez_compressed(out / "solid.npz", solid=solid, origin=grid.origin, shape=grid.shape, pitch=PITCH)
+    np.savez_compressed(out / "solid.npz", solid=solid, origin=grid.origin, shape=grid.shape, pitch=pitch)
     mesh = skin(solid, grid); mesh.export(out / "skin.glb")
     info = {"source": str(args.raw), "centre": centre.tolist(), "scale": float(scale), "bow_plus_z": bool(args.bow_plus_z), "kept_side": args.keep,
-            "pitch_m": PITCH, "grid": shape.tolist(), "volume_m3": round(float(solid.sum() * PITCH ** 3), 2),
+            "pitch_m": pitch, "grid": shape.tolist(), "volume_m3": round(float(solid.sum() * pitch ** 3), 4),
             "skin_triangles": len(mesh.faces), "bounds_m": np.round(mesh.bounds, 3).tolist()}
     (out / "template.json").write_text(json.dumps(info, indent=2) + "\n")
     print(json.dumps(info, indent=2))
@@ -303,6 +307,8 @@ def main() -> None:
     t.add_argument("--bow-plus-z", action="store_true", help="the raw mesh has its bow at +Z (turn it to -Z)")
     t.add_argument("--keep", choices=["starboard", "port"], default="starboard", help="the half to mirror onto the other")
     t.add_argument("--pad", type=float, default=0.6, help="empty margin around the template, metres")
+    t.add_argument("--height", type=float, default=None, help="for a standing figure: its height in metres along Y, in place of --length; feet go to Y = 0")
+    t.add_argument("--pitch", type=float, default=PITCH, help="voxel size, metres; every later step works in voxels, so a small subject wants a small pitch")
     t.set_defaults(fn=cmd_template)
     f = sub.add_parser("flatten"); f.add_argument("scene"); f.add_argument("out"); f.set_defaults(fn=cmd_flatten)
     s = sub.add_parser("score"); s.add_argument("template"); s.add_argument("candidate"); s.add_argument("out")
