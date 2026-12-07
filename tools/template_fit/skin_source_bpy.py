@@ -178,15 +178,25 @@ if rig.get("cut_welds"):
         return out
 
     bm = bmesh.new(); bm.from_mesh(low.data); bm.verts.ensure_lookup_table()
+    tag = bm.verts.layers.int.new("was")                       # each vertex's number before the cut
+    for v in bm.verts:
+        v[tag] = v.index
     cut = welded(bm)
     bmesh.ops.delete(bm, geom=cut, context="FACES_ONLY")
     bmesh.ops.delete(bm, geom=[e for e in bm.edges if e.is_wire], context="EDGES")
     bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
+    bm.verts.index_update(); bm.verts.ensure_lookup_table()
+    was = np.array([v[tag] for v in bm.verts])
+    owner = owner[was]; vc = vc[was]; mix = {i: mix[o] for i, o in enumerate(was) if o in mix}
     again = welded(bm)                                         # a patch that bridged the two sides again
     bmesh.ops.delete(bm, geom=again, context="FACES_ONLY")
     bmesh.ops.delete(bm, geom=[e for e in bm.edges if e.is_wire], context="EDGES")
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
-    assert len(bm.verts) == len(vc), "cutting welds must not renumber vertices"
+    bm.verts.index_update()
+    was2 = np.array([v[tag] for v in bm.verts])                # the second cut can drop vertices too
+    back = {o: i for i, o in enumerate(was)}
+    sel = np.array([back[o] for o in was2])
+    owner = owner[sel]; vc = vc[sel]; mix = {i: mix[o] for i, o in enumerate(sel) if o in mix}
     bm.to_mesh(low.data); bm.free(); low.data.update()
     print("WELDS", len(cut), "faces cut,", len(again), "left open")
 
