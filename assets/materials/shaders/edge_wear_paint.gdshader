@@ -8,10 +8,12 @@ shader_type spatial;
 // used as brightness only (divided by *_albedo_mean) and tinted by the colours here, so the colours stay knobs.
 // The surfaces are laid on in model space, two planes per fragment (biplanar), so every part has the same grain size
 // whatever its UV layout: 9 maps x 2 planes + 3 part maps = 21 samples.
-// Wear: paint is worn through where the edge mask, held back by occlusion, passes a threshold. Noise moves the
-// threshold between edge_lo and edge_hi, so the worn band is wide in some places and thin in others, with a crisp,
-// chipped boundary (paint is either there or not). exposed_wear adds scuffs on open, exposed faces away from edges
-// (off by default). Worn metal is the worn surface: metallic and smooth.
+// Wear: paint is worn through where the edge mask, held back by occlusion, passes a threshold. Noise at three sizes
+// moves the threshold between edge_lo and edge_hi: broad patches decide where an edge is heavily worn and where it
+// is barely touched, chips widen and narrow the band, and a fine grain makes its boundary ragged. edge_hi may go
+// above 1, the mask's value on the very crest, so that in places the paint survives right over the edge and the
+// worn line breaks. The boundary itself is crisp (paint is either there or not). exposed_wear adds scuffs on open,
+// exposed faces away from edges (off by default). Worn metal is the worn surface: metallic and smooth.
 render_mode specular_schlick_ggx;
 
 group_uniforms part_maps;
@@ -51,15 +53,20 @@ uniform float metres_per_repeat = 1.0;                         // size of one re
 uniform float detail_normal_strength : hint_range(0.0, 2.0) = 1.0;
 
 group_uniforms wear;
-uniform float edge_lo : hint_range(0.0, 1.0) = 0.04;           // edge-mask value where the widest wear reaches
-uniform float edge_hi : hint_range(0.0, 1.0) = 0.55;           // edge-mask value where the thinnest wear stops
-uniform float edge_softness : hint_range(0.001, 0.3) = 0.03;   // width of the paint's boundary, in mask units
+uniform float edge_lo : hint_range(0.0, 1.0) = 0.02;           // edge-mask value the widest wear reaches out to
+uniform float edge_hi : hint_range(0.0, 1.5) = 1.15;           // threshold where wear is least; above 1 the line breaks
+uniform float edge_softness : hint_range(0.001, 0.3) = 0.02;   // width of the paint's boundary, in mask units
+uniform float wear_amount : hint_range(0.0, 1.0) = 0.5;        // overall: 0 barely worn, 1 heavily worn
 uniform float ao_lo : hint_range(0.0, 1.0) = 0.70;             // occlusion below this is enclosed: no wear
 uniform float ao_hi : hint_range(0.0, 1.0) = 0.97;             // occlusion above this is fully exposed
 uniform float ao_protects : hint_range(0.0, 1.0) = 1.0;        // how firmly enclosed places are kept from wearing
 uniform float exposed_wear : hint_range(0.0, 1.0) = 0.0;       // scuffs on open, exposed faces away from any edge
-uniform float breakup_scale = 22.0;                            // noise cells per metre
-uniform float breakup_strength : hint_range(0.0, 1.0) = 0.8;   // how much the worn band's width varies
+uniform float patch_scale = 2.5;                               // broad patches: noise cells per metre
+uniform float chip_scale = 18.0;                               // chips
+uniform float grain_scale = 110.0;                             // ragged boundary
+uniform float patch_strength : hint_range(0.0, 1.0) = 0.55;    // share of the variation each size carries
+uniform float chip_strength : hint_range(0.0, 1.0) = 0.35;
+uniform float grain_strength : hint_range(0.0, 1.0) = 0.10;
 uniform float ao_darken : hint_range(0.0, 1.0) = 0.3;          // how much occlusion darkens the paint
 uniform bool show_mask = false;                                // debug: draw the wear amount in grey
 
@@ -129,13 +136,16 @@ void fragment() {
 	float trim = part_paint.r;
 	float dark = part_paint.g;
 
-	// Wear amount.
-	float noise = value_noise(model_pos * breakup_scale);
+	// Wear amount. Each noise is stretched to use its whole range (value noise bunches round the middle).
+	float patches = smoothstep(0.25, 0.75, value_noise(model_pos * patch_scale + vec3(17.0)));
+	float chips = smoothstep(0.2, 0.8, value_noise(model_pos * chip_scale));
+	float ragged = value_noise(model_pos * grain_scale);
+	float variation = (patches * patch_strength + chips * chip_strength + ragged * grain_strength) / max(patch_strength + chip_strength + grain_strength, 1e-3);
 	float exposure = smoothstep(ao_lo, ao_hi, ao);
 	float signal = edge * mix(1.0, exposure, ao_protects);
-	float threshold = mix(edge_lo, edge_hi, mix(0.5, noise, breakup_strength));
+	float threshold = mix(edge_lo, edge_hi, clamp(variation + (0.5 - wear_amount), 0.0, 1.0));
 	float wear = smoothstep(threshold - edge_softness, threshold + edge_softness, signal);
-	wear = max(wear, exposure * smoothstep(1.0 - exposed_wear * 0.5, 1.0 - exposed_wear * 0.5 + 0.03, value_noise(model_pos * breakup_scale * 3.1)));
+	wear = max(wear, exposure * smoothstep(1.0 - exposed_wear * 0.5, 1.0 - exposed_wear * 0.5 + 0.03, value_noise(model_pos * chip_scale * 3.1)));
 	wear = clamp(wear, 0.0, 1.0);
 
 	// The three surfaces, two planes each.
