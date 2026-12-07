@@ -92,7 +92,6 @@ def bake(kind: str, **kw) -> None:
     only(low, also=high)
     bpy.ops.object.bake(**kw)
     images[kind].filepath_raw = str(OUT / f"suit_{kind}.png"); images[kind].file_format = "PNG"; images[kind].save()
-    images[kind].source = "FILE"; images[kind].filepath = str(OUT / f"suit_{kind}.png"); images[kind].reload()
 
 
 def emit(socket_name: str) -> None:
@@ -115,6 +114,10 @@ bake("normal", type="NORMAL")
 bake("roughness", type="ROUGHNESS")
 emit("Metallic"); bake("metallic", type="EMIT")
 emit("Base Color"); bake("colour", type="EMIT")
+for kind in images:                                              # use the saved files from here on: a baked image loses its pixels once saved
+    fresh = bpy.data.images.load(str(OUT / f"suit_{kind}.png"))
+    fresh.colorspace_settings.name = "sRGB" if kind == "colour" else "Non-Color"
+    nodes[kind].image = fresh; fresh.pack()
 links.new(nodes["colour"].outputs["Color"], shader.inputs["Base Color"])
 links.new(nodes["roughness"].outputs["Color"], shader.inputs["Roughness"])
 links.new(nodes["metallic"].outputs["Color"], shader.inputs["Metallic"])
