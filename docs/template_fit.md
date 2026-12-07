@@ -24,6 +24,14 @@ once, on the scout sub's exterior (`assets/models/vehicles/scout_template/`).
 
 Frame throughout: the scout's (bow -Z, +X starboard, Y up, metres).
 
+### 0. Get the mesh
+
+One image goes to an image-to-3D model. So far that is TRELLIS.2 on fal.ai, through the asset pipeline's adapter
+(`tools/asset_pipeline/asset_pipeline/adapters/fal_trellis.py`, or `asset to3d --3d-provider trellis`), at about
+$0.30 a run. It reads the key from `FAL_KEY`: in the git-ignored `tools/asset_pipeline/.env` locally, and as an
+environment variable of that name in the cloud environment. (A cloud session started before the variable was
+renamed has it as `FAL_API_KEY` and must pass it through: `FAL_KEY="$FAL_API_KEY" uv run ...`.)
+
 ### 1. Make the template
 
 `template_fit.py template <raw.glb> <template_dir>` aligns the raw mesh to the frame, fills it solid and mirrors the
