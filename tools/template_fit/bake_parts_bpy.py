@@ -13,6 +13,9 @@ build_model.py's output. For each part (its solids stay separate objects but sha
   1 cm line, this one is wide and soft (EDGE_RADIUS_M, EDGE_GAIN): it falls away over about 5 cm, so a shader can
   choose how far from the edge the wear reaches, and vary it.
 
+`--kinds solid` writes one more, `<part>_solid.png` with `<part>_solids.json`: which solid each pixel belongs to
+(grey level 20 x the solid's place in the JSON list, counting from 1), so a later step can treat solids differently.
+
 Occlusion and edges come from the scripted geometry, not the source: its edges are clean, the source's are lumpy.
 Map size follows the part's surface area at `density` pixels per metre, a power of two from 256 to 2048.
 Writes the maps, `<part>.glb` (UVs, tangents, base colour and normal map wired in), `model_baked.glb` (every part,
@@ -164,6 +167,8 @@ def main():
             img.generated_color = (0, 0, 0, 0)
             img.colorspace_settings.name = "sRGB" if kind == "basecolor" else "Non-Color"
             target({"mask": white, "edges": edges}.get(kind, mat), img)
+            if kind == "solid":
+                (out / f"{name}_solids.json").write_text(json.dumps([o.name.split("/")[-1] for o in obs]) + "\n")
             from_source = kind in ("hit", "basecolor", "normal")
             src.hide_render = not from_source
             bake.use_selected_to_active = from_source
@@ -175,6 +180,10 @@ def main():
                 bake.use_clear = i == 0
                 if kind in ("mask", "edges"):
                     o.data.materials[0] = white if kind == "mask" else edges
+                if kind == "solid":
+                    tag = white.copy(); level = (i + 1) * 20 / 255.0
+                    tag.node_tree.nodes["Emission"].inputs["Color"].default_value = (level, level, level, 1.0)
+                    target(tag, img); o.data.materials[0] = tag
                 select_only(src, o, active=o) if from_source else select_only(o)
                 bpy.ops.object.bake(type={"normal": "NORMAL", "ao": "AO"}.get(kind, "EMIT"))
                 o.data.materials[0] = mat

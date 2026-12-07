@@ -26,6 +26,12 @@ one finish all over (body paint, trim or dark), taken from materials.py's verdic
 is baked from the scripted geometry itself, is kept. This is the constructed model as it is, without the source's
 detail painted onto it.
 
+And a painted version, `<name>_painted.tscn` with `materials_painted/<part>.tres` and `maps/<part>_painted.png`: the
+plain version plus the source's paintwork redrawn cleanly. Each solid keeps its one finish, and on body-paint solids
+the trim stripes and dark panels the source shows are painted on: the classified base colour smoothed (about 1.5 cm),
+patches under 0.03 m2 dropped, small holes filled. A dark patch must also be compact (it fills most of its convex
+outline), which keeps window panels and drops shading blotches. Needs the solid map (`bake_parts.py --kinds solid`).
+
 The chosen library surfaces are copied to assets/materials/library/<id>/ if they are not there yet.
 """
 import argparse
@@ -40,11 +46,15 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 from skimage.color import lab2rgb, rgb2lab
+from skimage.measure import label, regionprops
 
 REPO = Path(__file__).resolve().parents[2]
 SHADER = "res://assets/materials/shaders/edge_wear_paint.gdshader"
 LIBRARY = REPO / "assets/materials/library"
 GLASS_NODES = {"dome__Glass"}
+FEATURE_BLUR_M = 0.015          # painted features are smoothed by this much
+FEATURE_MIN_M2 = 0.03           # and dropped when smaller than this
+DARK_SOLIDITY = 0.75            # a dark patch counts as a panel when it fills this much of its convex outline
 STRIP = '''
 import bpy, sys
 src, out = sys.argv[sys.argv.index("--") + 1:]
@@ -67,6 +77,20 @@ def material_of(rgb: np.ndarray) -> str:
     if light < 24:
         return "dark"
     return "trim" if warm > 15 else "paint"
+
+
+def clean_features(raw: np.ndarray, allowed: np.ndarray, px_per_m: float, solidity: float = 0.0) -> np.ndarray:
+    """Tidy a classified mask into painted features: smooth outlines, no specks, no pinholes, optionally compact only."""
+    mask = (ndi.gaussian_filter(raw.astype(np.float32), FEATURE_BLUR_M * px_per_m) > 0.5) & allowed
+    least = FEATURE_MIN_M2 * px_per_m ** 2
+    holes = label(~mask & allowed, connectivity=1)
+    small = np.bincount(holes.ravel()) < least; small[0] = False
+    mask |= small[holes]
+    lab = label(mask, connectivity=1)
+    keep = np.zeros(lab.max() + 1, bool)
+    for r in regionprops(lab):
+        keep[r.label] = r.area >= least and r.solidity >= solidity
+    return keep[lab]
 
 
 def res(path: Path) -> str:
@@ -112,11 +136,14 @@ def main() -> None:
     kinds = np.array([material_of(c) for c in centres])
     parts = sorted({n.split("__")[0] for n in nodes})
     pools: dict[str, list] = {"paint": [], "trim": [], "dark": []}
+    raw = {}
     for part in parts:
         base = np.asarray(Image.open(work / f"baked/{part}_basecolor.png").convert("RGB"), float)
         lab = rgb2lab(base / 255.0)
         nearest = np.argmin(((lab[:, :, None, :] - centre_lab[None, None]) ** 2).sum(-1), axis=-1)
         kind = kinds[nearest]
+        found = base.sum(-1) > 12
+        raw[part] = ((kind == "trim") & found, (kind == "dark") & found)
         size = max(3, base.shape[0] // 256) | 1                    # a smoothing window of about 4 mm on the map, odd
         trim = ndi.median_filter((kind == "trim").astype(np.uint8), size=size)
         dark = ndi.median_filter((kind == "dark").astype(np.uint8), size=size)
@@ -183,6 +210,35 @@ def main() -> None:
     lines += ['[editable path="Model"]', ""]
     (asset / f"{name}_plain.tscn").write_text("\n".join(lines))
     print(json.dumps({"plain_finishes": finishes}, indent=1))
+
+    # The painted version: the plain finishes, with the source's stripes and panels redrawn on body-paint solids.
+    (asset / "materials_painted").mkdir(exist_ok=True)
+    px_per_m = {p["part"]: p["px_per_m"] for p in json.loads((work / "baked/bake.json").read_text())}
+    painted = {}
+    for part in parts:
+        ids = np.asarray(Image.open(work / f"baked/{part}_solid.png").convert("L"))
+        index = np.rint(ids / 20.0).astype(int) * (np.abs(ids - np.rint(ids / 20.0) * 20) < 3)      # in-between greys are island margins
+        near = ndi.distance_transform_edt(index == 0, return_distances=False, return_indices=True)
+        index = index[near[0], near[1]]                                                           # margins take the nearest solid
+        names = json.loads((work / f"baked/{part}_solids.json").read_text())
+        base = np.array(["paint"] + [finishes.get(f"{part}__{n}", "paint") for n in names])[index]
+        trim = clean_features(raw[part][0], base == "paint", px_per_m[part])
+        dark = clean_features(raw[part][1] & ~trim, base == "paint", px_per_m[part], DARK_SOLIDITY)
+        painted[part] = {"trim_m2": round(float(trim.sum()) / px_per_m[part] ** 2, 3), "dark_m2": round(float(dark.sum()) / px_per_m[part] ** 2, 3)}
+        trim |= base == "trim"; dark = (dark | (base == "dark")) & ~trim
+        Image.fromarray(np.dstack([trim * 255, dark * 255, np.zeros_like(trim)]).astype(np.uint8)).save(asset / "maps" / f"{part}_painted.png")
+        text = (asset / "materials" / f"{part}.tres").read_text().replace(f"{part}_paint.png", f"{part}_painted.png")
+        (asset / "materials_painted" / f"{part}.tres").write_text(text + "shader_parameter/baked_normal_strength = 0.0\n")
+    used = parts + ["glass"]
+    lines = [f'[gd_scene load_steps={len(used) + 2} format=3]', "", f'[ext_resource type="PackedScene" path="{res(asset / (name + ".glb"))}" id="model"]',
+             f'[ext_resource type="Material" path="{res(asset / "materials" / "glass.tres")}" id="glass"]']
+    lines += [f'[ext_resource type="Material" path="{res(asset / "materials_painted" / (p + ".tres"))}" id="{p}"]' for p in parts]
+    lines += ["", f'[node name="{name}_painted" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
+    for n in nodes:
+        lines += [f'[node name="{n}" parent="Model"]', f'surface_material_override/0 = ExtResource("{"glass" if n in GLASS_NODES else n.split("__")[0]}")', ""]
+    lines += ['[editable path="Model"]', ""]
+    (asset / f"{name}_painted.tscn").write_text("\n".join(lines))
+    print(json.dumps({"painted_features": painted}, indent=1))
 
     # The scene.
     used = parts + ["glass"]
