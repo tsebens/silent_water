@@ -144,19 +144,7 @@ for bn in bones:
         eb.parent = arm_data.edit_bones[bn["parent"]]
 bpy.ops.object.mode_set(mode="OBJECT")
 
-# 5. Which bone each vertex follows: the label of the nearest point on the colour-coded twin, then position.
-z = np.load(LABELS); lp, ll, names = z["pts"].astype(float), z["label"], [str(n) for n in z["names"]]
-lp *= rig.get("height_m", 1.0) / rig.get("labels_height_m", rig.get("height_m", 1.0))
-joint = {bn["name"]: bn for bn in rig["bones"]}
-sh = np.array(joint["upper_arm_R"]["head"]); el = np.array(joint["forearm_R"]["head"]); wr = np.array(joint["hand_R"]["head"])
-swing = math.radians(rig.get("arm_swing_deg", 0.0))            # the twin's arms hang closer in: swing them out to match
-limb = np.isin(ll, [names.index("arm"), names.index("hand")])
-d = lp[limb] - sh
-lp[limb] = sh + np.stack([d[:, 0] * math.cos(swing) - d[:, 1] * math.sin(swing), d[:, 0] * math.sin(swing) + d[:, 1] * math.cos(swing), d[:, 2]], axis=1)
-tree = KDTree(len(lp))
-for i, p in enumerate(lp):
-    tree.insert(Vector(p), i)
-tree.balance()
+# 5. Which bone each vertex follows.
 vb = coords(low); vc = np.stack([vb[:, 0], vb[:, 2], -vb[:, 1]], axis=1)
 bone_names = [bn["name"] for bn in bones]
 owner = np.zeros(len(vc), int)
@@ -168,23 +156,60 @@ def seg_dist(p: np.ndarray, a: np.ndarray, c: np.ndarray) -> float:
     return float(np.linalg.norm(p - a - t * (c - a)))
 
 
-for i, p in enumerate(vc):
-    q = np.array([abs(p[0]), p[1], p[2]])
-    part = names[ll[tree.find(Vector(q))[1]]]
-    if part == "arm":
-        name = "upper_arm" if seg_dist(q, sh, el) <= seg_dist(q, el, wr) else "forearm"
-    elif part in rig["bands"]:
-        name = next(b for top, b in rig["bands"][part] if q[1] < top)
-    else:
-        name = rig["labels"][part]
-    side = "_R" if p[0] >= 0 else "_L"
-    for r in rig.get("ramps", []):
-        if part == r["part"] and name == r["low"] and q[1] > r["from"]:
-            hi = r["high"] + (side if r["high"] in SIDED else "")
-            mix[i] = (bone_names.index(hi), float(np.clip((q[1] - r["from"]) / (r["to"] - r["from"]), 0, 1)))
-    if name in SIDED:
-        name += side
-    owner[i] = bone_names.index(name)
+def by_labels() -> None:
+    """The label of the nearest point on the colour-coded twin, then position along a limb."""
+    z = np.load(LABELS); lp, ll, names = z["pts"].astype(float), z["label"], [str(n) for n in z["names"]]
+    lp *= rig.get("height_m", 1.0) / rig.get("labels_height_m", rig.get("height_m", 1.0))
+    joint = {bn["name"]: bn for bn in rig["bones"]}
+    sh = np.array(joint["upper_arm_R"]["head"]); el = np.array(joint["forearm_R"]["head"]); wr = np.array(joint["hand_R"]["head"])
+    swing = math.radians(rig.get("arm_swing_deg", 0.0))        # the twin's arms hang closer in: swing them out to match
+    limb = np.isin(ll, [names.index("arm"), names.index("hand")])
+    d = lp[limb] - sh
+    lp[limb] = sh + np.stack([d[:, 0] * math.cos(swing) - d[:, 1] * math.sin(swing), d[:, 0] * math.sin(swing) + d[:, 1] * math.cos(swing), d[:, 2]], axis=1)
+    tree = KDTree(len(lp))
+    for i, p in enumerate(lp):
+        tree.insert(Vector(p), i)
+    tree.balance()
+    for i, p in enumerate(vc):
+        q = np.array([abs(p[0]), p[1], p[2]])
+        part = names[ll[tree.find(Vector(q))[1]]]
+        if part == "arm":
+            name = "upper_arm" if seg_dist(q, sh, el) <= seg_dist(q, el, wr) else "forearm"
+        elif part in rig["bands"]:
+            name = next(b for top, b in rig["bands"][part] if q[1] < top)
+        else:
+            name = rig["labels"][part]
+        side = "_R" if p[0] >= 0 else "_L"
+        for r in rig.get("ramps", []):
+            if part == r["part"] and name == r["low"] and q[1] > r["from"]:
+                hi = r["high"] + (side if r["high"] in SIDED else "")
+                mix[i] = (bone_names.index(hi), float(np.clip((q[1] - r["from"]) / (r["to"] - r["from"]), 0, 1)))
+        if name in SIDED:
+            name += side
+        owner[i] = bone_names.index(name)
+
+
+def by_capsules() -> None:
+    """By hand: the bone whose capsule is nearest, counting distance in radii; a box overrides."""
+    radius = {}
+    for bn in rig["bones"]:
+        for n in ([bn["name"][:-1] + "R", bn["name"][:-1] + "L"] if bn["name"].endswith("_R") else [bn["name"]]):
+            radius[n] = bn.get("radius", 0.0)
+    live = [(k, bn) for k, bn in enumerate(bones) if radius[bn["name"]] > 0]
+    v = vc.astype(float)
+    best = np.full(len(v), np.inf)
+    for k, bn in live:
+        a, c = bn["head"], bn["tail"]
+        t = np.clip((v - a) @ (c - a) / np.dot(c - a, c - a), 0, 1)
+        d = np.linalg.norm(v - a - t[:, None] * (c - a), axis=1) / radius[bn["name"]]
+        near = d < best
+        owner[near] = k; best[near] = d[near]
+    for box in rig.get("boxes", []):
+        inside = np.all((v >= np.array(box["min"])) & (v <= np.array(box["max"])), axis=1)
+        owner[inside] = bone_names.index(box["bone"])
+
+
+by_capsules() if LABELS == "none" else by_labels()
 np.save(OUT / "owner.npy", owner)
 w = np.zeros((len(vc), len(bone_names))); w[np.arange(len(vc)), owner] = 1.0
 for i, (j, share) in mix.items():

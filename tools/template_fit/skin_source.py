@@ -10,7 +10,8 @@ The other use of a source mesh (docs/template_fit.md): where an asset only has t
 itself is shipped. <template_dir> is the template made from the mesh to ship (it names the source and how it sits in
 the crew frame). <label_points.npz> holds points on the surface of its colour-coded twin with the part each belongs
 to (pts, label, names): each vertex follows the bone of the nearest point's part, split along a limb by <rig.json>,
-which also gives the joints. Writes suit_rigged.glb, the baked maps, suit.blend and a render of each stress pose.
+which also gives the joints. With `none` in its place the figure is bound by hand: <rig.json> gives each
+bone a radius, and each vertex follows the bone whose capsule it is nearest to. Writes suit_rigged.glb, the baked maps, suit.blend and a render of each stress pose.
 Needs `blender` on PATH (or BLENDER_BIN).
 """
 import argparse
