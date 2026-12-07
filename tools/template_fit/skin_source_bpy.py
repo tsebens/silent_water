@@ -239,6 +239,7 @@ POSES = {
     "stride": [("thigh_R", "X", -45), ("shin_R", "X", 40), ("thigh_L", "X", 30), ("shin_L", "X", 25), ("upper_arm_L", "X", -35), ("upper_arm_R", "X", 30), ("head", "Z", 40)],
 }
 for name, moves in POSES.items():
+    arm.location.z = 0.0                                       # turn() works with the skeleton standing at the origin
     for pb in arm.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
     bpy.context.view_layer.update()
