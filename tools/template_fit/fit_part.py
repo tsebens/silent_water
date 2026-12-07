@@ -69,7 +69,7 @@ def main() -> None:
     if k > 1:
         lump, whole = lump[::k, ::k, ::k], whole[::k, ::k, ::k]
         grid = Grid(grid.origin, lump.shape, grid.pitch * k)
-    if "y_min" in part.KEEP:
+    if "y_min" in getattr(part, "KEEP", {}):
         ys = grid.origin[1] + (np.arange(grid.shape[1]) + 0.5) * grid.pitch
         lump[:, ys < part.KEEP["y_min"], :] = False
     names = list(part.PARAMS)
@@ -98,10 +98,11 @@ def main() -> None:
             return 1.0                                   # a combination that will not build is simply a bad one
 
     t0 = time.time()
-    fitter = trimesh.load(lump_dir / "fitter.glb", force="scene")
-    report = {"part": part.NAME, "lump": part.LUMP, "mirror": bool(getattr(part, "MIRROR", False)), "lump_m3": round(float(lump.sum() * grid.pitch ** 3), 4),
-              "fitter": {**score_solid(voxels(list(fitter.geometry.values()), grid)),
-                         "triangles": int(sum(len(g.faces) for g in fitter.geometry.values())), "parts": len(fitter.geometry)}}
+    report = {"part": part.NAME, "lump": part.LUMP, "mirror": bool(getattr(part, "MIRROR", False)), "lump_m3": round(float(lump.sum() * grid.pitch ** 3), 4)}
+    if (lump_dir / "fitter.glb").exists():             # decompose.py's own shape for the lump, where there is one, to compare against
+        fitter = trimesh.load(lump_dir / "fitter.glb", force="scene")
+        report["fitter"] = {**score_solid(voxels(list(fitter.geometry.values()), grid)),
+                            "triangles": int(sum(len(g.faces) for g in fitter.geometry.values())), "parts": len(fitter.geometry)}
     u0 = (first - low) / (high - low)
     res = minimize(loss, u0, method="Powell", bounds=[(0, 1)] * len(names), options={"maxfev": args.evals, "xtol": 0.01, "ftol": 1e-4})
     tuned = low + np.clip(res.x, 0, 1) * (high - low)

@@ -24,7 +24,7 @@ PROPORTIONS and SHARES are first guesses, to be corrected by eye or by the art.
 
 Every filled voxel then goes to the nearest bone, except that arm voxels below the armpit are taken from the slices
 (they are separate pieces there, so there is nothing to guess), and whatever lies behind the back between waist and
-neck is the backpack. The back is taken to lie as far behind the spine as the hips' front lies ahead of it. Writes joints.json, segments.npz (a label per voxel), segments.glb (the skin coloured by
+neck is the backpack: going up the back, it begins where the rearmost surface steps sharply rearward (PACK_STEP_M). Writes joints.json, segments.npz (a label per voxel), segments.glb (the skin coloured by
 segment), and lumps/<segment>/solid.npz for the starboard half's segments, in decompose.py's layout, so fit_part.py
 can tune a part against one segment.
 """
@@ -40,7 +40,8 @@ from skimage.measure import label
 from template_fit import Grid, load_template, skin
 
 SHARES = {"knee": 0.50, "ankle": 0.88, "elbow": 0.42, "wrist": 0.78}      # along the leg from hip to sole; along the arm from shoulder to fingertip
-PROPORTIONS = {"neck": 0.815, "shoulder": 0.745, "back_share": 1.0}        # of the height: helmet's lower edge, shoulder joint; the back lies as far behind the spine as the hips' front lies ahead of it
+PROPORTIONS = {"neck": 0.815, "shoulder": 0.745, }        # of the height: the helmet's lower edge, the shoulder joint
+PACK_STEP_M = 0.06                    # the back steps at least this far rearward where the pack begins
 SEGMENTS = ["head", "chest", "hips", "backpack", "upper_arm", "forearm", "hand", "thigh", "shin", "foot"]
 TINT = {"head": (140, 146, 153), "chest": (230, 159, 0), "hips": (86, 180, 233), "backpack": (0, 158, 115), "upper_arm": (240, 228, 66),
         "forearm": (0, 114, 178), "hand": (213, 94, 0), "thigh": (204, 121, 167), "shin": (148, 103, 189), "foot": (140, 86, 75)}
@@ -145,10 +146,20 @@ def main() -> None:
     dist[np.ix_(idx[:, 1] >= crotch + int(0.06 * (crown - sole)), leg_cols)] = np.inf
     seg = np.array([SEGMENTS.index(names[i]) for i in dist.argmin(1)])
     # The backpack: behind the back, between waist and neck. The back is where the trunk ends below the pack.
-    hips_front = np.argwhere(solid[half - 6:half + 6, crotch + 6:crotch + 30, :])[:, 2].max()
-    back_z = spine_z - PROPORTIONS["back_share"] * (float(grid.origin[2] + hips_front * grid.pitch) - spine_z)
-    trunk = np.isin(seg, [SEGMENTS.index("chest"), SEGMENTS.index("hips")])
-    seg[trunk & (pts[:, 2] < back_z) & (pts[:, 1] > waist_y - 0.08) & (pts[:, 1] < y_of(neck))] = SEGMENTS.index("backpack")
+    # Going up the back from the seat, the rearmost surface stays put until the pack begins, where it steps back
+    # sharply. The back is the rearmost the trunk reached before that step; the pack is everything behind it from there up.
+    span = slice(half - int(0.2 / grid.pitch), half + int(0.2 / grid.pitch))
+    rear = np.array([np.argwhere(solid[span, j, :])[:, 1].min() if solid[span, j, :].any() else nz for j in range(ny)])
+    back_k, pack_j = nz, None
+    for j in range(crotch + int(0.05 * height), neck):
+        if rear[j] < back_k - int(PACK_STEP_M / grid.pitch) and back_k < nz:
+            pack_j = j; break
+        back_k = min(back_k, rear[j])
+    back_z = float(grid.origin[2] + back_k * grid.pitch)
+    if pack_j is not None:
+        trunk = np.isin(seg, [SEGMENTS.index("chest"), SEGMENTS.index("hips"), SEGMENTS.index("head")])
+        seg[trunk & (idx[:, 2] < back_k) & (idx[:, 1] >= pack_j)] = SEGMENTS.index("backpack")
+        joints["pack_bottom_y"] = y_of(pack_j)
     joints["back_z"] = back_z
 
     full = np.full(solid.shape, -1, np.int8)
