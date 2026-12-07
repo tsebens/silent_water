@@ -27,6 +27,8 @@ from scipy.optimize import minimize
 
 from template_fit import Grid
 
+MARGIN_M = 0.15
+
 
 def load_part(path: Path):
     spec = importlib.util.spec_from_file_location(path.stem, path)
@@ -60,6 +62,9 @@ def main() -> None:
     lump_dir = Path(args.bottom_up) / "lumps" / part.LUMP
     z = np.load(lump_dir / "solid.npz")
     lump, grid = z["solid"].copy(), Grid(z["origin"], z["shape"], float(z["pitch"]))
+    pad = int(round(MARGIN_M / grid.pitch))          # room round the lump, so a part that overshoots it still fills solid
+    lump = np.pad(lump, pad)
+    grid = Grid(grid.origin - pad * grid.pitch, lump.shape, grid.pitch)
     t = np.load(Path(args.template) / "solid.npz")
     off = np.round((grid.origin - t["origin"]) / grid.pitch).astype(int)
     whole = np.zeros(grid.shape, bool)
