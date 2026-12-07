@@ -146,6 +146,7 @@ bpy.ops.object.mode_set(mode="OBJECT")
 
 # 5. Which bone each vertex follows: the label of the nearest point on the colour-coded twin, then position.
 z = np.load(LABELS); lp, ll, names = z["pts"].astype(float), z["label"], [str(n) for n in z["names"]]
+lp *= rig.get("height_m", 1.0) / rig.get("labels_height_m", rig.get("height_m", 1.0))
 joint = {bn["name"]: bn for bn in rig["bones"]}
 sh = np.array(joint["upper_arm_R"]["head"]); el = np.array(joint["forearm_R"]["head"]); wr = np.array(joint["hand_R"]["head"])
 swing = math.radians(rig.get("arm_swing_deg", 0.0))            # the twin's arms hang closer in: swing them out to match
@@ -159,6 +160,7 @@ tree.balance()
 vb = coords(low); vc = np.stack([vb[:, 0], vb[:, 2], -vb[:, 1]], axis=1)
 bone_names = [bn["name"] for bn in bones]
 owner = np.zeros(len(vc), int)
+mix = {}                                                       # vertex -> (second bone, its share), on a ramp between two bones
 
 
 def seg_dist(p: np.ndarray, a: np.ndarray, c: np.ndarray) -> float:
@@ -175,11 +177,18 @@ for i, p in enumerate(vc):
         name = next(b for top, b in rig["bands"][part] if q[1] < top)
     else:
         name = rig["labels"][part]
+    side = "_R" if p[0] >= 0 else "_L"
+    for r in rig.get("ramps", []):
+        if part == r["part"] and name == r["low"] and q[1] > r["from"]:
+            hi = r["high"] + (side if r["high"] in SIDED else "")
+            mix[i] = (bone_names.index(hi), float(np.clip((q[1] - r["from"]) / (r["to"] - r["from"]), 0, 1)))
     if name in SIDED:
-        name += "_R" if p[0] >= 0 else "_L"
+        name += side
     owner[i] = bone_names.index(name)
 np.save(OUT / "owner.npy", owner)
 w = np.zeros((len(vc), len(bone_names))); w[np.arange(len(vc)), owner] = 1.0
+for i, (j, share) in mix.items():
+    w[i, owner[i]] = 1.0 - share; w[i, j] = share
 edges = np.array([e.vertices[:] for e in low.data.edges])
 deg = np.bincount(edges.ravel(), minlength=len(vc)).astype(float)[:, None]
 for _ in range(int(rig.get("blend_rounds", 4))):               # soften the boundaries, so a joint bends over a few centimetres
@@ -207,7 +216,7 @@ sun = bpy.data.objects.new("Sun", bpy.data.lights.new("Sun", "SUN")); sun.data.e
 cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); scene.collection.objects.link(cam); scene.camera = cam; cam.data.lens = 60
 
 
-def look(yaw_deg: float, dist: float = 5.2, at=(0, 0, 1.0)) -> None:
+def look(yaw_deg: float, dist: float = 5.2, at=(0, 0, 0.95)) -> None:
     a = math.radians(yaw_deg)
     cam.location = Vector(at) + Vector((dist * math.sin(a), -dist * math.cos(a), 0.5))
     cam.rotation_euler = (Vector(at) - cam.location).to_track_quat("-Z", "Y").to_euler()
@@ -226,7 +235,7 @@ POSES = {
     "arms_up": [("upper_arm_R", "Y", -110), ("upper_arm_L", "Y", 110)],
     "arms_out": [("upper_arm_R", "Y", -70), ("upper_arm_L", "Y", 70), ("forearm_R", "X", -60), ("forearm_L", "X", -60)],
     "reach": [("upper_arm_R", "X", -85), ("upper_arm_L", "X", -85), ("forearm_R", "X", -25), ("forearm_L", "X", -25)],
-    "crouch": [("spine", "X", -20), ("thigh_R", "X", -80), ("thigh_L", "X", -80), ("shin_R", "X", 110), ("shin_L", "X", 110), ("foot_R", "X", -30), ("foot_L", "X", -30)],
+    "crouch": [("spine", "X", -25), ("thigh_R", "X", -95), ("thigh_L", "X", -95), ("shin_R", "X", 125), ("shin_L", "X", 125), ("foot_R", "X", -30), ("foot_L", "X", -30)],
     "stride": [("thigh_R", "X", -45), ("shin_R", "X", 40), ("thigh_L", "X", 30), ("shin_L", "X", 25), ("upper_arm_L", "X", -35), ("upper_arm_R", "X", 30), ("head", "Z", 40)],
 }
 for name, moves in POSES.items():
@@ -235,6 +244,9 @@ for name, moves in POSES.items():
     bpy.context.view_layer.update()
     for bone, axis, deg in moves:
         turn(bone, axis, deg)
+    arm.location.z = 0.0; bpy.context.view_layer.update()
+    posed = low.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    arm.location.z = -min((posed.matrix_world @ v.co).z for v in posed.data.vertices)   # stand the pose on the floor
     for view, yaw in (("front", 30), ("back", 150)):
         look(yaw)
         scene.render.filepath = str(OUT / f"pose_{name}_{view}.png")
