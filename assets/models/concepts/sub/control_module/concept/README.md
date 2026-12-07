@@ -4,16 +4,17 @@ The **standard control module** (#2267; design note #2265): the one shell every 
 
 | File | Notes |
 | --- | --- |
-| `control_module_arming_key.png` | The shell for a tool that needs an arming key: key switch with guard collar and amber lamp in the lower-right corner |
-| `control_module_no_key.png` | The shell for every other tool: the key socket is closed with a round blanking cap, so the layout never moves |
-| `panel_blast_drill.png` | The **blast drill's** panel (all hard instruments). Left: a tall depth gauge (pointer, brass target marker) above the bit temperature dial. Centre: main lever (down, hold, up), with the bit-worn lamp and replace-bit button below it.  Right: head selector (bit, charge, plug), head-up lamp, place, fill with its light bar. Lower right: detonate under a red cover, the clear lamp, the arming key |
+| `control_module_arming_key.png` | The shell for a tool that needs an arming key: key switch with guard collar and amber lamp in the notch at the lower right |
+| `control_module_no_key.png` | The shell for every other tool: the same notch, closed with a round blanking cap |
 
 **What is fixed** (Tristan, 2026-12-07):
-- **The shape:** a bulky rectangular steel block with chamfered corners and two grab handles, set in a heavy bolted ring.
+- **The shell:** a bulky rectangular steel block with chamfered corners and two grab handles, set in a heavy bolted ring.
 - **The top row, the same on every module:** a guarded **power** toggle top-left, a **status strip** along the top edge, and the **deploy / stow** rocker top-right.
-- **The arming key** in the **lower-right corner**, or a blanking cap where a tool has none.
-- **One continuous face.** The fixed controls and the tool's own controls are mounted on the same plate. There is no inset, no screen and no separate field on the shell.
+- **The tool plate:** one large, removable, **matte-black inset plate** filling the face below the top row, with a bolt-width steel margin at the sides. Its **lower-right corner is notched**, and the notch is the **same size on every shell**, whether it holds the key or the cap.
+- **The arming key** sits in the notch on the shell's face, with its amber lamp; a blanking cap fills it otherwise.
 
-**What varies:** the blank area below the top row. Each tool's panel fills it with its own instruments: some mostly digital (a screen), others mostly hard sensors (gauges, light bars, needles).
+**Why a plate:** each tool's controls and displays are built on its own plate, as one asset. The full control module is the shell, the key or cap, and the tool's plate set into the recess. Every plate has the same outline, so any plate fits either shell.
 
-**Slips to ignore:** the small "ARMING KEY" and "MAIN LEVER" labels are the image model's additions, not requirements. In the blast drill panel the arming key's amber lamp is missing; the template's lamp stands.
+**What varies:** the plate. Some tools' plates are mostly digital (a screen), others mostly hard sensors (gauges, light bars, needles).
+
+**Slips to ignore:** the tiny "ARMING KEY" label is the image model's addition; the key itself is drawn withdrawn (only the keyhole shows). The status strip's glyphs are placeholder.
