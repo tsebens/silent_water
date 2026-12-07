@@ -18,23 +18,23 @@ RING_WALL = 0.05                                   # how far a ring reaches in u
 # name: (first guess, low, high, snap step)
 PARAMS = {
     "collar_y":    (1.66, 1.62, 1.70, 0.005),     # collar ring: centre, half sizes across and fore-aft, height, forward tilt
-    "collar_z":    (0.03, -0.02, 0.08, 0.005),
-    "collar_rx":   (0.20, 0.16, 0.23, 0.005),
-    "collar_rz":   (0.21, 0.17, 0.25, 0.005),
-    "collar_h":    (0.08, 0.04, 0.12, 0.005),
-    "collar_tilt": (10.0, 0.0, 25.0, 1.0),
-    "belt_y":      (1.05, 1.02, 1.09, 0.005),     # belt: the same, without the tilt
-    "belt_z":      (0.075, 0.04, 0.11, 0.005),
-    "belt_rx":     (0.175, 0.14, 0.21, 0.005),
-    "belt_rz":     (0.130, 0.10, 0.17, 0.005),
-    "belt_h":      (0.08, 0.04, 0.12, 0.005),
-    "unit_w":      (0.30, 0.16, 0.44, 0.01),      # chest unit: width, bottom, top, back face, front face
-    "unit_y0":     (1.10, 1.06, 1.16, 0.01),
-    "unit_y1":     (1.33, 1.26, 1.38, 0.01),
-    "unit_z0":     (0.10, 0.06, 0.16, 0.01),
-    "unit_z1":     (0.25, 0.20, 0.28, 0.005),
-    "hose_r":      (0.030, 0.020, 0.045, 0.0025),
-    "hose_side_x": (0.225, 0.19, 0.26, 0.005),    # the hose's outermost point, at the side of the waist
+    "collar_z":    (0.025, -0.02, 0.08, 0.005),
+    "collar_rx":   (0.2, 0.16, 0.23, 0.005),
+    "collar_rz":   (0.23, 0.17, 0.25, 0.005),
+    "collar_h":    (0.05, 0.04, 0.12, 0.005),
+    "collar_tilt": (17.0, 0.0, 25.0, 1.0),
+    "belt_y":      (1.045, 1.02, 1.09, 0.005),     # belt: the same, without the tilt
+    "belt_z":      (0.105, 0.04, 0.11, 0.005),
+    "belt_rx":     (0.17, 0.14, 0.21, 0.005),
+    "belt_rz":     (0.11, 0.10, 0.17, 0.005),
+    "belt_h":      (0.105, 0.04, 0.12, 0.005),
+    "unit_w":      (0.26, 0.16, 0.44, 0.01),      # chest unit: width, bottom, top, back face, front face
+    "unit_y0":     (1.15, 1.06, 1.16, 0.01),
+    "unit_y1":     (1.35, 1.26, 1.38, 0.01),
+    "unit_z0":     (0.09, 0.06, 0.16, 0.01),
+    "unit_z1":     (0.24, 0.20, 0.28, 0.005),
+    "hose_r":      (0.0225, 0.020, 0.045, 0.0025),
+    "hose_side_x": (0.23, 0.19, 0.26, 0.005),    # the hose's outermost point, at the side of the waist
     "hose_side_y": (1.12, 1.08, 1.18, 0.005),
 }
 

@@ -12,15 +12,15 @@ MATERIALS = {"Base": "dark"}
 
 # name: (first guess, low, high, snap step)
 PARAMS = {
-    "z_front":   (-0.07, -0.10, -0.04, 0.005),   # the face against the back
-    "tank_w":    (0.30, 0.24, 0.34, 0.01),
+    "z_front":   (-0.055, -0.10, -0.04, 0.005),   # the face against the back
+    "tank_w":    (0.27, 0.24, 0.34, 0.01),
     "tank_d":    (0.22, 0.16, 0.26, 0.01),
     "tank_y0":   (1.23, 1.18, 1.30, 0.01),
     "tank_y1":   (1.62, 1.56, 1.68, 0.01),
     "base_w":    (0.17, 0.10, 0.24, 0.01),
-    "base_d":    (0.10, 0.06, 0.16, 0.01),
-    "base_y0":   (1.11, 1.08, 1.16, 0.01),
-    "base_z":    (-0.16, -0.20, -0.12, 0.005),   # the base's centre, fore and aft
+    "base_d":    (0.09, 0.06, 0.16, 0.01),
+    "base_y0":   (1.13, 1.08, 1.16, 0.01),
+    "base_z":    (-0.165, -0.20, -0.12, 0.005),   # the base's centre, fore and aft
 }
 
 

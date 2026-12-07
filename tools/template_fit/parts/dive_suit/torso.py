@@ -13,27 +13,27 @@ GRID_STEP = 2
 
 # name: (first guess, low, high, snap step)
 PARAMS = {
-    "z":            (0.095, 0.05, 0.14, 0.005),    # the sections' shared centre, fore and aft
-    "belt_y":       (1.07, 1.02, 1.12, 0.01),
-    "belt_w":       (0.42, 0.34, 0.50, 0.01),
-    "belt_d":       (0.33, 0.26, 0.40, 0.01),
-    "ribs_y":       (1.28, 1.20, 1.34, 0.01),
-    "ribs_w":       (0.46, 0.38, 0.56, 0.01),
-    "ribs_d":       (0.36, 0.28, 0.42, 0.01),
-    "chest_y":      (1.50, 1.42, 1.56, 0.01),
-    "chest_w":      (0.50, 0.40, 0.60, 0.01),
+    "z":            (0.07, 0.05, 0.14, 0.005),    # the sections' shared centre, fore and aft
+    "belt_y":       (1.04, 1.02, 1.12, 0.01),
+    "belt_w":       (0.38, 0.34, 0.50, 0.01),
+    "belt_d":       (0.38, 0.26, 0.40, 0.01),
+    "ribs_y":       (1.25, 1.20, 1.34, 0.01),
+    "ribs_w":       (0.38, 0.38, 0.56, 0.01),
+    "ribs_d":       (0.35, 0.28, 0.42, 0.01),
+    "chest_y":      (1.49, 1.42, 1.56, 0.01),
+    "chest_w":      (0.44, 0.40, 0.60, 0.01),
     "chest_d":      (0.36, 0.26, 0.42, 0.01),
     "top_y":        (1.65, 1.58, 1.70, 0.01),
     "top_w":        (0.36, 0.26, 0.46, 0.01),
-    "top_d":        (0.16, 0.10, 0.30, 0.01),
-    "cap_x":        (0.26, 0.20, 0.32, 0.005),     # shoulder cap: centre, and half sizes across, up, fore and aft
-    "cap_y":        (1.45, 1.38, 1.52, 0.005),
-    "cap_w":        (0.080, 0.04, 0.12, 0.005),
-    "cap_h":        (0.090, 0.05, 0.14, 0.005),
-    "cap_d":        (0.110, 0.06, 0.16, 0.005),
-    "apron_tip_y":  (0.80, 0.76, 0.92, 0.01),
-    "apron_w":      (0.44, 0.30, 0.50, 0.01),      # its width where it leaves the belt
-    "apron_d":      (0.16, 0.08, 0.22, 0.01),      # its thickness, back from the trunk's front
+    "top_d":        (0.18, 0.10, 0.30, 0.01),
+    "cap_x":        (0.23, 0.20, 0.32, 0.005),     # shoulder cap: centre, and half sizes across, up, fore and aft
+    "cap_y":        (1.47, 1.38, 1.52, 0.005),
+    "cap_w":        (0.075, 0.04, 0.12, 0.005),
+    "cap_h":        (0.085, 0.05, 0.14, 0.005),
+    "cap_d":        (0.07, 0.06, 0.16, 0.005),
+    "apron_tip_y":  (0.81, 0.76, 0.92, 0.01),
+    "apron_w":      (0.39, 0.30, 0.50, 0.01),      # its width where it leaves the belt
+    "apron_d":      (0.09, 0.08, 0.22, 0.01),      # its thickness, back from the trunk's front
 }
 
 

@@ -15,14 +15,14 @@ STAND = (bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)
 # name: (first guess, low, high, snap step)
 PARAMS = {
     "y":          (1.76, 1.70, 1.82, 0.005),     # the shell's centre
-    "z":          (0.10, 0.05, 0.15, 0.005),
-    "half_w":     (0.165, 0.13, 0.20, 0.005),    # the shell's half sizes: across, up, fore and aft
-    "half_h":     (0.190, 0.14, 0.23, 0.005),
-    "half_d":     (0.170, 0.13, 0.21, 0.005),
-    "guard_y":    (1.40, 1.36, 1.50, 0.005),     # the neck guard's lower tip
-    "guard_r":    (0.150, 0.10, 0.19, 0.005),    # its radius where it meets the shell
-    "guard_tip":  (0.030, 0.01, 0.10, 0.005),    # and at its tip
-    "guard_z":    (0.09, 0.04, 0.14, 0.005),
+    "z":          (0.105, 0.05, 0.15, 0.005),
+    "half_w":     (0.15, 0.13, 0.20, 0.005),    # the shell's half sizes: across, up, fore and aft
+    "half_h":     (0.2, 0.14, 0.23, 0.005),
+    "half_d":     (0.16, 0.13, 0.21, 0.005),
+    "guard_y":    (1.415, 1.36, 1.50, 0.005),     # the neck guard's lower tip
+    "guard_r":    (0.17, 0.10, 0.19, 0.005),    # its radius where it meets the shell
+    "guard_tip":  (0.1, 0.01, 0.10, 0.005),    # and at its tip
+    "guard_z":    (0.08, 0.04, 0.14, 0.005),
 }
 
 

@@ -13,10 +13,10 @@ MATERIALS = {"Glass": "glass"}
 # name: (first guess, low, high, snap step)
 PARAMS = {
     "y":       (1.755, 1.70, 1.80, 0.005),     # the bubble's centre
-    "z":       (0.195, 0.14, 0.24, 0.005),
-    "half_w":  (0.135, 0.10, 0.16, 0.005),     # its half sizes: across, up, fore and aft
-    "half_h":  (0.110, 0.08, 0.14, 0.005),
-    "half_d":  (0.080, 0.04, 0.12, 0.005),
+    "z":       (0.16, 0.14, 0.24, 0.005),
+    "half_w":  (0.125, 0.10, 0.16, 0.005),     # its half sizes: across, up, fore and aft
+    "half_h":  (0.14, 0.08, 0.14, 0.005),
+    "half_d":  (0.12, 0.04, 0.12, 0.005),
 }
 
 
