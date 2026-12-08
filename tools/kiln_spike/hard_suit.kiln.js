@@ -75,7 +75,66 @@ const P = {
  "noz_x": -0.3226,
  "noz_y": 1.1705,
  "noz_r": 0.0783,
- "noz_len": 0.1408
+ "noz_len": 0.1408,
+ "pd_cx": -0.0148,
+ "pd_cy": 1.4488,
+ "pd_cz": 0.2388,
+ "pd_rx": 0.1643,
+ "pd_ry": 0.2289,
+ "pd_rz": 0.1904,
+ "pd_tilt": 7.0312,
+ "pd_ix": -0.0189,
+ "pd_iy": 1.3548,
+ "pd_iz": 0.1138,
+ "pd_irx": 0.2146,
+ "pd_iry": 0.4077,
+ "pd_irz": 0.1781,
+ "pd_itilt": 6.1621,
+ "pd_cut": -0.0387,
+ "pd_cuttilt": 6.9184,
+ "hd_wx": 0.0393,
+ "hd_wy": 0.9278,
+ "hd_wz": 0.5275,
+ "hd_crx": 0.0685,
+ "hd_crz": 0.0454,
+ "hd_cuff_len": 0.0845,
+ "hd_kx": 0.0749,
+ "hd_ky": 0.7869,
+ "hd_kz": 0.5391,
+ "hd_space": 0.0287,
+ "hd_kr": 0.0223,
+ "hd_fr": 0.0161,
+ "hd_len1": 0.0476,
+ "hd_len2": 0.0194,
+ "hd_curl1": 42.4078,
+ "hd_curl2": 1.3424,
+ "hd_lean": -1.9433,
+ "hd_tx": 0.0888,
+ "hd_ty": 0.9117,
+ "hd_tz": 0.4714,
+ "hd_ta": 32.457,
+ "hd_tb": 7.4751,
+ "hd_tlen": 0.057,
+ "hd_tr": 0.0308,
+ "nz_x": -0.3123,
+ "nz_y": 1.1871,
+ "nz_z": 0.1085,
+ "nz_lean": 23.9339,
+ "nz_splay": 5.5593,
+ "nz_neck_r": 0.0573,
+ "nz_neck_len": 0.0375,
+ "nz_r0": 0.047,
+ "nz_r1": 0.0683,
+ "nz_len": 0.0883,
+ "nz_wall": 0.018,
+ "nz_bore": 0.0761,
+ "hd_cuff_r": 0.0545,
+ "hd_px": 0.0227,
+ "hd_py": 0.8731,
+ "hd_pz": 0.5236,
+ "hd_prx": 0.0508,
+ "hd_pry": 0.065,
+ "hd_prz": 0.0551
 };
 
 const C = { grey: 0x70757a, greyDark: 0x555a5f, greyLight: 0x8a8f94, rubber: 0x17181a, orange: 0xd9741f,
@@ -118,6 +177,16 @@ async function build() {
   const hose = (name, pts, r, bend, p) => createPart(name, pipeAlongPath(pts.map((q) => sub(q, p.w)), r,
     { bendRadius: bend, tubularSegments: 40, radialSegments: 10 }), m.rubber, { parent: p.node });
 
+  // Shaped parts are cut from solids: operands sit at suit coordinates, the result is hung on its joint.
+  const rad = (d) => d * Math.PI / 180;
+  const solid = (geo, mat) => { const q = new THREE.Mesh(geo, mat); q.updateMatrixWorld(true); return q; };
+  const ellipsoid = (c, r, tiltDeg, mat) => {
+    const q = new THREE.Mesh(sphereGeo(1, 32, 20), mat);
+    q.position.set(c[0], c[1], c[2]); q.scale.set(r[0], r[1], r[2]); q.rotation.x = rad(tiltDeg); q.updateMatrixWorld(true);
+    return q;
+  };
+  const adopt = (mesh, p) => { mesh.position.set(mesh.position.x - p.w[0], mesh.position.y - p.w[1], mesh.position.z - p.w[2]); p.node.add(mesh); return mesh; };
+
   // ---- Torso
   const cy = P.chest_y, F = P.chest_x + P.chest_rx, BF = P.belly_x + P.belly_rx, kz = P.chest_rz / 0.31;
   const torso = piv('Torso', [0, 1.2, 0]);
@@ -134,8 +203,15 @@ async function build() {
   part('WaistBelt', torusGeo(1, 0.022, 8, 36), m.rubber, [P.belly_x, beltY, 0], torso, { rotation: [90, 0, 0], scale: [bx, bz, 1] });
   for (const s of [1, -1]) {
     const n = s > 0 ? 'R' : 'L';
-    part(`Pauldron${n}`, await roundedBoxGeo(P.paul_d, P.paul_h, P.paul_w, Math.min(0.06, P.paul_w * 0.4)), m.greyLight, [P.sh_x, P.paul_y, P.paul_z * s], torso, { rotation: [P.paul_tilt * s, 0, 0] });
-    part(`PauldronCap${n}`, await roundedBoxGeo(P.paul_d - 0.04, 0.07, P.cap_w, 0.03), m.grey, [P.sh_x, P.cap_y, P.cap_z * s], torso, { rotation: [14 * s, 0, 0] });
+    {  // pauldron: an ellipsoid dome, hollowed by a second ellipsoid on the arm side and trimmed along its lower edge
+      const c = [P.pd_cx, P.pd_cy, P.pd_cz * s], a = rad(P.pd_cuttilt * s), nrm = [0, Math.cos(a), Math.sin(a)];
+      const outer = ellipsoid(c, [P.pd_rx, P.pd_ry, P.pd_rz], P.pd_tilt * s, m.greyLight);
+      const inner = ellipsoid([P.pd_ix, P.pd_iy, P.pd_iz * s], [P.pd_irx, P.pd_iry, P.pd_irz], P.pd_itilt * s, m.greyLight);
+      const trim = new THREE.Mesh(boxGeo(1, 1, 1), m.greyLight);
+      trim.position.set(c[0], c[1] - nrm[1] * (P.pd_cut + 0.5), c[2] - nrm[2] * (P.pd_cut + 0.5)); trim.rotation.x = a; trim.updateMatrixWorld(true);
+      adopt(await boolDiff(`Pauldron${n}`, outer, inner, trim, { smooth: true }), torso);
+    }
+    part(`ShoulderYoke${n}`, await roundedBoxGeo(P.paul_d - 0.04, 0.07, P.cap_w, 0.03), m.grey, [P.sh_x, P.cap_y, P.cap_z * s], torso, { rotation: [14 * s, 0, 0] });
     // breathing hoses, helmet base to the chest plate
     const cz = 0.135 * kz * s;
     hose(`NeckHose${n}`, [[P.helmet_x + 0.1, P.helmet_y - 0.6 * P.helmet_r, 0.16 * s], onBody('chest', cy + 0.2, 36 * s, 0.03),
@@ -192,9 +268,14 @@ async function build() {
     part(`PackPanel${n}`, await roundedBoxGeo(0.03, 0.25 * P.pack_sy, 0.1, 0.012), m.orange, [back, P.pack_y - 0.15 * P.pack_sy, 0.32 * P.pack_sz * s], pack);
     part(`PackSidePanel${n}`, await roundedBoxGeo(0.6 * P.pack_sx, 0.33 * P.pack_sy, 0.03, 0.012), m.orange, [P.pack_x, P.pack_y - 0.19 * P.pack_sy, hz * s], pack);
     part(`PackGauge${n}`, boxGeo(0.03, 0.06, 0.012), m.blue, [P.pack_x + 0.02, P.pack_y + 0.23 * P.pack_sy, (hz + 0.001) * s], pack);
-    const dir = mul([-0.28, -1, 0], 1 / Math.hypot(0.28, 1)), noz = [P.noz_x, P.noz_y, 0.1 * s], top = sub(noz, mul(dir, P.noz_len / 2));
-    createPart(`NozzleNeck${n}`, cylinderOnAxis(sub(sub(top, mul(dir, 0.045)), pack.w), dir, P.noz_r * 0.67, 0.09, { segments: 18 }), m.greyDark, { parent: pack.node });
-    createPart(`Nozzle${n}`, cylinderOnAxis(sub(noz, pack.w), dir, P.noz_r * 0.72, P.noz_len, { radiusTop: P.noz_r, segments: 20 }), m.rubber, { parent: pack.node });
+    // nozzle: a solid neck and a hollow bell
+    const l = rad(P.nz_lean), sp = rad(P.nz_splay), dir = [-Math.sin(l) * Math.cos(sp), -Math.cos(l) * Math.cos(sp), Math.sin(sp) * s];
+    const J = [P.nz_x, P.nz_y, P.nz_z * s], slope = (P.nz_r1 - P.nz_r0) / P.nz_len, t0 = P.nz_bore * P.nz_len, t1 = P.nz_len + 0.01;
+    createPart(`NozzleNeck${n}`, cylinderOnAxis(sub(sub(J, mul(dir, P.nz_neck_len / 2)), pack.w), dir, P.nz_neck_r, P.nz_neck_len, { segments: 18 }), m.greyDark, { parent: pack.node });
+    const bell = solid(cylinderOnAxis(add(J, mul(dir, P.nz_len / 2)), dir, P.nz_r0, P.nz_len, { radiusTop: P.nz_r1, segments: 24 }), m.rubber);
+    const bore = solid(cylinderOnAxis(add(J, mul(dir, (t0 + t1) / 2)), dir, Math.max(0.004, P.nz_r0 + slope * t0 - P.nz_wall), t1 - t0,
+      { radiusTop: P.nz_r0 + slope * t1 - P.nz_wall, segments: 24 }), m.rubber);
+    adopt(await boolDiff(`NozzleBell${n}`, bell, bore, { smooth: true }), pack);
   }
 
   // ---- Arms and legs
@@ -212,14 +293,28 @@ async function build() {
     band(`ForearmPlate${n}`, E, Wr, 0.5, (P.r_fore0 + P.r_fore1) / 2 + 0.01, 0.08, m.greyLight, el, ak);
     band(`Cuff${n}`, E, Wr, 0.95, P.r_fore1 + 0.014, 0.05, m.greyLight, el, ak);
     const wr = piv(`Wrist${n}`, Wr, el);
-    band(`WristSeal${n}`, Wr, He, 0.08, P.r_fore1 - 0.009, 0.035, m.rubber, wr);
-    const pc = lerp(Wr, He, 0.42);
-    part(`Palm${n}`, await roundedBoxGeo(P.palm_d, 0.13, P.palm_w, 0.03), m.greyDark, pc, wr);
+    // glove: cuff, palm, four curled fingers and a thumb, laid out for the right hand and mirrored by s
+    const mz = (q) => [q[0], q[1], q[2] * s];
+    const lowBall = (name, w, r) => part(name, sphereGeo(r, 10, 6), m.greyDark, w, wr);
+    const digit = (name, pts, r0, r1) => {
+      seg(`${name}a${n}`, mz(pts[0]), mz(pts[1]), r0, r0, m.greyDark, wr, 8); seg(`${name}b${n}`, mz(pts[1]), mz(pts[2]), r1, r1, m.greyDark, wr, 8);
+      lowBall(`${name}k0${n}`, mz(pts[0]), r0); lowBall(`${name}k1${n}`, mz(pts[1]), r0); lowBall(`${name}k2${n}`, mz(pts[2]), r1);
+    };
+    const at = (geo, q, scale) => { const o = new THREE.Mesh(geo, m.greyDark); o.position.set(q[0], q[1], q[2]); if (scale) o.scale.set(scale[0], scale[1], scale[2]); o.updateMatrixWorld(true); return o; };
+    const w0 = [P.hd_wx, P.hd_wy, P.hd_wz];
+    const skin = [at(cylinderOnAxis([0, 0, 0], [0, 1, 0], 1, P.hd_cuff_len, { segments: 20 }), mz(add(w0, [0, -P.hd_cuff_len / 2, 0])), [P.hd_crx, 1, P.hd_crz])];
+    const Ln = rad(P.hd_lean), dF = (c) => [Math.sin(Ln), -Math.cos(c) * Math.cos(Ln), -Math.sin(c) * Math.cos(Ln)];
+    const c1 = rad(P.hd_curl1), c2 = rad(P.hd_curl1 + P.hd_curl2);
     for (let f = 0; f < 4; f++) {
-      const base = add(lerp(Wr, He, 0.68), [0, 0, (f - 1.5) * P.palm_w / 4]);
-      seg(`Finger${n}${f}`, base, add(base, [0.025, -0.08, 0]), P.palm_w / 7.6, P.palm_w / 8.6, m.greyDark, wr, 8);
+      const b0 = [P.hd_kx + (f - 1.5) * P.hd_space, P.hd_ky, P.hd_kz], p1 = add(b0, mul(dF(c1), P.hd_len1)), p2 = add(p1, mul(dF(c2), P.hd_len2));
+      skin.push(at(sphereGeo(P.hd_kr, 12, 8), mz(b0)));
+      digit(`HandFinger${f}`, [b0, p1, p2], P.hd_fr, P.hd_fr * 0.92);
     }
-    seg(`Thumb${n}`, add(pc, [0.03, 0, -0.03 * s]), add(pc, [0.075, -0.045, -0.045 * s]), 0.019, 0.016, m.greyDark, wr, 8);
+    const ta = rad(P.hd_ta), dT = (b) => [Math.sin(ta) * Math.cos(b), -Math.cos(ta) * Math.cos(b), -Math.sin(b)];
+    const tb = [P.hd_tx, P.hd_ty, P.hd_tz], tp1 = add(tb, mul(dT(rad(P.hd_tb)), P.hd_tlen)), tp2 = add(tp1, mul(dT(rad(P.hd_tb + 30)), 0.6 * P.hd_tlen));
+    digit('HandThumb', [tb, tp1, tp2], P.hd_tr, P.hd_tr * 0.9);
+    skin.push(at(sphereGeo(P.hd_tr, 12, 8), mz(tb)));
+    adopt(await hull(`HandPalm${n}`, ...skin, { smooth: true }), wr);
 
     const H = [0, P.hip_y, P.hip_z * s], K = [P.knee_x, P.knee_y, P.knee_z * s], A = [P.ankle_x, ANKLE_Y, P.ankle_z * s];
     const hip = piv(`Hip${n}`, H, torso);

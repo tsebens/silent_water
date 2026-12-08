@@ -45,6 +45,23 @@ outlines).
 
 `results/` holds the fit files, the part scores and comparison sheets.
 
+## Shaped parts: pauldron, glove, nozzle
+
+The territory score flatters a part whose neighbours fill the same space, so these three are scored part against part:
+the kiln part's own volume against the Tripo part's (`shaped.py score`), with the mean distance between the two
+surfaces as a second number. `shaped.py` holds each part's dimensions and a fast voxel model, and fits each directly
+to its Tripo part. The kiln geometry uses kiln's solid operations (`boolDiff`, `hull`).
+
+| Part | Before: shared volume, surface gap | Shaped: shared volume, surface gap | How it is built |
+|---|---|---|---|
+| Pauldron | 0.080, 41.6 mm | 0.782, 6.5 mm | An ellipsoid dome, hollowed by a second ellipsoid on the arm side, trimmed along its lower edge |
+| Glove | 0.398, 17.1 mm | 0.777, 5.3 mm | A convex skin over the wrist, four knuckles and the thumb base, plus two-segment fingers and thumb |
+| Nozzle | 0.289, 20.8 mm | 0.808, 2.2 mm | A solid neck and a hollow bell |
+
+The whole-suit numbers barely move (0.872 to 0.873 shared volume, 0.945 art outline): these parts are small.
+Adding three flat facets to the pauldron did not help (0.782 to 0.787) and was dropped. The Tripo nozzles are about
+two-thirds the width of the ones drawn in the art's back view; the kiln nozzles follow Tripo.
+
 ## Lessons
 
 - An outline score needs a visual check every round. The first outline fit buried the visor and hid the nozzles while
@@ -53,7 +70,8 @@ outlines).
 - Check the reference before trusting a disagreement. The first art masks had the gap between the legs filled in
   (the ground line closes it off), which merged the model's legs and looked like a conflict between the art and Tripo.
 - Most Tripo parts are open shells. Capping each part's holes carves false hollows; filling the assembled suit works.
-- Ellipsoids, cylinders and boxes top out near 0.87 to 0.93 per part. Hands and nozzles need shaped geometry.
+- Ellipsoids, cylinders and boxes top out near 0.87 to 0.93 per part on the territory score. Hands and nozzles need shaped geometry.
+- A part can score well by territory and still be the wrong shape. The box pauldron scored 0.93 by territory and 0.08 part against part.
 
 ## Running it
 
@@ -66,7 +84,8 @@ npm install --prefix /tmp/kiln @instruktlabs/kiln
 then create a kiln workspace so `kiln.mjs` sits beside these files (see kiln's README), and put the Tripo GLB's
 dumped parts at `out/tripo_parts.npz` (`blender -b -P dump_glb.py -- <glb> out/tripo_parts.npz`). Python steps that
 need scipy run under the cadkit environment (`uv run --project ../cadkit python <script>`). Order: `art_masks.py`,
-`tripo_align.py`, `tripo_solid.py`, a fit, then `source bake.sh; bake results/fit_combined.json <tag>`.
+`tripo_align.py`, `tripo_solid.py`, a fit, then `source bake.sh; bake results/fit_combined.json <tag> results/fit_shaped_parts.json`.
+`part_views.py` renders clay close-ups of chosen parts of a GLB.
 
 In the cloud container kiln's GPU renderer refuses the software adapter, so kiln's own views are flat-coloured;
 `blender_glb.py` renders shaded views of the GLB.
