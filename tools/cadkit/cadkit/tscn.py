@@ -24,6 +24,12 @@ class NodePath:
 
 
 @dataclass(frozen=True)
+class Raw:
+    """A value written as given, for Godot types `fmt` has no case for (a PackedVector3Array, an AABB)."""
+    text: str
+
+
+@dataclass(frozen=True)
 class SName:
     name: str
 
@@ -65,12 +71,16 @@ def fmt(v) -> str:
         return f'{v.kind}Resource("{v.id}")'
     if isinstance(v, NodePath):
         return f'NodePath("{v.path}")'
+    if isinstance(v, Raw):
+        return v.text
     if isinstance(v, SName):
         return f'&"{v.name}"'
     if isinstance(v, Xform):
         b = v.basis
         nums = [b[r][c] for r in range(3) for c in range(3)] + list(v.origin)
         return "Transform3D(" + ", ".join(fmt(float(n)) for n in nums) + ")"
+    if isinstance(v, (list, tuple)) and v and all(isinstance(x, SName) for x in v):
+        return "Array[StringName]([" + ", ".join(fmt(x) for x in v) + "])"
     if isinstance(v, (list, tuple)) and v and all(isinstance(x, NodePath) for x in v):
         return "[" + ", ".join(fmt(x) for x in v) + "]"
     if isinstance(v, (list, tuple)) and v and all(isinstance(x, str) for x in v):

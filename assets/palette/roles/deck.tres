@@ -1,12 +1,12 @@
 [gd_resource type="ShaderMaterial" script_class="TexturedRoleMaterial" format=3]
 
 [ext_resource type="Script" path="res://src/palette/textured_role_material.gd" id="1_tex"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_detail.png" id="2_d"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_normal.png" id="3_n"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_roughness.png" id="4_r"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_worn_detail.png" id="5_wd"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_worn_normal.png" id="6_wn"]
-[ext_resource type="Texture2D" path="res://assets/interior_textures/tread_plate_worn_roughness.png" id="7_wr"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_detail.png" id="2_d"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_normal.png" id="3_n"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_roughness.png" id="4_r"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_worn_detail.png" id="5_wd"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_worn_normal.png" id="6_wn"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/tread_plate/tread_plate_worn_roughness.png" id="7_wr"]
 
 [resource]
 resource_name = "deck"
@@ -17,6 +17,7 @@ metallic = 0.0
 grain_scale = 1.0
 wear = 0.3
 wear_gain = 1.0
+baked_wear = true
 edge_wear = 0.0
 detail = ExtResource("2_d")
 normal = ExtResource("3_n")

@@ -1,3 +1,4 @@
+@tool
 class_name SwimModifier
 extends SkeletonModifier3D
 ## Swims a fish by yawing its spine and fin bones, one pose update per frame, no physics.

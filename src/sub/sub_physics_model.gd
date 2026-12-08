@@ -11,6 +11,9 @@ extends RefCounted
 
 const SEAWATER_DENSITY: float = 1.025  # tonnes per m³
 const G: float = 9.8
+## Forward speed (m/s) the sub reached at full ahead before #1881. Engine noise
+## is calibrated against it: [code]motor_noise_full · (|v| / REFERENCE_SPEED)³[/code].
+const REFERENCE_SPEED: float = 4.5
 
 # --- Hull --------------------------------------------------------------------
 ## Displaced mass when fully submerged (tonnes).
@@ -46,8 +49,10 @@ var air_t: float = 60.0
 ## Water that has leaked into the hull (tonnes). Uncapped: it adds weight and
 ## is pumped out, but never destroys the sub by itself.
 var bilge_water_t: float = 0.0
-## Footprint of the flooded interior (m²). Water height = tonnes / footprint.
-const INTERIOR_FOOTPRINT_M2: float = 20.0
+## Heights at which the hull's volume-by-height table is sampled (see [method bilge_height_m]).
+const _HEIGHT_STEPS: int = 96
+const _TABLE_STATIONS: int = 60
+const _TABLE_SLICES: int = 48
 
 # --- Engine ------------------------------------------------------------------
 ## Normalized engine output, -1 (full astern) .. 1 (full ahead).
@@ -58,8 +63,10 @@ var engine_spool_rate: float = 0.4
 ## Thrust and fore/aft drag were both doubled in M7 (#50): same top speed,
 ## twice as quick to speed up and slow down. #1330: thrust 0.3 -> 0.45 with
 ## drag.z 0.0333 -> 0.0222, so top speed 3.0 -> 4.5 m/s and about two thirds
-## of the time to reach any given speed.
-var thrust_accel: float = 0.45
+## of the time to reach any given speed. #1881: thrust ×1.5 and drag.z ×2/3,
+## so top speed is ×1.5 (6.75 m/s) while thrust × drag.z, and so every time
+## constant, is unchanged.
+var thrust_accel: float = 0.675
 
 # --- Hydrodynamics -----------------------------------------------------------
 ## Quadratic drag coefficients in the body frame: x = sideways, y = vertical,
@@ -68,9 +75,9 @@ var thrust_accel: float = 0.45
 ## sinks at a terminal ~2 m/s, so the 250 m drop takes about two minutes and
 ## the pressure audio has room to play; a full blow from 250 m rises in a
 ## comparable time.
-var drag: Vector3 = Vector3(0.5, 0.15, 0.0222)
+var drag: Vector3 = Vector3(0.5, 0.15, 0.0148)
 ## Yaw acceleration per unit rudder per m/s of forward speed (rad/s² ).
-var rudder_authority: float = 0.04
+var rudder_authority: float = 0.04 / 1.5
 ## Yaw acceleration from the side thrusters at full rudder input (rad/s²).
 ## They turn the sub even when stopped (~17°/s at full, steady state);
 ## the rudder adds more once there's way on.
@@ -78,13 +85,13 @@ var thruster_yaw_accel: float = 0.18
 ## False when the THRUSTERS circuit is unpowered: no turning in place.
 var thrusters_powered: bool = true
 ## Pitch acceleration per unit planes per m/s of forward speed (rad/s²).
-var planes_authority: float = 0.02
+var planes_authority: float = 0.02 / 1.5
 ## Righting (metacentric) stiffness for pitch and roll (1/s²).
 var righting: float = 0.15
 ## Angular damping for yaw, pitch and roll (1/s).
 var angular_damping: Vector3 = Vector3(0.6, 0.8, 0.8)
 ## Roll induced by turning (heel), per unit yaw rate × speed.
-var heel_factor: float = 0.05
+var heel_factor: float = 0.05 / 1.5
 var max_pitch: float = deg_to_rad(60.0)
 
 # --- State ---------------------------------------------------------------------
@@ -133,6 +140,38 @@ func max_surfaceable_bilge_t() -> float:
 	return displacement_t - dry_mass_t - payload_t - survivors_t
 
 
+## Bilge tonnage at which the empty-tank sub with its payload aboard weighs exactly [member displacement_t]:
+## neutral buoyancy with the bilge alone. Survivors are not counted (the gauge's reference is the bare sub).
+func neutral_bilge_t() -> float:
+	return displacement_t - dry_mass_t - payload_t
+
+
+## Sections along the hull and slices across each when integrating [method floodable_volume_t].
+const _FLOOD_STATIONS: int = 100
+const _FLOOD_SLICES: int = 60
+
+
+## Volume of the interior the sea can fill (tonnes, 1 m³ = 1 t): the hull's inner cross-section, from
+## the bilge well floor (the inner hull bottom) up, integrated along the hull from the program. A full
+## flood is this much bilge water.
+func floodable_volume_t() -> float:
+	var length: float = SubLayout.hull_size().z
+	var e: float = SubLayout.hull_param("section_exponent")
+	var total: float = 0.0
+	var dz: float = length / float(_FLOOD_STATIONS)
+	for i: int in _FLOOD_STATIONS:
+		var half: Vector2 = SubLayout.hull_inner_half(-length / 2.0 + (float(i) + 0.5) * dz)
+		if half.x <= 0.0 or half.y <= 0.0:
+			continue
+		var dy: float = 2.0 * half.y / float(_FLOOD_SLICES)
+		var area: float = 0.0
+		for j: int in _FLOOD_SLICES:
+			var yc: float = -half.y + (float(j) + 0.5) * dy
+			area += 2.0 * half.x * pow(maxf(1.0 - pow(absf(yc) / half.y, e), 0.0), 1.0 / e) * dy
+		total += area * dz
+	return total
+
+
 ## Adds (positive) or pumps out (negative) bilge water. Returns the change.
 func change_bilge(delta_t: float) -> float:
 	var before: float = bilge_water_t
@@ -140,9 +179,81 @@ func change_bilge(delta_t: float) -> float:
 	return bilge_water_t - before
 
 
-## Height (m) of the bilge water over the interior floor (1 t = 1 m³).
+## Cumulative flooded volume (tonnes) at heights k * _height_step() over the hull's lowest inner point.
+static var _volume_table: PackedFloat64Array = PackedFloat64Array()
+
+
+static func _height_step() -> float:
+	return 2.0 * _max_inner_half_y() / float(_HEIGHT_STEPS)
+
+
+static func _max_inner_half_y() -> float:
+	return SubLayout.hull_inner_half(0.0).y
+
+
+static func _build_volume_table() -> void:
+	var length: float = SubLayout.hull_size().z
+	var e: float = SubLayout.hull_param("section_exponent")
+	var hmax: float = _max_inner_half_y()
+	var step: float = _height_step()
+	var stations: int = _TABLE_STATIONS
+	var dz: float = length / float(stations)
+	var table: PackedFloat64Array = PackedFloat64Array()
+	table.resize(_HEIGHT_STEPS + 1)
+	for i: int in stations:
+		var half: Vector2 = SubLayout.hull_inner_half(-length / 2.0 + (float(i) + 0.5) * dz)
+		if half.x <= 0.0 or half.y <= 0.0:
+			continue
+		var lift: float = hmax - half.y  # this section's floor sits this far above the lowest point
+		var slices: int = _TABLE_SLICES
+		var dy: float = 2.0 * half.y / float(slices)
+		var area: float = 0.0
+		var k: int = 0
+		for j: int in slices:
+			var yc: float = -half.y + (float(j) + 0.5) * dy
+			var width: float = 2.0 * half.x * pow(maxf(1.0 - pow(absf(yc) / half.y, e), 0.0), 1.0 / e)
+			# Water level at the top of this slice, measured from the lowest point.
+			var level: float = lift + float(j + 1) * dy
+			var prev_area: float = area
+			area += width * dy
+			# Fill every table height inside this slice by linear interpolation of the area.
+			while k <= _HEIGHT_STEPS and float(k) * step <= level:
+				var h: float = float(k) * step
+				var frac: float = clampf((h - (level - dy)) / dy, 0.0, 1.0)
+				if h >= lift:
+					table[k] += (prev_area + frac * (area - prev_area)) * dz
+				k += 1
+		while k <= _HEIGHT_STEPS:
+			table[k] += area * dz
+			k += 1
+	_volume_table = table
+
+
+## Height (m) of the bilge water over the lowest point of the hull's inner surface (the bilge well
+## floor), for [param tonnes] of water (1 t = 1 m³). Follows the hull's real cross-section, so the
+## surface rises quickly in the curved bottom and slowly across the wide middle. Beyond a full hull
+## it keeps rising at the mean footprint.
 static func bilge_height_m(tonnes: float) -> float:
-	return tonnes / INTERIOR_FOOTPRINT_M2
+	if tonnes <= 0.0:
+		return 0.0
+	if _volume_table.is_empty():
+		_build_volume_table()
+	var step: float = _height_step()
+	var full_v: float = _volume_table[_HEIGHT_STEPS]
+	var full_h: float = step * float(_HEIGHT_STEPS)
+	if tonnes >= full_v:
+		return full_h + (tonnes - full_v) / (full_v / full_h)
+	var lo: int = 0
+	var hi: int = _HEIGHT_STEPS
+	while hi - lo > 1:
+		var mid: int = (lo + hi) / 2
+		if _volume_table[mid] <= tonnes:
+			lo = mid
+		else:
+			hi = mid
+	var span: float = _volume_table[hi] - _volume_table[lo]
+	var frac: float = 0.0 if span <= 0.0 else (tonnes - _volume_table[lo]) / span
+	return (float(lo) + frac) * step
 
 
 ## Net vertical acceleration from buoyancy alone (positive rises).
@@ -184,7 +295,7 @@ func forward_speed() -> float:
 
 
 ## Terminal forward speed at full ahead (m/s): thrust balances quadratic drag
-## along the bow, so sqrt(thrust_accel / drag.z). About 4.5 m/s by default.
+## along the bow, so sqrt(thrust_accel / drag.z). About 6.75 m/s by default.
 func top_forward_speed() -> float:
 	return sqrt(thrust_accel / drag.z)
 

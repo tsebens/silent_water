@@ -1,0 +1,124 @@
+[
+ {
+  "name": "outside_three_quarter",
+  "pos": [
+   -12.0,
+   6.0,
+   -12.0
+  ],
+  "look_at": [
+   0.0,
+   -0.2,
+   0.0
+  ],
+  "fov": 42.0,
+  "light": "sea",
+  "reach": 40
+ },
+ {
+  "name": "outside_top",
+  "pos": [
+   0.0,
+   16.0,
+   0.5
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fov": 42.0,
+  "light": "sea",
+  "reach": 40
+ },
+ {
+  "name": "upper_deck_forward",
+  "pos": [
+   0.0,
+   1.6,
+   1.3
+  ],
+  "look_at": [
+   0.0,
+   1.4,
+   -4.3
+  ],
+  "fov": 80.0,
+  "light": "white"
+ },
+ {
+  "name": "lower_deck_forward",
+  "pos": [
+   0.0,
+   -0.1,
+   1.7
+  ],
+  "look_at": [
+   0.0,
+   -0.5,
+   -3.5
+  ],
+  "fov": 80.0,
+  "light": "white"
+ },
+ {
+  "name": "lower_deck_aft",
+  "pos": [
+   0.0,
+   -0.2,
+   -3.9
+  ],
+  "look_at": [
+   0.0,
+   -0.5,
+   2.0
+  ],
+  "fov": 80.0,
+  "light": "white"
+ },
+ {
+  "name": "wing_port",
+  "pos": [
+   1.2,
+   -0.2,
+   -0.5
+  ],
+  "look_at": [
+   -5.2,
+   -0.6,
+   -0.5
+  ],
+  "fov": 75.0,
+  "light": "white"
+ },
+ {
+  "name": "engineering",
+  "pos": [
+   0.0,
+   -0.1,
+   0.8
+  ],
+  "look_at": [
+   0.0,
+   0.2,
+   6.0
+  ],
+  "fov": 80.0,
+  "light": "white"
+ },
+ {
+  "name": "cockpit",
+  "pos": [
+   0.0,
+   1.7,
+   -2.6
+  ],
+  "look_at": [
+   0.0,
+   1.4,
+   -6.2
+  ],
+  "fov": 80.0,
+  "light": "white"
+ }
+]

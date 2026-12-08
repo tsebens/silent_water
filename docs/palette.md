@@ -48,6 +48,7 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
   Nothing else may use it; a unit test checks the palette (`tests/unit/test_palette.gd`).
 - **Two reds, two jobs.**
   - `light_stealth_red` is the stealth light: dim and rusty. It is gameplay (the design doc's red light).
+  - `gauge_mark_orange` and `gauge_mark_red` are the reference lines on a gauge track (#1999).
   - `light_alarm` is emergency and alarm: bright. It is also the threat colour.
 - **Indicator states** are green, yellow and red: `indicator_ok`, `indicator_warn`, `indicator_alarm`, and
   `indicator_off` for an unlit lens. **Sonar contacts** use the same three (#359): yellow unknown, green friendly or
@@ -93,6 +94,38 @@ or a custom material). It is saved in the GLB's `.glb.import`, keyed by the surf
 `VertexColorFix` leaves any surface whose material is an external resource exactly as it is. `cadkit build` never
 overwrites an existing `.import`, so the override survives rebuilds as long as the build script keeps the role name;
 `cadkit verify` warns (it does not fail) on an override naming a surface the GLB no longer has.
+
+Tristan owns the role `.tres` files, the look-dev scene and these overrides; agents own geometry and the default role
+of each part, and do not change the former without being asked (`docs/asset_process.md`, section 6.8). To tune a role
+and see it on every shape at once, open `res://assets/palette/lookdev/look_dev.tscn`: each interior role on labelled samples, a
+cockpit corner, a station and a seat, under switchable cabin, stealth-red and work light (keys 1, 2, 3).
+
+## Baked maps and automatic MaterialInstances (M13.28, #2132)
+
+A part (a GLB named `<part>.glb`) with `<part>_normal.png`, `<part>_ao.png` and `<part>_edges.png` beside it gets, for
+each surface named after a role that has a look, `materials/<part>_<role>.tres` next to the GLB: a `MaterialInstance`
+whose parent is the look and whose overrides are the three maps (`baked_normal`, `ao_map`, `edge_map`). A role has a
+look when `assets/materials/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. The import creates the
+file only when absent and never overwrites it, so tweaks in the Inspector last. If the maps are not imported yet the
+surface keeps its role material until the next import. Parts without all three maps are unchanged, and an Import-dock
+override still wins.
+
+### Looks and MaterialInstance (M13.33, #2137)
+
+A **look** is a `ShaderMaterial` on the shared wear shader (`wear_blend.gdshader`) in `assets/materials/looks/`: `painted_steel`
+(hull and panel paint wearing to bare steel), `orange_paint` (`control_interface`) and `dark_paint` (`interior_dark`,
+`trim_black`). It holds a base surface, a worn surface, and the wear knobs: `edge_lo`/`edge_hi`/`edge_strength` (where the
+baked edge mask starts and ends wear), `base_wear`, `ao_protects`, the noise `breakup_strength` (patchy, not an even band)
+and the `show_mask` debug view. Colours come from palette swatches. Tristan owns the looks.
+
+`MaterialInstance` (`src/palette/material_instance.gd`) is a `ShaderMaterial` that **inherits** from another: `parent` is a
+look or another instance (they nest) and `overrides` holds only what differs, typically an asset's three baked maps
+(`baked_normal`, `ao_map`, `edge_map`). It uses the parent's shader and parameters, refreshes when anything up the chain
+changes (so a tuned look reaches every asset live, in the editor and in game), refuses a parent that loops, and saves as the
+parent plus the overrides. Editing a parameter on an instance in the Inspector records an override (revert arrow to undo it;
+`clear_override(name)` in code). Read values with `get_parameter(name)`, not `get_shader_parameter`. Assets get their
+instances automatically at import (above); the route and its walkthroughs are in `docs/asset_process.md`, 8.4. The layout of
+looks, textures and per-asset files is `assets/palette/README.md`.
 
 ## Swatches
 
@@ -180,8 +213,14 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `label_plate` | `sub_aluminium` | Label plates (dark text on them) |
 | `hazard_stripe` | `sub_yellow`, stripes `sub_black` | Yellow and black hazard stripes |
 | `crew_suit` | `sub_orange` | Crew suits and diver gear |
+| `crew_band_1` | `sub_yellow` | Crew slot 1's colour band (upper arms of the suit) |
+| `crew_band_2` | `fish_blue` | Crew slot 2's colour band |
+| `crew_band_3` | `life_jade` | Crew slot 3's colour band |
+| `crew_band_4` | `life_magenta` | Crew slot 4's colour band |
 | `screen_off` | `sub_screen_off` | A screen that is off |
 | `glass` | `sub_glass` | Glass: nearly clear, a little rim light |
+
+**Crew bands (M18.71, #1910).** The four band roles are yellow, blue, green and magenta: four distinct hues, none in the reserved information cyan, and all clear of the suit's orange. They are separate roles so the crew-slot arc can swap a band's material per slot; no colour is in the mesh. **Suit assignment:** the suit body, straps and thruster trim are `crew_suit` (orange accents) on the `interior_panel` grey; joint covers and fixings are `trim_black`; the visor is `glass` with a dark `screen_off` backing; helmet LEDs are `lamp_work`. A band is paint, never a light.
 
 **Information and indicators**
 
@@ -234,7 +273,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `kelp_olive` | `kelp_olive` | The giant kelp's stipes and part of its blades. `kelp_olive` is a new olive paint swatch |
 | `kelp_gold` | `kelp_gold` | The giant kelp's golden-brown blades and bladders. `kelp_gold` is a new golden-brown paint swatch |
 | `creature_shell` | `creature_rust` | The crab's carapace and walking legs. `creature_rust` is a new muted rust-brown paint swatch |
-| `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) stays open |
+| `creature_bone` | `creature_bone` | The crab's claws, underside and eye stalks. `creature_bone` is a new bone paint swatch. Decision #371 (roles for organics) is closed: see "Organic roles and families" |
 | `creature_isopod_shell` | `creature_lilac` | The giant isopod's plates, legs, antennae and tail fan. `creature_lilac` is a new pale lilac-grey paint swatch: nothing existing fits (the nearest, `infra_concrete_dark`, is a dull neutral grey) |
 | `creature_isopod_eye` | `organic_black` | The giant isopod's eyes |
 | `crab_carapace`, `crab_leg`, `crab_claw` | `creature_rust` / `creature_bone` (pattern: the other) | The crab (M28.14): smooth-shaded carapace, crisp legs, claws, underside, collars and eye stalks. Family `shell`, speckle and worn-edge masks. The legacy `creature_shell` and `creature_bone` roles stay as they were |
@@ -247,7 +286,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `squid_fin` | `life_coral` | The squid's fins and tentacle clubs (an existing swatch, no new paint) |
 | `seagrass_sand` | `floor_sand` | The seagrass patch's thin sand base pad (an existing swatch, no new paint) |
 
-**Open-water and deep-sea fish** (M28.12, #1768; each asset has its own roles over the shared swatches and a family surface from `assets/organic_textures/surfaces/`. Where the asset is far from the family's size the surface is the asset's own copy with the same textures and its own tiling: `lanternfish_scales`, `lanternfish_spotted_glow`, `sailfish_scales`, `anglerfish_smooth_skin`, `anglerfish_spotted_glow`)
+**Open-water and deep-sea fish** (M28.12, #1768; each asset has its own roles over the shared swatches and a family surface from `assets/palette/textures/<surface>/`. Where the asset is far from the family's size the surface is the asset's own copy with the same textures and its own tiling: `lanternfish_scales`, `lanternfish_spotted_glow`, `sailfish_scales`, `anglerfish_smooth_skin`, `anglerfish_spotted_glow`)
 
 | Roles | Family | For |
 | --- | --- | --- |
@@ -282,10 +321,72 @@ with vertex colours. Moving them onto the palette is part of the migration (M13)
 
 ### Textured roles
 
-A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_material.gd`, a `ShaderMaterial`) takes its colour from a swatch like any [interior role](#roles) and adds the greyscale detail, normal and roughness maps from `assets/interior_textures/` (made by `tools/interior_textures`). `textured_role.gdshader` projects them triplanar in **world** space at the role's `grain_scale` (metres per repeat), so meshes need no UVs. `wear` (0..1, per role) blends every map toward the worn variant (polished, smoother, shinier); it is the fallback for meshes without a baked wear weight (see [Wear](#wear)). Glow, opacity and palette changes behave as in `RoleMaterial`; the colour never lives in the shader or the textures, and the information cyan stays reserved. Cost: 18 texture samples per fragment at most (3 planes x 3 maps x base and worn).
+A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_material.gd`, a `ShaderMaterial`) takes its colour from a swatch like any [interior role](#roles) and adds the greyscale detail, normal and roughness maps from `assets/palette/textures/<surface>/` (made by `tools/interior_textures`). `src/palette/shaders/textured_role.gdshader` projects them triplanar in **world** space at the role's `grain_scale` (metres per repeat), so meshes need no UVs. `wear` (0..1, per role) blends every map toward the worn variant (polished, smoother, shinier); it is the fallback for meshes without a baked wear weight (see [Wear](#wear)). Glow, opacity and palette changes behave as in `RoleMaterial`; the colour never lives in the shader or the textures, and the information cyan stays reserved. Cost: **at most 12 texture samples per fragment** (#2042). Only the two strongest of the three triplanar planes are sampled, with the weights renormalised (the third carries the least). `TexturedRoleMaterial` picks a shader permutation: a role whose wear is uniform (`baked_wear` false and `edge_wear` 0: `interior_dark`, `interior_panel`, `trim_black`, `upholstery`) reads **one** map set, 2 planes x 3 maps = 6 samples, and the worn maps are never sampled (the set nearest its `wear` is bound: base below 0.5, worn from 0.5); a role whose meshes carry a baked weight or that uses the crease term (`baked_wear` true on `deck`, `hull_metal`, `control_interface`) blends both sets, 2 x 3 x 2 = 12. `TexturedRoleMaterial.sample_count()` reports the number and `test_palette_textured.gd` pins it below 18. Measure with `xvfb-run -a $GODOT --path . res://tests/frame_cost.tscn -- [--interior-only]` (plain vs the pre-#2042 shader vs current, in the pilot and sonar views); on llvmpipe the world and lighting dominate and the three modes were within noise, so the GPU figure is a playtest question.
 
-`RoleMaterial.lookup(role)` and the post-import script return the textured material for such a role, so code that reads a role's swatch asks `lookup(role).get(&"swatch")` and does not cast to `RoleMaterial`. Seven roles are textured: `hull_metal` (`hull_plate`), `interior_panel` (`matte_panel`), `deck` (`tread_plate`), `interior_dark` (`dark_paint`), `upholstery` (`vinyl`), `trim_black` (`powder_coat`) and `control_interface` (`orange_paint`). Uniform wear is highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
+`RoleMaterial.lookup(role)` and the post-import script return the textured material for such a role, so code that reads a role's swatch asks `lookup(role).get(&"swatch")` and does not cast to `RoleMaterial`. Seven roles are textured: `hull_metal` (`hull_plate`), `interior_panel` (`matte_panel`), `deck` (`tread_plate`), `control_interface` (`orange_paint`), and the three that share the **default metal**, `interior_dark`, `upholstery` and `trim_black` (`default_metal`, #2043). **Default metal.** The seats, the sonar bezel and the trim used to read as gravel (`dark_paint`, `vinyl` and `powder_coat` are pitted). `default_metal` is one calm set for the dark interior roles: low relief (detail amplitude and normal strength 1.8, both under `matte_panel`'s), mostly smooth, with a low base roughness (0.4 against `matte_panel`'s 0.82) and a glossier worn variant (the same worn roughness as every set, 0.2). Only `hull_metal`, `deck`, `control_interface` and `interior_panel` keep a pitted map of their own (`test_palette_textured.gd` pins this). Knobs: the swatch is unchanged, `grain_scale` and `wear` per role as above (`wear` toward 1 reads the glossy worn maps; a `.tres` change only), and the generator's `NORMAL_STRENGTH`, `BASE_ROUGHNESS` and the `default_metal` relief in `_intact_height` for the maps themselves. The old `dark_paint`, `vinyl` and `powder_coat` sets stay generated; `assets/materials/looks/dark_paint.tres` still uses `dark_paint`.
 
+Uniform wear is highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
+
+
+### Masked roles
+
+A model that arrives with painted colour (an image-to-3D mesh; the Tripo trial, #2272, #2276) can still take its look
+from roles. Its painted texture is split into **masks**, one per material class, and a `MaskedRoleMaterial`
+(`src/palette/masked_role_material.gd`, a `ShaderMaterial` on `src/palette/shaders/masked_role.gdshader`) names a role
+for each class. `roles[0]` is the base, drawn wherever the masks are empty; 1 to 3 read `mask_a`'s red, green and blue;
+4 to 6 read `mask_b`'s.
+
+The classes mean the same thing on **every** masked asset, the **standard class order** (`MaskedRoleMaterial.Class`),
+so masks, role lists and a wear profile's gains line up between assets:
+
+| Class | Mask | Name | What it is |
+| --- | --- | --- | --- |
+| 0 | (uncovered) | `BASE` | the main painted surface |
+| 1 | `mask_a` red | `SOFT` | rubber, fabric, hoses, joint gaiters |
+| 2 | `mask_a` green | `ACCENT` | the second paint colour |
+| 3 | `mask_a` blue | `IDENTITY` | the part that tells instances apart (a crew band) |
+| 4 | `mask_b` red | `MARKING` | numbers, labels, stencils |
+| 5 | `mask_b` green | `GLASS` | visors, lenses, dark screens |
+| 6 | `mask_b` blue | `LAMP` | lamps and other glowing parts |
+
+A model without a class leaves that channel empty; its role entry is then unused. A model that needs a class the
+order does not have is a reason to change the order for everyone (and the masks made so far), not to reuse a slot.
+
+Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
+of role; a role's opacity, stripe, textures and own wear settings are not used, and world roles get no water absorption here).
+`baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
+carry no colour, and the painted texture is not shipped.
+
+**Wear** on a masked material follows the wear shader's rule and knobs (`wear_blend.gdshader`, "Wear" below). The
+settings are shared: a **`WearProfile`** (`src/palette/wear_profile.gd`, files in `assets/materials/wear/`) holds the
+worn surface and the knobs, and every masked material that wears that way points at it through `wear`. An edit to a
+profile reaches each of those materials at once, in the editor and in the game. The first profile is
+`painted_metal.tres` (paint wearing to `hull_metal`). A profile holds:
+
+- `worn_role`: the **one surface a worn place blends toward** (its swatch and finish: bare metal under paint), so the
+  worn colour is a palette swatch too. Empty turns wear off.
+- `gains`: how much each class wears, in the standard order (0 for soft, glass and lamp; a class past the list wears
+  fully). `painted_metal` has 1, 0, 1, 0.6, 0.5, 0, 0.
+- `edge_lo`, `edge_hi`, `edge_strength`: where the baked edge map starts and ends wear.
+- `base_wear` (a floor everywhere), `ao_protects` (occluded places wear less), `ao_darken` (how much the baked AO
+  shades the colour), and an optional `breakup` texture with `breakup_scale` and `breakup_strength` (patchy wear).
+
+What stays on the asset's own material is what belongs to the asset: two more baked maps in the same UVs, `edge_map`
+(0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open, 0 enclosed), and the `show_mask` debug view, which draws
+the wear in grey. An asset that should wear differently points at a different profile. With no profile, or no worn
+role in it, the wear is off and only the AO shading remains. Cost: 5 texture samples per fragment (two masks, normal,
+AO, edges), 6 with a breakup texture.
+
+A swatch edit reaches the model at once. A role's finish is read when the material loads, on a palette change and on
+`apply()`; in the editor it is also checked every frame, so tuning a role in the Inspector shows live (a role material
+does not announce a roughness edit). To give one instance a different role for a class, duplicate the material and
+replace that entry of `roles`: `HardSuitTripo.set_crew_slot()` swaps the arm band's role this way.
+
+The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/` (demo:
+`hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band; 5 and 6 play test motions on its rig, 0 returns to rest). Its classes are shell (`interior_panel`), rubber
+(`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
+(`lamp_work`), wearing by the `painted_metal` profile: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
+[`tripo_route.md`](tripo_route.md).
 
 ### Wear
 
@@ -296,6 +397,18 @@ The interior is **worn, but well maintained** (concept #1678): paint is worn thr
 - The amount differs by role: `control_interface` the most (`wear_gain` 1.0, edge term 0.5), `deck` full along walkways (1.0), `hull_metal` the least (0.5), the rest default to 1.0 with the edge term off.
 
 How it is delivered (path B of #1686). `textured_role.gdshader` reads a **baked weight** from a mesh's `COLOR_0` where the mesh has one: weight in red, alpha 0 as the "baked" flag (an unbaked mesh reads opaque white), scaled by the role's `wear_gain`. Where `COLOR_0` is absent the role's uniform `wear` applies (`TexturedRoleMaterial.wear_at` states the rule). On top, a **shader-side edge term** raises the wear on creases of meshes with smooth normals, by `edge_wear`; flat-shaded generated meshes get their edge wear from the build script's bake or from a chamfer, not from it. No generated cadkit GLB is baked (the triangle cost, `docs/asset_process.md` 8.1); the baked weight is the hull's: `tools/build_sub_hull.py` writes it for the deck (the walkway down the centreline, 0.3 m either side at full wear, fading to the floor weight over 0.25 m), the step's ends, the bulkhead's margin round the hatch opening, the hatch frame and the dome rim; hull walls and tower carry the floor weight (0.05). It cuts the deck, step and bulkhead triangles along the few planes where the weight bends (about 5,400 triangles more than before).
+
+## Organic roles and families
+
+**Decision #371 (roles for organic assets), closed in M28.21 (#1777).** Organics use live roles: every organic surface is named for a role, and a swatch change reaches the asset with no rebuild. The old question was whether cleanup should snap colours into vertex colours; the cadkit route (one build script per asset, surfaces named after roles) made that snap obsolete.
+
+`tests/unit/test_organic_materials.gd` walks all 47 organic assets and holds three rules:
+
+- every surface has a role material;
+- every role has a family surface (`assets/palette/textures/<surface>/`: scales, smooth_skin, shell, gelatinous, porous, fibrous, spotted_glow, spiny, or an asset's own copy of one);
+- no role points at a sub, infrastructure or information swatch, as `swatch` or as `pattern`.
+
+The exceptions are listed, with reasons, in the test: eyes and pupils (small flat shapes), the plain fin roles of the reef fish and herring (thin membranes), the seagrass sand pad (a base, not an organism), `trim_black` (the shared interior trim role, still used by the angelfish, blue tang, clownfish and herring for markings) and `glass` (clear glass over a bioluminescent body). The test fails if an exception stops being used, so the list stays honest. Organics carry their detail in surface materials (family textures and pattern masks), not in geometry or vertex colour.
 
 ## Swatch sheets
 
@@ -326,7 +439,7 @@ use it only for colours that are generated, not chosen (for example a hue per pe
 
 ## Surfaces (world roles)
 
-A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd`): greyscale detail (multiplies the albedo), normal and roughness textures, tiling in metres per repeat and a strength for each; many roles share one. `world_role.gdshader` samples it triplanar in rest-pose space (`UV` = x, y and `UV2.x` = z, falling back to object space when a mesh has none), normals blended by whiteout, no tangents. A role without a surface sets no surface parameters and skips the block. A surfaced role adds 9 texture samples (3 maps x 3 planes). The surface's mask texture feeds `pattern` (below). `TestSurface` generates the one test surface.
+A `WorldRoleMaterial` may point at a `RoleSurface` (`src/palette/role_surface.gd`): greyscale detail (multiplies the albedo), normal and roughness textures, tiling in metres per repeat and a strength for each; many roles share one. `src/palette/shaders/world_role.gdshader` samples it triplanar in rest-pose space (`UV` = x, y and `UV2.x` = z, falling back to object space when a mesh has none), normals blended by whiteout, no tangents. A role without a surface sets no surface parameters and skips the block. A surfaced role adds 9 texture samples (3 maps x 3 planes). The surface's mask texture feeds `pattern` (below). `TestSurface` generates the one test surface.
 
 ### Pattern
 

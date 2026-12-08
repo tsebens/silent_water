@@ -20,7 +20,8 @@ HINGE_Y, HINGE_Z = SEAT_Y - PAD_T / 2, -PLATE_T - 15.0
 FOLDED_D_MM = PLATE_T + PAD_T + BACK_T                       # depth when folded up against the plate
 
 
-def solids() -> list[Solid]:
+def solids() -> tuple[list[Solid], list[Solid]]:
+    """The fixed part (plate, hinge bar, brackets) and the folding part (seat pad, back pad), both in seat coordinates."""
     plate = at(box(PLATE_W, PLATE_H, PLATE_T, chamfer_mm=6), y=PLATE_Y, z=-PLATE_T)    # Z -20..0, flat on the bulkhead
     pad = at(box(PAD_W, PAD_T, PAD_D, chamfer_mm=12), y=SEAT_Y - PAD_T / 2, z=-PLATE_T - PAD_D)
     back = at(box(BACK_W, BACK_H, BACK_T, chamfer_mm=12), y=BACK_Y + BACK_H / 2, z=-PLATE_T - BACK_T)
@@ -39,16 +40,21 @@ def solids() -> list[Solid]:
     expect(bhi[1] > phi[1] + 300, f"back pad top {bhi[1]:.0f} mm reaches the sitter's back")
     expect(plo[2] < mlo[2], "seat pad stands out from the plate")
     expect(FOLDED_D_MM < 150, f"folded depth {FOLDED_D_MM:.0f} mm fits beside the hatch and the suit lockers")
-    return ([Solid(plate, "trim_black"), Solid(pad, "upholstery", wear_source=True), Solid(back, "upholstery"),
-             Solid(hinge, "trim_black")] + [Solid(b, "trim_black") for b in brackets])
+    fixed = [Solid(plate, "trim_black"), Solid(hinge, "trim_black")] + [Solid(b, "trim_black") for b in brackets]
+    return fixed, [Solid(pad, "upholstery", wear_source=True), Solid(back, "upholstery")]
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
-    rep = export_solids_glb(solids(), d / f"{SLUG}.glb", "JumpSeat")
+    fixed, folding = solids()
+    rep = export_solids_glb(fixed, d / f"{SLUG}.glb", "JumpSeat")
+    rpad = export_solids_glb(folding, d / f"{SLUG}_pad.glb", "JumpSeatPad")
     s = Scene("JumpSeat")
     s.node("Model", instance=rep["glb"])
     s.node("SeatHinge", props={"transform": Xform(origin=(0, HINGE_Y / 1000, HINGE_Z / 1000))})
+    # The pad geometry is in seat coordinates, so the instance is offset back by the hinge origin.
+    s.node("Pad", parent="SeatHinge", instance=rpad["glb"],
+           props={"transform": Xform(origin=(0, -HINGE_Y / 1000, -HINGE_Z / 1000))})
     s.node("SitPoint", props={"transform": Xform(origin=(0, SEAT_Y / 1000, -(PLATE_T + PAD_D / 2) / 1000))})
     grab_shape = s.sub("BoxShape3D", "grab", {"size": (0.42, 0.8, 0.42)})
     s.node("Grab", type_="StaticBody3D", props={"collision_layer": 2, "collision_mask": 0})
@@ -60,11 +66,11 @@ def build() -> dict:
         "summary": "Fold-down jump seat drawn deployed: seat pad, back pad, hinge and a mount plate flat on the bulkhead. Faces -Z.",
         "tags": ["seat", "jump seat", "fold-down", "bulkhead", "survivor"],
         "scene": res(d / f"{SLUG}.tscn"),
-        "behaviour": {"script": None, "bind_on_parent": "a seating script; sit_point = <instance>/SitPoint, folds about <instance>/SeatHinge (X)"},
+        "behaviour": {"script": None, "bind_on_parent": "a seating script; sit_point = <instance>/SitPoint, folds about <instance>/SeatHinge (X); the seat and back pads are children of SeatHinge"},
         "footprint_mm": [PLATE_W, PLATE_T + PAD_D],
         "mount": "plate back face flat on a bulkhead (the Z=0 plane), seat standing out toward -Z; occupant faces -Z",
         "seated_eye_height_m": 1.2,
         "folded_depth_mm": FOLDED_D_MM,
-        "triangles": rep["triangles"],
+        "triangles": rep["triangles"] + rpad["triangles"],
     })
-    return {"slug": SLUG, "triangles": rep["triangles"]}
+    return {"slug": SLUG, "triangles": rep["triangles"] + rpad["triangles"]}

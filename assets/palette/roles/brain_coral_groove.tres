@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
 
 [ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_wrm"]
-[ext_resource type="Resource" path="res://assets/organic_textures/surfaces/porous.tres" id="2_por"]
+[ext_resource type="Resource" path="res://assets/palette/textures/porous/porous.tres" id="2_por"]
 
 [resource]
 resource_name = "brain_coral_groove"

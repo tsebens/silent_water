@@ -9,7 +9,7 @@ extends ShaderMaterial
 ## untouched; environment ambient is off and the preset's ambient takes its place, absorbed the same way. Interior
 ## roles stay [RoleMaterial]. Roles live in `res://assets/palette/roles/<role>.tres` next to the interior ones.
 
-const SHADER: Shader = preload("res://src/palette/world_role.gdshader")
+const SHADER: Shader = preload("res://src/palette/shaders/world_role.gdshader")
 ## Names of the shader globals this material reads; [SurfaceLighting] sets them every frame.
 const DEPTH_ROW: StringName = &"world_depth_row"
 const AMBIENT: StringName = &"world_ambient"

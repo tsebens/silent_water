@@ -112,9 +112,10 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | Job | Runs |
 | --- | --- |
 | `clear-green` | Local PRs only. Removes `ci-green` first, so the label only ever describes the current head. Holds the PAT; no checkout, runs no PR code |
-| `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh`, `test_ci_recovery.sh` and `test_review_base.sh` |
+| `dispatcher-tests` | `test_dispatch.sh`, `test_ci_verdict.sh`, `test_ci_recovery.sh`, `test_cadkit_failure_issue.sh` and `test_review_base.sh` |
 | `asset-pipeline` | `uv run pytest` in `tools/asset_pipeline` |
-| `cadkit` | cadkit tests, without the tree sync check (`cadkit verify`), which is opt-in since decision #2126; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped` |
+| `cadkit` | cadkit tests, without the tree sync check (`cadkit verify`), which is opt-in since decision #2126; gated on the changed paths on a PR (always on a push), so it is the one job allowed to be `skipped`. A PR runs the fast set plus the slow tests its changed files select (`CADKIT_CHANGED`, `tools/cadkit/tests/selection.py`; a change under `tools/cadkit/cadkit/` selects all; a folder under `assets/models/` with no build script selects nothing); a push to `dev` runs everything. Both have a 10-minute limit; the whole suite takes about two minutes since the determinism test builds two scenes after four others, not after every scene (#2287, #2291, #2292) |
+| `cadkit-report` | Push to `dev` only: opens, updates or closes the single "cadkit full suite failing on dev" issue from the `cadkit` result (`cadkit_failure_issue.sh`). `cadkit-nightly.yml` runs the full suite nightly and does the same. Not part of `verdict` |
 | `terrain-textures` | `tools/terrain_textures` tests |
 | `organic-textures` | `tools/organic_textures` tests |
 | `interior-textures` | `tools/interior_textures` tests |

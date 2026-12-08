@@ -1,10 +1,10 @@
 extends TestCase
-## The look-dev scene (src/lab/look_dev.tscn): it loads, shows a labelled sample for every interior role, holds the
+## The look-dev scene (assets/palette/lookdev/look_dev.tscn): it loads, shows a labelled sample for every interior role, holds the
 ## real assets, and the three light presets switch.
 
 
 func _scene() -> LookDev:
-	var ps: PackedScene = load("res://src/lab/look_dev.tscn") as PackedScene
+	var ps: PackedScene = load("res://assets/palette/lookdev/look_dev.tscn") as PackedScene
 	expect(ps != null, "scene loads")
 	var lab: LookDev = ps.instantiate() as LookDev
 	runner.add_child(lab)

@@ -18,7 +18,7 @@ const ALTITUDE_MAX: float = 200.0
 const STRIKE_THRESHOLD: float = 0.15
 
 # Noise at 1 m (linear intensity; 1.0 = 100 dB). See docs/noise.md.
-## The electric motor at full output (~73 dB); falls off with the square of output.
+## The motor at the reference speed (~73 dB); follows the cube of forward speed (#1881).
 const ENGINE_FULL_INTENSITY: float = 0.002
 ## Machinery hum whenever the engine is turning (~50 dB).
 const ENGINE_IDLE_INTENSITY: float = 1e-5
@@ -116,6 +116,7 @@ func _physics_process(delta: float) -> void:
 	var power: PowerSystem = power_system()
 	if power != null:
 		power.set_engine_output(ordered)
+		power.forward_speed = model.forward_speed()
 		ordered = power.effective_engine_output()
 		power.set_thruster_demand(rudder_input)
 		model.thrusters_powered = power.is_powered(PowerSystem.Circuit.THRUSTERS)
@@ -212,7 +213,7 @@ func engine_intensity() -> float:
 	var e: float = absf(engine_output)
 	if e < 0.01:
 		return 0.0
-	return ENGINE_IDLE_INTENSITY + ENGINE_FULL_INTENSITY * e * e
+	return ENGINE_IDLE_INTENSITY + PowerSystem.motor_noise_for_speed(ENGINE_FULL_INTENSITY, speed)
 
 
 func blow_intensity() -> float:
@@ -285,4 +286,8 @@ func readout(property: StringName) -> float:
 		return model.top_forward_speed()
 	if property == &"bilge_limit":
 		return model.max_surfaceable_bilge_t()
+	if property == &"bilge_neutral":
+		return model.neutral_bilge_t()
+	if property == &"bilge_floodable":
+		return model.floodable_volume_t()
 	return float(get(property))

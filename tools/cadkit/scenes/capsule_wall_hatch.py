@@ -27,7 +27,10 @@ from cadkit.tscn import NodePath, Scene, Xform, grab_box
 
 SLUG, GROUP = "capsule_wall_hatch", "panels"
 USES: list[str] = ["prime_lever", "indicator_lamp", "led_strip_alarm"]
-TRIANGLE_BUDGET = 4000
+# M13.32: the baked route (docs/asset_process.md 8.2). The cap is for the whole scene (frame + leaf + the instanced parts), so the
+# 20,000 target is shared: each of the two GLBs gets half of it.
+BAKE = {"target_triangles": 10000, "cap": 30000, "fillet_mm": 3}
+TRIANGLE_BUDGET = BAKE["cap"]
 SIDES = {"left": -1, "right": 1}                 # the hinge's side of the opening (sign of X)
 
 # The brief's constraints.
@@ -314,8 +317,8 @@ def build() -> dict:
         figs = checks(side, frame, leaf, handle, pl)
         h = SIDES[side]
         f = -h
-        rf = export_solids_glb(frame, d / f"{SLUG}_{side}_frame.glb", "CapsuleWallHatchFrame")
-        rl = export_solids_glb(leaf + handle, d / f"{SLUG}_{side}_leaf.glb", "CapsuleWallHatchLeaf")
+        rf = export_solids_glb(frame, d / f"{SLUG}_{side}_frame.glb", "CapsuleWallHatchFrame", bake=BAKE)
+        rl = export_solids_glb(leaf + handle, d / f"{SLUG}_{side}_leaf.glb", "CapsuleWallHatchLeaf", bake=BAKE)
         s = Scene("CapsuleWallHatch", script="res://src/interact/hinged_hatch.gd")
         s.node("Frame", instance=rf["glb"])
         s.node("Leaf", instance=None, props={"transform": Xform(origin=(h * HINGE_X / 1000, 0.0, -LEAF_GAP / 1000))})
@@ -371,7 +374,7 @@ def build() -> dict:
         "mounts": _plain(f0["mounts"]),
         "uses": list(USES),
         "triangles": tris_by["left"]["total"],
-        "triangle_budget": TRIANGLE_BUDGET,
+        "bake": {"target_triangles": 2 * BAKE["target_triangles"], "cap": BAKE["cap"], "fillet_mm": BAKE["fillet_mm"]},
         "triangles_by_part": tris_by,
         "checks": _plain({k: v for k, v in f0.items() if k != "mounts"}),
     })

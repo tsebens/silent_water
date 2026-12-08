@@ -7,7 +7,7 @@ from PIL import Image
 
 import make_interior_textures as mt
 
-ASSETS = Path(__file__).resolve().parents[2] / "assets" / "interior_textures"
+ASSETS = Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures"
 STATES = [s for surf in mt.SURFACES for s in (surf, surf + "_worn")]
 
 
@@ -34,7 +34,7 @@ def test_expected_files(tmp_path):
     names = {p.name for p in mt.write(tmp_path)}
     want = {f"{s}_{k}.png" for s in STATES for k in ("detail", "normal", "roughness")}
     assert names == want
-    assert len(names) == 42
+    assert len(names) == 48
 
 
 def test_sizes():
@@ -94,4 +94,24 @@ def test_worn_is_smoother_and_shinier():
 
 def test_committed_pngs_are_default_seed_output(tmp_path):
     for p in mt.write(tmp_path, mt.DEFAULT_SEED):
-        assert (ASSETS / p.name).read_bytes() == p.read_bytes(), p.name
+        assert (ASSETS / p.relative_to(tmp_path)).read_bytes() == p.read_bytes(), p.name
+
+
+def test_default_metal_is_calmer_and_glossier_than_matte_panel():
+    """The shared interior metal: no more relief or normal strength than matte_panel, and a lower base roughness."""
+    assert "default_metal" in mt.SURFACES
+    assert mt.NORMAL_STRENGTH["default_metal"] <= mt.NORMAL_STRENGTH["matte_panel"]
+    assert mt.BASE_ROUGHNESS["default_metal"] < mt.BASE_ROUGHNESS["matte_panel"]
+    tex = mt.generate(mt.DEFAULT_SEED)
+    for state in ("", "_worn"):
+        dm = np.asarray(tex[f"default_metal{state}_detail"]).astype(float)
+        mp = np.asarray(tex[f"matte_panel{state}_detail"]).astype(float)
+        assert dm.std() <= mp.std(), state
+    dm_n = np.asarray(tex["default_metal_normal"]).astype(float)
+    mp_n = np.asarray(tex["matte_panel_normal"]).astype(float)
+    assert dm_n[..., :2].std() <= mp_n[..., :2].std()
+    dm_r = np.asarray(tex["default_metal_roughness"]).astype(float)
+    mp_r = np.asarray(tex["matte_panel_roughness"]).astype(float)
+    assert dm_r.mean() < mp_r.mean()
+    # the worn variant is glossier still
+    assert np.asarray(tex["default_metal_worn_roughness"]).astype(float).mean() < dm_r.mean() - 20

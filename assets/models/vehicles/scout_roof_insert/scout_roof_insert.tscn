@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_roof_insert/scout_roof_insert_body.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/panels/pressure_hatch/pressure_hatch.tscn" id="2"]
+
+[node name="ScoutRoofInsert" type="Node3D"]
+
+[node name="Collar" parent="." instance=ExtResource("1")]
+
+[node name="RoofHatch" parent="." instance=ExtResource("2")]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.078, 0)

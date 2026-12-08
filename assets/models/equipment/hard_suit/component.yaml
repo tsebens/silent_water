@@ -1,0 +1,63 @@
+slug: hard_suit
+group: equipment
+kind: element
+summary: 'Hard suit, whole body: domed helmet with a dark visor and lamps, rounded torso with chest hoses and orange
+  tabs, shoulder shells, backpack with orange straps and two downward nozzles, thick rigid arms and legs with black
+  rubberised joint covers, gloved hands, heavy boots with orange tabs and an upper-arm band per arm in its own crew_band_1
+  surface. About 2.1 m tall, arms slightly away from the body. Skinned to the shared crew skeleton (docs/crew_skeleton.md):
+  rigid segments, blended black joint covers.'
+tags:
+- suit
+- hard suit
+- equipment
+- diver
+- helmet
+- backpack
+- worn
+scene: res://assets/models/equipment/hard_suit/hard_suit.tscn
+anchors:
+  NumberChest: Marker3D, number plate on the chest, faces +Z
+  NumberShoulderL: Marker3D on the left shoulder shell, faces -X
+  NumberShoulderR: Marker3D on the right shoulder shell, faces +X
+  NumberHelmetBack: Marker3D on the back of the helmet, faces -Z
+mount: 'worn: feet on Y=0, centred on X/Z at the origin, front toward +Z'
+frame: feet on Y=0, centred, front toward +Z
+bounds_m:
+  min:
+  - -0.547
+  - 0.0
+  - -0.428
+  max:
+  - 0.547
+  - 2.098
+  - 0.318
+triangles: 5830
+bones:
+- root
+- hips
+- spine
+- chest
+- neck
+- head
+- backpack
+- shoulder_L
+- upper_arm_L
+- forearm_L
+- hand_L
+- thigh_L
+- shin_L
+- foot_L
+- shoulder_R
+- upper_arm_R
+- forearm_R
+- hand_R
+- thigh_R
+- shin_R
+- foot_R
+built_by: tools/cadkit/scenes/hard_suit.py
+files:
+- component.yaml
+- hard_suit.glb
+- hard_suit.tscn
+- review/.gdignore
+- review/cameras.json

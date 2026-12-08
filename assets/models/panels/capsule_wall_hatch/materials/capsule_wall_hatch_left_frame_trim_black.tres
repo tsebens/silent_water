@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://cmrg8rm2ctbga"]
+
+[ext_resource type="Texture2D" uid="uid://r8ql323rmecw" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left_frame_normal.png" id="1_skxo3"]
+[ext_resource type="Texture2D" uid="uid://bofdxtmco52r6" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left_frame_ao.png" id="2_6tc87"]
+[ext_resource type="Texture2D" uid="uid://dcdhcbh5ufhb1" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left_frame_edges.png" id="3_ad60j"]
+[ext_resource type="Material" path="res://assets/materials/looks/dark_paint.tres" id="4_0xe6n"]
+[ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_nqae5"]
+
+[resource]
+script = ExtResource("5_nqae5")
+parent = ExtResource("4_0xe6n")
+overrides = {
+&"ao_map": ExtResource("2_6tc87"),
+&"baked_normal": ExtResource("1_skxo3"),
+&"edge_map": ExtResource("3_ad60j")
+}
+shader_parameter/baked_normal = ExtResource("1_skxo3")
+shader_parameter/ao_map = ExtResource("2_6tc87")
+shader_parameter/edge_map = ExtResource("3_ad60j")

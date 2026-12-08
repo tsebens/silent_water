@@ -1,0 +1,35 @@
+slug: scout_roof_insert
+group: vehicles
+kind: element
+summary: 'The scout''s roof insert: a low raised cylindrical collar (1.3 m across, 0.15 m high, no conning tower)
+  with the placeholder round pressure hatch (pressure_hatch, #2004) flush in it, upside down: leaf out, wheel inside.
+  Static; no script besides the hatch''s own. Base ring on Y=0, axis Y.'
+tags:
+- scout
+- vehicle
+- hatch
+- roof
+- collar
+- exterior
+scene: res://assets/models/vehicles/scout_roof_insert/scout_roof_insert.tscn
+footprint_mm:
+- 1300.0
+- 1300.0
+stand_out_mm: 150.0
+mount: base ring centred on the origin on the hull's top line (Y=0), axis +Y; place at hatches.roof_hatch in the
+  scout program
+uses:
+- pressure_hatch
+triangles: 4716
+checks:
+  height_mm: 150.0
+  limit_mm: 150.0
+  frame_reach_mm: 590.0
+  below_base_mm: 39.5
+built_by: tools/cadkit/scenes/scout_roof_insert.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_roof_insert.tscn
+- scout_roof_insert_body.glb

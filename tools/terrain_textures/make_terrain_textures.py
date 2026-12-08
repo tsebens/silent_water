@@ -1,6 +1,6 @@
 """Generate the terrain layers' tileable detail and normal textures, and the macro-variation texture.
 
-    uv run tools/terrain_textures/make_terrain_textures.py [--seed N] [--out DIR]     # default seed 1, assets/terrain
+    uv run tools/terrain_textures/make_terrain_textures.py [--seed N] [--out DIR]     # default seed 1, assets/palette/textures/<surface>/
 
 (run it from tools/terrain_textures with `uv run make_terrain_textures.py` to use that folder's pyproject.)
 
@@ -174,7 +174,9 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
     for stem, img in generate(seed).items():
-        p = out_dir / f"{stem}.png"
+        surface = stem.removesuffix("_detail").removesuffix("_normal")  # one folder per surface
+        (out_dir / surface).mkdir(parents=True, exist_ok=True)
+        p = out_dir / surface / f"{stem}.png"
         img.save(p, format="PNG", optimize=True)  # no metadata: PIL writes none by default
         paths.append(p)
     return paths
@@ -183,7 +185,7 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "terrain")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures")
     args = ap.parse_args()
     for p in write(args.out, args.seed):
         print(p)

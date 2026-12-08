@@ -41,7 +41,9 @@ Tristan runs several interactive sessions on this repo at once; their titles are
 ## Assets
 
 - **Mechanical and industrial assets** (controls, displays, panels, furniture, stations) are generated: parametric CAD scripts make the solids, Godot scenes assemble them, and the pipeline builds a station from a brief and concept art. The spec is [`docs/asset_process.md`](docs/asset_process.md). Read it before touching `assets/models/kit`, `furniture`, `stations` or `tools/cadkit/`.
+- **Ownership of the look** ([`docs/asset_process.md`](docs/asset_process.md), section 6.8). Agents own geometry and give each part a default role. **Tristan owns the look:** the role `.tres` files (`assets/palette/roles/`), the look-dev scene (`assets/palette/lookdev/look_dev.tscn`) and Import-dock material overrides ([`docs/palette.md`](docs/palette.md)). Agents never change those without being asked; look passes are Backlog issues assigned to Tristan.
 - **Never hand-edit a generated file** (anything listed under `files` in a scene folder's `component.yaml`). Change its build script in `tools/cadkit/scenes/` and run `cadkit build`.
+- **Baked wear materials** (a `bake=` scene: filleted high-poly, baked maps, shared wear shader): the route and its three walkthroughs (opt an asset in, make a look, override one asset) are in [`docs/asset_process.md`](docs/asset_process.md), 8.4; looks and `MaterialInstance` are in [`docs/palette.md`](docs/palette.md).
 - **Facilities** (buildings, tunnels, docking arms) are built from a brief and a floorplan program under the same process: [`docs/asset_process.md`](docs/asset_process.md), section 10, and `cadkit plan`.
 - **Scan the asset library before designing or reusing anything:** `cadkit catalogue`. It changes with every merge.
 - **Organic assets** (creatures, plants, corals) are also built by cadkit: one build script per asset in `tools/cadkit/scenes/` (the `organics` group), which writes the mesh, its skeleton and skin weights. A behaviour in `src/creature/`, tuned by a Resource, drives the motion. Each asset folder has a hand-made `<asset>_rig_demo.tscn` using the shared demo camera (`src/lab/demo_camera.tscn`). It is not a generated file, so it is not listed under `files`.
@@ -51,6 +53,7 @@ Tristan runs several interactive sessions on this repo at once; their titles are
   - **On Pro** (`--image-provider google-pro`): only the final production images, the ones to be locked and committed as concept art. Make them once a round on 2.1 has confirmed the basic structure.
   - **Re-making a variant on Pro:** refine it with `--image-provider google-pro`, which re-passes the same greybox.
   - **Why:** Pro costs about four times as much per image.
+- **Suits and other character-like assets from concept art** can go through the **Tripo route** (trial): Tripo makes the parts and the rig, local scripts make the low-poly, the role masks and the binding. The workflow is [`docs/tripo_route.md`](docs/tripo_route.md); the scripts are in `tools/tripo_route/`.
 - The image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)) stays for anything cadkit can't model. The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
 
 ## Tech

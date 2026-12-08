@@ -1,10 +1,10 @@
 extends TestCase
-## The committed interior surface textures (assets/interior_textures/, made by tools/interior_textures): size,
+## The committed interior surface textures (assets/palette/textures/<surface>/, made by tools/interior_textures): size,
 ## format, seamless tiling and unit-length normals. Colour is never in them: details and roughness are greyscale.
 
-const DIR: String = "res://assets/interior_textures/"
+const DIR: String = "res://assets/palette/textures/"
 const SURFACES: Array[String] = [
-	"hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint",
+	"hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint", "default_metal",
 ]
 const SIZE: int = 256
 
@@ -17,8 +17,16 @@ func _names() -> Array[String]:
 	return out
 
 
+## The surface folder a file lives in: its name up to the `_worn`/kind suffix.
+func _surface_of(file: String) -> String:
+	for s: String in SURFACES:
+		if file.begins_with(s + "_"):
+			return s
+	return ""
+
+
 func _load(file: String) -> Image:
-	var img: Image = Image.load_from_file(DIR + file)
+	var img: Image = Image.load_from_file(DIR + _surface_of(file) + "/" + file)
 	expect(img != null and not img.is_empty(), "%s loads" % file)
 	return img
 

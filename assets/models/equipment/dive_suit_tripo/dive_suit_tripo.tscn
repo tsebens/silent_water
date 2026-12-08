@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/equipment/dive_suit_tripo/dive_suit_tripo.glb" id="1"]
+[ext_resource type="Script" path="res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo.gd" id="2"]
+[ext_resource type="Material" path="res://assets/models/equipment/dive_suit_tripo/materials/dive_suit_tripo.tres" id="3"]
+
+[node name="DiveSuitTripo" type="Node3D"]
+script = ExtResource("2")
+material = ExtResource("3")
+
+[node name="Model" parent="." instance=ExtResource("1")]

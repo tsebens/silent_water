@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" script_class="MaskedRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/masked_role_material.gd" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_mask_a.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_mask_b.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_normal.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_ao.png" id="5"]
+[ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_edges.png" id="6"]
+[ext_resource type="Resource" path="res://assets/materials/wear/painted_metal.tres" id="7"]
+
+[resource]
+script = ExtResource("1")
+roles = Array[StringName]([&"interior_panel", &"trim_black", &"crew_suit", &"crew_band_2", &"label_plate", &"screen_off", &"lamp_work"])
+mask_a = ExtResource("2")
+mask_b = ExtResource("3")
+baked_normal = ExtResource("4")
+wear = ExtResource("7")
+ao_map = ExtResource("5")
+edge_map = ExtResource("6")

@@ -45,6 +45,7 @@ Frames (metres in Godot, millimetres in CAD): X right, Y up, Z out of the mount 
 | `equipment` | Worn gear and tools (suits, handheld equipment), in `assets/models/equipment/<slug>/` | Feet on Y=0, centred, front toward +Z; no mount face, no mount checks |
 | `facility_parts` | Pieces of a facility (rooms, corridors, bulkheads) | Floor frame at Y=0, centred on X, outer face toward +Z, 0.5 m grid; no mount checks |
 | `facilities` | A facility structure placed on the seabed ledge | Site frame: ground at Y=0, X along the ledge, chasm toward -Z; no mount checks |
+| `vehicles` | A craft (a hull and what it carries), in `assets/models/vehicles/<slug>/` | Sub-local frame of the workhorse hull (`sub_interior/program.yaml`): X right (starboard), Y up, bow toward -Z, origin at the hull's centre; no mount checks. A `vehicles/<folder>` with no `component.yaml` (a program folder such as `sub_interior` or `scout`) is not a scene and the catalogue ignores it |
 
 ## 2. The library, and scanning it
 
@@ -129,7 +130,7 @@ Refinements:
   clean seams into component scenes (rule 4) rather than into more solids in the same script.
 
 Budgets (triangles, everything a scene instances included): kit 1,500; furniture 3,000; panels 4,000; stations
-12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
+12,000; organics 8,000 (the creature class); equipment 15,000 (worn gear and tools); facility_parts 2,000; facilities 60,000 (per structure scene); vehicles 20,000 (a hull, the workhorse hull's ceiling and the brief's limit, instanced scenes included). `cadkit build` fails a scene over its group's budget. A scene given a larger budget
 records it as `triangle_budget` in its catalogue entry (the life_support station: 24,000; the navball: 10,000, #467), and that replaces the group's.
 
 ## 4. When a part needs to differ: three tiers
@@ -216,7 +217,7 @@ assembly arc builds last.
 | Plan review | Plan-review agent | Checks the breakdown (6.2) and creates the arcs; stops for Tristan only on (approval) questions (6.3) |
 | Build | Development agent, one run per arc | Scans again; builds, tests, renders (6.4) |
 | **Look** | **Tristan** | On the arc that delivers what the concept asked for: approves the rendered look, or sends it back, before the PR (6.5) |
-| Tests | CI | The cadkit tests, `tools/check.sh`. The tree sync check (`cadkit verify`) is opt-in, not run in CI (decision #2126) |
+| Tests | CI | The cadkit tests, `tools/check.sh`. On a PR the `cadkit` job runs the fast set plus the slow tests the changed files select, in parallel (`pytest -n auto`); a change under `tools/cadkit/cadkit/` runs everything. Pushes to `dev` and a nightly run (`cadkit-nightly.yml`) run the whole suite, and a failure there opens or updates the issue "cadkit full suite failing on dev", which closes when a full run passes. The tree sync check (`cadkit verify`) is opt-in, not run in CI (decision #2126) |
 | Review | Review agent | Asset checklist; compares renders with the concept where Tristan did not already approve the look (6.6); merges |
 | After the merge | Tristan | Later feedback is a short follow-up concept (6.7) |
 
@@ -392,6 +393,32 @@ that was a leaf under a gated arc) is a short follow-up concept that names the a
 organization agent routes it to the scene that owns the problem, at the cheapest tier, and that concept's own arc is
 gated at its level.
 
+### 6.8 Who owns the look (M13.21, #2080)
+
+The split is the same for every generated asset, and it is what lets Tristan's choices survive the pipeline.
+
+| Owner | Owns | Never |
+| --- | --- | --- |
+| **Agents** | Geometry: the build scripts, and the **default role** each part is given (`Solid(back, "upholstery")`). | Change a role `.tres`, `assets/palette/lookdev/look_dev.tscn` or an Import-dock override (an `.import` that names an external material) unless the arc or issue asks for it. |
+| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/materials/looks/`), the look-dev scene `res://assets/palette/lookdev/look_dev.tscn`, and Import-dock material overrides. | |
+
+A look pass is a Backlog issue assigned to Tristan, never an arc. If an agent's PR does change a role file, the
+look-dev scene or an `.import` override (the arc asked for it), the PR body says so and review calls it out
+(`.github/agents/review.md`).
+
+**Overriding one surface's material (Import dock).** Double-click the `.glb`, Advanced Import Settings, Materials, pick
+the surface, **Use External**, and choose a `.tres` (another role's, or a custom material). Godot saves it in the GLB's
+`.glb.import`, keyed by the surface's material name, which is its role. Tune the roles themselves, and see the result
+under cabin, stealth-red and work light, in the look-dev scene; see `docs/palette.md`, "Per-asset material overrides".
+
+- **What survives a rebuild.** `VertexColorFix` leaves any surface with an external material exactly as it is, and
+  `cadkit build` never overwrites an existing `.import`, so the override stays as long as the build script keeps the
+  surface's role name. Geometry changes do not matter.
+- **Stale overrides.** If a build script renames or drops a role, the override is keyed to a name the GLB no longer
+  has and is ignored silently by Godot. `cadkit build` and `cadkit verify` warn about it (`<file>.glb.import: external
+  material override for surface '<name>', which <file>.glb no longer has`). It is a warning, never a failure, because
+  the override is Tristan's. The agent who renamed the role says so in the PR so he can re-point the override.
+
 ## 7. Tooling
 
 `tools/cadkit/` is its own `uv` project (build123d, pinned). In the pipeline, `cadkit` is on `PATH` for the roles that
@@ -407,7 +434,7 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
 
-A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `equipment`, `facility_parts`, `facilities`), `USES`
+A build script (`tools/cadkit/scenes/<slug>.py`) declares `SLUG`, `GROUP` (`kit`, `furniture`, `panels`, `stations`, `organics`, `equipment`, `facility_parts`, `facilities`, `vehicles`), `USES`
 and `build()`. There is no list of scenes: adding a scene adds files and edits none. The helpers are in
 `cadkit.solids` (shapes, `expect`, GLB export), `cadkit.tscn` (the scene writer) and `cadkit.library` (paths, entries,
 the panel module). Read an existing script of the same kind before writing one:
@@ -523,6 +550,80 @@ computes it as a weight per vertex; nothing is tagged and no GLB is regenerated 
 - **Tagged scenes (#1687).** `wear_source=True` is set on the hand-touched solids of the interior controls (levers, grips,
   buttons, toggle bats and guards, rocker pads, knob heads, pump handle, trackball, keypad) and on the seat pans, armrests,
   pedals and switch panels. No scene opts in, so every GLB is the same as before.
+
+### 8.2 Bake (M13.29, #2133)
+
+A scene opts in with `export_solids_glb(..., bake={"target_triangles": N, "cap": M, "fillet_mm": r})` (`cap` defaults to
+30000; unknown keys or non-positive values fail the build). Every solid is filleted at `r` mm (where OCCT cannot, at 90 %
+of the largest radius that fits), the finely tessellated high-poly goes to the git-ignored `.asset_work/bake/<slug>/`, and
+the game GLB is tessellated from the same shapes with absolute deflection to within 10 % of `N` triangles, never over `M`.
+Not for skinned scenes, and not together with `wear`. See `tools/cadkit/cadkit/bake.py`.
+
+### 8.3 Bake maps (M13.30, #2134)
+
+For a `bake=` scene `cadkit build` then runs Blender headless (`cadkit/blender_bake.py`, script `blender_bake_bpy.py`,
+generalised from the look-dev `bake_wear_maps.py --low`): it unwraps the game mesh (Smart UV Project), bakes from the
+high-poly and writes beside the GLB `<stem>_normal.png` (tangent normal), `<stem>_ao.png` and `<stem>_edges.png` (convex-edge
+mask: Bevel node times short-range AO), each with its `.import`, and rewrites the GLB with the UVs and tangents. Map size is
+about 1024 px per metre of the longest side, a power of two from 256 to 2048. The runner is the asset pipeline's:
+`ASSET_BLENDER_RUNNER` (native, docker, auto), `ASSET_BLENDER_BIN`, `ASSET_BLENDER_IMAGE`. A build of a `bake=` scene fails
+if no Blender is available. Each map carries a stamp (PNG text `cadkit_bake`: the hash and bounds of the GLB it was baked onto). `cadkit verify` does not
+compare map pixels (Cycles' sampling differs between machines); it fails a map that is missing, was baked for a different GLB
+than the one committed, or is stale (its stamped bounds are not those of the GLB the build script makes now). The GLB's own
+sync check is unchanged. A baked scene's triangle budget is its `cap`; every other scene's is its group's. The CI cadkit
+job installs Blender (`setup-blender`) for the Blender-backed test.
+
+### 8.4 The baked route: when, and three walkthroughs (M13.33, #2137)
+
+The baked route gives an asset real edge detail (small fillets) at a modest triangle count, and worn edges from a shared
+shader. The pieces: the `bake=` option and the Blender maps (8.2, 8.3), `MaterialInstance` and the looks
+(`docs/palette.md`, "Looks and MaterialInstance"), and the layout rules (`assets/palette/README.md`).
+
+**When to opt in.** For a part the player sees up close and whose edges should read: panels, hatches, hand-held
+hardware. Not for skinned scenes, not together with `wear=`, and not for small kit parts where the triangle cost is not
+worth it. Every other asset stays as it is and opts in on request. The first, and the worked example, is
+`tools/cadkit/scenes/capsule_wall_hatch.py` (`BAKE = {"target_triangles": 10000, "cap": 30000, "fillet_mm": 3}`).
+
+**Budgets and names.** A baked scene's triangle budget is its `cap`, not its group's. `target_triangles` is what the
+tessellation aims for (within 10 %). Maps are named `<part>_{normal,ao,edges}.png` beside the part's GLB (a part is a GLB,
+`<slug>_<side>_leaf.glb` gives `<slug>_<side>_leaf_normal.png`), at about 1024 px per metre of the part's longest side. The
+asset's materials are `materials/<part>_<role>.tres`. High-poly meshes stay in the git-ignored `.asset_work/`.
+
+**Walkthrough 1: opt an asset in.**
+1. Add `bake={"target_triangles": N, "cap": M, "fillet_mm": r}` to each `export_solids_glb(...)` call of the scene (the
+   scene's own `TRIANGLE_BUDGET` is the cap, as in the hatch script). Remove `wear=` if it was set.
+2. Run `cadkit build` (Blender must be available: `ASSET_BLENDER_RUNNER`, 8.3). It writes the GLBs, the three maps per
+   part and each map's `.import`. Commit the maps; they are generated, never edited.
+3. Open the project once so Godot imports. For each surface named after a role that has a look (a file
+   `assets/materials/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `hull_metal` and
+   `interior_panel` take `painted_steel`, `control_interface` takes `orange_paint`, `interior_dark` and `trim_black`
+   take `dark_paint`), the import creates `materials/<part>_<role>.tres` once: a `MaterialInstance` whose parent is the
+   look and whose overrides are the part's three maps. Commit those files. A role with no look keeps its projected role
+   material.
+4. `cadkit verify` must be clean (maps present, stamped for the committed GLB, not stale), the scene's Godot test checks
+   the maps exist and the surfaces use `MaterialInstance`, and the PR shows sheets and in-game shots with `show_mask` on
+   and off.
+
+**Walkthrough 2: make a new look.** (A look pass is Tristan's: `docs/asset_process.md` 6.8; do it only when asked.)
+1. Duplicate the nearest look in `assets/materials/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it
+   after the surface (`brushed_aluminium.tres`), never after an asset.
+2. Set its colours from palette swatches, its textures from `assets/palette/textures/<surface>/`, and the wear knobs
+   (`edge_lo`, `edge_hi`, `edge_strength`, `base_wear`, `ao_protects`, `breakup_strength`). Tick `show_mask` to see the
+   wear mask alone, then clear it.
+3. To give a role this look, name the file after the role (`assets/materials/looks/<role>.tres`), or add the role to
+   `VertexColorFix.ROLE_LOOKS`. Existing instances already made for that role keep their old parent: re-point their
+   `parent` in the Inspector.
+4. Tune it in the editor with an asset in view: every `MaterialInstance` below it updates live.
+
+**Walkthrough 3: override one asset.**
+- *A parameter on one part* (this hatch leaf's wear is stronger): open `materials/<part>_<role>.tres` in the Inspector
+  and edit the parameter. It is recorded in `overrides` and shown with a revert arrow; the revert arrow, or
+  `MaterialInstance.clear_override`, returns it to the look's value. The file is never overwritten by the import or a
+  rebuild.
+- *A different look for one surface*: set that file's `parent` to another look, or replace the surface's material in the
+  Import dock (Use External), which wins over everything (6.8; `docs/palette.md`, "Per-asset material overrides").
+- *After a rebuild*: the maps are regenerated, but the instance keeps pointing at the same map paths, so it stays valid.
+  If a part or role is renamed, the old `.tres` is orphaned: delete it and let the import make a new one.
 
 ## 9. Known limits of the alpha
 

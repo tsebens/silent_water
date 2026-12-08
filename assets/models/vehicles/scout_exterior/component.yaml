@@ -1,0 +1,51 @@
+slug: scout_exterior
+group: vehicles
+kind: element
+summary: 'The scout''s whole exterior: hull shell, dome, roof insert, module plate, two thruster pods (port mirrored),
+  stern duct, stowed arm, five dome work lights and three navigation lights (local solids), each at its frame from
+  the program. Each light is its own node (Light_Dome_00.., Light_Nav_Port/Starboard/Stern). The nav lights are
+  seated on the hull''s skin at the program''s height and station. Static; no script. The look-dev scene''s sub
+  slot takes it.'
+tags:
+- vehicle
+- scout
+- exterior
+- assembly
+- static
+scene: res://assets/models/vehicles/scout_exterior/scout_exterior.tscn
+mount: placed once at the scout frame's origin (the envelope centre; bow -Z, +X starboard, Y up)
+program: assets/models/vehicles/scout/program.yaml
+triangle_budget: 500000
+uses:
+- scout_hull_shell
+- scout_dome
+- scout_roof_insert
+- scout_module_plate
+- scout_thruster_pod
+- scout_stern_duct
+- scout_manipulator_arm
+- scout_light_fixture
+triangles: 24472
+hull_mm:
+- 8000
+- 3018
+- 4647
+lights:
+- Light_Dome_00
+- Light_Dome_01
+- Light_Dome_02
+- Light_Dome_03
+- Light_Dome_04
+- Light_Nav_Port
+- Light_Nav_Starboard
+- Light_Nav_Stern
+frame: 'the program''s: bow -Z, +X starboard, Y up, origin at the envelope centre'
+built_by: tools/cadkit/scenes/scout_exterior.py
+files:
+- component.yaml
+- review/.gdignore
+- review/cameras.json
+- scout_exterior.tscn
+- scout_exterior_light_nav_port.glb
+- scout_exterior_light_nav_starboard.glb
+- scout_exterior_light_nav_stern.glb

@@ -173,8 +173,10 @@ func test_generator_full_ahead_is_about_85_db() -> void:
 	var throttle: SpringAxis = game.get_node("Interior/Stations/Pilot/Throttle") as SpringAxis
 	throttle.host_set_value(1.0)
 	await _frames(60 * 12)
-	# Generator 0.03 plus the motor at full 0.002: about 85 dB.
-	expect_near(Acoustics.sub_db(), 85.1, 1.0)
+	# Generator 0.03 plus the motor, which follows forward speed cubed (#1881):
+	# 0.002 at 4.5 m/s, 0.00675 at the 6.75 m/s top speed. About 85 to 85.7 dB.
+	var motor: float = 0.002 * pow(absf(controller.speed) / 4.5, 3.0)
+	expect_near(Acoustics.sub_db(), NoiseLevel.to_db(0.03 + motor), 1.0)
 	expect(not Acoustics.is_masked(), "full ahead is not masked")
 
 
@@ -240,7 +242,7 @@ func test_engineering_panel_is_at_the_program_panel() -> void:
 
 func test_bilge_controls_are_on_the_ballast_panel_and_the_hose_reaches_the_well() -> void:
 	var fp: Rect2 = SubLayout.footprint(&"ballast")
-	for n: String in ["BilgeSwitch", "BilgeGauge", "HandPump"]:
+	for n: String in ["BilgeSwitch", "BilgeBar", "HandPump"]:
 		var p: Vector3 = _station_node("Stations/Ballast/Panel/" + n).global_position
 		expect(fp.grow(0.1).has_point(Vector2(p.x, p.z)), "%s on the engineering station (%s)" % [n, p])
 		expect(SubLayout.inside_hull(p.x, p.y, p.z), "%s inside the hull (%s)" % [n, p])

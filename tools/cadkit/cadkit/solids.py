@@ -353,15 +353,27 @@ def read_skinned(path: Path) -> dict:
 
 def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: float = 0.2, ang: float = 0.5,
                       skeleton=None, smooth_tol_mm: float | None = None, smooth_ang: float | None = None,
-                      wear: bool = False) -> dict:
+                      wear: bool = False, bake: dict | None = None) -> dict:
     """Write a GLB of the solids (one node, one surface per role) and its Godot .import. Returns triangles and bbox.
     With a skeleton the solids must be bound and the GLB is skinned; the report then also lists the bone names.
     Scenes under the organics group also get rest-pose coordinates (see `write_glb`).
-    `wear=True` opts the scene in to wear (cadkit.wear): COLOR_0 alpha holds the weight. Not for skinned scenes."""
+    `wear=True` opts the scene in to wear (cadkit.wear): COLOR_0 alpha holds the weight. Not for skinned scenes.
+    `bake={"target_triangles": N, "cap": M, "fillet_mm": r}` opts the scene in to the bake (cadkit.bake): edges are
+    filleted, the high-poly goes to the git-ignored `.asset_work/bake/`, and the GLB is tessellated to about N triangles
+    (`tol_mm`, `ang` and the smooth tolerances are then ignored); Blender then bakes `<stem>_{normal,ao,edges}.png` beside the
+    GLB and writes the UVs into it (`cadkit.blender_bake`). Not for a skinned scene or together with `wear`."""
     if wear and skeleton is not None:
         raise ValueError("wear is not supported for a skinned scene")
-    surfs = (surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang, wear) if skeleton is None
-             else skinned_surfaces(solids, skeleton, tol_mm, ang, smooth_tol_mm, smooth_ang))
+    baked = None
+    if bake is not None:
+        if skeleton is not None or wear:
+            raise ValueError("bake is not supported for a skinned scene or together with wear")
+        from cadkit import bake as bake_stage    # imported here: bake imports this module
+        surfs, baked = bake_stage.bake(solids, bake, path.parent.name, path.stem)
+    elif skeleton is None:
+        surfs = surfaces(solids, tol_mm, ang, smooth_tol_mm, smooth_ang, wear)
+    else:
+        surfs = skinned_surfaces(solids, skeleton, tol_mm, ang, smooth_tol_mm, smooth_ang)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_glb(path, node_name, surfs, skeleton, rest_coords=path.parent.parent.name == "organics")
     res = library.res(path)
@@ -370,11 +382,16 @@ def export_solids_glb(solids: list[Solid], path: Path, node_name: str, tol_mm: f
     if not imp.exists():
         imp.write_text(f'[remap]\n\nimporter="scene"\nimporter_version=1\ntype="PackedScene"\n\n[deps]\n\n'
                        f'source_file="{res}"\n\n[params]\n\nimport_script/path="{IMPORT_SCRIPT}"\n')
+    if baked is not None:
+        from cadkit import blender_bake
+        blender_bake.bake_maps(path, Path(baked["high_poly"]))
     allpos = np.concatenate([sf[1] for sf in surfs])
     lo, hi = allpos.min(axis=0), allpos.max(axis=0)
     rep = {"glb": res, "triangles": int(len(allpos) // 3), "bbox_m": [lo.round(4).tolist(), hi.round(4).tolist()]}
     if skeleton is not None:
         rep["bones"] = skeleton.names()
+    if baked is not None:
+        rep["bake"] = {k: baked[k] for k in ("target_triangles", "cap", "tol_mm", "ang")}
     return rep
 
 

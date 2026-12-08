@@ -1,10 +1,10 @@
 """Generate the sub interior's tileable surface textures.
 
-    uv run make_interior_textures.py [--seed N] [--out DIR]     # default seed 1, assets/interior_textures
+    uv run make_interior_textures.py [--seed N] [--out DIR]     # default seed 1, assets/palette/textures
 
 (run it from tools/interior_textures with `uv run make_interior_textures.py` to use that folder's pyproject.)
 
-Seven surfaces (SURFACES), each in two states: intact, and `<surface>_worn`, the polished metal showing where the
+Eight surfaces (SURFACES), each in two states: intact, and `<surface>_worn`, the polished metal showing where the
 paint has been rubbed away (smoother and shinier, for the shader to blend toward). For each state, three maps:
     <name>_detail.png     256 x 256, 8-bit greyscale: relief (0.5 = neutral height)
     <name>_normal.png     256 x 256, 8-bit RGB tangent-space normal (OpenGL, +Y up), encoded n * 0.5 + 0.5
@@ -25,16 +25,17 @@ from PIL import Image
 
 DEFAULT_SEED = 1
 SIZE = 256
-SURFACES = ("hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint")
+SURFACES = ("hull_plate", "tread_plate", "dark_paint", "matte_panel", "vinyl", "powder_coat", "orange_paint",
+            "default_metal")
 # Normal strength: height 0..1 spans this many texel widths of relief when computing slopes.
 NORMAL_STRENGTH = {"hull_plate": 4.0, "tread_plate": 7.0, "dark_paint": 2.0, "matte_panel": 2.5, "vinyl": 4.0,
-                   "powder_coat": 3.0, "orange_paint": 2.0}
+                   "powder_coat": 3.0, "orange_paint": 2.0, "default_metal": 1.8}
 # Base roughness of the intact paint, and how far the relief moves it.
 BASE_ROUGHNESS = {"hull_plate": 0.55, "tread_plate": 0.6, "dark_paint": 0.62, "matte_panel": 0.82, "vinyl": 0.52,
-                  "powder_coat": 0.72, "orange_paint": 0.45}
+                  "powder_coat": 0.72, "orange_paint": 0.45, "default_metal": 0.4}
 # Fine scratches per surface (count of segments) in the intact state.
 SCRATCHES = {"hull_plate": 22, "tread_plate": 14, "dark_paint": 14, "matte_panel": 10, "vinyl": 0,
-             "powder_coat": 12, "orange_paint": 34}
+             "powder_coat": 12, "orange_paint": 34, "default_metal": 8}
 WORN_ROUGHNESS = 0.2
 
 
@@ -177,6 +178,10 @@ def _intact_height(surface: str, rng: np.random.Generator) -> np.ndarray:
     elif surface == "orange_paint":
         # Smooth gloss paint, faint orange peel.
         h = 0.5 + 0.08 * (fbm(rng, s, 20, 3) - 0.5) + 0.03 * (fbm(rng, s, 4, 2) - 0.5)
+    elif surface == "default_metal":
+        # Satin painted metal, the interior's default: very low relief, mostly smooth, a faint broad swell and a
+        # little fine grain (the control wings' amount, not the gravel of dark_paint or vinyl).
+        h = 0.5 + 0.13 * (fbm(rng, s, 16, 3) - 0.5) + 0.05 * (fbm(rng, s, 4, 2) - 0.5)
     else:
         raise ValueError(surface)
     return h
@@ -243,10 +248,12 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, Image.Image]:
 
 
 def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
-    out_dir.mkdir(parents=True, exist_ok=True)
+    """Write every texture to `out_dir/<surface>/<stem>.png`; a surface's `_worn` maps sit beside its intact ones."""
     paths = []
     for stem, img in generate(seed).items():
-        p = out_dir / f"{stem}.png"
+        surface = next(s for s in SURFACES if stem.startswith(s))
+        (out_dir / surface).mkdir(parents=True, exist_ok=True)
+        p = out_dir / surface / f"{stem}.png"
         img.save(p, format="PNG", optimize=True)  # no metadata: PIL writes none by default
         paths.append(p)
     return paths
@@ -255,7 +262,7 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--seed", type=int, default=DEFAULT_SEED)
-    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "interior_textures")
+    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parents[2] / "assets" / "palette" / "textures")
     args = ap.parse_args()
     for p in write(args.out, args.seed):
         print(p)
