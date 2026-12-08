@@ -1,0 +1,4 @@
+{"version":"kiln.capture.v1","output":"separate","size":1024,"shots":[
+ {"name":"front","camera":{"type":"explicit","projection":"orthographic","position":[6,1.03,0],"target":[0,1.03,0],"up":[0,1,0],"halfHeight":1.15}},
+ {"name":"side","camera":{"type":"explicit","projection":"orthographic","position":[0,1.03,-6],"target":[0,1.03,0],"up":[0,1,0],"halfHeight":1.15}},
+ {"name":"back","camera":{"type":"explicit","projection":"orthographic","position":[-6,1.03,0],"target":[0,1.03,0],"up":[0,1,0],"halfHeight":1.15}}]}

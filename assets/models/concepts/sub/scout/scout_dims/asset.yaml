@@ -1,0 +1,848 @@
+slug: scout_dims
+issue: 2183
+stage: concept
+description: 'Back view looking straight at the stern: the 0.9 m shrouded duct with
+  its prop high on the narrow tail, the hull behind it 3.0 m wide and 4.6 m tall,
+  the belly deep below, side thruster pods on each flank. The scout, the small fast
+  sub of Silent Water, exactly as designed in the reference art: one large acrylic
+  dome low at the bow, a level roof, a deep rounded belly, a high narrow tail ending
+  in a shrouded ducted thruster, grey hull with orange livery, panel seams and a dark
+  belly skirt. Keep that design, colours, livery, seams and details, but at these
+  true proportions: 8.0 m long from the dome''s front to the stern duct''s lip, 3.0
+  m wide amidships, 4.6 m tall from keel to the level roof. The hull is much taller
+  relative to its length than in the reference (height about 0.57 of length, the reference
+  about 0.38), so the belly is far deeper and the body reads as a tall, compact egg;
+  the tail still rises and narrows to the duct. A 1.8 m diver silhouette stands beside
+  it for scale. Strict orthographic dimensional view, no perspective, plain flat background,
+  even lighting, no text or labels.'
+created: '2026-12-04T23:40:42Z'
+lineage:
+- id: v1
+  kind: concept
+  path: .asset_work/scout_dims/concept/v1.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock e61803f2] variant 1/2: Side view from the starboard side, bow to the left,
+    the reference''s camera. The scout, the small fast sub of Silent Water, exactly
+    as designed in the reference art: one large acrylic dome low at the bow, a level
+    roof, a deep rounded belly, a high narrow tail ending in a shrouded ducted thruster,
+    grey hull with orange livery, panel seams and a dark belly skirt. Keep that design,
+    colours, livery, seams and details, but at these true proportions: 8.0 m long
+    from the dome''s front to the stern duct''s lip, 3.0 m wide amidships, 4.6 m tall
+    from keel to the level roof. The hull is much taller relative to its length than
+    in the reference (height about 0.57 of length, the reference about 0.38), so the
+    belly is far deeper and the body reads as a tall, compact egg; the tail still
+    rises and narrows to the duct. A 1.8 m diver silhouette stands beside it for scale.
+    Strict orthographic dimensional view, no perspective, plain flat background, even
+    lighting, no text or labels. | paint-over
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:41:21Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: paint-over
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v2
+  kind: concept
+  path: .asset_work/scout_dims/concept/v2.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock e61803f2] variant 2/2: Side view from the starboard side, bow to the left,
+    the reference''s camera. The scout, the small fast sub of Silent Water, exactly
+    as designed in the reference art: one large acrylic dome low at the bow, a level
+    roof, a deep rounded belly, a high narrow tail ending in a shrouded ducted thruster,
+    grey hull with orange livery, panel seams and a dark belly skirt. Keep that design,
+    colours, livery, seams and details, but at these true proportions: 8.0 m long
+    from the dome''s front to the stern duct''s lip, 3.0 m wide amidships, 4.6 m tall
+    from keel to the level roof. The hull is much taller relative to its length than
+    in the reference (height about 0.57 of length, the reference about 0.38), so the
+    belly is far deeper and the body reads as a tall, compact egg; the tail still
+    rises and narrows to the duct. A 1.8 m diver silhouette stands beside it for scale.
+    Strict orthographic dimensional view, no perspective, plain flat background, even
+    lighting, no text or labels. | paint-over
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:41:40Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: paint-over
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v3
+  kind: concept
+  path: .asset_work/scout_dims/concept/v3.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock e26b771c] variant 1/2: Top-down plan view looking straight down on the roof,
+    bow to the left: the plan outline is 8.0 m long and 3.0 m wide, widest just aft
+    of the dome, tapering to the narrow tail and duct; the roof hatch collar and roof
+    details visible, the side thruster pods just showing at the flanks. The scout,
+    the small fast sub of Silent Water, exactly as designed in the reference art:
+    one large acrylic dome low at the bow, a level roof, a deep rounded belly, a high
+    narrow tail ending in a shrouded ducted thruster, grey hull with orange livery,
+    panel seams and a dark belly skirt. Keep that design, colours, livery, seams and
+    details, but at these true proportions: 8.0 m long from the dome''s front to the
+    stern duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to the level roof.
+    The hull is much taller relative to its length than in the reference (height about
+    0.57 of length, the reference about 0.38), so the belly is far deeper and the
+    body reads as a tall, compact egg; the tail still rises and narrows to the duct.
+    A 1.8 m diver silhouette stands beside it for scale. Strict orthographic dimensional
+    view, no perspective, plain flat background, even lighting, no text or labels.
+    | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:41:53Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v4
+  kind: concept
+  path: .asset_work/scout_dims/concept/v4.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock e26b771c] variant 2/2: Top-down plan view looking straight down on the roof,
+    bow to the left: the plan outline is 8.0 m long and 3.0 m wide, widest just aft
+    of the dome, tapering to the narrow tail and duct; the roof hatch collar and roof
+    details visible, the side thruster pods just showing at the flanks. The scout,
+    the small fast sub of Silent Water, exactly as designed in the reference art:
+    one large acrylic dome low at the bow, a level roof, a deep rounded belly, a high
+    narrow tail ending in a shrouded ducted thruster, grey hull with orange livery,
+    panel seams and a dark belly skirt. Keep that design, colours, livery, seams and
+    details, but at these true proportions: 8.0 m long from the dome''s front to the
+    stern duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to the level roof.
+    The hull is much taller relative to its length than in the reference (height about
+    0.57 of length, the reference about 0.38), so the belly is far deeper and the
+    body reads as a tall, compact egg; the tail still rises and narrows to the duct.
+    A 1.8 m diver silhouette stands beside it for scale. Strict orthographic dimensional
+    view, no perspective, plain flat background, even lighting, no text or labels.
+    | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:42:18Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v5
+  kind: concept
+  path: .asset_work/scout_dims/concept/v5.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock 8089298b] variant 1/2: Front view looking straight at the bow: the 2.2 m
+    acrylic dome centred low on a hull 3.0 m wide and 4.6 m tall, the cross-section
+    a rounded superellipse, the belly deep below the dome, side thruster pods low
+    on each flank, the manipulator arm folded under the chin. The scout, the small
+    fast sub of Silent Water, exactly as designed in the reference art: one large
+    acrylic dome low at the bow, a level roof, a deep rounded belly, a high narrow
+    tail ending in a shrouded ducted thruster, grey hull with orange livery, panel
+    seams and a dark belly skirt. Keep that design, colours, livery, seams and details,
+    but at these true proportions: 8.0 m long from the dome''s front to the stern
+    duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to the level roof. The
+    hull is much taller relative to its length than in the reference (height about
+    0.57 of length, the reference about 0.38), so the belly is far deeper and the
+    body reads as a tall, compact egg; the tail still rises and narrows to the duct.
+    A 1.8 m diver silhouette stands beside it for scale. Strict orthographic dimensional
+    view, no perspective, plain flat background, even lighting, no text or labels.
+    | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:42:28Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v6
+  kind: concept
+  path: .asset_work/scout_dims/concept/v6.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock 8089298b] variant 2/2: Front view looking straight at the bow: the 2.2 m
+    acrylic dome centred low on a hull 3.0 m wide and 4.6 m tall, the cross-section
+    a rounded superellipse, the belly deep below the dome, side thruster pods low
+    on each flank, the manipulator arm folded under the chin. The scout, the small
+    fast sub of Silent Water, exactly as designed in the reference art: one large
+    acrylic dome low at the bow, a level roof, a deep rounded belly, a high narrow
+    tail ending in a shrouded ducted thruster, grey hull with orange livery, panel
+    seams and a dark belly skirt. Keep that design, colours, livery, seams and details,
+    but at these true proportions: 8.0 m long from the dome''s front to the stern
+    duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to the level roof. The
+    hull is much taller relative to its length than in the reference (height about
+    0.57 of length, the reference about 0.38), so the belly is far deeper and the
+    body reads as a tall, compact egg; the tail still rises and narrows to the duct.
+    A 1.8 m diver silhouette stands beside it for scale. Strict orthographic dimensional
+    view, no perspective, plain flat background, even lighting, no text or labels.
+    | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:42:51Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v7
+  kind: concept
+  path: .asset_work/scout_dims/concept/v7.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock f21ba938] variant 1/2: Back view looking straight at the stern: the 0.9
+    m shrouded duct with its prop high on the narrow tail, the hull behind it 3.0
+    m wide and 4.6 m tall, the belly deep below, side thruster pods on each flank.
+    The scout, the small fast sub of Silent Water, exactly as designed in the reference
+    art: one large acrylic dome low at the bow, a level roof, a deep rounded belly,
+    a high narrow tail ending in a shrouded ducted thruster, grey hull with orange
+    livery, panel seams and a dark belly skirt. Keep that design, colours, livery,
+    seams and details, but at these true proportions: 8.0 m long from the dome''s
+    front to the stern duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to
+    the level roof. The hull is much taller relative to its length than in the reference
+    (height about 0.57 of length, the reference about 0.38), so the belly is far deeper
+    and the body reads as a tall, compact egg; the tail still rises and narrows to
+    the duct. A 1.8 m diver silhouette stands beside it for scale. Strict orthographic
+    dimensional view, no perspective, plain flat background, even lighting, no text
+    or labels. | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:43:07Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+- id: v8
+  kind: concept
+  path: .asset_work/scout_dims/concept/v8.png
+  provider: google
+  model: gemini-nano-banana-2.1
+  prompt: 'Silent Water: a dark, deep-ocean world. Everything humans built feels industrial,
+    utilitarian and competent: overbuilt, honest, worn by age and pressure but never
+    sloppy. Nature is soft, irregular and organic. Low-poly forms with flat shading
+    and strong, readable silhouettes; shape matters more than texture or detail.
+
+
+    Presentation: one subject, centred and fully in frame, on a plain neutral dark-grey
+    background. Flat, even, frontal light with no cast shadows, no rim light and no
+    dramatic lighting; the game adds lighting and fog. Three-quarter or straight-on
+    view with minimal perspective distortion.
+
+
+    Equipment and props: compact, purposeful and heavy-duty, built from simple chunky
+    parts with chamfered edges, with a function readable at a glance (valves, canisters,
+    cases, panels, tools, pumps). Inside the sub: modern near-future working gear
+    in matte painted metal and rubber, muted greys and gunmetal, with small safety-colour
+    accents in orange or yellow; markings shown as plain blocks of colour, never legible
+    text. Network hardware left outside on the seabed is angular, bolted and weathered,
+    built like the stations.
+
+
+    [mock f21ba938] variant 2/2: Back view looking straight at the stern: the 0.9
+    m shrouded duct with its prop high on the narrow tail, the hull behind it 3.0
+    m wide and 4.6 m tall, the belly deep below, side thruster pods on each flank.
+    The scout, the small fast sub of Silent Water, exactly as designed in the reference
+    art: one large acrylic dome low at the bow, a level roof, a deep rounded belly,
+    a high narrow tail ending in a shrouded ducted thruster, grey hull with orange
+    livery, panel seams and a dark belly skirt. Keep that design, colours, livery,
+    seams and details, but at these true proportions: 8.0 m long from the dome''s
+    front to the stern duct''s lip, 3.0 m wide amidships, 4.6 m tall from keel to
+    the level roof. The hull is much taller relative to its length than in the reference
+    (height about 0.57 of length, the reference about 0.38), so the belly is far deeper
+    and the body reads as a tall, compact egg; the tail still rises and narrows to
+    the duct. A 1.8 m diver silhouette stands beside it for scale. Strict orthographic
+    dimensional view, no perspective, plain flat background, even lighting, no text
+    or labels. | inspire
+
+
+    Avoid:
+
+    - baked-in lighting, cast shadows, strong highlights, glossy reflections
+
+    - text, logos, labels, watermarks, signatures
+
+    - people, hands, scale figures (unless the brief asks for one)
+
+    - cluttered or scenic background, multiple subjects, cropped subject
+
+    - bright, sunlit, tropical or cartoon ocean
+
+    - photographic grain, noise, blur, depth of field, lens flare
+
+    - sleek consumer-product shapes, chrome, high gloss
+
+    - screens showing content, legible text or numbers
+
+    - fine greebles, tiny detail, cables everywhere
+
+    - organic or rock-like shapes'
+  parent: null
+  created: '2026-12-04T23:43:20Z'
+  writer: mock:mock-writer-1
+  references:
+  - .asset_work/scout_dims/references/295c2dcad08e.png
+  reference:
+    name: scout_side_profile.png
+    sha256: 295c2dcad08e5c0575b76141e2924adee72ec33fb131ec1ea59a915f321bb611
+  mode: inspire
+  presentation: subject
+  task_id: ''
+  views: []
+  options: {}
+  source: {}
+locked: null
+decisions: []
+brief: null
+cleanups: []
+checks: []
+godot_checks: []
+exports: []
+imports: []
+pivots: []
+costs:
+- command: concept
+  stage: concept
+  provider: mock
+  model: mock-writer-1
+  usd: 0.0
+  basis: mock
+  lineage: null
+  units: {}
+  unit_price: {}
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:41:01Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.073512
+  basis: estimated
+  lineage: v1
+  units:
+    input_tokens: 1740
+    output_tokens: 2433
+    total_tokens: 4217
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:41:21Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.060462
+  basis: estimated
+  lineage: v2
+  units:
+    input_tokens: 1740
+    output_tokens: 1998
+    total_tokens: 4353
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:41:40Z'
+- command: concept
+  stage: concept
+  provider: mock
+  model: mock-writer-1
+  usd: 0.0
+  basis: mock
+  lineage: null
+  units: {}
+  unit_price: {}
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:41:41Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.046617
+  basis: estimated
+  lineage: v3
+  units:
+    input_tokens: 1790
+    output_tokens: 1536
+    total_tokens: 3916
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:41:53Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.061377
+  basis: estimated
+  lineage: v4
+  units:
+    input_tokens: 1790
+    output_tokens: 2028
+    total_tokens: 4645
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:42:18Z'
+- command: concept
+  stage: concept
+  provider: mock
+  model: mock-writer-1
+  usd: 0.0
+  basis: mock
+  lineage: null
+  units: {}
+  unit_price: {}
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:42:18Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.048147
+  basis: estimated
+  lineage: v5
+  units:
+    input_tokens: 1789
+    output_tokens: 1587
+    total_tokens: 3493
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:42:28Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.063207
+  basis: estimated
+  lineage: v6
+  units:
+    input_tokens: 1789
+    output_tokens: 2089
+    total_tokens: 4799
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:42:51Z'
+- command: concept
+  stage: concept
+  provider: mock
+  model: mock-writer-1
+  usd: 0.0
+  basis: mock
+  lineage: null
+  units: {}
+  unit_price: {}
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:42:51Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.046672
+  basis: estimated
+  lineage: v7
+  units:
+    input_tokens: 1775
+    output_tokens: 1538
+    total_tokens: 4526
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:43:07Z'
+- command: concept
+  stage: concept
+  provider: google
+  model: gemini-nano-banana-2.1
+  usd: 0.047092
+  basis: estimated
+  lineage: v8
+  units:
+    input_tokens: 1775
+    output_tokens: 1552
+    total_tokens: 4506
+    images: 1
+  unit_price:
+    usd_per_mtok_input: 0.3
+    usd_per_mtok_output: 30.0
+  api_equivalent_usd: null
+  error: ''
+  at: '2026-12-04T23:43:20Z'
+budget_usd: null
+renames: []
+class: prop
