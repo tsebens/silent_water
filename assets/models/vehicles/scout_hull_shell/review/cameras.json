@@ -32,6 +32,38 @@
   "reach": 40.0
  },
  {
+  "name": "three_quarter_close",
+  "pos": [
+   5.5,
+   1.8,
+   -8.5
+  ],
+  "look_at": [
+   0.0,
+   -0.2,
+   -1.5
+  ],
+  "fov": 40.0,
+  "light": "sea",
+  "reach": 40.0
+ },
+ {
+  "name": "side_20m",
+  "pos": [
+   20.0,
+   0.0,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "fov": 30.0,
+  "light": "sea",
+  "reach": 40.0
+ },
+ {
   "name": "from_below",
   "pos": [
    7.0,
