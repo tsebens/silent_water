@@ -2,7 +2,7 @@
 
 Guidance for dressing the seabed (rocks, corals, plants, clustering, density) and for how natural ground looks under the crew's and the network's lights (#2301). The prompts are in [`../scenes.yaml`](../scenes.yaml): one shared style block, then a prompt per scene.
 
-All 25 images are exploration rounds on Nano Banana 2.1, committed as they came. None has been re-made on Pro, and no key images are selected yet. Structures and the submarine in the lit scenes are the model's inventions: read those images for light, not for design.
+All 35 images are exploration rounds on Nano Banana 2.1, committed as they came. None has been re-made on Pro, and no key images are selected yet. Structures and the submarine in the lit scenes are the model's inventions: read those images for light, not for design.
 
 ## Round one: depth bands and biomes
 
@@ -39,6 +39,25 @@ Life in the reds, oranges, yellows and pinks it has in nature, on cool rock and 
 - `light_red_beacon_crags.png`: a red beacon on a ridge.
 - `light_orange_junction.png`: orange work lamps at a cable junction.
 - `light_mixed_vent_field.png`: white work lights in front, amber markers and a station behind.
+
+## Round three: atmosphere
+
+Rounds one and two read flat beside film stills of lit deep water. The `atmosphere_note` in `scenes.yaml` names what was missing: thick, silty water in which every light glows and tints the water around it; a faint teal ambient in place of flat black; lights at several distances; warm light against cool dark; a dark foreground, a lit middle and haze behind; built things small against the landscape. An `atmos_` image is a repaint of the scene named beside it, unless marked new.
+
+| Image | Repaint of |
+| --- | --- |
+| `atmos_chasm_wall_white.png` | `chasm_wall_dark.png` |
+| `atmos_cable_markers_amber.png` | `light_cable_markers_mud.png` |
+| `atmos_station_edge.png` | `light_amber_station_edge.png` |
+| `atmos_red_beacon.png` | `light_red_beacon_crags.png` |
+| `atmos_vent_field.png` | `light_mixed_vent_field.png` |
+| `atmos_ridge_worklight.png` | `hard_ground_crags.png` |
+| `atmos_shelf_twilight.png` | `shelf_sediment_plain.png` (daylight only) |
+| `atmos_kelp_edge_dusk.png` | `warm_bank_kelp_edge.png` (daylight only) |
+| `atmos_divers_mud_flat.png` | new: divers crossing a mud flat toward a station |
+| `atmos_sub_red_chasm.png` | new: the sub on red lights among rock stacks |
+
+The faint teal ambient in these departs from the design doc's "no ambient light at depth". Whether the game takes it up is undecided.
 
 ## What the rounds suggest
 
