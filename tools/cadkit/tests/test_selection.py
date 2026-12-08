@@ -52,3 +52,9 @@ def test_uses_are_read_from_the_scripts_without_importing(tmp_path):
     assert selection.selected_scenes(["tools/cadkit/scenes/a.py"], tmp_path) == {"a", "b"}
     assert selection.selected_scenes(["tools/cadkit/cadkit/x.py"], tmp_path) == selection.ALL
     assert selection.selected_scenes([], tmp_path) == set()
+
+
+def test_a_folder_cadkit_does_not_build_selects_nothing(tmp_path):
+    (tmp_path / "a.py").write_text("USES: list[str] = []\n")
+    assert selection.selected_scenes(["assets/models/equipment/not_a_scene/not_a_scene.glb"], tmp_path) == set()
+    assert selection.selected_scenes(["assets/models/kit/a/a.glb"], tmp_path) == {"a"}
