@@ -1,8 +1,13 @@
-"""Blender: decimate the rigged parts model (weights kept), unwrap to one atlas, bake normals from the original, export, render."""
-import bpy, sys, math, json
+"""Blender: decimate the rigged parts model (weights kept), unwrap to one atlas, bake normals from the original, export, render.
+Args: <rigged.glb> <out_dir> <triangles> <bake_size> [xatlas|smart]. The unwrap is xatlas by default (few large charts);
+it needs the xatlas and numpy packages for Blender's Python, in the folder named by XATLAS_SITE
+(uv pip install --python-version 3.11 --target <dir> xatlas numpy). "smart" is Blender's Smart UV Project, the first
+trial's unwrap (very fragmented)."""
+import bpy, bmesh, sys, os, math, json
 from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index("--") + 1:]
 src, out, target, size = argv[0], argv[1], int(argv[2]), int(argv[3])
+unwrap = argv[4] if len(argv) > 4 else "xatlas"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
@@ -40,10 +45,59 @@ for o in low:
 print("DECIMATED", json.dumps(report)); print("TOTAL", sum(r["after"] for r in report.values()))
 
 # 2. one shared atlas
-only(*low); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
-bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=0.003)
-bpy.ops.object.mode_set(mode="OBJECT")
+def unwrap_smart():
+    only(*low); bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
+    bpy.ops.uv.select_all(action="SELECT"); bpy.ops.uv.pack_islands(margin=0.003)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+def unwrap_xatlas():
+    """All parts into one xatlas atlas. xatlas returns, per part, new vertices (split at chart seams) and the triangles
+    re-indexed to them in the same order, so each face corner takes its UV straight from the new index."""
+    sys.path.insert(0, os.environ["XATLAS_SITE"])
+    import numpy as np, xatlas
+    atlas = xatlas.Atlas()
+    for o in low:
+        me = o.data
+        assert all(len(p.vertices) == 3 for p in me.polygons), o.name + " is not triangles"
+        pos = np.empty(len(me.vertices) * 3, dtype=np.float32); me.vertices.foreach_get("co", pos)
+        nor = np.empty(len(me.vertices) * 3, dtype=np.float32); me.vertices.foreach_get("normal", nor)
+        tri = np.empty(len(me.polygons) * 3, dtype=np.int32); me.polygons.foreach_get("vertices", tri)
+        w = np.array(o.matrix_world.to_3x3().to_scale())  # parts share one scale; world size keeps texel density even
+        atlas.add_mesh(pos.reshape(-1, 3) * w, tri.reshape(-1, 3).astype(np.uint32), nor.reshape(-1, 3))
+    co = xatlas.ChartOptions(); po = xatlas.PackOptions()
+    po.resolution = min(size, 2048); po.padding = 4; po.bilinear = True; po.rotate_charts = True
+    atlas.generate(chart_options=co, pack_options=po)
+    print("XATLAS", json.dumps(dict(charts=atlas.chart_count, width=atlas.width, height=atlas.height, utilization=float(atlas.utilization))))
+    for i, o in enumerate(low):
+        vmap, idx, uvs = atlas[i]; me = o.data
+        assert len(idx) == len(me.polygons)
+        flat = uvs[idx.reshape(-1)].astype(np.float32)  # per corner, in polygon order
+        loops = np.empty(len(me.loops), dtype=np.int32); me.polygons.foreach_get("loop_start", loops[:len(me.polygons)])
+        out_uv = np.empty((len(me.loops), 2), dtype=np.float32)
+        starts = loops[:len(me.polygons)]
+        for k in range(3): out_uv[starts + k] = flat[k::3]
+        me.uv_layers[0].data.foreach_set("uv", out_uv.reshape(-1))
+        me.update()
+
+(unwrap_xatlas if unwrap == "xatlas" else unwrap_smart)()
+
+def uv_stats():
+    """Islands (connected in UV space) and the share of the sheet the triangles cover."""
+    islands = 0; cover = 0.0
+    for o in low:
+        bm = bmesh.new(); bm.from_mesh(o.data); uvl = bm.loops.layers.uv.active
+        parent = {}
+        def find(x):
+            while parent.setdefault(x, x) != x: parent[x] = parent[parent[x]]; x = parent[x]
+            return x
+        for f in bm.faces:
+            keys = [(l.vert.index, round(l[uvl].uv.x, 5), round(l[uvl].uv.y, 5)) for l in f.loops]
+            for k in keys[1:]: parent[find(k)] = find(keys[0])
+            a, b, c = (l[uvl].uv for l in f.loops); cover += abs((b - a).cross(c - a)) / 2
+        islands += len({find(k) for k in list(parent)}); bm.free()
+    return dict(islands=islands, coverage=round(cover, 3))
+print("UVSTATS", unwrap, json.dumps(uv_stats()), flush=True)
 
 # 3. bake
 img = bpy.data.images.new("hard_suit_normal", size, size, alpha=False); img.colorspace_settings.name = "Non-Color"
