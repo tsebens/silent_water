@@ -131,6 +131,7 @@ By hand, following the hard suit's folder:
 The standard dive suit (#2285) went through with one settings file and two small script changes. What differed from the hard suit:
 
 - **Tripo cut it into 22 parts, not 16, and not symmetrically.** One leg came as thigh, knee band and lower leg; the left arm had three small patches of its own; the hips were four parts. The parts sheet and the settings file absorbed this.
+- **Which parts are rigid is a per-asset choice.** The dive suit is the lighter, more flexible suit, so its hip parts (harness, seat, crotch panel, belt) are left out of `bind.rigid` and keep Tripo's smooth weights: they stretch with the legs. A part left out of `rigid` and `segmented` keeps Tripo's weights.
 - **Limbs in several parts need gaiters between them.** A gaiter can name the neighbouring part it anchors to (`"4": "R_Thigh@5"`: the lower leg's edge on the thigh).
 - **A suit painted dark all over has no clean line between shell and rubber.** With the hard suit's threshold 42% of the surface came out as rubber. `soft_below` 0.18 brought that to 12%, at the cost of the black gloves, boots and knee backs reading as shell. The visor then needed its own darkness rule.
 - **The helmet's number was taken for a lamp**, and the forearm bands of the concept did not come through.
