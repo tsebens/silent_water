@@ -1,7 +1,7 @@
 @tool
 class_name HardSuitTripo
 extends Node3D
-## The Tripo-route hard suit (trial, #2272, #2276): a rigged image-to-3D model whose every part draws with one
+## A Tripo-route suit (the hard suit, #2276, and the dive suit, #2285): a rigged image-to-3D model whose every part draws with one
 ## [MaskedRoleMaterial], so its colours and finish come from palette roles rather than a painted texture.
 
 ## The crew band's class in the material's roles.

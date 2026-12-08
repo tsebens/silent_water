@@ -1,0 +1,93 @@
+{
+ "slug": "dive_suit_tripo",
+ "folder": "assets/models/equipment/dive_suit_tripo",
+ "height": 1.9,
+ "triangles": 25000,
+ "wear_bake": {
+  "radius": 0.01,
+  "gain": 30,
+  "crease": 3,
+  "samples": 32
+ },
+ "masks": {
+  "band_parts": [
+   7,
+   13,
+   12,
+   19,
+   20
+  ],
+  "band_hue": [
+   150,
+   250
+  ],
+  "marking_parts": [
+   0,
+   7,
+   13,
+   12
+  ],
+  "lamp_parts": [
+   3
+  ],
+  "visor_parts": [
+   3
+  ]
+ },
+ "caps": [
+  1
+ ],
+ "gaiters": {
+  "7": "Spine02",
+  "13": "Spine02",
+  "4": "R_Thigh@5",
+  "2": "L_Thigh@10",
+  "5": "Pelvis@11",
+  "10": "Pelvis@11"
+ },
+ "bind": {
+  "torso": 0,
+  "rigid": {
+   "1": "Spine02",
+   "3": "Head",
+   "6": "Spine02",
+   "14": "Spine02",
+   "21": "Spine02",
+   "11": "Pelvis",
+   "15": "Pelvis",
+   "16": "Pelvis",
+   "18": "Waist"
+  },
+  "redirect": {
+   "0": {
+    "from": [
+     "Clavicle",
+     "Upperarm",
+     "Forearm",
+     "Hand",
+     "Neck",
+     "Head"
+    ],
+    "to": "Spine02"
+   }
+  },
+  "bands": {
+   "3": {
+    "to": "Spine02",
+    "width": 0.04
+   }
+  },
+  "segmented": [
+   7,
+   13,
+   12,
+   19,
+   20,
+   2,
+   4,
+   5,
+   10,
+   17
+  ]
+ }
+}

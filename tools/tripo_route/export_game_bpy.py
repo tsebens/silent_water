@@ -1,7 +1,8 @@
 """Blender: re-export the rigged low-poly in the game's frame (feet on Y=0, front toward +Z, given height), without textures.
 Args: <in.glb> <out.glb> <height> [<caps> <u> <v> <half> [<gaiters>]]. Part numbers are comma-separated (#2283).
 <caps>: the open edges of those parts are closed with cap faces, so an overlapping part that moves away shows a surface,
-not a hole. <gaiters>: part:bone pairs (3:Spine02,1:Pelvis); where such a part's open edge meets the torso (part 0), a second
+not a hole. <gaiters>: part:bone pairs (3:Spine02,4:R_Thigh@5); where such a part's open edge meets its neighbour (the part after
+the @, or the torso, part 0), a second
 ring of vertices is added on the edge and bound to that bone; the strip between the two rings has no area at rest and stretches into a sleeve when the
 part moves away, so the joint stays closed without the part itself stretching. Caps and gaiters take their UVs inside the
 atlas patch cap_texels.py painted as dark rubber (its CAP_UV line gives u, v and half)."""
@@ -55,13 +56,15 @@ if len(argv) > 3:
         bm.to_mesh(o.data); bm.free(); print("CAPPED", o.name, len(rim), "rim edges,", len(new), "cap triangles")
 if len(argv) > 7:
     part_of = lambda o: int(o.name.split("_")[-1].split(".")[0])
-    torso = next(o for o in low if part_of(o) == 0); kd = kdtree.KDTree(len(torso.data.vertices))
-    for i, v in enumerate(torso.data.vertices): kd.insert(torso.matrix_world @ v.co, i)
-    kd.balance()
+    def tree(part):
+        t = next(o for o in low if part_of(o) == part); k = kdtree.KDTree(len(t.data.vertices))
+        for i, v in enumerate(t.data.vertices): k.insert(t.matrix_world @ v.co, i)
+        k.balance(); return k
     anchors = {int(x.split(":")[0]): x.split(":")[1] for x in argv[7].split(",")}
+    trees = {n: tree(n) for n in {int(a.split("@")[1]) if "@" in a else 0 for a in anchors.values()}}  # before any part changes
     for o in low:
         if part_of(o) not in anchors: continue
-        bone = anchors[part_of(o)]
+        bone, _, against = anchors[part_of(o)].partition("@"); kd = trees[int(against or 0)]
         group = o.vertex_groups[bone].index if bone in o.vertex_groups else o.vertex_groups.new(name=bone).index
         bm = bmesh.new(); bm.from_mesh(o.data); uvl = bm.loops.layers.uv.active; dl = bm.verts.layers.deform.verify()
         bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)

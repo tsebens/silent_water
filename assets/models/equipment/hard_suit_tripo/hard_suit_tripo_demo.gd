@@ -1,10 +1,10 @@
 class_name HardSuitTripoDemo
 extends Node3D
-## Review demo for the Tripo-route hard suit: keys 1 to 4 switch the crew slot, which swaps the role behind the arm
+## Review demo for a Tripo-route suit (the hard suit and the dive suit share it): keys 1 to 4 switch the crew slot, which swaps the role behind the arm
 ## band (the suit's colours all come from palette roles). Keys 5 and 6 play the test motions on the rig (walk on the
 ## spot, arms raised), 0 returns to the rest pose. Camera keys come from DemoCamera.
 
-@onready var suit: HardSuitTripo = $HardSuitTripo as HardSuitTripo
+@onready var suit: HardSuitTripo = $Suit as HardSuitTripo
 
 var _player: AnimationPlayer
 
