@@ -1,4 +1,6 @@
-"""Split a baked base-colour atlas into role masks: shell (remainder), rubber, orange, band, marking, visor, lamp."""
+"""Split a baked base-colour atlas into role masks: shell (remainder), rubber, orange, band, marking, visor, lamp.
+That is the standard class order (MaskedRoleMaterial.Class: base, soft, accent, identity, marking, glass, lamp); keep it for
+any other model, leaving a channel empty where the model has no such class."""
 import sys,json,struct,numpy as np
 from PIL import Image,ImageDraw
 from scipy import ndimage as ndi

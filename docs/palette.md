@@ -334,7 +334,25 @@ A model that arrives with painted colour (an image-to-3D mesh; the Tripo trial, 
 from roles. Its painted texture is split into **masks**, one per material class, and a `MaskedRoleMaterial`
 (`src/palette/masked_role_material.gd`, a `ShaderMaterial` on `src/palette/shaders/masked_role.gdshader`) names a role
 for each class. `roles[0]` is the base, drawn wherever the masks are empty; 1 to 3 read `mask_a`'s red, green and blue;
-4 to 6 read `mask_b`'s. Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
+4 to 6 read `mask_b`'s.
+
+The classes mean the same thing on **every** masked asset, the **standard class order** (`MaskedRoleMaterial.Class`),
+so masks, role lists and a wear profile's gains line up between assets:
+
+| Class | Mask | Name | What it is |
+| --- | --- | --- | --- |
+| 0 | (uncovered) | `BASE` | the main painted surface |
+| 1 | `mask_a` red | `SOFT` | rubber, fabric, hoses, joint gaiters |
+| 2 | `mask_a` green | `ACCENT` | the second paint colour |
+| 3 | `mask_a` blue | `IDENTITY` | the part that tells instances apart (a crew band) |
+| 4 | `mask_b` red | `MARKING` | numbers, labels, stencils |
+| 5 | `mask_b` green | `GLASS` | visors, lenses, dark screens |
+| 6 | `mask_b` blue | `LAMP` | lamps and other glowing parts |
+
+A model without a class leaves that channel empty; its role entry is then unused. A model that needs a class the
+order does not have is a reason to change the order for everyone (and the masks made so far), not to reuse a slot.
+
+Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
 of role; a role's opacity, stripe, textures and own wear settings are not used, and world roles get no water absorption here).
 `baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
 carry no colour, and the painted texture is not shipped.
@@ -347,13 +365,14 @@ profile reaches each of those materials at once, in the editor and in the game. 
 
 - `worn_role`: the **one surface a worn place blends toward** (its swatch and finish: bare metal under paint), so the
   worn colour is a palette swatch too. Empty turns wear off.
+- `gains`: how much each class wears, in the standard order (0 for soft, glass and lamp; a class past the list wears
+  fully). `painted_metal` has 1, 0, 1, 0.6, 0.5, 0, 0.
 - `edge_lo`, `edge_hi`, `edge_strength`: where the baked edge map starts and ends wear.
 - `base_wear` (a floor everywhere), `ao_protects` (occluded places wear less), `ao_darken` (how much the baked AO
   shades the colour), and an optional `breakup` texture with `breakup_scale` and `breakup_strength` (patchy wear).
 
 What stays on the asset's own material is what belongs to the asset: two more baked maps in the same UVs, `edge_map`
-(0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open, 0 enclosed); `wear_gains`, how much each class
-wears (0 for rubber, glass and lamps; a class past the list wears fully); and the `show_mask` debug view, which draws
+(0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open, 0 enclosed), and the `show_mask` debug view, which draws
 the wear in grey. An asset that should wear differently points at a different profile. With no profile, or no worn
 role in it, the wear is off and only the AO shading remains. Cost: 5 texture samples per fragment (two masks, normal,
 AO, edges), 6 with a breakup texture.

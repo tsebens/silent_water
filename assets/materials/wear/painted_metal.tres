@@ -6,3 +6,4 @@
 resource_name = "painted_metal"
 script = ExtResource("1")
 worn_role = &"hull_metal"
+gains = Array[float]([1.0, 0.0, 1.0, 0.6, 0.5, 0.0, 0.0])

@@ -4,12 +4,19 @@ extends Resource
 ## How a kind of surface wears, shared by every [MaskedRoleMaterial] that points at it (docs/palette.md, "Masked
 ## roles"): the surface it wears through to and the wear shader's knobs. One profile, many assets: an edit here reaches
 ## each of them at once, in the editor and in the game. What stays on an asset's own material is what belongs to the
-## asset: its maps, its roles and how much each of its classes wears.
+## asset: its maps and its roles.
 
 ## The surface a class wears through to (bare metal under paint): a role's swatch and finish. Empty turns wear off.
 @export var worn_role: StringName = &"":
 	set(v):
 		worn_role = v
+		emit_changed()
+## How much each class wears, 0 (never: rubber, glass, lamps) to 1, in the standard class order
+## ([enum MaskedRoleMaterial.Class]): base, soft, accent, identity, marking, glass, lamp. A class past the list wears
+## fully.
+@export var gains: Array[float] = []:
+	set(v):
+		gains = v
 		emit_changed()
 ## Edge-map value where wear starts.
 @export_range(0.0, 1.0) var edge_lo: float = 0.15:
@@ -54,3 +61,8 @@ extends Resource
 	set(v):
 		breakup_strength = v
 		emit_changed()
+
+
+## How much class `index` wears: its entry in [member gains] held to 0..1, or fully for a class past the list.
+func gain(index: int) -> float:
+	return clampf(gains[index], 0.0, 1.0) if index >= 0 and index < gains.size() else 1.0

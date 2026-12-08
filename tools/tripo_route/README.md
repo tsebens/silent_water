@@ -29,7 +29,9 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
 5. **Split the colour into role masks**:
    `uv run --no-project --with numpy --with pillow --with scipy python masks.py <low>.glb <basecolor>.png <out_dir> 2048`.
    Classifies each texel by hue, brightness and the part it is on, and writes `mask_a.png` (rubber, orange, band)
-   and `mask_b.png` (marking, visor, lamp); the shell is what the masks leave. The thresholds and part numbers in
+   and `mask_b.png` (marking, visor, lamp); the shell is what the masks leave. This is the **standard class order**
+   (`docs/palette.md`, "Masked roles": base, soft, accent, identity, marking, glass, lamp); every masked model keeps
+   it, with a channel left empty for a class it lacks. The thresholds and part numbers in
    the script are the hard suit's.
 6. **Bake occlusion and edges** for wear:
    `blender -b --factory-startup -P wear_bake_bpy.py -- <high>.glb <low>.glb <out_dir> 2048 0.010 30 3 32`

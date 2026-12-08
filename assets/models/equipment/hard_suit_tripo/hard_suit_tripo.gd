@@ -4,8 +4,8 @@ extends Node3D
 ## The Tripo-route hard suit (trial, #2272, #2276): a rigged image-to-3D model whose every part draws with one
 ## [MaskedRoleMaterial], so its colours and finish come from palette roles rather than a painted texture.
 
-## Index of the crew band in the material's roles (mask_a blue).
-const BAND_CLASS: int = 3
+## The crew band's class in the material's roles.
+const BAND_CLASS: int = MaskedRoleMaterial.Class.IDENTITY
 
 ## The material every part of the suit draws with.
 @export var material: MaskedRoleMaterial:

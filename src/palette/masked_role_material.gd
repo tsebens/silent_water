@@ -10,8 +10,9 @@ extends ShaderMaterial
 ## none of its own: what it passes to the shader is always re-derived from the roles and the palette.
 ## Wear follows the shared wear shader's rule and knobs (`wear_blend.gdshader`). The settings are a [WearProfile],
 ## [member wear], shared between assets: where the baked [member edge_map] is high and [member ao_map] is open, a
-## class blends toward the profile's worn role (its swatch and finish), by that class's entry in
-## [member wear_gains]. Without a profile, or without a worn role in it, the wear is off.
+## class blends toward the profile's worn role (its swatch and finish), by that class's gain in the profile. Without
+## a profile, or without a worn role in it, the wear is off.
+## Classes follow one standard order on every asset ([enum Class]).
 ## [member roles][0] is the base, used wherever the masks are empty; 1 to 3 read [member mask_a]'s red, green and
 ## blue; 4 to 6 read [member mask_b]'s. An empty or unknown role name draws black.
 
@@ -19,7 +20,19 @@ const SHADER: Shader = preload("res://src/palette/shaders/masked_role.gdshader")
 ## The base role plus six masked roles: two RGB masks. Mirrors `ROLES` in the shader.
 const MAX_ROLES: int = 7
 
-## Role names by class: the base first, then mask_a red, green, blue, then mask_b red, green, blue.
+## The standard class order: what each class means on every masked asset, so masks, role lists and a wear profile's
+## gains line up between assets. A model without a class leaves its mask channel empty.
+enum Class {
+	BASE,  ## The main painted surface: whatever the masks leave uncovered.
+	SOFT,  ## Rubber, fabric, hoses, joint gaiters (mask_a red).
+	ACCENT,  ## The second paint colour (mask_a green).
+	IDENTITY,  ## The part that tells instances apart, such as a crew band (mask_a blue).
+	MARKING,  ## Numbers, labels, stencils (mask_b red).
+	GLASS,  ## Visors, lenses, dark screens (mask_b green).
+	LAMP,  ## Lamps and other glowing parts (mask_b blue).
+}
+
+## Role names by class, in the standard order ([enum Class]): base, soft, accent, identity, marking, glass, lamp.
 @export var roles: Array[StringName] = []:
 	set(v):
 		roles = v
@@ -53,11 +66,6 @@ const MAX_ROLES: int = 7
 		wear = v
 		if wear != null:
 			wear.changed.connect(apply)
-		apply()
-## How much each class wears, by class index, 0 (never: rubber, glass, lamps) to 1. A class past the list wears fully.
-@export var wear_gains: Array[float] = []:
-	set(v):
-		wear_gains = v
 		apply()
 ## Baked ambient occlusion: 1 open, 0 enclosed. It shades the surface and holds wear back.
 @export var ao_map: Texture2D:
@@ -138,9 +146,9 @@ func class_finish(index: int) -> Vector3:
 		_number_of(m, &"metallic_specular", 0.5))
 
 
-## How much class `index` wears: its entry in [member wear_gains], or fully for a class past the list.
+## How much class `index` wears: the profile's gain for it (0 without a profile).
 func class_wear(index: int) -> float:
-	return clampf(wear_gains[index], 0.0, 1.0) if index >= 0 and index < wear_gains.size() else 1.0
+	return wear.gain(index) if wear != null else 0.0
 
 
 ## The worn role's material, or null where wear is off or the role does not exist.

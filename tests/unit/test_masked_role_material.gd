@@ -124,14 +124,36 @@ func test_one_profile_drives_every_material_that_shares_it() -> void:
 		"the debug view is each material's own")
 
 
-func test_each_class_wears_by_its_gain() -> void:
+func test_each_class_wears_by_the_profiles_gain() -> void:
 	var m: MaskedRoleMaterial = _make()
-	var gains: Array[float] = [1.0, 0.0, 2.5]
-	m.wear_gains = gains
 	var finish: PackedVector4Array = m.get_shader_parameter(&"role_finish")
+	expect(is_equal_approx(finish[0].w, 0.0), "no profile: no class wears")
+	var profile: WearProfile = WearProfile.new()
+	m.wear = profile
+	finish = m.get_shader_parameter(&"role_finish")
+	expect(is_equal_approx(finish[0].w, 1.0), "a profile with no gains: every class wears fully")
+	var gains: Array[float] = [1.0, 0.0, 2.5]
+	profile.gains = gains
+	finish = m.get_shader_parameter(&"role_finish")
 	expect(is_equal_approx(finish[0].w, 1.0) and is_equal_approx(finish[1].w, 0.0), "the gain rides in the finish's w")
 	expect(is_equal_approx(finish[2].w, 1.0), "a gain is held to 0..1 (%s)" % finish[2].w)
 	expect(is_equal_approx(finish[5].w, 1.0), "a class past the list wears fully")
+
+
+func test_the_standard_class_order_matches_the_masks() -> void:
+	expect(MaskedRoleMaterial.Class.size() == MaskedRoleMaterial.MAX_ROLES, "one name per class")
+	expect(MaskedRoleMaterial.Class.BASE == 0, "the base is what the masks leave")
+	expect(MaskedRoleMaterial.Class.SOFT == 1 and MaskedRoleMaterial.Class.ACCENT == 2
+		and MaskedRoleMaterial.Class.IDENTITY == 3, "mask_a is soft, accent, identity")
+	expect(MaskedRoleMaterial.Class.MARKING == 4 and MaskedRoleMaterial.Class.GLASS == 5
+		and MaskedRoleMaterial.Class.LAMP == 6, "mask_b is marking, glass, lamp")
+	var profile: WearProfile = load("res://assets/materials/wear/painted_metal.tres") as WearProfile
+	expect(profile != null and profile.gains.size() == MaskedRoleMaterial.MAX_ROLES, "painted metal has a gain per class")
+	if profile == null:
+		return
+	for c: int in [MaskedRoleMaterial.Class.SOFT, MaskedRoleMaterial.Class.GLASS, MaskedRoleMaterial.Class.LAMP]:
+		expect(is_zero_approx(profile.gain(c)), "class %d (rubber, glass, lamps) never wears" % c)
+	expect(profile.gain(MaskedRoleMaterial.Class.BASE) > 0.0, "the painted base wears")
 
 
 func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
@@ -147,7 +169,6 @@ func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
 	expect(m.wear != null and m.wear.resource_path == "res://assets/materials/wear/painted_metal.tres",
 		"it wears by the shared painted-metal profile")
 	expect(m.worn_material() != null, "the profile's worn role exists")
-	expect(m.wear_gains.size() == MaskedRoleMaterial.MAX_ROLES, "a wear gain for every class (%d)" % m.wear_gains.size())
 	var suit: HardSuitTripo = (load(SUIT_SCENE) as PackedScene).instantiate() as HardSuitTripo
 	runner.add_child(suit)
 	var meshes: Array[Node] = suit.find_children("*", "MeshInstance3D", true, false)
