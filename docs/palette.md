@@ -335,9 +335,20 @@ from roles. Its painted texture is split into **masks**, one per material class,
 (`src/palette/masked_role_material.gd`, a `ShaderMaterial` on `src/palette/shaders/masked_role.gdshader`) names a role
 for each class. `roles[0]` is the base, drawn wherever the masks are empty; 1 to 3 read `mask_a`'s red, green and blue;
 4 to 6 read `mask_b`'s. Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
-of role; a role's opacity, stripe, textures and wear are not used, and world roles get no water absorption here).
+of role; a role's opacity, stripe, textures and own wear settings are not used, and world roles get no water absorption here).
 `baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
-carry no colour, and the painted texture is not shipped. Cost: 3 texture samples per fragment.
+carry no colour, and the painted texture is not shipped.
+
+**Wear** on a masked material follows the wear shader's rule and knobs (`wear_blend.gdshader`, "Wear" below), from two
+more baked maps in the same UVs: `edge_map` (0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open,
+0 enclosed). Wear rises between `edge_lo` and `edge_hi` of the edge map, is held back in occluded places
+(`ao_protects`), can be made patchy by a `breakup` texture, and has a floor everywhere (`base_wear`). A worn place
+blends toward **one worn surface, the `worn_role`** (its swatch and finish: bare metal under paint), by that class's
+entry in `wear_gains` (0 for rubber, glass and lamps; a class past the list wears fully). So the worn colour is a
+palette swatch too. The baked AO also shades the surface (`ao_darken`). With no worn role the wear is off and only the
+AO shading remains; `show_mask` draws the wear in grey. Cost: 5 texture samples per fragment (two masks, normal, AO,
+edges), 6 with a breakup texture. The wear settings live on each material for now; a shared parent for them is not
+built.
 
 A swatch edit reaches the model at once. A role's finish is read when the material loads, on a palette change and on
 `apply()`; in the editor it is also checked every frame, so tuning a role in the Inspector shows live (a role material
@@ -347,7 +358,7 @@ replace that entry of `roles`: `HardSuitTripo.set_crew_slot()` swaps the arm ban
 The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/` (demo:
 `hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band). Its classes are shell (`interior_panel`), rubber
 (`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
-(`lamp_work`): stand-in choices from the existing roles, for Tristan to change. How the masks are made:
+(`lamp_work`), worn through to `hull_metal`: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
 `tools/tripo_route/README.md`.
 
 ### Wear

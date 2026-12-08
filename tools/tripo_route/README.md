@@ -31,11 +31,17 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
    Classifies each texel by hue, brightness and the part it is on, and writes `mask_a.png` (rubber, orange, band)
    and `mask_b.png` (marking, visor, lamp); the shell is what the masks leave. The thresholds and part numbers in
    the script are the hard suit's.
-6. **Export in the game's frame**:
+6. **Bake occlusion and edges** for wear:
+   `blender -b --factory-startup -P wear_bake_bpy.py -- <high>.glb <low>.glb <out_dir> 2048 0.010 30 3 32`
+   (edge radius in model units, edge gain, crease power, AO samples; the model is 1 unit tall here). Writes an
+   ambient-occlusion map and a convex-edge map in the low-poly atlas. The edge mask is cadkit's
+   (`blender_bake_bpy.py`, `emit_edges`). A smaller radius or gain (0.005, 12) came out too faint.
+7. **Export in the game's frame**:
    `blender -b --factory-startup -P export_game_bpy.py -- <low_textured>.glb hard_suit_tripo.glb 2.1`
    (feet on Y=0, front toward +Z, 2.1 m tall, no textures).
-7. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
-   the two masks and the normal map.
+8. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
+   the two masks, the normal map and, for wear, the occlusion and edge maps. Import the maps with mipmaps on, the
+   normal map as a normal map.
 
 ## Known rough edges
 
