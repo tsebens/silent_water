@@ -136,6 +136,8 @@ const P = {
  "hd_pry": 0.065,
  "hd_prz": 0.0551
 };
+// A helmet shell shrink-wrapped onto the reference (wrap_part.py, wrap_embed.py); null builds the helmet from primitives.
+const HELMET_WRAP = null;
 
 const C = { grey: 0x70757a, greyDark: 0x555a5f, greyLight: 0x8a8f94, rubber: 0x17181a, orange: 0xd9741f,
             blue: 0x1f6fe0, marking: 0xc9ccd0, visor: 0x04060a, lamp: 0xf2f6ff };
@@ -239,20 +241,50 @@ async function build() {
   // ---- Helmet
   const R = P.helmet_r, HC = [P.helmet_x, P.helmet_y, 0];
   const head = piv('Head', [P.helmet_x - 0.01, P.helmet_y - 0.73 * R, 0], torso);
-  ball('HelmetShell', HC, R, m.grey, head, [1.0, 1.03, 1.0]);
-  for (let i = -1; i <= 1; i++)
-    part(`CrownRib${i + 1}`, torusGeo(R * 0.975, 0.016, 8, 28), m.greyDark, add(HC, [-0.02, 0, i * 0.075]), head, { scale: [1, 1.03, 1] });
-  const vr = 0.74 * R;
-  ball('Visor', [(P.helmet_x + 0.105), P.helmet_y - 0.01, 0], vr, m.visor, head, [0.9, 1.0, 1.0]);
-  const rimX = (0.105 ** 2 + R * R - (0.95 * vr) ** 2) / 0.21, rimR = Math.sqrt(R * R - rimX * rimX);   // where visor and shell meet
-  part('VisorRim', torusGeo(rimR, 0.022, 10, 32), m.greyDark, [P.helmet_x + rimX + 0.004, P.helmet_y - 0.01, 0], head, { rotation: [0, 90, 0] });
-  part('TopLightBar', await roundedBoxGeo(0.07, 0.045, 0.17, 0.015), m.greyDark, [P.helmet_x + 0.13, P.helmet_y + 0.81 * R, 0], head, { rotation: [0, 0, -25] });
-  for (const s of [1, -1]) {
-    const n = s > 0 ? 'R' : 'L';
-    part(`LightPod${n}`, await roundedBoxGeo(0.08, 0.13, 0.05, 0.018), m.greyDark, [P.helmet_x + 0.11, P.helmet_y + 0.01, (R + 0.01) * s], head);
-    ball(`PodLampTop${n}`, [P.helmet_x + 0.152, P.helmet_y + 0.04, (R + 0.015) * s], 0.017, m.lamp, head);
-    ball(`PodLampBottom${n}`, [P.helmet_x + 0.152, P.helmet_y - 0.015, (R + 0.015) * s], 0.017, m.lamp, head);
-    ball(`TopLamp${n}`, [P.helmet_x + 0.165, P.helmet_y + 0.77 * R, 0.05 * s], 0.015, m.lamp, head);
+  if (HELMET_WRAP) {
+    const wrapGeo = (q) => meshGeo({ positions: q.v, indices: q.t });
+    part('HelmetShell', wrapGeo(HELMET_WRAP.shell), m.grey, [0, 0, 0], head);
+    part('Visor', wrapGeo(HELMET_WRAP.visor), m.visor, [0, 0, 0], head);
+    const onShell = (d) => {                                  // the wrapped vertex furthest along direction d from the helmet centre
+      let best = -1e9, q = HC;
+      const sv = HELMET_WRAP.shell.v;
+      for (let k = 0; k < sv.length; k += 3) {
+        const w = [sv[k], sv[k + 1], sv[k + 2]], r = sub(w, HC), n = len(r);
+        const dot = (r[0] * d[0] + r[1] * d[1] + r[2] * d[2]) / n;
+        if (dot > best) { best = dot; q = w; }
+      }
+      return q;
+    };
+    if (HELMET_WRAP.hybrid) {                                 // crisp hard features on the smoothed base form
+      const tb = onShell([0.56, 0.83, 0]);
+      part('TopLightBar', await roundedBoxGeo(0.07, 0.045, 0.17, 0.012), m.greyDark, add(tb, [-0.012, -0.008, 0]), head, { rotation: [0, 0, -30] });
+      for (const s of [1, -1]) {
+        const pd = onShell([0.42, 0.0, 0.91 * s]);
+        part(`LightPod${s > 0 ? 'R' : 'L'}`, await roundedBoxGeo(0.085, 0.13, 0.05, 0.014), m.greyDark, add(pd, [0, 0, -0.012 * s]), head);
+      }
+    }
+    for (const s of [1, -1]) {
+      const n = s > 0 ? 'R' : 'L';
+      ball(`PodLampTop${n}`, add(onShell([0.42, 0.0, 0.91 * s]), HELMET_WRAP.hybrid ? [0.045, 0.028, 0.012 * s] : [0, 0.03, 0]), 0.017, m.lamp, head);
+      ball(`PodLampBottom${n}`, add(onShell([0.42, 0.0, 0.91 * s]), HELMET_WRAP.hybrid ? [0.045, -0.028, 0.012 * s] : [0, -0.03, 0]), 0.017, m.lamp, head);
+      ball(`TopLamp${n}`, onShell([0.62, 0.76, 0.2 * s]), 0.015, m.lamp, head);
+    }
+  } else {
+    ball('HelmetShell', HC, R, m.grey, head, [1.0, 1.03, 1.0]);
+    for (let i = -1; i <= 1; i++)
+      part(`CrownRib${i + 1}`, torusGeo(R * 0.975, 0.016, 8, 28), m.greyDark, add(HC, [-0.02, 0, i * 0.075]), head, { scale: [1, 1.03, 1] });
+    const vr = 0.74 * R;
+    ball('Visor', [(P.helmet_x + 0.105), P.helmet_y - 0.01, 0], vr, m.visor, head, [0.9, 1.0, 1.0]);
+    const rimX = (0.105 ** 2 + R * R - (0.95 * vr) ** 2) / 0.21, rimR = Math.sqrt(R * R - rimX * rimX);   // where visor and shell meet
+    part('VisorRim', torusGeo(rimR, 0.022, 10, 32), m.greyDark, [P.helmet_x + rimX + 0.004, P.helmet_y - 0.01, 0], head, { rotation: [0, 90, 0] });
+    part('TopLightBar', await roundedBoxGeo(0.07, 0.045, 0.17, 0.015), m.greyDark, [P.helmet_x + 0.13, P.helmet_y + 0.81 * R, 0], head, { rotation: [0, 0, -25] });
+    for (const s of [1, -1]) {
+      const n = s > 0 ? 'R' : 'L';
+      part(`LightPod${n}`, await roundedBoxGeo(0.08, 0.13, 0.05, 0.018), m.greyDark, [P.helmet_x + 0.11, P.helmet_y + 0.01, (R + 0.01) * s], head);
+      ball(`PodLampTop${n}`, [P.helmet_x + 0.152, P.helmet_y + 0.04, (R + 0.015) * s], 0.017, m.lamp, head);
+      ball(`PodLampBottom${n}`, [P.helmet_x + 0.152, P.helmet_y - 0.015, (R + 0.015) * s], 0.017, m.lamp, head);
+      ball(`TopLamp${n}`, [P.helmet_x + 0.165, P.helmet_y + 0.77 * R, 0.05 * s], 0.015, m.lamp, head);
+    }
   }
 
   // ---- Backpack

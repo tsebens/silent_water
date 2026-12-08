@@ -62,6 +62,26 @@ The whole-suit numbers barely move (0.872 to 0.873 shared volume, 0.945 art outl
 Adding three flat facets to the pauldron did not help (0.782 to 0.787) and was dropped. The Tripo nozzles are about
 two-thirds the width of the ones drawn in the art's back view; the kiln nozzles follow Tripo.
 
+## Helmet shrink-wrap trial
+
+`wrap_part.py` (Blender) casts rays out from the kiln helmet's centre and moves the vertices of a sphere onto the
+Tripo helmet's outermost surface, at three resolutions and three amounts of smoothing. `wrap_embed.py` splits the
+result into shell and visor and writes it as data; `gen_suit.py --helmet-wrap <json>` puts it in the kiln program,
+which builds it with `meshGeo`. Without that flag the helmet is built from primitives, as committed.
+
+| Helmet, part against part | Triangles | Shared volume | Surface gap |
+|---|---|---|---|
+| Kiln primitives | 8,212 | 0.741 | 21.8 mm |
+| Wrapped shell, 320 | 320 | 0.927 | 5.3 mm |
+| Wrapped shell, 1,280 | 1,280 | 0.972 | 2.0 mm |
+| Wrapped shell, 5,120 | 5,120 | 0.988 | 0.8 mm |
+| Hybrid: smoothed 1,280 wrap, primitive pods and light bar | 6,068 | 0.905 | 7.1 mm |
+
+The wrap wins every number and looks worse than the primitives (`results/helmet_closeups.jpg`). It records where the
+surface is, not where its edges are: evenly spread triangles and smooth shading turn pods, crest and visor frame into
+soft lumps, at any resolution tried. The hybrid reads cleanly but has lost the crest and visor frame, which were not
+rebuilt as primitives. Kiln's `meshGeo` rejects vertices that no face uses, so each sub-mesh carries its own.
+
 ## Lessons
 
 - An outline score needs a visual check every round. The first outline fit buried the visor and hid the nozzles while
@@ -71,6 +91,7 @@ two-thirds the width of the ones drawn in the art's back view; the kiln nozzles 
   (the ground line closes it off), which merged the model's legs and looked like a conflict between the art and Tripo.
 - Most Tripo parts are open shells. Capping each part's holes carves false hollows; filling the assembled suit works.
 - Ellipsoids, cylinders and boxes top out near 0.87 to 0.93 per part on the territory score. Hands and nozzles need shaped geometry.
+- Volume and surface-gap scores do not see edges. The wrapped helmet scored 0.99 and reads as melted.
 - A part can score well by territory and still be the wrong shape. The box pauldron scored 0.93 by territory and 0.08 part against part.
 
 ## Running it
