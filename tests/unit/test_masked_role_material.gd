@@ -182,3 +182,30 @@ func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
 	expect(m.roles[HardSuitTripo.BAND_CLASS] == &"crew_band_2", "and leaves the shared material alone")
 	expect(suit.material.wear == m.wear, "the copy still shares the wear profile")
 	suit.queue_free()
+
+
+func test_the_trial_hard_suits_test_motions_move_its_rig() -> void:
+	var suit: HardSuitTripo = (load(SUIT_SCENE) as PackedScene).instantiate() as HardSuitTripo
+	runner.add_child(suit)
+	var player: AnimationPlayer = HardSuitTripoDemo.add_test_motions(suit)
+	expect(player != null and player.has_animation(&"walk") and player.has_animation(&"reach"), "walk and reach are built")
+	if player == null:
+		suit.queue_free()
+		return
+	var skeleton: Skeleton3D = suit.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	for motion: StringName in [&"walk", &"reach"]:
+		var anim: Animation = player.get_animation(motion)
+		expect(anim.get_track_count() >= 5, "%s has its tracks (%d)" % [motion, anim.get_track_count()])
+		for t: int in range(anim.get_track_count()):
+			expect(suit.has_node(NodePath(anim.track_get_path(t).get_concatenated_names()))
+				and skeleton.find_bone(anim.track_get_path(t).get_concatenated_subnames()) >= 0,
+				"%s track %d names a bone of the rig (%s)" % [motion, t, anim.track_get_path(t)])
+	var arm: int = skeleton.find_bone("L_Upperarm")
+	var rest: Quaternion = skeleton.get_bone_rest(arm).basis.get_rotation_quaternion()
+	player.play(&"reach")
+	player.seek(0.0, true)
+	expect(skeleton.get_bone_pose_rotation(arm).is_equal_approx(rest), "reach starts at the rest pose")
+	player.seek(1.5, true)
+	var raised: float = rad_to_deg(skeleton.get_bone_pose_rotation(arm).angle_to(rest))
+	expect(absf(raised - 65.0) < 1.0, "halfway through, the upper arm is raised 65 degrees (%.1f)" % raised)
+	suit.queue_free()
