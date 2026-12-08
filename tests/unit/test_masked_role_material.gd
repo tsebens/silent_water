@@ -2,7 +2,7 @@ extends TestCase
 ## Masked roles (docs/palette.md, "Masked roles"): each mask class draws its role's swatch and finish, follows the
 ## palette and the role, and the trial hard suit names only roles that exist.
 
-const SUIT_MATERIAL: String = "res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo_material.tres"
+const SUIT_MATERIAL: String = "res://assets/models/equipment/hard_suit_tripo/materials/hard_suit_tripo.tres"
 const SUIT_SCENE: String = "res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo.tscn"
 
 

@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo.glb" id="1"]
 [ext_resource type="Script" path="res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo.gd" id="2"]
-[ext_resource type="Material" path="res://assets/models/equipment/hard_suit_tripo/hard_suit_tripo_material.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/equipment/hard_suit_tripo/materials/hard_suit_tripo.tres" id="3"]
 
 [node name="HardSuitTripo" type="Node3D"]
 script = ExtResource("2")
