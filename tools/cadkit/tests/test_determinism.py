@@ -22,6 +22,7 @@ def _build_into(tmp_path, name: str, scenes_dir: Path) -> dict[str, bytes]:
     return _glbs(models)
 
 
+@pytest.mark.nightly     # builds every scene to compare two: nightly only (#2287)
 @pytest.mark.slow
 @pytest.mark.scenes("*")
 def test_a_scene_built_alone_matches_the_same_scene_inside_a_full_build(tmp_path):
