@@ -43,15 +43,22 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
    (edge radius in model units, edge gain, crease power, AO samples; the model is 1 unit tall here). Writes an
    ambient-occlusion map and a convex-edge map in the low-poly atlas. The edge mask is cadkit's
    (`blender_bake_bpy.py`, `emit_edges`). A smaller radius or gain (0.005, 12) came out too faint.
-7. **Export in the game's frame**:
-   `blender -b --factory-startup -P export_game_bpy.py -- <low_textured>.glb hard_suit_tripo.glb 2.1`
-   (feet on Y=0, front toward +Z, 2.1 m tall, no textures).
-8. **Bind the rigid parts** (#2282):
-   `uv run --no-project --with numpy python rebind.py hard_suit_tripo.glb hard_suit_tripo.glb`.
-   Tripo's skin weights are smooth, so plates bend with the limbs. This binds the helmet to `Head`, the backpack and
-   nozzles to `Spine02` and each shoulder plate to its `Upperarm`, weight 1, and hands the torso's arm and head
-   weights to `Spine02`. Limbs and hands keep Tripo's weights. Run it once, on the exported GLB.
-9. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
+7. **Reserve a rubber patch in the atlas** for the faces step 8 adds (#2283):
+   `uv run --no-project --with numpy --with pillow --with scipy python cap_texels.py <low>.glb <mask_a> <mask_b> <normal> <ao> <edges>`.
+   Paints a small empty square of every map as plain dark rubber and prints `CAP_UV <u> <v> <half>`.
+8. **Export in the game's frame, with caps and gaiters**:
+   `blender -b --factory-startup -P export_game_bpy.py -- <low_textured>.glb hard_suit_tripo.glb 2.1 6,7,10,11 <u> <v> <half> 3:Spine02,4:Spine02,1:Pelvis,2:Pelvis`
+   (feet on Y=0, front toward +Z, 2.1 m tall, no textures). Tripo's parts are open shells. **Caps** close the open
+   edges of the overlapping parts (backpack, shoulder plates). A **gaiter** is a second ring of vertices on a limb's
+   open edge, bound to the torso's bone: the strip between the rings has no area at rest and stretches into a rubber
+   sleeve when the limb moves away. About 2,600 triangles in all.
+9. **Bind plates rigid, rubber soft** (#2282, #2283):
+   `uv run --no-project --with numpy --with pillow python rebind.py hard_suit_tripo.glb hard_suit_tripo.glb <mask_a>`.
+   Tripo's skin weights are smooth, so plates bend with the limbs. Flex is kept to one class, the rubber: on the legs
+   and arms every painted vertex goes wholly to the bone that moved it most, and the rubber between plates blends
+   from one plate's bone to the next. The helmet goes to `Head`, the backpack and nozzles to `Spine02`, each shoulder
+   plate to its `Upperarm`; the torso's arm and head weights go to `Spine02`. Run it once, on the exported GLB.
+10. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
    the two masks, the normal map and, for wear, the occlusion and edge maps. Import the maps with mipmaps on, the
    normal map as a normal map.
 

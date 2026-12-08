@@ -215,7 +215,8 @@ func test_the_trial_hard_suits_rigid_parts_follow_one_bone() -> void:
 	var suit: HardSuitTripo = (load(SUIT_SCENE) as PackedScene).instantiate() as HardSuitTripo
 	runner.add_child(suit)
 	var skeleton: Skeleton3D = suit.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
-	var want: Dictionary = {"tripo_part_5": "Head", "tripo_part_6": "Spine02", "tripo_part_7": "Spine02",
+	# (the helmet is left out: its rubber neck ring blends to the torso)
+	var want: Dictionary = {"tripo_part_6": "Spine02", "tripo_part_7": "Spine02",
 		"tripo_part_10": "L_Upperarm", "tripo_part_11": "R_Upperarm", "tripo_part_12": "Spine02"}
 	var seen: int = 0
 	for n: Node in suit.find_children("*", "MeshInstance3D", true, false):
