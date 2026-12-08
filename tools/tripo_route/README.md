@@ -19,10 +19,15 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
      `texture_quality: detailed`, `pbr: true`. Result: the parts model with a base colour, normal and
      metallic-roughness map per part.
    - Outputs download from `openapi-dl.data.tripo3d.com` and expire after about a week.
-3. **Decimate and bake normals** (Blender 4.5, headless):
-   `blender -b --factory-startup -P decimate_bake_bpy.py -- rigged.glb <out_dir> 25000 4096`.
+3. **Decimate, unwrap and bake normals** (Blender 4.5, headless):
+   `XATLAS_SITE=<dir> blender -b --factory-startup -P decimate_bake_bpy.py -- rigged.glb <out_dir> 25000 4096 xatlas`.
    Collapse-decimates each part to a share of the triangle target by surface area (skin weights kept), unwraps all
-   parts into one atlas and bakes a tangent-space normal map from the original.
+   parts into one atlas and bakes a tangent-space normal map from the original. The unwrap is **xatlas** (#2280),
+   which needs the `xatlas` and `numpy` packages for Blender's Python in `<dir>`:
+   `uv pip install --python-version 3.11 --target <dir> xatlas numpy`. The last argument `smart` gives Blender's
+   Smart UV Project instead, the first trial's unwrap. On the suit: 1,259 islands covering 49% of the sheet with
+   xatlas, against 2,512 islands and 20% with Smart UV. Every later step reads the UVs from this step's GLB, so a
+   new unwrap means running steps 4 to 7 again.
 4. **Bake the painted textures across**:
    `blender -b --factory-startup -P texture_bake_bpy.py -- textured.glb <out_dir>/hard_suit_rigged_25k.glb <out_dir> 4096`.
    Emit-bakes base colour and metallic-roughness from Tripo's textured model onto the low-poly atlas.
@@ -47,7 +52,9 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
 
 ## Known rough edges
 
-- The atlas from Smart UV Project is very fragmented.
+- The xatlas atlas still has about 1,250 charts: the decimated surface is too bumpy to flatten in large pieces, and
+  xatlas's chart settings barely change the count. Charts are not aligned or placed with seams hidden; that needs
+  seams marked by hand.
 - Parts are open meshes where they meet their neighbours.
 - The marking mask catches the chest number but only part of the shoulder numbers, and a few plate-edge highlights.
 - The scripts' render steps are review aids and can be removed.
