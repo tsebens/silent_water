@@ -1,0 +1,45 @@
+# Tripo route (trial)
+
+Scripts from the Tripo trial (#2272, #2276): concept views to a rigged, parted, low-poly model whose colours come
+from palette roles. They were run by hand, once, on the hard suit; this is a record of the route, not a pipeline
+command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
+
+## Steps
+
+1. **Views.** Crop the concept turnaround into front, side and back images. A figure facing image-left shows its
+   left side: it goes in Tripo's `left` slot.
+2. **Tripo** (v3 API, `https://openapi.tripo3d.ai/v3`, key in `TRIPO_API_KEY`; poll `GET /tasks/{id}`):
+   - `POST /files` for each image (multipart `file`), giving a `file_token`.
+   - `POST /generation/multiview-to-model` with `model: v3.1-20260211`, `inputs: [{front}, {left}, {back}]`,
+     `generate_parts: true`, `texture: false`, `pbr: false`. Parts need texture off. Result: one GLB, nodes
+     `tripo_part_<n>`, about 1.5M triangles.
+   - `POST /animations/rig-check`, then `POST /animations/rig` (`model: v3.0-20260909`, `rig_type: biped`) on that
+     task id. The rig keeps the parts as separate skinned meshes.
+   - `POST /models/texture` on the generation task id with `texture_prompt.images` (the same three views),
+     `texture_quality: detailed`, `pbr: true`. Result: the parts model with a base colour, normal and
+     metallic-roughness map per part.
+   - Outputs download from `openapi-dl.data.tripo3d.com` and expire after about a week.
+3. **Decimate and bake normals** (Blender 4.5, headless):
+   `blender -b --factory-startup -P decimate_bake_bpy.py -- rigged.glb <out_dir> 25000 4096`.
+   Collapse-decimates each part to a share of the triangle target by surface area (skin weights kept), unwraps all
+   parts into one atlas and bakes a tangent-space normal map from the original.
+4. **Bake the painted textures across**:
+   `blender -b --factory-startup -P texture_bake_bpy.py -- textured.glb <out_dir>/hard_suit_rigged_25k.glb <out_dir> 4096`.
+   Emit-bakes base colour and metallic-roughness from Tripo's textured model onto the low-poly atlas.
+5. **Split the colour into role masks**:
+   `uv run --no-project --with numpy --with pillow --with scipy python masks.py <low>.glb <basecolor>.png <out_dir> 2048`.
+   Classifies each texel by hue, brightness and the part it is on, and writes `mask_a.png` (rubber, orange, band)
+   and `mask_b.png` (marking, visor, lamp); the shell is what the masks leave. The thresholds and part numbers in
+   the script are the hard suit's.
+6. **Export in the game's frame**:
+   `blender -b --factory-startup -P export_game_bpy.py -- <low_textured>.glb hard_suit_tripo.glb 2.1`
+   (feet on Y=0, front toward +Z, 2.1 m tall, no textures).
+7. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
+   the two masks and the normal map.
+
+## Known rough edges
+
+- The atlas from Smart UV Project is very fragmented.
+- Parts are open meshes where they meet their neighbours.
+- The marking mask catches the chest number but only part of the shoulder numbers, and a few plate-edge highlights.
+- The scripts' render steps are review aids and can be removed.

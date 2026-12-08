@@ -328,6 +328,28 @@ A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_mat
 Uniform wear is highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
 
 
+### Masked roles
+
+A model that arrives with painted colour (an image-to-3D mesh; the Tripo trial, #2272, #2276) can still take its look
+from roles. Its painted texture is split into **masks**, one per material class, and a `MaskedRoleMaterial`
+(`src/palette/masked_role_material.gd`, a `ShaderMaterial` on `src/palette/shaders/masked_role.gdshader`) names a role
+for each class. `roles[0]` is the base, drawn wherever the masks are empty; 1 to 3 read `mask_a`'s red, green and blue;
+4 to 6 read `mask_b`'s. Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
+of role; a role's opacity, stripe, textures and wear are not used, and world roles get no water absorption here).
+`baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
+carry no colour, and the painted texture is not shipped. Cost: 3 texture samples per fragment.
+
+A swatch edit reaches the model at once. A role's finish is read when the material loads, on a palette change and on
+`apply()`; in the editor it is also checked every frame, so tuning a role in the Inspector shows live (a role material
+does not announce a roughness edit). To give one instance a different role for a class, duplicate the material and
+replace that entry of `roles`: `HardSuitTripo.set_crew_slot()` swaps the arm band's role this way.
+
+The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/` (demo:
+`hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band). Its classes are shell (`interior_panel`), rubber
+(`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
+(`lamp_work`): stand-in choices from the existing roles, for Tristan to change. How the masks are made:
+`tools/tripo_route/README.md`.
+
 ### Wear
 
 The interior is **worn, but well maintained** (concept #1678): paint is worn through to polished metal where hands and boots touch, and the worn metal is smoother and shinier than the paint around it. The wear **rule**:
