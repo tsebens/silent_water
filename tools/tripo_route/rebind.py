@@ -1,4 +1,4 @@
-"""Re-bind the rigid parts of the rigged suit: python rebind.py <in.glb> <out.glb> <mask_a.png>
+"""Re-bind the rigid parts of the rigged suit: python rebind.py <in.glb> <out.glb> <mask_a.png> <settings.json>
 
 Tripo's skin weights are smooth, so plates bend with the limbs. Here each rigid part follows exactly one bone, and the
 torso stops following the arms and the head (#2282). Limbs and hands keep Tripo's weights. The helmet has a joint
@@ -7,27 +7,24 @@ a few centimetres, so the neck seam stays closed when the head turns (#2283).
 Flex is kept to one class, the rubber (soft, mask_a red). On the limbs every stretch of painted surface between two
 gaskets is rigid on the bone that already moved it most, and only the rubber between them blends, from one plate's
 bone to the next. The helmet's joint band also moves rubber vertices only. Only the JOINTS_0 and
-WEIGHTS_0 data change; the file is otherwise byte for byte the same. The part numbers and bones are the hard suit's."""
+WEIGHTS_0 data change; the file is otherwise byte for byte the same. Which part does what comes from the asset's
+settings file (assets/<name>.json, "bind")."""
 import json, struct, sys
 import numpy as np
 from PIL import Image
 
-# part -> the one bone it follows
-# (shoulder plates ride the upper arm: on the collar bone they stay behind and the arm pulls out from under them)
-RIGID = {5: "Head", 6: "Spine02", 7: "Spine02", 10: "L_Upperarm", 11: "R_Upperarm",
-         12: "Spine02", 13: "Spine02", 14: "Spine02", 15: "Spine02"}
-# part -> (bones whose pull is handed to another bone, that bone): the torso's chest must not follow arms or head
-REDIRECT = {0: (("Clavicle", "Upperarm", "Forearm", "Hand", "Neck", "Head"), "Spine02")}
-
-# part -> (bone its seam with the torso follows, band width in metres). Only the helmet: an arm's open edge is its
-# crew band, which a joint band stretches across the armpit; the arms get a gaiter in export_game_bpy.py instead.
-BANDS = {5: ("Spine02", 0.04)}
-# parts whose painted surface is split into rigid plates by its rubber gaskets: legs and arms
-SEGMENTED = (1, 2, 3, 4)
-TORSO, SEAM_REACH = 0, 0.03  # an open-edge vertex this close to the torso is on the seam
+SEAM_REACH = 0.03  # an open-edge vertex this close to the torso is on the seam
 
 src, dst = sys.argv[1], sys.argv[2]
 mask = np.asarray(Image.open(sys.argv[3]).convert("RGB"))[..., 0]
+CFG = json.load(open(sys.argv[4]))["bind"]
+RIGID = {int(k): v for k, v in CFG["rigid"].items()}  # part -> the one bone it follows
+# part -> (bones whose pull is handed to another bone, that bone): the torso's chest must not follow arms or head
+REDIRECT = {int(k): (tuple(v["from"]), v["to"]) for k, v in CFG["redirect"].items()}
+# part -> (bone its seam with the torso follows, band width in metres), rubber vertices only
+BANDS = {int(k): (v["to"], v["width"]) for k, v in CFG["bands"].items()}
+SEGMENTED = tuple(CFG["segmented"])  # parts whose painted surface is split into rigid plates by its rubber gaskets
+TORSO = CFG["torso"]
 raw = open(src, "rb").read()
 n = struct.unpack_from("<I", raw, 12)[0]; doc = json.loads(raw[20:20 + n]); bin0 = 20 + n + 8
 buf = bytearray(raw)

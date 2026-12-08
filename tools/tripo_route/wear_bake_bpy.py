@@ -41,7 +41,7 @@ for o in low: o.data.materials.clear(); o.data.materials.append(lmat)
 sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.seed = 0
 b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = 0.008; b.max_ray_distance = 0.02; b.margin = 6; b.use_clear = False
 for kind in ("edges", "ao"):
-    img = bpy.data.images.new("hard_suit_" + kind, size, size, alpha=False); img.colorspace_settings.name = "Non-Color"
+    img = bpy.data.images.new(kind, size, size, alpha=False); img.colorspace_settings.name = "Non-Color"
     img.generated_color = (0, 0, 0, 1) if kind == "edges" else (1, 1, 1, 1); tex.image = img
     m = edges_material() if kind == "edges" else plain
     for o in hi.values(): o.data.materials.clear(); o.data.materials.append(m)
@@ -49,4 +49,4 @@ for kind in ("edges", "ao"):
     for o in low:
         for other in low: other.hide_render = other is not o   # the other low parts must not occlude the high-poly
         only(hi[o.name], o, active=o); bpy.ops.object.bake(type="EMIT" if kind == "edges" else "AO")
-    img.filepath_raw = f"{out}/hard_suit_{kind}.png"; img.file_format = "PNG"; img.save(); print("BAKED", kind, flush=True)
+    img.filepath_raw = f"{out}/{kind}.png"; img.file_format = "PNG"; img.save(); print("BAKED", kind, flush=True)

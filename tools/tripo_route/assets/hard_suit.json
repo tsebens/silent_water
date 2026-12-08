@@ -1,0 +1,84 @@
+{
+ "slug": "hard_suit_tripo",
+ "folder": "assets/models/equipment/hard_suit_tripo",
+ "height": 2.1,
+ "triangles": 25000,
+ "wear_bake": {
+  "radius": 0.01,
+  "gain": 30,
+  "crease": 3,
+  "samples": 32
+ },
+ "masks": {
+  "band_parts": [
+   3,
+   4
+  ],
+  "band_hue": [
+   195,
+   250
+  ],
+  "marking_parts": [
+   0,
+   10,
+   11
+  ],
+  "lamp_parts": [
+   5
+  ],
+  "visor_parts": [
+   5
+  ]
+ },
+ "caps": [
+  6,
+  7,
+  10,
+  11
+ ],
+ "gaiters": {
+  "3": "Spine02",
+  "4": "Spine02",
+  "1": "Pelvis",
+  "2": "Pelvis"
+ },
+ "bind": {
+  "torso": 0,
+  "rigid": {
+   "5": "Head",
+   "6": "Spine02",
+   "7": "Spine02",
+   "10": "L_Upperarm",
+   "11": "R_Upperarm",
+   "12": "Spine02",
+   "13": "Spine02",
+   "14": "Spine02",
+   "15": "Spine02"
+  },
+  "redirect": {
+   "0": {
+    "from": [
+     "Clavicle",
+     "Upperarm",
+     "Forearm",
+     "Hand",
+     "Neck",
+     "Head"
+    ],
+    "to": "Spine02"
+   }
+  },
+  "bands": {
+   "5": {
+    "to": "Spine02",
+    "width": 0.04
+   }
+  },
+  "segmented": [
+   1,
+   2,
+   3,
+   4
+  ]
+ }
+}

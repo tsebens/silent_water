@@ -5,6 +5,7 @@ import sys,json,struct,numpy as np
 from PIL import Image,ImageDraw
 from scipy import ndimage as ndi
 glb,src,out,size=sys.argv[1],sys.argv[2],sys.argv[3],int(sys.argv[4])
+CFG=json.load(open(sys.argv[5]))["masks"]  # which parts may carry which class, and the band's hue range
 # --- part index per texel, from the GLB's UVs
 f=open(glb,'rb');f.read(12);n,_=struct.unpack('<I4s',f.read(8));j=json.loads(f.read(n));bl,_=struct.unpack('<I4s',f.read(8));buf=f.read(bl)
 def acc(i):
@@ -24,19 +25,18 @@ part=np.asarray(pm);cov=part<255
 rgb=np.asarray(im).astype('f4')/255
 mx=rgb.max(2);mn=rgb.min(2);V=mx;Sat=np.where(mx>0,(mx-mn)/np.maximum(mx,1e-6),0);r,g,b=rgb[...,0],rgb[...,1],rgb[...,2];dd=np.maximum(mx-mn,1e-6)
 H=np.where(mx==r,((g-b)/dd)%6,np.where(mx==g,(b-r)/dd+2,(r-g)/dd+4))*60
-TORSO,LEGS,ARMS,HELMET,PLATES=[0],[1,2],[3,4],[5],[10,11]
 inp=lambda ps: np.isin(part,ps)
 SHELL,RUBBER,ORANGE,BAND,MARK,VISOR,LAMP=range(7);names=['shell','rubber','orange','band','marking','visor','lamp']
 cls=np.zeros(V.shape,'u1')
 cls[V<0.30]=RUBBER
 cls[(Sat>0.38)&(H>8)&(H<48)&(V>0.3)]=ORANGE
-cls[(Sat>0.38)&(H>195)&(H<250)&(V>0.25)&inp(ARMS)]=BAND
+cls[(Sat>0.38)&(H>CFG["band_hue"][0])&(H<CFG["band_hue"][1])&(V>0.25)&inp(CFG["band_parts"])]=BAND
 # markings: pale, unsaturated, clearly brighter than the shell around them (the shell's local brightness from a wide blur)
 shell0=(cls==SHELL)&cov;s=W/4096*30
 loc=ndi.gaussian_filter(np.where(shell0,V,0),s)/np.maximum(ndi.gaussian_filter(shell0.astype('f4'),s),1e-3)
 bright=shell0&(Sat<0.16)&(V>0.56)&(V>1.22*loc)
-cls[bright&inp(TORSO+PLATES)]=MARK
-cls[shell0&(V>0.72)&(Sat<0.14)&inp(HELMET)]=LAMP
+cls[bright&inp(CFG["marking_parts"])]=MARK
+cls[shell0&(V>0.72)&(Sat<0.14)&inp(CFG["lamp_parts"])]=LAMP
 def small_out(k,min_px,to):   # drop components of class k under min_px
     lab,nl=ndi.label(cls==k);
     if nl==0:return
@@ -44,7 +44,7 @@ def small_out(k,min_px,to):   # drop components of class k under min_px
 px=(W/4096)**2
 small_out(MARK,int(350*px),SHELL);small_out(LAMP,int(250*px),SHELL)
 # visor: the big dark regions of the helmet part
-lab,nl=ndi.label((cls==RUBBER)&inp(HELMET));sz=ndi.sum(np.ones_like(lab),lab,np.arange(1,nl+1))
+lab,nl=ndi.label((cls==RUBBER)&inp(CFG["visor_parts"]));sz=ndi.sum(np.ones_like(lab),lab,np.arange(1,nl+1))
 cls[np.isin(lab,np.where(sz>int(6000*px))[0]+1)]=VISOR
 # speckle: majority vote in a small window, over covered texels only
 votes=np.stack([ndi.uniform_filter(((cls==k)&cov).astype('f4'),5) for k in range(7)]);clean=votes.argmax(0).astype('u1');cls=np.where(cov&(votes.max(0)>0),clean,cls)

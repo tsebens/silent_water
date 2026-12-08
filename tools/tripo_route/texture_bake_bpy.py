@@ -1,5 +1,5 @@
 """Blender: bake Tripo's per-part textures from the textured original onto the 25k rigged model's shared atlas."""
-import bpy, sys, math
+import bpy, sys, os, math
 from mathutils import Vector, Matrix
 argv = sys.argv[sys.argv.index("--") + 1:]; hi_path, lo_path, out, size = argv[0], argv[1], argv[2], int(argv[3])
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
@@ -37,6 +37,7 @@ sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 32; s
 views = {"front": (0, 0.5, 1.12, 620, 900), "three_quarter": (40, 0.5, 1.12, 620, 900), "side": (90, 0.5, 1.12, 620, 900), "back": (180, 0.5, 1.12, 620, 900),
          "chest": (0, 0.74, 0.46, 800, 800), "pack": (180, 0.70, 0.46, 800, 800), "hips": (25, 0.45, 0.46, 800, 800)}
 def shoot(tag, names=None, scale_mul=1.0, zc=None):
+    if not os.environ.get("TRIPO_RENDERS"): return  # review aids
     for name, (yaw, z, scale, rw, rh) in views.items():
         if names and name not in names: continue
         d = Matrix.Rotation(math.radians(yaw), 3, "Z") @ fwd
@@ -48,8 +49,8 @@ def show(h, l):
 show(True, False); shoot("a_original")
 
 # emit-bake base colour and metallic-roughness
-base = bpy.data.images.new("hard_suit_basecolor", size, size, alpha=False)
-mr = bpy.data.images.new("hard_suit_orm", size, size, alpha=False); mr.colorspace_settings.name = "Non-Color"; mr.generated_color = (1, 0.7, 0, 1)
+base = bpy.data.images.new("basecolor", size, size, alpha=False)
+mr = bpy.data.images.new("orm", size, size, alpha=False); mr.colorspace_settings.name = "Non-Color"; mr.generated_color = (1, 0.7, 0, 1)
 lmat = low[0].data.materials[0]; lnt = lmat.node_tree; lbsdf = next(n for n in lnt.nodes if n.type == "BSDF_PRINCIPLED")
 tb = lnt.nodes.new("ShaderNodeTexImage"); tb.image = base; tm = lnt.nodes.new("ShaderNodeTexImage"); tm.image = mr
 def src_tex(mat, socket):
@@ -67,13 +68,13 @@ for socket, node in (("Base Color", tb), ("Roughness", tm)):
     for o in low:
         only(hi[o.name], o, active=o); bpy.ops.object.bake(type="EMIT")
     print("BAKED", socket, flush=True)
-base.filepath_raw = out + "/hard_suit_basecolor.png"; base.file_format = "PNG"; base.save()
-mr.filepath_raw = out + "/hard_suit_orm.png"; mr.file_format = "PNG"; mr.save()
+base.filepath_raw = out + "/basecolor.png"; base.file_format = "PNG"; base.save()
+mr.filepath_raw = out + "/orm.png"; mr.file_format = "PNG"; mr.save()
 lnt.links.new(tb.outputs["Color"], lbsdf.inputs["Base Color"])
 sep = lnt.nodes.new("ShaderNodeSeparateColor"); lnt.links.new(tm.outputs["Color"], sep.inputs["Color"])
 lnt.links.new(sep.outputs["Green"], lbsdf.inputs["Roughness"]); lnt.links.new(sep.outputs["Blue"], lbsdf.inputs["Metallic"])
 only(*low, arm, active=arm)
-bpy.ops.export_scene.gltf(filepath=out + "/hard_suit_rigged_25k_textured.glb", export_format="GLB", use_selection=True, export_skins=True,
+bpy.ops.export_scene.gltf(filepath=out + "/low_textured.glb", export_format="GLB", use_selection=True, export_skins=True,
                           export_tangents=True, export_animations=False, export_image_format="JPEG", export_image_quality=92)
 sc.cycles.samples = 32; show(False, True); shoot("b_low")
 def rot(bone, axis, deg):

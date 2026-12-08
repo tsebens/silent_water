@@ -25,7 +25,7 @@ for o in low + [arm]: o.select_set(True)
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 if len(argv) > 3:
-    caps = {int(x) for x in argv[3].split(",")}; cu, cv, half = float(argv[4]), float(argv[5]), float(argv[6])
+    caps = {int(x) for x in argv[3].split(",") if x != "-"}; cu, cv, half = float(argv[4]), float(argv[5]), float(argv[6])
     for o in low:
         if int(o.name.split("_")[-1].split(".")[0]) not in caps: continue
         bm = bmesh.new(); bm.from_mesh(o.data); uvl = bm.loops.layers.uv.active
@@ -75,7 +75,7 @@ if len(argv) > 7:
             for l in f.loops: l[uvl].uv = (cu + (0.5 if l.vert in twin else -0.5) * half, 1.0 - cv)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         bm.to_mesh(o.data); bm.free(); print("GAITER", o.name, len(seam), "seam edges")
-mat = bpy.data.materials.new("hard_suit_tripo"); arm.name = "Armature"
+mat = bpy.data.materials.new("suit"); arm.name = "Armature"
 for o in low: o.data.materials.clear(); o.data.materials.append(mat)
 bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_skins=True, export_tangents=True, export_animations=False)
 bpy.context.view_layer.update()

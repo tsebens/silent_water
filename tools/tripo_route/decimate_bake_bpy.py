@@ -100,7 +100,7 @@ def uv_stats():
 print("UVSTATS", unwrap, json.dumps(uv_stats()), flush=True)
 
 # 3. bake
-img = bpy.data.images.new("hard_suit_normal", size, size, alpha=False); img.colorspace_settings.name = "Non-Color"
+img = bpy.data.images.new("normal", size, size, alpha=False); img.colorspace_settings.name = "Non-Color"
 img.generated_color = (0.5, 0.5, 1.0, 1.0)
 mat = bpy.data.materials.new("suit"); mat.use_nodes = True; nt = mat.node_tree
 bsdf = nt.nodes["Principled BSDF"]; bsdf.inputs["Base Color"].default_value = (0.6, 0.6, 0.6, 1); bsdf.inputs["Roughness"].default_value = 0.7
@@ -113,15 +113,16 @@ sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"; sc.cycles.samples = 1
 b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = 0.008; b.max_ray_distance = 0.02; b.margin = 4; b.use_clear = False
 for o in low:
     only(hi[o.name], o, active=o); bpy.ops.object.bake(type="NORMAL"); print("BAKED", o.name, flush=True)
-img.filepath_raw = out + "/hard_suit_normal.png"; img.file_format = "PNG"; img.save()
+img.filepath_raw = out + "/normal.png"; img.file_format = "PNG"; img.save()
 nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
 
 # 4. export the rigged low-poly
 only(*low, arm, active=arm)
-bpy.ops.export_scene.gltf(filepath=out + "/hard_suit_rigged_25k.glb", export_format="GLB", use_selection=True, export_skins=True,
+bpy.ops.export_scene.gltf(filepath=out + "/low.glb", export_format="GLB", use_selection=True, export_skins=True,
                           export_tangents=True, export_animations=False)
 
-# 5. renders
+# 5. renders (review aids; set TRIPO_RENDERS=1 to make them)
+if not os.environ.get("TRIPO_RENDERS"): raise SystemExit
 pb = arm.pose.bones; M = arm.matrix_world
 fwd = (M @ pb["L_ToeBase"].head) - (M @ pb["L_Foot"].head); fwd.z = 0; fwd.normalize(); print("FORWARD", tuple(fwd))
 cam_d = bpy.data.cameras.new("cam"); cam_d.type = "ORTHO"; cam = bpy.data.objects.new("cam", cam_d); sc.collection.objects.link(cam); sc.camera = cam

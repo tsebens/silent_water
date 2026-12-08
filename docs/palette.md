@@ -386,7 +386,7 @@ The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/
 `hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band; 5 and 6 play test motions on its rig, 0 returns to rest). Its classes are shell (`interior_panel`), rubber
 (`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
 (`lamp_work`), wearing by the `painted_metal` profile: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
-`tools/tripo_route/README.md`.
+[`tripo_route.md`](tripo_route.md).
 
 ### Wear
 
