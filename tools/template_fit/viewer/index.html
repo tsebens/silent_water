@@ -1,0 +1,22 @@
+<!doctype html><body style="margin:0;background:#2a2d31">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const W = 1200, H = 900;
+const r = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true}); r.setSize(W, H); document.body.appendChild(r.domElement);
+r.toneMapping = THREE.ACESFilmicToneMapping;
+const s = new THREE.Scene(); s.background = new THREE.Color(0x2a2d31);
+s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
+const c = new THREE.PerspectiveCamera(30, W / H, 0.01, 1000);
+new GLTFLoader().load('/model.glb', g => {
+  const o = g.scene; s.add(o);
+  o.traverse(n => { if (n.isMesh) { n.material.roughness = 0.9; n.material.metalness = 0; } });
+  const b = new THREE.Box3().setFromObject(o), ctr = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()).length() * 1.5;
+  // Azimuth 0 looks at the bow (-Z in the scout frame), 90 at the port side, as the first sheets did.
+  window.shot = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180;
+    c.position.set(ctr.x - d * Math.sin(a) * Math.cos(e), ctr.y + d * Math.sin(e), ctr.z - d * Math.cos(a) * Math.cos(e)); c.lookAt(ctr); r.render(s, c); };
+  window.ready = true;
+});
+</script></body>

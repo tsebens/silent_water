@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" load_steps=9 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/edge_wear_paint.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/materials/test/wear_block/maps/wear_block_wear.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/basecolor.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/normal.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/roughness.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/basecolor.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/normal.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/roughness.jpg" id="8"]
+
+[resource]
+resource_name = "wear_block__paint"
+shader = ExtResource("1")
+shader_parameter/wear_map = ExtResource("2")
+shader_parameter/coat_color = Color(0.4078, 0.4235, 0.4353, 1)
+shader_parameter/coat_albedo = ExtResource("3")
+shader_parameter/coat_normal = ExtResource("4")
+shader_parameter/coat_roughness = ExtResource("5")
+shader_parameter/coat_albedo_mean = 0.5438
+shader_parameter/worn_albedo = ExtResource("6")
+shader_parameter/worn_normal = ExtResource("7")
+shader_parameter/worn_roughness = ExtResource("8")
+shader_parameter/worn_albedo_mean = 0.5248

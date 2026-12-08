@@ -1,0 +1,13 @@
+Repaint this exact image as a colour-coded parts diagram of the armoured diving suit. Keep the figure's pose, outline, proportions, every shape and the plain grey background exactly as they are; change only the colours. Each part of the suit becomes one solid, saturated colour all over, as if moulded in coloured plastic, keeping soft shading so its form still reads:
+- helmet shell: red
+- helmet visor (the dark glass): cyan
+- torso, from the collar down to the top of the thighs, including the chest plate, the belly and the hip section: yellow
+- upper arms, from the shoulder cap down to the elbow joint, including the shoulder cap: green
+- forearms, from the elbow joint to the wrist: pink
+- hands and gloves: brown
+- thighs, from the hip ring down to the knee, including the knee pad: blue
+- shins, from below the knee to the ankle: orange
+- boots: black
+- backpack, including its nozzles: purple
+- hoses: white
+Remove every stripe, strap, arm band, number, logo, panel line, light and weathering mark, so no part contains any colour but its own. The black joint rings between two parts take the colour of the part above them. Boundaries between parts are crisp. No text, no labels, no legend.
