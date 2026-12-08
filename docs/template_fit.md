@@ -108,6 +108,39 @@ coat, worn to bare metal where the edge mask passes a noisy threshold and occlus
 Check the result with `tests/material_stills.tscn`, which renders a scene from five sun angles (and, with `--mask`,
 the wear mask alone). `wear_test_block.py` makes a small block with every finish for trying shader changes quickly.
 
+## The other route: ship the source mesh
+
+For a figure that only has to look right and bend (a suit, not a sub with hatches), the scripted parts are not
+needed. `skin_source.py <template_dir> <label_points.npz | none> <rig.json> <out_dir>` takes the source mesh as it
+is and:
+
+1. reduces it to about 20,000 triangles (`--tris`) and gives it new UVs;
+2. bakes colour, normal, roughness and metallic maps from the full mesh (`--map`, 2048 by default);
+3. binds it to the crew skeleton ([`crew_skeleton.md`](crew_skeleton.md)) from the joints in `rig.json`;
+4. renders stress poses front and back, each stood on the floor, and writes `suit_rigged.glb` and `suit.blend`.
+
+There are two ways to bind, chosen by the second argument:
+
+- **By labels** (the dive suit, `parts/dive_suit/rig.json`): each vertex takes the part of the nearest point on the
+  colour-coded twin, and each part belongs to a bone. This needs the coded mesh to match the painted one in pose
+  and proportion.
+- **By hand** (`none`; the hard suit, `parts/hard_suit/rig.json`): each vertex follows the bone whose capsule it is
+  nearest to, counting distance in radii; a box gives everything inside it to one bone.
+
+What we learned:
+
+- **Generate the mesh in an A-pose.** With the arms hanging, the mesh welds them to the body and no binding is
+  clean (`cut_welds` in a rig is the partial remedy). A three-quarter front view with the arms about 45 degrees
+  out gave a mesh that binds by hand with no cutting (`parts/hard_suit/a_pose_prompt.txt`). A profile view cannot
+  show that pose.
+- **A coded twin from a second generation may not match.** The hard suit's coded mesh came back with a floor slab
+  and different proportions, so it was not used.
+- **Put the joints at the wearer's joints**, not at the folds of the suit.
+- A rig whose rest pose is not arms-down names its own stress poses under `poses`.
+
+`walk_test_bpy.py` renders a walk cycle from the `suit.blend`, as a quick check of the rig in motion. Neither suit
+is imported into Godot yet.
+
 ## What is not settled
 
 - **Where this sits beside cadkit.** These parts are build123d scripts like cadkit's, but they are not cadkit
