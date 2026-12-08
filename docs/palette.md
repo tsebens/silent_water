@@ -339,16 +339,24 @@ of role; a role's opacity, stripe, textures and own wear settings are not used, 
 `baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
 carry no colour, and the painted texture is not shipped.
 
-**Wear** on a masked material follows the wear shader's rule and knobs (`wear_blend.gdshader`, "Wear" below), from two
-more baked maps in the same UVs: `edge_map` (0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open,
-0 enclosed). Wear rises between `edge_lo` and `edge_hi` of the edge map, is held back in occluded places
-(`ao_protects`), can be made patchy by a `breakup` texture, and has a floor everywhere (`base_wear`). A worn place
-blends toward **one worn surface, the `worn_role`** (its swatch and finish: bare metal under paint), by that class's
-entry in `wear_gains` (0 for rubber, glass and lamps; a class past the list wears fully). So the worn colour is a
-palette swatch too. The baked AO also shades the surface (`ao_darken`). With no worn role the wear is off and only the
-AO shading remains; `show_mask` draws the wear in grey. Cost: 5 texture samples per fragment (two masks, normal, AO,
-edges), 6 with a breakup texture. The wear settings live on each material for now; a shared parent for them is not
-built.
+**Wear** on a masked material follows the wear shader's rule and knobs (`wear_blend.gdshader`, "Wear" below). The
+settings are shared: a **`WearProfile`** (`src/palette/wear_profile.gd`, files in `assets/materials/wear/`) holds the
+worn surface and the knobs, and every masked material that wears that way points at it through `wear`. An edit to a
+profile reaches each of those materials at once, in the editor and in the game. The first profile is
+`painted_metal.tres` (paint wearing to `hull_metal`). A profile holds:
+
+- `worn_role`: the **one surface a worn place blends toward** (its swatch and finish: bare metal under paint), so the
+  worn colour is a palette swatch too. Empty turns wear off.
+- `edge_lo`, `edge_hi`, `edge_strength`: where the baked edge map starts and ends wear.
+- `base_wear` (a floor everywhere), `ao_protects` (occluded places wear less), `ao_darken` (how much the baked AO
+  shades the colour), and an optional `breakup` texture with `breakup_scale` and `breakup_strength` (patchy wear).
+
+What stays on the asset's own material is what belongs to the asset: two more baked maps in the same UVs, `edge_map`
+(0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open, 0 enclosed); `wear_gains`, how much each class
+wears (0 for rubber, glass and lamps; a class past the list wears fully); and the `show_mask` debug view, which draws
+the wear in grey. An asset that should wear differently points at a different profile. With no profile, or no worn
+role in it, the wear is off and only the AO shading remains. Cost: 5 texture samples per fragment (two masks, normal,
+AO, edges), 6 with a breakup texture.
 
 A swatch edit reaches the model at once. A role's finish is read when the material loads, on a palette change and on
 `apply()`; in the editor it is also checked every frame, so tuning a role in the Inspector shows live (a role material
@@ -358,7 +366,7 @@ replace that entry of `roles`: `HardSuitTripo.set_crew_slot()` swaps the arm ban
 The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/` (demo:
 `hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band). Its classes are shell (`interior_panel`), rubber
 (`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
-(`lamp_work`), worn through to `hull_metal`: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
+(`lamp_work`), wearing by the `painted_metal` profile: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
 `tools/tripo_route/README.md`.
 
 ### Wear

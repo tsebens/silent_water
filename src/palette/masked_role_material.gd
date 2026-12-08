@@ -8,9 +8,10 @@ extends ShaderMaterial
 ## this material loads, when the palette or a setting here changes, on [method apply], and every frame in the editor
 ## (so tuning a role in the Inspector shows live). The masks and the shader carry no colour, and this material sets
 ## none of its own: what it passes to the shader is always re-derived from the roles and the palette.
-## Wear follows the shared wear shader's rule and knobs (`wear_blend.gdshader`): where the baked [member edge_map]
-## is high and [member ao_map] is open, a class blends toward [member worn_role]'s swatch and finish, by that class's
-## entry in [member wear_gains]. Without a worn role the wear is off.
+## Wear follows the shared wear shader's rule and knobs (`wear_blend.gdshader`). The settings are a [WearProfile],
+## [member wear], shared between assets: where the baked [member edge_map] is high and [member ao_map] is open, a
+## class blends toward the profile's worn role (its swatch and finish), by that class's entry in
+## [member wear_gains]. Without a profile, or without a worn role in it, the wear is off.
 ## [member roles][0] is the base, used wherever the masks are empty; 1 to 3 read [member mask_a]'s red, green and
 ## blue; 4 to 6 read [member mask_b]'s. An empty or unknown role name draws black.
 
@@ -44,10 +45,14 @@ const MAX_ROLES: int = 7
 		apply()
 
 @export_group("Wear")
-## The surface a class wears through to (bare metal under paint): its swatch and finish. Empty turns wear off.
-@export var worn_role: StringName = &"":
+## The shared wear settings: the worn surface and the wear knobs. Null turns wear off.
+@export var wear: WearProfile:
 	set(v):
-		worn_role = v
+		if wear != null and wear.changed.is_connected(apply):
+			wear.changed.disconnect(apply)
+		wear = v
+		if wear != null:
+			wear.changed.connect(apply)
 		apply()
 ## How much each class wears, by class index, 0 (never: rubber, glass, lamps) to 1. A class past the list wears fully.
 @export var wear_gains: Array[float] = []:
@@ -64,54 +69,14 @@ const MAX_ROLES: int = 7
 	set(v):
 		edge_map = v
 		apply()
-## Edge-map value where wear starts.
-@export_range(0.0, 1.0) var edge_lo: float = 0.15:
-	set(v):
-		edge_lo = v
-		apply()
-## Edge-map value where wear is full.
-@export_range(0.0, 1.0) var edge_hi: float = 0.55:
-	set(v):
-		edge_hi = v
-		apply()
-@export_range(0.0, 1.0) var edge_strength: float = 1.0:
-	set(v):
-		edge_strength = v
-		apply()
-## Wear everywhere, before edges.
-@export_range(0.0, 1.0) var base_wear: float = 0.0:
-	set(v):
-		base_wear = v
-		apply()
-## How far occlusion holds wear back.
-@export_range(0.0, 1.0) var ao_protects: float = 0.6:
-	set(v):
-		ao_protects = v
-		apply()
-## How much the baked occlusion darkens the surface colour.
-@export_range(0.0, 1.0) var ao_darken: float = 0.5:
-	set(v):
-		ao_darken = v
-		apply()
-## Optional greyscale noise that makes the wear patchy.
-@export var breakup: Texture2D:
-	set(v):
-		breakup = v
-		apply()
-## Breakup repeats per UV unit.
-@export var breakup_scale: float = 10.0:
-	set(v):
-		breakup_scale = v
-		apply()
-@export_range(0.0, 1.0) var breakup_strength: float = 0.0:
-	set(v):
-		breakup_strength = v
-		apply()
 ## Debug: draw the wear in grey.
 @export var show_mask: bool = false:
 	set(v):
 		show_mask = v
 		apply()
+
+## The shader's values for a material with no profile: the profile's own defaults.
+static var _NO_WEAR: WearProfile = WearProfile.new()
 
 var _last: Array = []
 
@@ -180,7 +145,7 @@ func class_wear(index: int) -> float:
 
 ## The worn role's material, or null where wear is off or the role does not exist.
 func worn_material() -> Material:
-	return RoleMaterial.lookup_any(String(worn_role))
+	return RoleMaterial.lookup_any(String(wear.worn_role)) if wear != null else null
 
 
 ## The colour a fully worn surface draws: the worn role's swatch, or black without one.
@@ -213,15 +178,16 @@ func apply() -> void:
 	set_shader_parameter(&"wear_enabled", worn_material() != null)
 	set_shader_parameter(&"ao_map", ao_map)
 	set_shader_parameter(&"edge_map", edge_map)
-	set_shader_parameter(&"edge_lo", edge_lo)
-	set_shader_parameter(&"edge_hi", edge_hi)
-	set_shader_parameter(&"edge_strength", edge_strength)
-	set_shader_parameter(&"base_wear", base_wear)
-	set_shader_parameter(&"ao_protects", ao_protects)
-	set_shader_parameter(&"ao_darken", ao_darken)
-	set_shader_parameter(&"breakup", breakup)
-	set_shader_parameter(&"breakup_scale", breakup_scale)
-	set_shader_parameter(&"breakup_strength", breakup_strength)
+	var w: WearProfile = wear if wear != null else _NO_WEAR
+	set_shader_parameter(&"edge_lo", w.edge_lo)
+	set_shader_parameter(&"edge_hi", w.edge_hi)
+	set_shader_parameter(&"edge_strength", w.edge_strength)
+	set_shader_parameter(&"base_wear", w.base_wear)
+	set_shader_parameter(&"ao_protects", w.ao_protects)
+	set_shader_parameter(&"ao_darken", w.ao_darken)
+	set_shader_parameter(&"breakup", w.breakup)
+	set_shader_parameter(&"breakup_scale", w.breakup_scale)
+	set_shader_parameter(&"breakup_strength", w.breakup_strength)
 	set_shader_parameter(&"show_mask", show_mask)
 	set_shader_parameter(&"mask_a", mask_a)
 	set_shader_parameter(&"mask_b", mask_b)

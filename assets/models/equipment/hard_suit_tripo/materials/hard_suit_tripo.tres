@@ -4,9 +4,9 @@
 [ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_mask_a.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_mask_b.png" id="3"]
 [ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_normal.png" id="4"]
-
 [ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_ao.png" id="5"]
 [ext_resource type="Texture2D" path="res://assets/models/equipment/hard_suit_tripo/maps/hard_suit_tripo_edges.png" id="6"]
+[ext_resource type="Resource" path="res://assets/materials/wear/painted_metal.tres" id="7"]
 
 [resource]
 script = ExtResource("1")
@@ -14,7 +14,7 @@ roles = Array[StringName]([&"interior_panel", &"trim_black", &"crew_suit", &"cre
 mask_a = ExtResource("2")
 mask_b = ExtResource("3")
 baked_normal = ExtResource("4")
-worn_role = &"hull_metal"
+wear = ExtResource("7")
 wear_gains = Array[float]([1.0, 0.0, 1.0, 0.6, 0.5, 0.0, 0.0])
 ao_map = ExtResource("5")
 edge_map = ExtResource("6")

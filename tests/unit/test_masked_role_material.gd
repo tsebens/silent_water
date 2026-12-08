@@ -84,13 +84,16 @@ func test_a_saved_copy_takes_its_colours_from_the_palette_again() -> void:
 	expect(albedo[0].is_equal_approx(Color(panel, 1.0)), "a loaded copy draws the palette's colour, not a saved one (%s)" % albedo[0])
 
 
-func test_wear_is_off_without_a_worn_role_and_takes_the_worn_roles_surface_with_one() -> void:
+func test_wear_is_off_without_a_profile_and_takes_the_worn_roles_surface_with_one() -> void:
 	var pal: Palette = Palette.main()
 	var m: MaskedRoleMaterial = _make()
-	expect(m.get_shader_parameter(&"wear_enabled") == false, "no worn role: wear is off")
-	m.worn_role = &"no_such_role"
+	expect(m.get_shader_parameter(&"wear_enabled") == false, "no profile: wear is off")
+	var profile: WearProfile = WearProfile.new()
+	m.wear = profile
+	expect(m.get_shader_parameter(&"wear_enabled") == false, "a profile with no worn role: wear is off")
+	profile.worn_role = &"no_such_role"
 	expect(m.get_shader_parameter(&"wear_enabled") == false, "an unknown worn role: wear is off")
-	m.worn_role = &"hull_metal"
+	profile.worn_role = &"hull_metal"
 	expect(m.get_shader_parameter(&"wear_enabled") == true, "a worn role turns wear on")
 	var metal: Material = RoleMaterial.lookup_any("hull_metal")
 	var swatch: StringName = metal.get(&"swatch") as StringName
@@ -99,6 +102,26 @@ func test_wear_is_off_without_a_worn_role_and_takes_the_worn_roles_surface_with_
 	var finish: Vector4 = m.get_shader_parameter(&"worn_finish")
 	expect(is_equal_approx(finish.x, float(metal.get(&"roughness"))) and is_equal_approx(finish.y, float(metal.get(&"metallic"))),
 		"the worn finish is the worn role's roughness and metallic (%s)" % finish)
+
+
+func test_one_profile_drives_every_material_that_shares_it() -> void:
+	var profile: WearProfile = WearProfile.new()
+	var a: MaskedRoleMaterial = _make()
+	var b: MaskedRoleMaterial = _make()
+	a.wear = profile
+	b.wear = profile
+	profile.edge_lo = 0.3
+	profile.ao_protects = 0.25
+	for m: MaskedRoleMaterial in [a, b]:
+		expect(is_equal_approx(float(m.get_shader_parameter(&"edge_lo")), 0.3), "an edit to the profile reaches edge_lo")
+		expect(is_equal_approx(float(m.get_shader_parameter(&"ao_protects")), 0.25), "and ao_protects")
+	b.wear = null
+	profile.edge_lo = 0.4
+	expect(is_equal_approx(float(a.get_shader_parameter(&"edge_lo")), 0.4), "the material still on the profile follows it")
+	expect(is_equal_approx(float(b.get_shader_parameter(&"edge_lo")), 0.15), "one taken off it returns to the defaults and stops following")
+	a.show_mask = true
+	expect(a.get_shader_parameter(&"show_mask") == true and b.get_shader_parameter(&"show_mask") == false,
+		"the debug view is each material's own")
 
 
 func test_each_class_wears_by_its_gain() -> void:
@@ -111,16 +134,6 @@ func test_each_class_wears_by_its_gain() -> void:
 	expect(is_equal_approx(finish[5].w, 1.0), "a class past the list wears fully")
 
 
-func test_wear_settings_reach_the_shader() -> void:
-	var m: MaskedRoleMaterial = _make()
-	m.edge_lo = 0.3
-	m.ao_protects = 0.25
-	m.show_mask = true
-	expect(is_equal_approx(float(m.get_shader_parameter(&"edge_lo")), 0.3), "edge_lo")
-	expect(is_equal_approx(float(m.get_shader_parameter(&"ao_protects")), 0.25), "ao_protects")
-	expect(m.get_shader_parameter(&"show_mask") == true, "show_mask")
-
-
 func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
 	var m: MaskedRoleMaterial = load(SUIT_MATERIAL) as MaskedRoleMaterial
 	expect(m != null, "the suit's material is a MaskedRoleMaterial")
@@ -131,7 +144,9 @@ func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
 		expect(m.role_material(i) != null, "class %d's role exists (%s)" % [i, m.roles[i]])
 	expect(m.mask_a != null and m.mask_b != null and m.baked_normal != null, "masks and normal map are set")
 	expect(m.ao_map != null and m.edge_map != null, "occlusion and edge maps are set")
-	expect(m.worn_material() != null, "its worn role exists (%s)" % m.worn_role)
+	expect(m.wear != null and m.wear.resource_path == "res://assets/materials/wear/painted_metal.tres",
+		"it wears by the shared painted-metal profile")
+	expect(m.worn_material() != null, "the profile's worn role exists")
 	expect(m.wear_gains.size() == MaskedRoleMaterial.MAX_ROLES, "a wear gain for every class (%d)" % m.wear_gains.size())
 	var suit: HardSuitTripo = (load(SUIT_SCENE) as PackedScene).instantiate() as HardSuitTripo
 	runner.add_child(suit)
@@ -144,4 +159,5 @@ func test_the_trial_hard_suit_names_real_roles_and_wears_the_material() -> void:
 	expect(suit.material != m and suit.material.roles[HardSuitTripo.BAND_CLASS] == &"crew_band_3",
 		"a crew slot swaps the band role on the suit's own copy")
 	expect(m.roles[HardSuitTripo.BAND_CLASS] == &"crew_band_2", "and leaves the shared material alone")
+	expect(suit.material.wear == m.wear, "the copy still shares the wear profile")
 	suit.queue_free()
