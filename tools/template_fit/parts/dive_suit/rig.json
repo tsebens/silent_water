@@ -1,0 +1,135 @@
+{
+ "comment": "Joints of the dive suit's source mesh in the crew frame (metres; feet on Y=0, front +Z, +X is the right side), at height_m: a 1.78 m wearer with eyes at the visor's centre. Bone names follow docs/crew_skeleton.md. A bone ending in _R is mirrored to _L. labels_height_m is the height the colour-coded twin's label points were made at.",
+ "height_m": 1.89,
+ "labels_height_m": 1.95,
+ "arm_swing_deg": 8.5,
+ "blend_rounds": 4,
+ "bones": [
+  {
+   "name": "root",
+   "head": [0.0, 0.0, 0.048],
+   "tail": [0.0, 0.969, 0.048]
+  },
+  {
+   "name": "hips",
+   "parent": "root",
+   "head": [0.0, 0.969, 0.048],
+   "tail": [0.0, 1.066, 0.048]
+  },
+  {
+   "name": "spine",
+   "parent": "hips",
+   "head": [0.0, 1.066, 0.048],
+   "tail": [0.0, 1.241, 0.048]
+  },
+  {
+   "name": "chest",
+   "parent": "spine",
+   "head": [0.0, 1.241, 0.048],
+   "tail": [0.0, 1.551, 0.048]
+  },
+  {
+   "name": "neck",
+   "parent": "chest",
+   "head": [0.0, 1.551, 0.048],
+   "tail": [0.0, 1.628, 0.068]
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "head": [0.0, 1.628, 0.068],
+   "tail": [0.0, 1.89, 0.068]
+  },
+  {
+   "name": "backpack",
+   "parent": "chest",
+   "head": [0.0, 1.405, -0.174],
+   "tail": [0.0, 1.212, -0.174]
+  },
+  {
+   "name": "shoulder_R",
+   "parent": "chest",
+   "head": [0.078, 1.502, 0.039],
+   "tail": [0.204, 1.444, 0.029]
+  },
+  {
+   "name": "upper_arm_R",
+   "parent": "shoulder_R",
+   "head": [0.204, 1.444, 0.029],
+   "tail": [0.315, 1.187, 0.0]
+  },
+  {
+   "name": "forearm_R",
+   "parent": "upper_arm_R",
+   "head": [0.315, 1.187, 0.0],
+   "tail": [0.375, 0.926, 0.078]
+  },
+  {
+   "name": "hand_R",
+   "parent": "forearm_R",
+   "head": [0.375, 0.926, 0.078],
+   "tail": [0.402, 0.756, 0.107]
+  },
+  {
+   "name": "thigh_R",
+   "parent": "hips",
+   "head": [0.107, 0.95, 0.058],
+   "tail": [0.121, 0.552, 0.068]
+  },
+  {
+   "name": "shin_R",
+   "parent": "thigh_R",
+   "head": [0.121, 0.552, 0.068],
+   "tail": [0.104, 0.116, 0.01]
+  },
+  {
+   "name": "foot_R",
+   "parent": "shin_R",
+   "head": [0.104, 0.116, 0.01],
+   "tail": [0.104, 0.029, 0.213]
+  }
+ ],
+ "bands": {
+  "torso": [
+   [
+    1.018,
+    "hips"
+   ],
+   [
+    1.241,
+    "spine"
+   ],
+   [
+    9,
+    "chest"
+   ]
+  ],
+  "leg": [
+   [
+    0.552,
+    "shin"
+   ],
+   [
+    9,
+    "thigh"
+   ]
+  ]
+ },
+ "ramps": [
+  {
+   "part": "leg",
+   "from": 0.698,
+   "to": 0.969,
+   "low": "thigh",
+   "high": "hips"
+  }
+ ],
+ "labels": {
+  "helmet": "head",
+  "visor": "head",
+  "hoses": "chest",
+  "backpack": "backpack",
+  "hand": "hand",
+  "boot": "foot"
+ }
+}

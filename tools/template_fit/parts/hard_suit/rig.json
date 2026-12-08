@@ -1,0 +1,146 @@
+{
+ "comment": "Joints of the hard suit's A-pose source mesh in the crew frame (metres; feet on Y=0, front +Z, +X is the right side), at height_m. Heights follow the shared crew skeleton (#2270) to within a few centimetres; the shoulders and hips sit further out, the hard suit's own offset. The rest pose is the mesh's own: arms 46 degrees out from the body, feet apart. Bound by hand: each vertex follows the bone whose capsule (the bone's line, with its radius) it is nearest to, counting distance in radii; a bone with radius 0 takes nothing that way. A box gives everything inside it to one bone. A bone ending in _R is mirrored to _L.",
+ "height_m": 1.96,
+ "blend_rounds": 4,
+ "bones": [
+  {
+   "name": "root",
+   "head": [0, 0, 0.05],
+   "tail": [0, 0.9, 0.05],
+   "radius": 0
+  },
+  {
+   "name": "hips",
+   "parent": "root",
+   "head": [0, 0.9, 0.05],
+   "tail": [0, 1.07, 0.05],
+   "radius": 0.28
+  },
+  {
+   "name": "spine",
+   "parent": "hips",
+   "head": [0, 1.07, 0.05],
+   "tail": [0, 1.24, 0.05],
+   "radius": 0.28
+  },
+  {
+   "name": "chest",
+   "parent": "spine",
+   "head": [0, 1.24, 0.05],
+   "tail": [0, 1.57, 0.05],
+   "radius": 0.28
+  },
+  {
+   "name": "neck",
+   "parent": "chest",
+   "head": [0, 1.57, 0.05],
+   "tail": [0, 1.64, 0.07],
+   "radius": 0.15
+  },
+  {
+   "name": "head",
+   "parent": "neck",
+   "head": [0, 1.64, 0.07],
+   "tail": [0, 1.96, 0.07],
+   "radius": 0.24
+  },
+  {
+   "name": "backpack",
+   "parent": "chest",
+   "head": [0, 1.55, -0.24],
+   "tail": [0, 1.2, -0.24],
+   "radius": 0
+  },
+  {
+   "name": "shoulder_R",
+   "parent": "chest",
+   "head": [0.12, 1.56, 0.0],
+   "tail": [0.31, 1.51, -0.02],
+   "radius": 0
+  },
+  {
+   "name": "upper_arm_R",
+   "parent": "shoulder_R",
+   "head": [0.31, 1.51, -0.02],
+   "tail": [0.512, 1.318, 0.027],
+   "radius": 0.13
+  },
+  {
+   "name": "forearm_R",
+   "parent": "upper_arm_R",
+   "head": [0.512, 1.318, 0.027],
+   "tail": [0.729, 1.104, 0.085],
+   "radius": 0.11
+  },
+  {
+   "name": "hand_R",
+   "parent": "forearm_R",
+   "head": [0.729, 1.104, 0.085],
+   "tail": [0.876, 0.96, 0.125],
+   "radius": 0.09
+  },
+  {
+   "name": "thigh_R",
+   "parent": "hips",
+   "head": [0.14, 0.95, 0.05],
+   "tail": [0.2, 0.57, 0.08],
+   "radius": 0.15
+  },
+  {
+   "name": "shin_R",
+   "parent": "thigh_R",
+   "head": [0.2, 0.57, 0.08],
+   "tail": [0.24, 0.13, 0.0],
+   "radius": 0.12
+  },
+  {
+   "name": "foot_R",
+   "parent": "shin_R",
+   "head": [0.24, 0.13, 0.0],
+   "tail": [0.25, 0.03, 0.25],
+   "radius": 0.1
+  }
+ ],
+ "boxes": [
+  {
+   "bone": "backpack",
+   "min": [-0.3, 1.0, -0.4],
+   "max": [0.3, 1.76, -0.165]
+  }
+ ],
+ "poses": {
+  "arms_up": [
+   ["upper_arm_R", "Y", -65],
+   ["upper_arm_L", "Y", 65]
+  ],
+  "arms_out": [
+   ["upper_arm_R", "Y", -25],
+   ["upper_arm_L", "Y", 25],
+   ["forearm_R", "X", -60],
+   ["forearm_L", "X", -60]
+  ],
+  "arms_down": [
+   ["upper_arm_R", "Y", 37],
+   ["upper_arm_L", "Y", -37]
+  ],
+  "reach": [
+   ["upper_arm_R", "Y", 40],
+   ["upper_arm_L", "Y", -40],
+   ["upper_arm_R", "X", -85],
+   ["upper_arm_L", "X", -85],
+   ["forearm_R", "X", -25],
+   ["forearm_L", "X", -25]
+  ],
+  "stride": [
+   ["thigh_R", "X", -45],
+   ["shin_R", "X", 40],
+   ["thigh_L", "X", 30],
+   ["shin_L", "X", 25],
+   ["upper_arm_R", "Y", 37],
+   ["upper_arm_L", "Y", -37],
+   ["upper_arm_L", "X", -35],
+   ["upper_arm_R", "X", 30],
+   ["head", "Z", 40]
+  ]
+ }
+}
