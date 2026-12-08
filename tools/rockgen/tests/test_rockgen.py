@@ -31,6 +31,46 @@ def closed_components(m):
     return True
 
 
+def pieces(m):
+    """Connected pieces of the mesh, by shared vertices."""
+    parent = list(range(len(m.verts)))
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+
+    for a, b, c in m.tris:
+        parent[find(a)] = find(b)
+        parent[find(b)] = find(c)
+    return len({find(i) for i in np.unique(m.tris)})
+
+
+def test_rocks_wind_outward_and_hulls_contain_them():
+    for cls in ("boulders", "outcrops", "monoliths"):
+        for v in range(4):
+            r = rockgen.make_rock(cls, v, 2)
+            for m in (r.visual, r.convcol):
+                p = m.verts[m.tris]
+                assert float(np.einsum("ij,ij->i", p[:, 0], np.cross(p[:, 1], p[:, 2])).sum()) > 0      # positive volume
+            h = r.convcol
+            fn = np.cross(h.verts[h.tris[:, 1]] - h.verts[h.tris[:, 0]], h.verts[h.tris[:, 2]] - h.verts[h.tris[:, 0]])
+            fn /= np.linalg.norm(fn, axis=1)[:, None]
+            off = np.einsum("ij,ij->i", fn, h.verts[h.tris[:, 0]])
+            assert float((r.visual.verts @ fn.T - off).max()) < 1e-6                                 # no vertex outside
+            assert float((h.verts @ fn.T - off).max()) < 1e-6                                        # and it is convex
+
+
+def test_wear_sits_on_edges_and_face_middles_are_clean():
+    r = rockgen.make_rock("boulders", 0, 1)
+    wear = r.visual.colors[:, 0]
+    assert 0.2 < float((wear > 0.3).mean()) < 0.8
+    assert float((wear == 0).mean()) > 0.15
+    stacked = rockgen.make_rock("outcrops", 0, 1)
+    assert float(stacked.visual.colors[:, 1].max()) > 0.5          # blocks overlap, so some vertices sit in a crevice
+
+
 def bound_size(cls, m):
     ext = m.verts.max(axis=0) - m.verts.min(axis=0)
     return float(max(ext[0], ext[2])) if cls == "gravel" else float(ext.max())
@@ -54,10 +94,12 @@ def test_closed_and_in_size_range(cls, v):
     p = PROFILES[cls]
     r = rockgen.make_rock(cls, v, 1)
     closed_components(r.visual)
-    nverts = len(r.visual.verts)
-    # Euler: each closed sphere-like piece has V - E + F = 2
-    pieces = p.stones[0] and len(r.visual.tris) // (20 * 4 ** p.stone_level) or 1
-    assert nverts - len(r.visual.tris) * 3 // 2 + len(r.visual.tris) == 2 * pieces
+    # Euler: each closed sphere-like piece (a block, or a gravel stone) has V - E + F = 2
+    nverts, ntris = len(r.visual.verts), len(r.visual.tris)
+    assert nverts - ntris * 3 // 2 + ntris == 2 * pieces(r.visual)
+    if r.convcol:
+        closed_components(r.convcol)
+        assert pieces(r.convcol) == 1
     size = bound_size(cls, r.visual)
     assert p.size_min - 1e-6 <= size <= p.size_max + 1e-6
 
@@ -102,7 +144,8 @@ def test_glb_is_smooth_and_carries_convexity_colours(cls, tmp_path):
     assert np.allclose(np.linalg.norm(n, axis=1), 1.0, atol=1e-5)
     # neighbouring vertex normals are similar: smooth, not faceted
     t = r.visual.tris
-    assert float(np.mean(np.sum(n[t[:, 0]] * n[t[:, 1]], axis=1))) > 0.6
+    # gravel stones are a few plain facets each, so their shared normals turn further between neighbours
+    assert float(np.mean(np.sum(n[t[:, 0]] * n[t[:, 1]], axis=1))) > (0.3 if cls == "gravel" else 0.6)
     assert all(m["name"].startswith("floor_rock") for m in doc["materials"])
 
 
