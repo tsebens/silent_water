@@ -1,0 +1,316 @@
+# Environment concept scenes (#2301): one prompt per scene, each prefixed with `style`.
+# Depth bands, biomes and landforms are the game's own (design doc, "Generated dive sites").
+style: >
+  Concept art for a deep-sea submarine game: a wide environment painting of natural seabed, 16:9.
+  Crisp, clean stylised 3D rendering that reads easily, neither low-poly nor photorealistic: smooth, simple
+  forms with strong silhouettes, surface detail carried by restrained pattern and relief, satin surfaces that
+  catch crisp highlights. Rock is sculpted and readable, with clear strata and facets; sediment is smooth.
+  Corals, sponges and plants are smooth simple shapes, clustered the way real communities grow, with bare ground
+  between clusters. Water haze fades distant forms to soft silhouettes; fine marine snow drifts where light falls.
+  Cold North Atlantic mood, a measured thriller: vast, lonely, quiet. Believable real-world marine geology and
+  life for the stated depth. No people, no divers, no buildings or machinery unless stated, no text, no
+  watermark, no film grain, no lens flare.
+scenes:
+  bank_top_reef:
+    band: sunlit
+    biome: reef
+    landform: shallow bank top
+    prompt: >
+      The flat top of a shallow offshore bank, 15 m deep, midday. Sunbeams and a rippling bright surface overhead.
+      A reef of brain coral mounds, table corals, staghorn thickets and sea fans in patches across pale rock and
+      sand channels, with barrel sponges, urchins and sea stars. Small schools of fish. Clear blue-green water,
+      colours rich but cool. Eye-level view across the bank from 2 m above the bottom.
+  bank_kelp_edge:
+    band: sunlit
+    biome: hard ground
+    landform: bank edge
+    prompt: >
+      The rocky rim of a shallow bank at 20 m, where a kelp forest stands: tall giant kelp and bullwhip kelp rising
+      from boulders toward the bright surface, bladderwrack and seaweed on the rocks, sunbeams slanting through
+      the fronds. Beyond the rim the ground falls away into deep blue. View from inside the forest looking out
+      over the edge.
+  bank_seagrass_flat:
+    band: sunlit
+    biome: sediment plain
+    landform: shallow bank top
+    prompt: >
+      A sandy flat on top of a shallow bank at 10 m: meadows of seagrass in broad patches with bare rippled sand
+      between them, scattered cobbles, a few sea stars and a stingray resting on the sand. Dappled sunlight
+      moving across the bottom, the surface bright above. Low wide view along the flat.
+  bank_flank_wall:
+    band: twilight
+    biome: hard ground
+    landform: steep flank
+    prompt: >
+      The steep flank of an offshore bank at 60 m, looking along the wall. Stepped rock ledges and strata, scree
+      chutes between buttresses. Sea fans, vase sponges and anemones on the ledges, thinning with depth. Light is
+      a dim blue-green glow from above; below, the wall drops into dark blue. No direct sunbeams.
+  shelf_sediment_plain:
+    band: twilight
+    biome: sediment plain
+    landform: shelf
+    prompt: >
+      A wide sediment shelf at 90 m in dim blue twilight. Long low sand waves run to the hazy horizon. Scattered
+      boulders and cobble patches, each with a small cluster of sponges and anemones; sea pens standing in loose
+      fields on the sand; a few sea stars. Everything is muted blue-green; the far distance is lost in haze.
+      View from 4 m above the bottom.
+  channel_fan:
+    band: twilight
+    biome: sediment plain
+    landform: channel mouth
+    prompt: >
+      The mouth of a channel cut by flow at 80 m: rock walls a few metres high open onto a sediment fan that
+      spreads across the plain, graded from boulders and cobbles at the mouth to gravel and fine sand. Sponges
+      and sea fans on the channel walls, sparse life on the fan. Dim blue twilight, hazy distance. View looking
+      up the channel from the fan.
+  hard_ground_crags:
+    band: dim
+    biome: hard ground
+    landform: ridge
+    prompt: >
+      A rocky ridge at 180 m in near darkness: crags, strata ledges and scree, with boulders at the foot. The only
+      natural light is a faint deep-blue gloom from above. A small research submarine's white work lights, out of
+      frame at left, light a patch of rock in a short hazy beam: glass sponges, feather stars and brittle stars
+      on the ledges, pale against dark rock. Beyond the beam, forms are barely visible silhouettes.
+  seamount_summit:
+    band: dim
+    biome: reef
+    landform: seamount peak
+    prompt: >
+      The summit of a seamount at 150 m: a rounded rocky peak with a garden of deep-water sea fans, sea pens and
+      glass sponges clustered on its crown and spurs, bare rock on the steep sides falling into darkness all
+      around. Very dark blue water with a faint glow overhead. A soft white work light from the viewer picks out
+      the nearest corals. Schools of small silver lanternfish. View from just above the summit.
+  chasm_rim:
+    band: dim
+    biome: hard ground
+    landform: chasm rim
+    prompt: >
+      Standing at the rim of a great chasm at 220 m. The flat sediment shelf ends at a broken rock edge and the
+      far wall is a faint silhouette across a black gulf; a tributary gully notches the rim. A white work light
+      from the viewer lights the near edge, its ledges and a few sponges, and fades into the void. No other
+      light. The scale is vast and unsettling.
+  chasm_wall_dark:
+    band: dark
+    biome: hard ground
+    landform: chasm wall
+    prompt: >
+      Deep inside a chasm at 380 m, total darkness except a white floodlight beam from the viewer on the wall:
+      vertical rock with overhangs, strata ledges and fallen blocks wedged in cracks. Sparse life: glass sponges,
+      brittle stars, a few pale anemones, one giant isopod. Dense marine snow in the beam. Black everywhere the
+      beam does not reach.
+  mud_flat_basin:
+    band: dark
+    biome: mud flat
+    landform: basin floor
+    prompt: >
+      A mud flat in a deep basin at 450 m, pitch black beyond the viewer's white floodlights. Smooth pale-grey
+      mud with faint animal tracks, burrow mounds and small pits; sea pens in loose stands, sea cucumbers,
+      brittle stars, and occasional lone rocks carrying a sponge. A crystal jelly drifts through the beam. The
+      light falls off within twenty metres into black; marine snow throughout.
+  vent_field:
+    band: dark
+    biome: vent field
+    landform: valley floor
+    prompt: >
+      A hydrothermal vent field at 420 m in total darkness, lit by the viewer's white floodlights. Clusters of
+      mineral chimneys, some active with dark shimmering plumes, some dead and crumbling; rust, ochre and pale
+      sulphur crusts on black basalt; white bacterial mats; dense thickets of tube worms at the chimney bases,
+      pale crabs among them. Heat shimmer in the water, particles in the beam, black beyond.
+
+# Round two (#2301): warmer natural colour, and dark ground under artificial light.
+# An entry with `source` repaints that round-one scene (same camera and layout); the others are new scenes.
+warm_note: >
+  Colour: the life is not limited to cool blues and greens. Use the warm colours real marine life has: red,
+  orange, yellow, pink, ochre, rust, purple, cream, beside the cool ones, the way they occur in nature. Rock and
+  sediment stay cool grey, so the warm colours sit as accents on a cool ground, saturated but not garish.
+light_note: >
+  Light: this is deep, dark water with no sunlight. Every light in the picture comes from a man-made source, and
+  each source is small, bright and has a short reach: it lights a pool of ground and life, throws long shadows,
+  shows as a soft cone in the hazy water full of marine snow, and falls off to black. Colours show true only
+  inside white light. Man-made structures are heavy, brutalist and industrial: smooth angular concrete and steel,
+  overbuilt and worn, never sleek.
+scenes_r2:
+  warm_bank_top_reef:
+    source: bank_top_reef
+    notes: [warm]
+    prompt: >
+      Repaint this scene with the same camera, layout and style. Give the reef natural warm colour: orange and
+      yellow sponges, red and pink sea fans, ochre and rust brain corals, purple urchins, cream table corals,
+      orange sea stars, with some corals left cool green and blue.
+  warm_bank_kelp_edge:
+    source: bank_kelp_edge
+    notes: [warm]
+    prompt: >
+      Repaint this scene with the same camera, layout and style. Golden-brown and amber kelp with sunlight
+      glowing through the fronds; on the rocks, pink coralline crust, red and orange anemones, yellow sponges,
+      purple urchins and orange sea stars.
+  warm_bank_flank_wall:
+    source: bank_flank_wall
+    notes: [warm]
+    prompt: >
+      Repaint this scene with the same camera, layout and style. The ledges carry red and orange sea fans, yellow
+      and orange sponges and pink anemones. At this depth the water mutes them: warm colours are strongest on the
+      nearest ledges and fade to blue-grey with distance and depth.
+  warm_shelf_sediment_plain:
+    source: shelf_sediment_plain
+    notes: [warm]
+    prompt: >
+      Repaint this scene with the same camera, layout and style. The boulder clusters carry orange and yellow
+      sponges and red and pink anemones; the sea pens are pale orange and cream; the sea stars are orange-red.
+      The water still mutes everything toward blue with distance.
+  warm_seamount_garden:
+    notes: [warm]
+    prompt: >
+      The broad summit of a seamount at 150 m, seen from the side at eye level so the summit is part of a wider
+      landscape: a rounded rocky crown and spurs with ground sloping away into darkness on both sides and another
+      peak as a faint silhouette. A garden of deep-water life on the crown: red and orange sea fans, yellow and
+      cream glass sponges, pink sea pens, white feather stars, clustered on the high points with bare rock between.
+      Very dark blue water. A white work light from the viewer shows the nearest colours true; further off they
+      fade to blue-grey shapes.
+  warm_mud_flat_basin:
+    source: mud_flat_basin
+    notes: [warm]
+    prompt: >
+      Repaint this scene with the same camera, layout and style. Inside the white light the life shows its real
+      colour: orange and red sea pens, a deep red sea cucumber, orange brittle stars, a yellow sponge on the rock,
+      a faint pink jelly. The mud stays pale grey.
+  light_white_vs_red_wall:
+    source: chasm_wall_dark
+    notes: [light]
+    prompt: >
+      Repaint this scene with the same camera, layout and style, but lit by a deep red floodlight in place of the
+      white one: the submarine's stealth light. Everything inside the beam is shades of red and black; the reach
+      is shorter and the shadows deeper than under white light.
+  light_sub_white_reef_wall:
+    notes: [light, warm]
+    prompt: >
+      A small research submarine with a glass dome, seen from outside at a distance, hovering beside a rock wall
+      at 350 m. Its white LED work lights throw two short cones onto the wall and reveal a patch of vivid life in
+      true colour: red and orange sea fans, yellow sponges, pink anemones, white feather stars. Everything outside
+      the cones is black, with only faint edges of rock.
+  light_amber_station_edge:
+    notes: [light]
+    prompt: >
+      The edge of an unmanned station on a levelled rock shelf at 400 m, seen from the natural seabed beside it.
+      Thin lines and slots of amber neon on its concrete slabs, and a row of deep-set amber windows, spill warm
+      light a few metres onto the surrounding boulders, sponges and sea fans, which glow amber on the lit side and
+      vanish into black on the other. The station is in the right third of the frame; the rest is natural ground
+      fading into darkness.
+  light_cable_markers_mud:
+    source: mud_flat_basin
+    notes: [light]
+    prompt: >
+      Repaint this scene with the same style and ground, without the floodlights. A heavy armoured cable lies
+      across the mud flat into the distance, with a short marker post every fifty metres, each carrying one small
+      amber lamp. Each lamp lights a small pool of mud, sea pens and brittle stars around it; the line of amber
+      points recedes into the black and haze.
+  light_red_beacon_crags:
+    notes: [light]
+    prompt: >
+      A rocky ridge of crags, strata ledges and scree at 300 m in darkness. On the highest crag stands a squat
+      steel sensor pylon with a single red warning beacon. The red light washes the nearest rock faces, glass
+      sponges and feather stars in red and leaves deep black shadows; far along the ridge a second red point shows
+      through the haze.
+  light_orange_junction:
+    notes: [light]
+    prompt: >
+      A cable junction on hard ground at 320 m: a low, heavy concrete and steel block with thick cables leaving
+      through glands on its sides and draping onto the seabed. Two orange work lamps on short masts light the
+      block and a ring of natural ground around it: boulders with yellow sponges and pale anemones, gravel,
+      brittle stars. Small red and amber indicator lamps on its face. Beyond the ring of orange light, black.
+  light_mixed_vent_field:
+    notes: [light, warm]
+    prompt: >
+      A hydrothermal vent field at 420 m in darkness, seen from a distance. A research submarine's white work
+      lights pick out one cluster of chimneys with rust, ochre and sulphur-yellow crusts, white bacterial mats and
+      red-plumed tube worms. Further back, a line of amber marker lamps on posts leads past dead chimneys toward a
+      faint amber-lit structure in the haze. Between the lit pools everything is black.
+
+# Round three (#2301): atmosphere. Rounds one and two read flat beside film stills of lit deep water: clear water,
+# one clean beam on black, a centred subject, colour only on objects. `atmosphere_note` names what was missing.
+atmosphere_note: >
+  Atmosphere: the water is thick, not clear. It is full of suspended silt and marine snow, so every light glows:
+  it has a soft bloom around its source, its beam is a visible volume of lit water, and it tints the water around
+  it with its own colour. Light pools on the ground are hot at the centre, bleed outward and bounce a little onto
+  nearby surfaces; silt hangs and swirls where it has been disturbed. The dark is not flat black: a very faint
+  deep teal ambient lets the big shapes read as silhouettes, and distant lights show through the murk as soft
+  smudged glows at several depths, so the picture has clear near, middle and far layers. Warm light (amber, orange,
+  red) is set against the cool teal dark, and the colour contrast between them carries the picture. Frame with
+  depth: a dark out-of-focus foreground shape at an edge (a rock, an overhang, kelp, a figure's silhouette), the
+  lit subject in the middle distance, haze behind. Things people built or wear look small against the landscape.
+  Rich contrast: deep shadows, glowing mid-tones, small bright highlights. Keep the clean stylised 3D look, the
+  smooth readable forms and the satin surfaces; no film grain, no noise, no lens flare streaks, no text.
+scenes_r3:
+  atmos_chasm_wall_white:
+    source: chasm_wall_dark
+    notes: [atmosphere]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. The white floodlight comes
+      from a small submarine that is now visible, small, in the upper left; its beam is a glowing volume of silty
+      water. Pull the camera back a little so the wall towers above and drops away below.
+  atmos_cable_markers_amber:
+    source: ../r2/light_cable_markers_mud
+    notes: [atmosphere]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. Each amber marker lamp glows
+      in the silty water and lights a warm pool of mud; the line of lamps recedes as softer and softer amber
+      smudges, and far off a cluster of amber and red lights marks a station in the haze. Faint teal ambient.
+  atmos_station_edge:
+    source: ../r2/light_amber_station_edge
+    notes: [atmosphere]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. The station's amber neon and
+      windows glow into thick water and tint it; the light pools on the shelf and bounces onto the nearest boulders
+      and sponges. A dark boulder with a sea fan frames the left foreground. Faint teal ambient beyond.
+  atmos_red_beacon:
+    source: ../r2/light_red_beacon_crags
+    notes: [atmosphere]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. The red beacon glows through
+      silty water and washes the crag in red that fades into cool teal dark; two more red beacons show along the
+      ridge as soft glows at different distances. The pylon is small against the ridge.
+  atmos_vent_field:
+    source: ../r2/light_mixed_vent_field
+    notes: [atmosphere, warm]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. Vent plumes rise as lit,
+      drifting volumes; the white work light is a glowing shaft; the amber markers behind are soft glows in the
+      murk. A dark chimney silhouette frames one edge of the foreground.
+  atmos_ridge_worklight:
+    source: hard_ground_crags
+    notes: [atmosphere, warm]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below. The beam is a thick glowing
+      volume; where it lands the rock and its life show warm true colour (orange and red feather stars, yellow
+      sponges) and light bounces softly onto the neighbouring rock. The ridge beyond is a teal-black silhouette.
+  atmos_shelf_twilight:
+    source: shelf_sediment_plain
+    notes: [atmosphere, warm]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below, lit only by dim blue-green
+      daylight from above: no lamps. Soft shafts of dim light, thick haze, a dark boulder with sponges framing the
+      near left, boulder clusters fading through three or four layers of haze. Warm colours show on the nearest
+      life only.
+  atmos_divers_mud_flat:
+    notes: [atmosphere]
+    prompt: >
+      A mud flat in a deep basin at 450 m. Four divers in heavy hard suits walk away from the viewer in a loose
+      line, small in the lower left, each with an amber-orange helmet lamp and chest lamp; their lights pool on the
+      mud and catch the silt their boots kick up. Sea pens and lone rocks stand in the light pools. Far ahead, low
+      on the horizon, a station shows as a cluster of amber windows and red marker lamps, and above the divers a
+      small submarine hangs in the dark with two red lights. High three-quarter view from behind.
+  atmos_sub_red_chasm:
+    notes: [atmosphere]
+    prompt: >
+      Looking out from under a dark rock overhang, which frames the top and sides of the picture, into a wide chasm
+      floor at 400 m with tall rock stacks. A small research submarine with a glass dome hovers low beside a stack,
+      running red stealth lights that wash the nearest rock and seabed in red. The red fades into cool teal dark; a
+      few pale jellies drift high in the water; far stacks are layered silhouettes in haze.
+  atmos_kelp_edge_dusk:
+    source: ../r2/warm_bank_kelp_edge
+    notes: [atmosphere]
+    prompt: >
+      Repaint this scene with the same subject and style, with the atmosphere below, in low late-afternoon light:
+      long warm sun shafts slant through thick green-gold water, kelp in the foreground is a dark silhouette, the
+      drop-off beyond is deep teal. No lamps.
