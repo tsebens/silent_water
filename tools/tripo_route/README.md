@@ -46,7 +46,12 @@ command yet. The result is `assets/models/equipment/hard_suit_tripo/`.
 7. **Export in the game's frame**:
    `blender -b --factory-startup -P export_game_bpy.py -- <low_textured>.glb hard_suit_tripo.glb 2.1`
    (feet on Y=0, front toward +Z, 2.1 m tall, no textures).
-8. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
+8. **Bind the rigid parts** (#2282):
+   `uv run --no-project --with numpy python rebind.py hard_suit_tripo.glb hard_suit_tripo.glb`.
+   Tripo's skin weights are smooth, so plates bend with the limbs. This binds the helmet to `Head`, the backpack and
+   nozzles to `Spine02` and each shoulder plate to its `Upperarm`, weight 1, and hands the torso's arm and head
+   weights to `Spine02`. Limbs and hands keep Tripo's weights. Run it once, on the exported GLB.
+9. **In Godot**, a `MaskedRoleMaterial` (`docs/palette.md`, "Masked roles") names a role for each class and takes
    the two masks, the normal map and, for wear, the occlusion and edge maps. Import the maps with mipmaps on, the
    normal map as a normal map.
 

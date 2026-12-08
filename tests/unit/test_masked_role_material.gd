@@ -209,3 +209,32 @@ func test_the_trial_hard_suits_test_motions_move_its_rig() -> void:
 	var raised: float = rad_to_deg(skeleton.get_bone_pose_rotation(arm).angle_to(rest))
 	expect(absf(raised - 65.0) < 1.0, "halfway through, the upper arm is raised 65 degrees (%.1f)" % raised)
 	suit.queue_free()
+
+
+func test_the_trial_hard_suits_rigid_parts_follow_one_bone() -> void:
+	var suit: HardSuitTripo = (load(SUIT_SCENE) as PackedScene).instantiate() as HardSuitTripo
+	runner.add_child(suit)
+	var skeleton: Skeleton3D = suit.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var want: Dictionary = {"tripo_part_5": "Head", "tripo_part_6": "Spine02", "tripo_part_7": "Spine02",
+		"tripo_part_10": "L_Upperarm", "tripo_part_11": "R_Upperarm", "tripo_part_12": "Spine02"}
+	var seen: int = 0
+	for n: Node in suit.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if not want.has(String(mi.name)):
+			continue
+		seen += 1
+		var arrays: Array = mi.mesh.surface_get_arrays(0)
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var per: int = bones.size() / (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		var bone: int = mi.skin.get_bind_bone(bones[0]) if mi.skin.get_bind_bone(bones[0]) >= 0 else skeleton.find_bone(mi.skin.get_bind_name(bones[0]))
+		var single: bool = true
+		for v: int in range(0, bones.size(), per):
+			if bones[v] != bones[0] or not is_equal_approx(weights[v], 1.0):
+				single = false
+				break
+		expect(single, "%s follows one bone at weight 1" % mi.name)
+		expect(skeleton.get_bone_name(bone) == String(want[String(mi.name)]),
+			"%s follows %s (%s)" % [mi.name, want[String(mi.name)], skeleton.get_bone_name(bone)])
+	expect(seen == want.size(), "the rigid parts are all there (%d)" % seen)
+	suit.queue_free()
