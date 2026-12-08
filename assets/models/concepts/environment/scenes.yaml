@@ -1,0 +1,119 @@
+# Environment concept scenes (#2301): one prompt per scene, each prefixed with `style`.
+# Depth bands, biomes and landforms are the game's own (design doc, "Generated dive sites").
+style: >
+  Concept art for a deep-sea submarine game: a wide environment painting of natural seabed, 16:9.
+  Crisp, clean stylised 3D rendering that reads easily, neither low-poly nor photorealistic: smooth, simple
+  forms with strong silhouettes, surface detail carried by restrained pattern and relief, satin surfaces that
+  catch crisp highlights. Rock is sculpted and readable, with clear strata and facets; sediment is smooth.
+  Corals, sponges and plants are smooth simple shapes, clustered the way real communities grow, with bare ground
+  between clusters. Water haze fades distant forms to soft silhouettes; fine marine snow drifts where light falls.
+  Cold North Atlantic mood, a measured thriller: vast, lonely, quiet. Believable real-world marine geology and
+  life for the stated depth. No people, no divers, no buildings or machinery unless stated, no text, no
+  watermark, no film grain, no lens flare.
+scenes:
+  bank_top_reef:
+    band: sunlit
+    biome: reef
+    landform: shallow bank top
+    prompt: >
+      The flat top of a shallow offshore bank, 15 m deep, midday. Sunbeams and a rippling bright surface overhead.
+      A reef of brain coral mounds, table corals, staghorn thickets and sea fans in patches across pale rock and
+      sand channels, with barrel sponges, urchins and sea stars. Small schools of fish. Clear blue-green water,
+      colours rich but cool. Eye-level view across the bank from 2 m above the bottom.
+  bank_kelp_edge:
+    band: sunlit
+    biome: hard ground
+    landform: bank edge
+    prompt: >
+      The rocky rim of a shallow bank at 20 m, where a kelp forest stands: tall giant kelp and bullwhip kelp rising
+      from boulders toward the bright surface, bladderwrack and seaweed on the rocks, sunbeams slanting through
+      the fronds. Beyond the rim the ground falls away into deep blue. View from inside the forest looking out
+      over the edge.
+  bank_seagrass_flat:
+    band: sunlit
+    biome: sediment plain
+    landform: shallow bank top
+    prompt: >
+      A sandy flat on top of a shallow bank at 10 m: meadows of seagrass in broad patches with bare rippled sand
+      between them, scattered cobbles, a few sea stars and a stingray resting on the sand. Dappled sunlight
+      moving across the bottom, the surface bright above. Low wide view along the flat.
+  bank_flank_wall:
+    band: twilight
+    biome: hard ground
+    landform: steep flank
+    prompt: >
+      The steep flank of an offshore bank at 60 m, looking along the wall. Stepped rock ledges and strata, scree
+      chutes between buttresses. Sea fans, vase sponges and anemones on the ledges, thinning with depth. Light is
+      a dim blue-green glow from above; below, the wall drops into dark blue. No direct sunbeams.
+  shelf_sediment_plain:
+    band: twilight
+    biome: sediment plain
+    landform: shelf
+    prompt: >
+      A wide sediment shelf at 90 m in dim blue twilight. Long low sand waves run to the hazy horizon. Scattered
+      boulders and cobble patches, each with a small cluster of sponges and anemones; sea pens standing in loose
+      fields on the sand; a few sea stars. Everything is muted blue-green; the far distance is lost in haze.
+      View from 4 m above the bottom.
+  channel_fan:
+    band: twilight
+    biome: sediment plain
+    landform: channel mouth
+    prompt: >
+      The mouth of a channel cut by flow at 80 m: rock walls a few metres high open onto a sediment fan that
+      spreads across the plain, graded from boulders and cobbles at the mouth to gravel and fine sand. Sponges
+      and sea fans on the channel walls, sparse life on the fan. Dim blue twilight, hazy distance. View looking
+      up the channel from the fan.
+  hard_ground_crags:
+    band: dim
+    biome: hard ground
+    landform: ridge
+    prompt: >
+      A rocky ridge at 180 m in near darkness: crags, strata ledges and scree, with boulders at the foot. The only
+      natural light is a faint deep-blue gloom from above. A small research submarine's white work lights, out of
+      frame at left, light a patch of rock in a short hazy beam: glass sponges, feather stars and brittle stars
+      on the ledges, pale against dark rock. Beyond the beam, forms are barely visible silhouettes.
+  seamount_summit:
+    band: dim
+    biome: reef
+    landform: seamount peak
+    prompt: >
+      The summit of a seamount at 150 m: a rounded rocky peak with a garden of deep-water sea fans, sea pens and
+      glass sponges clustered on its crown and spurs, bare rock on the steep sides falling into darkness all
+      around. Very dark blue water with a faint glow overhead. A soft white work light from the viewer picks out
+      the nearest corals. Schools of small silver lanternfish. View from just above the summit.
+  chasm_rim:
+    band: dim
+    biome: hard ground
+    landform: chasm rim
+    prompt: >
+      Standing at the rim of a great chasm at 220 m. The flat sediment shelf ends at a broken rock edge and the
+      far wall is a faint silhouette across a black gulf; a tributary gully notches the rim. A white work light
+      from the viewer lights the near edge, its ledges and a few sponges, and fades into the void. No other
+      light. The scale is vast and unsettling.
+  chasm_wall_dark:
+    band: dark
+    biome: hard ground
+    landform: chasm wall
+    prompt: >
+      Deep inside a chasm at 380 m, total darkness except a white floodlight beam from the viewer on the wall:
+      vertical rock with overhangs, strata ledges and fallen blocks wedged in cracks. Sparse life: glass sponges,
+      brittle stars, a few pale anemones, one giant isopod. Dense marine snow in the beam. Black everywhere the
+      beam does not reach.
+  mud_flat_basin:
+    band: dark
+    biome: mud flat
+    landform: basin floor
+    prompt: >
+      A mud flat in a deep basin at 450 m, pitch black beyond the viewer's white floodlights. Smooth pale-grey
+      mud with faint animal tracks, burrow mounds and small pits; sea pens in loose stands, sea cucumbers,
+      brittle stars, and occasional lone rocks carrying a sponge. A crystal jelly drifts through the beam. The
+      light falls off within twenty metres into black; marine snow throughout.
+  vent_field:
+    band: dark
+    biome: vent field
+    landform: valley floor
+    prompt: >
+      A hydrothermal vent field at 420 m in total darkness, lit by the viewer's white floodlights. Clusters of
+      mineral chimneys, some active with dark shimmering plumes, some dead and crumbling; rust, ochre and pale
+      sulphur crusts on black basalt; white bacterial mats; dense thickets of tube worms at the chimney bases,
+      pale crabs among them. Heat shimmer in the water, particles in the beam, black beyond.
