@@ -8,12 +8,13 @@ The **standard control module** (#2267; design note #2265): the one shell every 
 | `control_module_no_key.png` | The shell for every other tool: the same notch, closed with a round blanking cap |
 | `panel_blast_drill.png` | The **blast drill** (arming shell; hard instruments). Left: depth gauge with target marker, bit temperature. Centre: main lever (down, hold, up); bit-worn lamp and replace-bit button below it. Right: head selector (bit, charge, plug), head-up lamp, place, fill with its light bar. Bottom: the clear lamp. The guarded switch detonates |
 | `panel_coring_drill.png` | The **coring drill** (no-key shell; screen-led). Left: a tall, narrow ground-radar column showing the layers, their thickness, the bit and the target line. Centre: feed and spin levers, each with a dial carrying a set-point marker. Right: bit condition, bit-worn lamp, replace bit, the breaking turn button and the core catcher switch |
+| `panel_pile_driver.png` | The **pile driver** (arming shell; hard instruments). Left: a tall backlit ram gauge with the green strike window at the bottom, and the lockout lamp. Centre: pile depth dial with target mark, stroke counter, the big strike button. Right: the lean level and the trim stick. The guarded switch makes the ram live |
 
 **What is fixed** (Tristan, 2026-12-07):
 - **The shell:** a bulky rectangular steel block with chamfered corners and two grab handles, set in a heavy bolted ring.
 - **The top row, the same on every module:** a guarded **power** toggle top-left, a **status strip** along the top edge, and the **deploy / stow** rocker top-right.
 - **The tool plate:** one large, removable, **matte-black inset plate** filling the face below the top row, with a bolt-width steel margin at the sides. Its **lower-right corner is notched**, and the notch is the **same size on every shell**, whether it holds the key or the cap.
-- **Arming:** the **key enables, the guarded switch acts.** Both sit in the notch on the shell's face; the switch's base glows while armed. Each tool decides what the switch does (blast drill: detonate; net launcher: fire). A blanking cap fills the notch on shells without them.
+- **Arming:** the **key enables, the guarded switch acts.** Both sit in the notch on the shell's face; the switch's base glows while armed. Each tool decides what the switch does (blast drill: detonate; pile driver: ram live; net launcher: fire). A blanking cap fills the notch on shells without them.
 
 **Why a plate:** each tool's controls and displays are built on its own plate, as one asset. The full control module is the shell, the key or cap, and the tool's plate set into the recess. Every plate has the same outline, so any plate fits either shell.
 
