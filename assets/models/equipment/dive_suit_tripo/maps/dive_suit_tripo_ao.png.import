@@ -2,7 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
-path="res://.godot/imported/dive_suit_tripo_ao.png-0fbd479d42e8107564801eee0ecd8349.ctex"
+uid="uid://g3t1jo0go1g3"
+path="res://.godot/imported/dive_suit_tripo_ao.png-af42839318682ee8979924a9bd5f3c86.ctex"
 metadata={
 "vram_texture": false
 }
@@ -10,7 +11,7 @@ metadata={
 [deps]
 
 source_file="res://assets/models/equipment/dive_suit_tripo/maps/dive_suit_tripo_ao.png"
-dest_files=["res://.godot/imported/dive_suit_tripo_ao.png-0fbd479d42e8107564801eee0ecd8349.ctex"]
+dest_files=["res://.godot/imported/dive_suit_tripo_ao.png-af42839318682ee8979924a9bd5f3c86.ctex"]
 
 [params]
 

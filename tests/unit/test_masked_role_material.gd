@@ -239,3 +239,22 @@ func test_the_trial_hard_suits_rigid_parts_follow_one_bone() -> void:
 			"%s follows %s (%s)" % [mi.name, want[String(mi.name)], skeleton.get_bone_name(bone)])
 	expect(seen == want.size(), "the rigid parts are all there (%d)" % seen)
 	suit.queue_free()
+
+
+func test_the_dive_suit_from_the_same_route_loads_and_moves() -> void:
+	var m: MaskedRoleMaterial = load("res://assets/models/equipment/dive_suit_tripo/materials/dive_suit_tripo.tres") as MaskedRoleMaterial
+	expect(m != null and m.roles.size() == MaskedRoleMaterial.MAX_ROLES, "the dive suit's material names a role for every class")
+	if m == null:
+		return
+	expect(m.mask_a != null and m.mask_b != null and m.baked_normal != null and m.ao_map != null and m.edge_map != null,
+		"its five maps are set")
+	expect(m.worn_material() != null, "it wears by a profile with a real worn role")
+	var suit: HardSuitTripo = (load("res://assets/models/equipment/dive_suit_tripo/dive_suit_tripo.tscn") as PackedScene).instantiate() as HardSuitTripo
+	runner.add_child(suit)
+	var meshes: Array[Node] = suit.find_children("*", "MeshInstance3D", true, false)
+	expect(meshes.size() == 22, "the dive suit has its 22 parts (%d)" % meshes.size())
+	for n: Node in meshes:
+		expect((n as MeshInstance3D).material_override == m, "%s draws with the masked material" % n.name)
+	var player: AnimationPlayer = HardSuitTripoDemo.add_test_motions(suit)
+	expect(player != null and player.get_animation(&"walk").get_track_count() >= 5, "the test motions find the same rig's bones")
+	suit.queue_free()

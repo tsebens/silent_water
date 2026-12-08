@@ -32,6 +32,11 @@
   ],
   "visor_parts": [
    3
+  ],
+  "soft_below": 0.18,
+  "soft_parts": [
+   6,
+   14
   ]
  },
  "caps": [

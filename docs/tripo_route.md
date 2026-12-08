@@ -65,7 +65,7 @@ It draws every part in its own colour, front and back, and prints each part's he
 | `height` | the model's height in the game, in metres |
 | `triangles` | the triangle target for the whole model |
 | `wear_bake` | the edge bake: `radius` (model units; Tripo models are 1 unit tall), `gain`, `crease`, and AO `samples` |
-| `masks` | which parts may carry the band (`band_parts`, with its hue range `band_hue`), markings, lamps and the visor |
+| `masks` | which parts may carry the band (`band_parts`, with its hue range `band_hue`), markings, lamps and the visor; optionally `soft_below` (how dark counts as rubber, 0.30 unless set) and `soft_parts` (parts that are rubber whatever their paint, such as hoses) |
 | `caps` | parts whose open edges are closed (parts that overlap others: backpack, shoulder plates) |
 | `gaiters` | part to bone: limbs whose open edge on the torso gets a stretching rubber sleeve |
 | `bind` | `torso` (its part number); `rigid` (part to the one bone it follows); `redirect` (for the torso: bone-name fragments whose weights are handed to another bone); `bands` (part to bone and width: a rubber-only blend on the seam with the torso); `segmented` (limb parts: plates rigid, rubber blending) |
@@ -125,6 +125,15 @@ By hand, following the hard suit's folder:
 - `<slug>_demo.tscn`: the demo stage and camera. Keys 1 to 4 switch the crew slot; 5 and 6 play two test motions (a walk on the spot, an arm raise); 0 returns to rest.
 
 **Look** at the test motions for bending plates, gaps and stretched paint.
+
+## What the second asset showed
+
+The standard dive suit (#2285) went through with one settings file and two small script changes. What differed from the hard suit:
+
+- **Tripo cut it into 22 parts, not 16, and not symmetrically.** One leg came as thigh, knee band and lower leg; the left arm had three small patches of its own; the hips were four parts. The parts sheet and the settings file absorbed this.
+- **Limbs in several parts need gaiters between them.** A gaiter can name the neighbouring part it anchors to (`"4": "R_Thigh@5"`: the lower leg's edge on the thigh).
+- **A suit painted dark all over has no clean line between shell and rubber.** With the hard suit's threshold 42% of the surface came out as rubber. `soft_below` 0.18 brought that to 12%, at the cost of the black gloves, boots and knee backs reading as shell. The visor then needed its own darkness rule.
+- **The helmet's number was taken for a lamp**, and the forearm bands of the concept did not come through.
 
 ## Known limits
 
