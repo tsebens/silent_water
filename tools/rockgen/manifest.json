@@ -31,6 +31,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -42,7 +43,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 216
   },
@@ -76,6 +77,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -87,7 +89,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 232
   },
@@ -121,6 +123,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -132,7 +135,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 312
   },
@@ -166,6 +169,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -177,7 +181,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 560
   },
@@ -211,6 +215,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -222,7 +227,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 372
   },
@@ -256,6 +261,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -267,7 +273,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 480
   },
@@ -301,6 +307,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -312,7 +319,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 384
   },
@@ -346,6 +353,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -357,7 +365,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 308
   },
@@ -391,6 +399,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -402,7 +411,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 420
   },
@@ -436,6 +445,7 @@
     "bevel": 0.0,
     "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
@@ -447,7 +457,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 304
   },
@@ -481,6 +491,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -492,7 +503,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 344
   },
@@ -526,6 +537,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -537,7 +549,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 394
   },
@@ -571,6 +583,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -582,7 +595,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 408
   },
@@ -616,6 +629,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -627,7 +641,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 410
   },
@@ -661,6 +675,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -672,7 +687,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 382
   },
@@ -706,6 +721,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -717,7 +733,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 438
   },
@@ -751,6 +767,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -762,7 +779,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 360
   },
@@ -796,6 +813,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -807,7 +825,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 350
   },
@@ -841,6 +859,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -852,7 +871,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 384
   },
@@ -886,6 +905,7 @@
     "bevel": 0.06,
     "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
@@ -897,7 +917,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 400
   },
@@ -931,6 +951,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -942,7 +963,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1158
   },
@@ -976,6 +997,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -987,7 +1009,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 774
   },
@@ -1021,6 +1043,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1032,7 +1055,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 366
   },
@@ -1066,6 +1089,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1077,7 +1101,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 436
   },
@@ -1111,6 +1135,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1122,7 +1147,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1186
   },
@@ -1156,6 +1181,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1167,7 +1193,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 510
   },
@@ -1201,6 +1227,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1212,7 +1239,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1146
   },
@@ -1246,6 +1273,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1257,7 +1285,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1218
   },
@@ -1291,6 +1319,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1302,7 +1331,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 842
   },
@@ -1336,6 +1365,7 @@
     "bevel": 0.032,
     "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
@@ -1347,7 +1377,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 392
   },
@@ -1381,6 +1411,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1392,7 +1423,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1606
   },
@@ -1426,6 +1457,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1437,7 +1469,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 610
   },
@@ -1471,6 +1503,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1482,7 +1515,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 924
   },
@@ -1516,6 +1549,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1527,7 +1561,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1698
   },
@@ -1561,6 +1595,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1572,7 +1607,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 690
   },
@@ -1606,6 +1641,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1617,7 +1653,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 982
   },
@@ -1651,6 +1687,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1662,7 +1699,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1382
   },
@@ -1696,6 +1733,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1707,7 +1745,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 964
   },
@@ -1741,6 +1779,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1752,7 +1791,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 692
   },
@@ -1786,6 +1825,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1797,7 +1837,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1136
   },
@@ -1831,6 +1871,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1842,7 +1883,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 852
   },
@@ -1876,6 +1917,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1887,7 +1929,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1670
   },
@@ -1921,6 +1963,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1932,7 +1975,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1592
   },
@@ -1966,6 +2009,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -1977,7 +2021,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1290
   },
@@ -2011,6 +2055,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2022,7 +2067,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 734
   },
@@ -2056,6 +2101,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2067,7 +2113,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1524
   },
@@ -2101,6 +2147,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2112,7 +2159,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1428
   },
@@ -2146,6 +2193,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2157,7 +2205,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1460
   },
@@ -2191,6 +2239,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2202,7 +2251,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1246
   },
@@ -2236,6 +2285,7 @@
     "bevel": 0.035,
     "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
@@ -2247,7 +2297,7 @@
     ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
    "triangles": 1306
   }

@@ -6,7 +6,8 @@
 Rocks are faceted (#2299): each is one or more blocks cut from a box by planes, with bevelled edges and corners, cut at
 a flat base, scaled into its class's size range and shifted so the base sits `burial` below the origin plane (shaping
 is in `facet.py`). Output has smooth normals over shared vertices (decision #1153; a face's middle has vertices of its
-own, so faces still shade flat), vertex colours on the visual mesh only (edge wear, crevice, per-rock seed), and
+own, so faces still shade flat), vertex colours on the visual mesh only (edge wear, crevice, per-rock seed, crack cell
+size), and
 surfaces named by palette role. Boulders, outcrops and monoliths also emit a `-convcol` node: a convex solid round the
 whole rock, for collision.
 
@@ -24,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 import facet
-from profiles import FORM_PATCH, PROFILES, ROLE_WEIGHTS
+from profiles import CRACK_SCALE_M, FORM_PATCH, PROFILES, ROLE_WEIGHTS
 
 
 @dataclass
@@ -33,7 +34,7 @@ class Mesh:
     verts: np.ndarray                        # (V, 3) float64
     tris: np.ndarray                         # (T, 3) int
     roles: list[str] = field(default_factory=list)   # length T
-    colors: np.ndarray | None = None         # (V, 3) float32 COLOR_0: edge wear, crevice depth, rock seed (visual only)
+    colors: np.ndarray | None = None         # (V, 4) float32 COLOR_0: edge wear, crevice, rock seed, crack cell (visual only)
 
 
 @dataclass
@@ -137,7 +138,8 @@ def make_rock(cls: str, variant: int, seed: int = 0) -> Rock:
     centre = np.array([(lo[0] + hi[0]) / 2, 0.0, (lo[2] + hi[2]) / 2])
     visual = Mesh(_finish(v, scale, centre, p.burial, base_y), tris, [role] * len(tris))
     seed_value = rock_seed_value(p.class_id, variant, seed)
-    visual.colors = np.stack([wear, crevice, np.full(len(v), seed_value)], axis=1).astype(np.float32)
+    crack = np.full(len(v), min(1.0, p.crack * target / CRACK_SCALE_M))
+    visual.colors = np.stack([wear, crevice, np.full(len(v), seed_value), crack], axis=1).astype(np.float32)
     hull = None
     if p.convcol:
         hv, ht = facet.support_hull(v, base_y)
@@ -222,7 +224,7 @@ def write_glb(rock: Rock, path: Path) -> None:
         pos = m.verts.astype(np.float32)
         nrm = vertex_normals(m).astype(np.float32)
         pa, na = add(pos, "VEC3", 5126, 34962, True), add(nrm, "VEC3", 5126, 34962)
-        ca = add(m.colors.astype(np.float32), "VEC3", 5126, 34962) if m.colors is not None else None
+        ca = add(m.colors.astype(np.float32), "VEC%d" % m.colors.shape[1], 5126, 34962) if m.colors is not None else None
         prims = []
         for role in dict.fromkeys(m.roles):
             if role not in mat_index:

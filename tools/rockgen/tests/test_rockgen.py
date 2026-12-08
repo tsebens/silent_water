@@ -206,7 +206,7 @@ def test_a_dent_reads_as_crevice():
 @pytest.mark.parametrize("cls", CLASSES)
 def test_colours_are_deterministic_ranged_and_visual_only(cls):
     a, b = rockgen.make_rock(cls, 2, 5), rockgen.make_rock(cls, 2, 5)
-    assert a.visual.colors is not None and a.visual.colors.shape == (len(a.visual.verts), 3)
+    assert a.visual.colors is not None and a.visual.colors.shape == (len(a.visual.verts), 4)
     assert np.array_equal(a.visual.colors, b.visual.colors)
     assert a.visual.colors.min() >= 0.0 and a.visual.colors.max() <= 1.0
     assert len(np.unique(a.visual.colors[:, 2])) == 1                        # one seed value per rock
@@ -234,3 +234,14 @@ def test_colours_leave_geometry_untouched(cls, tmp_path):
     for name in ("POSITION", "NORMAL"):
         assert attr(dc, bc, name) == attr(dn, bn, name)
     assert len(dc["meshes"][0]["primitives"]) == len(dn["meshes"][0]["primitives"])
+
+
+def test_crack_cell_is_per_rock_and_scales_with_class():
+    from profiles import CRACK_SCALE_M
+    assert float(rockgen.make_rock("gravel", 0, 0).visual.colors[:, 3].max()) == 0.0         # gravel has no cracks
+    cells = {}
+    for cls in ("cobbles", "boulders", "outcrops"):
+        a = rockgen.make_rock(cls, 0, 0).visual.colors[:, 3]
+        assert len(np.unique(a)) == 1 and 0.0 < float(a[0]) <= 1.0
+        cells[cls] = float(a[0]) * CRACK_SCALE_M
+    assert cells["cobbles"] < cells["boulders"] < cells["outcrops"]

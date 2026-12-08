@@ -18,9 +18,32 @@ class Placed:
 	var lift: float = 0.0
 	## True when the transform's y is a water depth to keep, not ground to snap to (pelagic).
 	var keep_y: bool = false
+	## Silt on the instance, 0..1, from the biomes at its place ([member BiomeDef.rock_silt]); abiotic props only.
+	var silt: float = 0.0
 
 
 const BANDS_PATH: String = "res://assets/biota/depth_bands.tres"
+
+static var _rock_silt: Dictionary = {}
+
+
+## [member BiomeDef.rock_silt] by biome id, loaded once.
+static func rock_silt_of(id: StringName) -> float:
+	if _rock_silt.is_empty():
+		for b: BiomeDef in BiomeMap.load_defs():
+			_rock_silt[b.id] = b.rock_silt
+	return float(_rock_silt.get(id, 0.0))
+
+
+## The silt at cell ([param i], [param j]): each biome's [member BiomeDef.rock_silt] weighted by its share of the cell.
+static func silt_at(bm: BiomeMap.Result, i: int, j: int) -> float:
+	var total: float = 0.0
+	var silt: float = 0.0
+	for s: int in range(bm.ids.size()):
+		var w: float = bm.weight_at(i, j, s)
+		total += w
+		silt += w * rock_silt_of(bm.ids[s])
+	return silt / total if total > 0.0 else 0.0
 
 
 ## Everything to place inside [param rect] (world x, z; half-open).
@@ -65,7 +88,10 @@ static func place(out: TerrainOutput, registry: DecorationRegistry, rect: Rect2,
 					chance += bm.weight_at(cell.x, cell.y, s)
 			if p.z >= chance:
 				continue
-			result.append(_make(out.height, def, seed_value, key, p, y, depth_bands, deepest))
+			var placed: Placed = _make(out.height, def, seed_value, key, p, y, depth_bands, deepest)
+			if not def.is_biotic():
+				placed.silt = silt_at(bm, cell.x, cell.y)
+			result.append(placed)
 	var tpl: DecorationDef = VentPlacer.template(registry)
 	if not filtered or (tpl != null and only.has(tpl)):
 		result.append_array(VentPlacer.place(out, registry, rect))

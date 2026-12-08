@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_OUT = HERE.parent.parent / "assets" / "decorations" / "rocks"
 DEFAULT_MANIFEST = HERE / "manifest.json"
 # vertex data on every visual mesh (never the -convcol hull); see rockgen.convexity_colors
-ATTRIBUTES = {"COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"}
+ATTRIBUTES = {"COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"}
 
 
 def entries() -> list[dict]:
