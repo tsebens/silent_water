@@ -57,9 +57,9 @@ jobs:
   cadkit:
     runs-on: ubuntu-latest
     # A PR runs the fast set plus the slow tests its changed files select, in parallel (#2244, #2247); a push to dev
-    # runs everything but the nightly-marked tests. Both get 40 minutes for now: after #2247 the PR job was cancelled at
-    # 20 minutes on every run, and pushes took 19 to 35 (#2287). Lower the PR limit once --durations shows the cost.
-    timeout-minutes: 40
+    # runs everything. The whole suite takes about two minutes since the determinism test stopped building every scene
+    # (#2287, #2292), so 10 minutes catches a runaway early (#2291).
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -89,8 +89,8 @@ jobs:
         # The tree sync check (tests/test_tree.py, `cadkit verify`) is opt-in and does not run here (decision #2126):
         # some organics build differently on different runners, so it failed by chance and stalled the pipeline.
         # A PR: fast set plus the slow tests the changed files select (a change under tools/cadkit/cadkit/ selects them
-        # all). A push: no list, so everything runs except the tests marked nightly (the full-build determinism test),
-        # which only the nightly (cadkit-nightly.yml) runs (#2287). --durations prints the 20 slowest tests.
+        # all). A push: no list, so everything runs. The nightly (cadkit-nightly.yml) also runs everything.
+        # --durations prints the 20 slowest tests.
         env:
           CHANGED_EVENT: ${{ github.event_name }}
         run: |

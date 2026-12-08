@@ -4,9 +4,6 @@
 paths one per line, deselects the slow tests unless a changed scene or one that depends on it is named by the test's
 `@pytest.mark.scenes(...)`; a change under `tools/cadkit/cadkit/` or to this file selects everything. Without the list
 nothing is filtered.
-
-A `@pytest.mark.nightly` test is deselected everywhere unless `CADKIT_NIGHTLY=1` (or `--nightly`) is set, which only
-the nightly workflow does (#2287): it is too long for a PR or a push and guards something that rarely changes.
 """
 import os
 from pathlib import Path
@@ -18,11 +15,6 @@ SCENES_DIR = Path(__file__).resolve().parents[1] / "scenes"
 
 def pytest_addoption(parser):
     parser.addoption("--changed-from", default=None, help="file listing changed repo-relative paths, one per line")
-    parser.addoption("--nightly", action="store_true", default=False, help="also run the tests marked nightly")
-
-
-def _nightly(config) -> bool:
-    return bool(config.getoption("--nightly")) or os.environ.get("CADKIT_NIGHTLY", "") not in ("", "0")
 
 
 def _changed(config) -> list[str] | None:
@@ -33,11 +25,6 @@ def _changed(config) -> list[str] | None:
 
 
 def pytest_collection_modifyitems(config, items):
-    if not _nightly(config):
-        late = [item for item in items if item.get_closest_marker("nightly") is not None]
-        if late:
-            config.hook.pytest_deselected(items=late)
-            items[:] = [item for item in items if item.get_closest_marker("nightly") is None]
     changed = _changed(config)
     if changed is None:
         return

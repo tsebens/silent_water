@@ -1,7 +1,6 @@
 name: cadkit nightly
 
-# The full cadkit suite (every slow test, and the tests marked nightly) once a night on dev; a PR only runs what its
-# changes select, and neither a PR nor a push runs the nightly-marked tests (docs/asset_process.md, #2287).
+# The full cadkit suite (every slow test) once a night on dev; a PR only runs what its changes select (docs/asset_process.md).
 # A failure opens or updates the single "cadkit full suite failing on dev" issue; a pass closes it.
 on:
   schedule:
@@ -11,7 +10,7 @@ on:
 jobs:
   full:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10   # the suite takes about two minutes (#2291, #2292)
     permissions:
       contents: read
       issues: write
@@ -29,8 +28,6 @@ jobs:
       - name: cadkit tests, everything
         id: tests
         working-directory: tools/cadkit
-        env:
-          CADKIT_NIGHTLY: '1'
         run: uv run pytest -q -n auto --durations=20
       - name: Failure issue
         if: always() && steps.tests.outcome != 'skipped'

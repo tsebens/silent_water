@@ -31,5 +31,4 @@ testpaths = ["tests"]
 markers = [
     "slow: full scene builds and other minutes-long tests; `-m \"not slow\"` skips them",
     "scenes(*slugs): scenes a slow test covers; \"*\" means any scene change selects it",
-    "nightly: runs only with CADKIT_NIGHTLY=1 or --nightly (the nightly workflow); too long for a PR or a push",
 ]
