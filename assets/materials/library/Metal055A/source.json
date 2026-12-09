@@ -1,0 +1,16 @@
+{
+ "id": "Metal055A",
+ "source": "ambientcg",
+ "use": "worn",
+ "why": "Polished steel with fine scuffs: the bare metal that shows on worn edges.",
+ "size": "1K",
+ "page": "https://ambientcg.com/view?id=Metal055A",
+ "licence": "CC0 1.0",
+ "files": {
+  "basecolor": "Metal055A_1K-JPG_Color.jpg",
+  "height": "Metal055A_1K-JPG_Displacement.jpg",
+  "metallic": "Metal055A_1K-JPG_Metalness.jpg",
+  "normal": "Metal055A_1K-JPG_NormalGL.jpg",
+  "roughness": "Metal055A_1K-JPG_Roughness.jpg"
+ }
+}

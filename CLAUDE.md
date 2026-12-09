@@ -53,6 +53,7 @@ Tristan runs several interactive sessions on this repo at once; their titles are
   - **On Pro** (`--image-provider google-pro`): only when a specific need shows that 2.1 can't meet, or when Tristan asks. A side-by-side on the control module panels (#2265, round 16) found Pro's gain marginal, and it invented details.
   - **Re-making a variant on Pro:** refine it with `--image-provider google-pro`, which re-passes the same greybox.
   - **Why:** Pro costs about four times as much per image.
+- **Suits and other character-like assets from concept art** can go through the **Tripo route** (trial): Tripo makes the parts and the rig, local scripts make the low-poly, the role masks and the binding. The workflow is [`docs/tripo_route.md`](docs/tripo_route.md); the scripts are in `tools/tripo_route/`.
 - The image-to-3D route in Asset Studio ([`docs/asset_pipeline.md`](docs/asset_pipeline.md)) stays for anything cadkit can't model. The sub's hull is generated from `assets/models/vehicles/sub_interior/program.yaml` by a parametric script, to palette roles and triangle budgets. Onshape remains only as the source of the legacy `assets/sub/sub_model.glb` until the hull arc (#396) replaces it.
 
 ## Tech

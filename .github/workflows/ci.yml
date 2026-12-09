@@ -56,9 +56,10 @@ jobs:
   # palette; always on a push. It is the one job verdict lets be skipped.
   cadkit:
     runs-on: ubuntu-latest
-    # A PR runs the fast set plus the slow tests its changed files select, in parallel (#2244, #2247). A push to dev
-    # runs everything, which took about 19 min serially (2026-12-04), so it keeps the larger limit.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 20 || 40 }}
+    # A PR runs the fast set plus the slow tests its changed files select, in parallel (#2244, #2247); a push to dev
+    # runs everything. The whole suite takes about two minutes since the determinism test stopped building every scene
+    # (#2287, #2292), so 10 minutes catches a runaway early (#2291).
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -89,11 +90,12 @@ jobs:
         # some organics build differently on different runners, so it failed by chance and stalled the pipeline.
         # A PR: fast set plus the slow tests the changed files select (a change under tools/cadkit/cadkit/ selects them
         # all). A push: no list, so everything runs. The nightly (cadkit-nightly.yml) also runs everything.
+        # --durations prints the 20 slowest tests.
         env:
           CHANGED_EVENT: ${{ github.event_name }}
         run: |
           if [ "$CHANGED_EVENT" = "pull_request" ]; then export CADKIT_CHANGED="$RUNNER_TEMP/cadkit_changed.txt"; fi
-          uv run pytest -q -n auto
+          uv run pytest -q -n auto --durations=20
 
   # Opens, updates or closes the single "cadkit full suite failing on dev" issue after a push to dev. Runs no PR code.
   cadkit-report:

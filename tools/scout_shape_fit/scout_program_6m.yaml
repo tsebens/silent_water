@@ -1,0 +1,212 @@
+# EXPLORATORY (2026-12-04, not committed): the scout at 6 m tall, its shape traced from
+# concepts/sub/scout/concept/scout_side_profile.png. Tristan: the cutaways put the sub at about three crew heights, so
+# 6 m keel to roof; every other dimension follows the art's proportions (scale 0.01316 m per art pixel).
+# The exterior sections (envelope, profile, section, dome, stern_duct) are rebuilt from the art. The rest of the file is
+# the 4.6 m program mapped onto the bigger hull (x x1.467, y x1.304 about the old centre, z x1.675): a placeholder
+# layout, not re-planned. Clearances and door sizes are unchanged.
+
+
+envelope:
+  length_m: 13.4             # dome front (z -6.7) to stern duct lip (z +6.7)
+  width_m: 4.4               # at the widest station, on the section's widest line
+  belly_height_m: 6.0         # level roof to the keel's lowest point, at the deepest station
+  top_y_m: 3.0
+  belly_y_m: -3.0
+  plan_exponent: 2.6
+  section_exponent: 2.4
+  wall_m: 0.12
+
+# Side profile stations, bow to stern: [z, top_y, bottom_y, half_width], traced from the art. The forward roof is a
+# hump that steps down aft of the side bay; the keel is deepest just forward of amidships and climbs steeply to the
+# high, round tail.
+profile:
+  s0: [-5.84, 1.64, -1.84, 1.75]     # dome ring
+  s1: [-5.38, 2.5, -2.04, 1.95]
+  s2: [-4.72, 2.76, -2.47, 2.05]
+  s3: [-4.07, 2.92, -2.66, 2.15]
+  s4: [-2.75, 2.95, -2.89, 2.2]
+  s5: [-1.43, 3.0, -3.0, 2.2]     # deepest
+  s6: [-0.12, 2.96, -2.92, 2.15]
+  s7: [0.93, 2.83, -2.63, 2.05]
+  s8: [1.46, 2.46, -2.3, 1.95]     # roof steps down aft of the forward hump
+  s9: [1.99, 2.46, -1.87, 1.85]
+  s10: [2.51, 2.45, -1.38, 1.75]
+  s11: [3.17, 2.42, -0.95, 1.6]
+  s12: [3.83, 2.37, -0.62, 1.45]
+  s13: [4.68, 2.24, -0.26, 1.25]     # tail end, at the duct
+
+# The cross-section at each station is an egg: a superellipse (section_exponent) whose widest line sits this fraction
+# of the way up from the keel. Below 0.5 the belly bulges out from the roof down; the tail is round (0.5).
+section:
+  s0: 0.45
+  s1: 0.44
+  s2: 0.42
+  s3: 0.4
+  s4: 0.38
+  s5: 0.37
+  s6: 0.37
+  s7: 0.38
+  s8: 0.4
+  s9: 0.42
+  s10: 0.44
+  s11: 0.46
+  s12: 0.48
+  s13: 0.5
+
+
+# The cockpit dome (as the workhorse's, #594): a hemisphere of clear acrylic bulging forward of a steel ring. The ring's
+# plane is z ring_z_m; the sphere's centre is on the centreline in that plane, centre_below_eye_m under the seated eye.
+# The ring's tip reaches forward to ring_z_m - diameter_m / 2 = the bow (z -4.0), forward third of the hull.
+dome:
+  diameter_m: 3.3                 # the ring's clear aperture; the glass fills the bow, as in the art
+  ring_centre: [0.0, -0.11, -5.84]
+  ring_axis: [0.0, 0.0, -1.0]
+  ring_width_m: 0.16
+  cap_depth_m: 0.86               # the glass bulges this far forward of the ring: a cap, not a hemisphere
+  centre_below_eye_m: 0.1
+  floor_y_m: -2.22
+
+# Two seats side by side in the dome. eye_height_m is read from sub_interior/program.yaml (dome.eye_height_m): the
+# test checks they agree. A seat is [x, floor y, z] (the sit point); the eye is eye_height_m above it.
+seats:
+  eye_height_m: 1.15
+  seat_port: [-0.66, -2.22, -4.86]
+  seat_starboard: [0.66, -2.22, -4.86]
+
+# Round pressure hatches (#2004), on the centreline. The roof one sits flush in a low raised collar (no conning tower).
+hatches:
+  roof_hatch: [0, 3, -0.5]   # over the ladder shaft, a little aft of the old position
+  belly_hatch: [0, -3, -0.5]
+  roof_axis: [0.0, 1.0, 0.0]
+  belly_axis: [0.0, -1.0, 0.0]
+  diameter_m: 0.9
+  collar_height_m: 0.15
+  collar_diameter_m: 1.3
+
+# The side module interface (#1998): a framed square plate on the starboard hull at upper-deck height. No module is fitted.
+module_plate:
+  centre: [2.2, 0.91, -3.02]   # beside the upper forward room's module station
+  axis: [1.0, 0.0, 0.0]
+  size_m: 1.0
+  frame_m: 0.08
+
+# Side thruster pods, one scene instanced twice (the port one mirrored).
+pods:
+  pod_port: [-2.27, -2.09, 2.01]
+  pod_starboard: [2.27, -2.09, 2.01]
+  length_m: 0.8
+  diameter_m: 0.4
+
+# The shrouded ducted thruster at the high tail; the prop is its own part (it spins).
+stern_duct:
+  centre: [0.0, 1.03, 4.75]     # the duct's front face; it runs aft from here
+  axis: [0.0, 0.0, 1.0]
+  outer_diameter_m: 2.63
+  inner_diameter_m: 2.3
+  length_m: 1.95
+  prop_centre: [0.0, 1.03, 5.14]
+
+# The folding manipulator arm, stowed under the chin.
+arm_mount:
+  position: [0, -2.41, -4.02]
+  axis: [0.0, 0.0, -1.0]
+
+# Exterior lights, each its own node so a light can be attached later. The dome work lights ring the steel ring; the
+# navigation lights are small (port red, starboard green, stern white).
+lights:
+  Light_Dome_00: [0, 0.46, -5.03]
+  Light_Dome_01: [-1.47, -0.2, -5.03]
+  Light_Dome_02: [1.47, -0.2, -5.03]
+  Light_Dome_03: [-1.47, -1.5, -5.03]
+  Light_Dome_04: [1.47, -1.5, -5.03]
+  Light_Nav_Port: [-2.13, 1.83, -1.68]
+  Light_Nav_Starboard: [2.13, 1.83, -1.68]
+  Light_Nav_Stern: [0, 2.22, 6.53]
+
+# The envelope of one work-light fixture (M29.11, #2104): a round housing on its base plane, the lens facing out of it.
+light_fixture:
+  diameter_m: 0.16
+  depth_m: 0.05              # base plane to the lens face
+
+# Plate and seam layout for the hull shell (M29.5, #2098): a few large panels whose seams follow the hull's form, as in
+# concept/scout_side_profile.png refitted to the taller hull. Seams are shallow grooves; fastener wells are clean round
+# recessed pockets in short runs at a few joints (never raised or domed, never along every seam). Each seam is a rule the
+# script projects onto the skin (the cut is the skin shell of that depth meeting a thin slab or ring):
+#   seam_dome_collar: [z_m, y_m, tilt_deg]   a plane through (z, y), tilted so it runs further aft towards the roof: sweeps
+#                                            from the roof down past the cheek toward the chin
+#   seam_roof_edge: [angle_deg, z0_m, z1_m]  the shoulder: a plane through the long axis at this angle above starboard (port mirrored)
+#   seam_belly_line: [angle_deg, z0_m, z1_m] the same, below the horizontal, along the belly's widest line
+#   seam_centreline: [z0_m, z1_m]            on the centreline of the roof, from behind the dome to the roof insert
+#   seam_side_bay: [z_m, y_m, radius_m]      a ring on each flank, on the centre (z, y) with this radius
+#   seam_tail_break: [z_m]                   a ring across the whole hull, ahead of the stern duct
+# Wells: each run is `well_count` pockets `well_pitch_m` apart, set `well_offset_m` aft of its seam, at the ends of the tail
+# break (roof and belly), the dome collar (both cheeks) and the side bay rings (both flanks): 6 runs.
+plates:
+  groove_width_m: 0.02
+  groove_depth_m: 0.01
+  well_diameter_m: 0.05
+  well_depth_m: 0.012
+  well_pitch_m: 0.17
+  well_count: 8              # per run; 6 runs, so 48 wells (at most 150)
+  well_offset_m: 0.07
+  seam_dome_collar: [-3.69, -0.52, 15]
+  seam_roof_edge: [60, -4.69, 4.02]
+  seam_belly_line: [-35, -4.02, 3.69]
+  seam_centreline: [-4.36, -1.59]
+  seam_side_bay: [1.51, -0.13, 0.98]
+  seam_tail_break: [4.36]
+  band_z: [[-2.18, -1.68], [3.02, 3.52]]   # safety-orange bands: z ranges
+
+# ---- Interior (M29.13, #2186; layout #1998, concept #2185) ----
+# Clearances come from the workhorse (sub_interior/program.yaml, clearances): the test reads those values from there and
+# checks these agree, so the workhorse stays the authority.
+clearances:
+  aisle_min_m: 0.8
+  head_clear_m: 2.0
+  hatch_width_m: 0.75
+  hatch_height_m: 1.85
+
+# Two walkable levels. A floor_y is the walking surface; the slab is the floor's thickness under it, so the level below
+# has its ceiling at (upper floor_y - slab). The upper level's ceiling is the roof's inside (top_y - wall).
+levels:
+  lower_floor_y_m: -2.74
+  upper_floor_y_m: 0.13
+  slab_m: 0.1
+
+# The one ladder shaft, from the roof hatch down to the bottom hatch (hatches section), a little aft of scout_iso_d.
+# Ranges are [from, to]. The ladder itself is not modelled.
+shaft:
+  x: [-0.81, 0.81]
+  y: [-2.87, 2.87]
+  z: [-1.42, 0.42]
+
+# Rooms: level (lower, upper or seated), then x, y and z ranges. The cockpit is seated and reached by a door from the lower
+# forward room only; the wall between them sits a little toward the dome (z -2.6). The tail is not walked.
+rooms:
+  cockpit: [seated, -1.47, 1.47, -2.22, 0.59, -6.53, -4.36]
+  lower_forward: [lower, -1.47, 1.47, -2.74, 0.0, -4.36, -1.42]
+  upper_forward: [upper, -1.76, 1.76, 0.13, 2.87, -4.86, -1.42]
+  upper_stern: [upper, -1.47, 1.47, 0.13, 2.87, 0.42, 3.35]
+  lower_stern: [lower, -1.32, 1.32, -2.74, 0.0, 0.42, 2.51]
+  tail: [none, -0.73, 0.73, -1.57, 2.48, 3.35, 6.7]
+
+# Station footprints on the room's floor: room, then x and z ranges [x0, x1, z0, z1]. Two seated pilots are the seats
+# section's. No two footprints on one level overlap, and each leaves an aisle through its room.
+stations:
+  map_table: [lower_forward, -1.47, -0.59, -4.02, -2.68]
+  life_support: [lower_forward, 1.03, 1.47, -4.02, -2.01]
+  survivor_seat: [lower_forward, -1.47, -0.88, -2.18, -1.51]
+  science_module: [upper_forward, 0.29, 1.76, -4.36, -2.01]
+  breaker_panel: [upper_stern, 0.88, 1.47, 0.67, 3.02]
+  ballast_backup: [upper_stern, -1.47, -0.88, 0.67, 3.02]
+  suit_lockers: [lower_stern, -1.32, -0.73, 0.5, 2.34]
+  bilge_pump: [lower_stern, 0.88, 1.32, 0.67, 1.68]
+
+# Connections: from, to, width, height. Each shaft hatch opens one room onto the shaft; the cockpit door opens to the
+# lower forward room. The roof and bottom hatches (hatches section) are the shaft's two ends to the sea.
+connections:
+  door_cockpit: [cockpit, lower_forward, 0.8, 1.9]
+  hatch_lower_forward: [shaft, lower_forward, 0.8, 1.9]
+  hatch_upper_forward: [shaft, upper_forward, 0.8, 1.9]
+  hatch_upper_stern: [shaft, upper_stern, 0.8, 1.9]
+  hatch_lower_stern: [shaft, lower_stern, 0.8, 1.9]

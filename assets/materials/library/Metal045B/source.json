@@ -1,0 +1,16 @@
+{
+ "id": "Metal045B",
+ "source": "ambientcg",
+ "use": "paint",
+ "why": "Off-white satin coated metal, smoother than Metal044B.",
+ "size": "1K",
+ "page": "https://ambientcg.com/view?id=Metal045B",
+ "licence": "CC0 1.0",
+ "files": {
+  "basecolor": "Metal045B_1K-JPG_Color.jpg",
+  "height": "Metal045B_1K-JPG_Displacement.jpg",
+  "metallic": "Metal045B_1K-JPG_Metalness.jpg",
+  "normal": "Metal045B_1K-JPG_NormalGL.jpg",
+  "roughness": "Metal045B_1K-JPG_Roughness.jpg"
+ }
+}

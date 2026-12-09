@@ -1,0 +1,16 @@
+{
+ "id": "Metal046B",
+ "source": "ambientcg",
+ "use": "dark",
+ "why": "Dark coated metal, matte, slightly pitted: nozzles, shroud, arm cradle.",
+ "size": "1K",
+ "page": "https://ambientcg.com/view?id=Metal046B",
+ "licence": "CC0 1.0",
+ "files": {
+  "basecolor": "Metal046B_1K-JPG_Color.jpg",
+  "height": "Metal046B_1K-JPG_Displacement.jpg",
+  "metallic": "Metal046B_1K-JPG_Metalness.jpg",
+  "normal": "Metal046B_1K-JPG_NormalGL.jpg",
+  "roughness": "Metal046B_1K-JPG_Roughness.jpg"
+ }
+}

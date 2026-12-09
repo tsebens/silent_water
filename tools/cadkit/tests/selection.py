@@ -56,10 +56,15 @@ def with_dependents(slugs: set[str], uses: dict[str, list[str]]) -> set[str]:
 
 
 def selected_scenes(changed: list[str], scenes_dir: Path) -> set[str] | str:
-    """ALL for a library change, else the changed scenes and their dependents (empty for an empty list)."""
+    """ALL for a library change, else the changed scenes and their dependents (empty for an empty list).
+
+    Only a slug with a build script is a scene: a folder under `assets/models/` that cadkit does not build (a Tripo-route
+    suit, say) selects nothing (#2287).
+    """
     if selects_everything(changed):
         return ALL
-    return with_dependents(changed_slugs(changed), uses_of(scenes_dir))
+    uses = uses_of(scenes_dir)
+    return with_dependents(changed_slugs(changed) & set(uses), uses)
 
 
 def slow_test_selected(test_scenes: set[str], selected: set[str] | str) -> bool:

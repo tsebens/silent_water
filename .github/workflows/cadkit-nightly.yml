@@ -10,7 +10,7 @@ on:
 jobs:
   full:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10   # the suite takes about two minutes (#2291, #2292)
     permissions:
       contents: read
       issues: write
@@ -28,7 +28,7 @@ jobs:
       - name: cadkit tests, everything
         id: tests
         working-directory: tools/cadkit
-        run: uv run pytest -q -n auto
+        run: uv run pytest -q -n auto --durations=20
       - name: Failure issue
         if: always() && steps.tests.outcome != 'skipped'
         env:

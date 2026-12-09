@@ -328,6 +328,66 @@ A role whose `.tres` is a `TexturedRoleMaterial` (`src/palette/textured_role_mat
 Uniform wear is highest on `control_interface` (0.4) as the most handled; `upholstery` and `trim_black` repeat every 0.5 m, the rest every metre.
 
 
+### Masked roles
+
+A model that arrives with painted colour (an image-to-3D mesh; the Tripo trial, #2272, #2276) can still take its look
+from roles. Its painted texture is split into **masks**, one per material class, and a `MaskedRoleMaterial`
+(`src/palette/masked_role_material.gd`, a `ShaderMaterial` on `src/palette/shaders/masked_role.gdshader`) names a role
+for each class. `roles[0]` is the base, drawn wherever the masks are empty; 1 to 3 read `mask_a`'s red, green and blue;
+4 to 6 read `mask_b`'s.
+
+The classes mean the same thing on **every** masked asset, the **standard class order** (`MaskedRoleMaterial.Class`),
+so masks, role lists and a wear profile's gains line up between assets:
+
+| Class | Mask | Name | What it is |
+| --- | --- | --- | --- |
+| 0 | (uncovered) | `BASE` | the main painted surface |
+| 1 | `mask_a` red | `SOFT` | rubber, fabric, hoses, joint gaiters |
+| 2 | `mask_a` green | `ACCENT` | the second paint colour |
+| 3 | `mask_a` blue | `IDENTITY` | the part that tells instances apart (a crew band) |
+| 4 | `mask_b` red | `MARKING` | numbers, labels, stencils |
+| 5 | `mask_b` green | `GLASS` | visors, lenses, dark screens |
+| 6 | `mask_b` blue | `LAMP` | lamps and other glowing parts |
+
+A model without a class leaves that channel empty; its role entry is then unused. A model that needs a class the
+order does not have is a reason to change the order for everyone (and the masks made so far), not to reuse a slot.
+
+Each class takes its **swatch, roughness, metallic, specular and glow** from its role (any kind
+of role; a role's opacity, stripe, textures and own wear settings are not used, and world roles get no water absorption here).
+`baked_normal` is the tangent-space normal map baked from the high-poly source. The masks, the shader and the material
+carry no colour, and the painted texture is not shipped.
+
+**Wear** on a masked material follows the wear shader's rule and knobs (`wear_blend.gdshader`, "Wear" below). The
+settings are shared: a **`WearProfile`** (`src/palette/wear_profile.gd`, files in `assets/materials/wear/`) holds the
+worn surface and the knobs, and every masked material that wears that way points at it through `wear`. An edit to a
+profile reaches each of those materials at once, in the editor and in the game. The first profile is
+`painted_metal.tres` (paint wearing to `hull_metal`). A profile holds:
+
+- `worn_role`: the **one surface a worn place blends toward** (its swatch and finish: bare metal under paint), so the
+  worn colour is a palette swatch too. Empty turns wear off.
+- `gains`: how much each class wears, in the standard order (0 for soft, glass and lamp; a class past the list wears
+  fully). `painted_metal` has 1, 0, 1, 0.6, 0.5, 0, 0.
+- `edge_lo`, `edge_hi`, `edge_strength`: where the baked edge map starts and ends wear.
+- `base_wear` (a floor everywhere), `ao_protects` (occluded places wear less), `ao_darken` (how much the baked AO
+  shades the colour), and an optional `breakup` texture with `breakup_scale` and `breakup_strength` (patchy wear).
+
+What stays on the asset's own material is what belongs to the asset: two more baked maps in the same UVs, `edge_map`
+(0 on open faces, 1 on outside edges and corners) and `ao_map` (1 open, 0 enclosed), and the `show_mask` debug view, which draws
+the wear in grey. An asset that should wear differently points at a different profile. With no profile, or no worn
+role in it, the wear is off and only the AO shading remains. Cost: 5 texture samples per fragment (two masks, normal,
+AO, edges), 6 with a breakup texture.
+
+A swatch edit reaches the model at once. A role's finish is read when the material loads, on a palette change and on
+`apply()`; in the editor it is also checked every frame, so tuning a role in the Inspector shows live (a role material
+does not announce a roughness edit). To give one instance a different role for a class, duplicate the material and
+replace that entry of `roles`: `HardSuitTripo.set_crew_slot()` swaps the arm band's role this way.
+
+The first user is the trial hard suit, `assets/models/equipment/hard_suit_tripo/` (demo:
+`hard_suit_tripo_demo.tscn`, keys 1 to 4 switch the crew band; 5 and 6 play test motions on its rig, 0 returns to rest). Its classes are shell (`interior_panel`), rubber
+(`trim_black`), orange (`crew_suit`), band (`crew_band_2`), marking (`label_plate`), visor (`screen_off`) and lamp
+(`lamp_work`), wearing by the `painted_metal` profile: stand-in choices from the existing roles, for Tristan to change. How the masks are made:
+[`tripo_route.md`](tripo_route.md).
+
 ### Wear
 
 The interior is **worn, but well maintained** (concept #1678): paint is worn through to polished metal where hands and boots touch, and the worn metal is smoother and shinier than the paint around it. The wear **rule**:
