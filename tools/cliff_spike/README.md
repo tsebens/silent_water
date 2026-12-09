@@ -26,6 +26,11 @@ The steps (`cliff4.py`, the current approach):
    `rockfall_settled.json`; `RESETTLE=1` runs it again.
 5. **Render.** With the maps present the cliff is shown with them (`UNBAKED=1` ignores them).
 
+**Seamount flanks (first pass).** `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
+so the same cuts give 30 to 80 m masses on a 300 m flank; the styles `mount` (the blend, lying back in tiers) and
+`columnar` (basalt flows of upright columns with rubble bands between) are made for it. Render with
+`CRACK=0.03 VIEW_SCALE=4 VIEWS=front,up`. Sector used: seed 1, `-300 -1140 -20 -860` (the larger seamount's north-west flank).
+
 The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
 `cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`
 simplifies it in the render script).

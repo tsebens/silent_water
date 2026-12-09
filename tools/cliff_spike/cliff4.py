@@ -18,12 +18,19 @@ from cliff3 import field
 
 BASE = dict(batter_deg=5.0, master=(8.0, 22.0), taper=28.0, cuts=16, ledge=(1.0, 4.0), setback=(6.0, 14.0), buttress=(2.0, 5.0),
             bed=(2.0, 7.0), thin=(0.7, 1.4), thin_share=0.3, joint=(6.0, 16.0), inset=0.3, tilt=(0.04, 0.05),
-            weak_share=0.0, weak=(0.5, 1.4), cracks=5, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
+            weak_share=0.0, weak=(0.5, 1.4), cracks=5, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
 STYLES = {
     "bedded": dict(weak_share=0.45, thin_share=0.45, bed=(2.0, 5.0), joint=(9.0, 24.0)),
     "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), chip=0.9, chip_size=(0.6, 2.6), cuts=11, tilt=(0.07, 0.09), cracks=9),
     "eroded": dict(round=1.0, weak_share=0.3, joint=(10.0, 26.0), cracks=3),
     "fluted": dict(flutes=1.0, bed=(4.0, 9.0), thin_share=0.15, joint=(12.0, 30.0), cracks=6),
+    # seamount flanks (run with SCALE=4: one unit here is 4 m there). The face lies back and climbs in tiers.
+    "mount": dict(taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
+                  chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=9, tilt=(0.06, 0.08), mix=1),
+    # columnar basalt: thick flows of upright columns, a rubbly band between flows, column tops broken off in steps
+    "columnar": dict(taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
+                     weak_share=0.0, joint=(1.3, 2.3), columns=1, chip=0.35, chip_size=(0.3, 0.9), cracks=2, tilt=(0.02, 0.03),
+                     bevel=(0.08, 0.16), inset=0.5, bend=0.25),
     "blend": dict(weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0), chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=7, tilt=(0.06, 0.08)),
 }
 sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
@@ -171,7 +178,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
     n_big = len(cells)
 
     # the weathering, each kind with its own strength from place to place
-    if style == "blend":
+    if style == "blend" or Q["mix"]:
         fs = {q: field(r, n=4, lu=70.0, ly=22.0) for q in "BMEF"}
         W = {q: (lambda u, y, f=f: float(sm(f(u, y), 0.3, 0.72))) for q, f in fs.items()}
     else:
@@ -183,6 +190,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
         weak.append(r.uniform(*Q["weak"]) if r.random() < Q["weak_share"] else 0.0)
     for yb in beds[1:-1]:                              # a bedding plane shows in runs, not end to end
         on = sm(band(us, yb), 0.38, 0.6) > 0.5
+        if Q["columns"]:
+            on[:] = True                               # a flow's top and bottom run the whole face
         edges = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]])))
         for a, b in zip(edges[::2], edges[1::2]):
             ua, ub = us[a], us[min(b, len(us) - 1)]
@@ -199,6 +208,36 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
         gj = min(len(beds) - 1, gi + int(r.integers(1, 5))); ya, yb = beds[gi], beds[gj]; ym = (ya + yb) / 2
         set_lean = r.normal(0, 0.14)                    # the joints of one group lean together
         u = u_lo + r.uniform(0, 8)
+        if Q["columns"]:                               # one flow at a time: columns where it is thick, rubble where thin
+            gj = gi + 1; ya, yb = beds[gi], beds[gj]; thick = yb - ya > 4.0
+            set_lean = r.normal(0, 0.05); u = u_lo + r.uniform(0, 2)
+            while u < u_hi:
+                if thick:
+                    cells = wander(cells, r, "y", ya, yb, u, set_lean + r.normal(0, 0.012), 0.02, (5.0, 9.0), u - 1.5, u + 1.5, None, r, Q["inset"])
+                    u += r.uniform(*Q["joint"])
+                else:
+                    cells = wander(cells, r, "y", ya, yb, u, r.normal(0, 0.3), 0.3, (1.0, 2.0), u - 2, u + 2, None, r, Q["inset"])
+                    u += r.uniform(1.5, 5.0)
+            if thick:                                  # columns break off at their own heights near the flow's top
+                brk = field(r, lu=14.0, ly=30.0)
+                new = []
+                for c in cells:
+                    bx = box_of(c); m_ = c["p"].mean(0)
+                    if bx[1] - bx[0] < 3.5 and ya - 0.5 < m_[1] < yb + 0.5 and bx[3] - bx[2] > 0.5 * (yb - ya) and r.random() < 0.75:
+                        cutat = yb - (yb - ya) * float(np.clip(r.uniform(0.0, 0.45) * (0.3 + 1.4 * brk(m_[0], ym)), 0.02, 0.6))
+                        lo_, hi_ = split(c["p"], np.array([0.0, 1.0]), cutat)
+                        if lo_ is not None and hi_ is not None and area(hi_) > 0.3 and area(lo_) > 0.3:
+                            new.append({**c, "p": lo_}); new.append({**c, "p": hi_, "d": c["d"] + r.uniform(0.6, 2.2)})
+                            continue
+                    new.append(c)
+                cells = new
+            else:
+                for c in cells:                        # the rubble band sits back under the columns
+                    m_ = c["p"].mean(0)
+                    if ya < m_[1] < yb:
+                        c["d"] += r.uniform(0.5, 1.6)
+            gi = gj
+            continue
         while u < u_hi:
             if r.random() < 0.25 + 0.7 * float(dens(u, ym)):
                 cells = wander(cells, r, "y", ya, yb, u, set_lean + r.normal(0, 0.08), 0.16, (2.5, 7.0), u - 5, u + 5, None, r, Q["inset"] * 0.6)
@@ -254,7 +293,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
         a = r.uniform(0, 6.283, n); ph = r.uniform(0, 6.283, n); k_ = 6.283 / (lam * r.uniform(0.6, 1.6, n))
         return lambda x: sum(np.sin(k_[i] * (x[:, 0] * np.cos(a[i]) + x[:, 1] * np.sin(a[i])) + ph[i]) for i in range(n)) / n * 1.7
     wa, wb, wc, wd = warp(8.0), warp(8.0), warp(22.0), warp(22.0)
-    amp = float(os.environ.get("BEND", "1.0"))
+    amp = float(os.environ.get("BEND", "1.0")) * Q["bend"]
     bend = lambda x: x + amp * np.stack([0.75 * wa(x) + 1.3 * wc(x), 0.75 * wb(x) + 1.3 * wd(x)], 1)
 
     def convex(poly):
@@ -459,13 +498,20 @@ if __name__ == "__main__":
     t0 = time.time()
     t = C.Terrain(sys.argv[1])
     rect = tuple(float(a) for a in sys.argv[2:6])
+    S = float(os.environ.get("SCALE", "1"))            # build a big landform at 1/S and write it out S times larger
+    if S != 1:
+        real = t
+        class Small:
+            def y(self, x, z): return real.y(np.asarray(x, float) * S, np.asarray(z, float) * S) / S
+        t = Small(); rect = tuple(a / S for a in rect)
+    RS = S * float(os.environ.get("ROCK_SCALE", "1" if S == 1 else "0.5"))
     out = Path(sys.argv[6]); out.mkdir(parents=True, exist_ok=True)
     seed = int(sys.argv[7]) if len(sys.argv) > 7 else 0; style = sys.argv[8] if len(sys.argv) > 8 else "bedded"
     blocks, carved, info = build(t, rect, seed, style)
     t1 = time.time()
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
     v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
-    m = rockgen.Mesh(v - c, tris, ["floor_rock"] * len(tris))
+    m = rockgen.Mesh((v - c) * S, tris, ["floor_rock"] * len(tris))
     m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
     rockgen.write_glb(rockgen.Rock("cliff", m, None, 0, 0), out / "cliff.glb")
     (out / "cliff_hi.glb").unlink(missing_ok=True)
@@ -477,11 +523,13 @@ if __name__ == "__main__":
         rock.convcol = None
         rockgen.write_glb(rock, out / "rocks" / f"{rock.name}.glb")
     for pl in places:
-        pl["at"] = [pl["at"][0] - c[0], pl["at"][1], pl["at"][2] - c[2]]
+        pl["at"] = [(pl["at"][0] - c[0]) * S, pl["at"][1] * S, (pl["at"][2] - c[2]) * S]
+        pl["m"] = [[a * RS for a in row] for row in pl["m"]]; pl["size"] *= RS
     (out / "rockfall.json").write_text(json.dumps(places))
     (out / "rockfall.glb").unlink(missing_ok=True)
     print(f"rockfall: {len(places)} rocks")
     tv, tt = C.terrain_mesh(carved, rect, step=1.0)
-    rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh(tv - c, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
-    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2)}))
+    rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh((tv - c) * S, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
+    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S)}))
+    print(f"face {(info['us'][-1] - info['us'][0]) * S:.0f} m long, {(v[:, 1].max() - v[:, 1].min()) * S:.0f} m tall")
     print(f"{style}: {info['big']} big cells, {info['cells']} cells, {len(tris)} triangles; carve {t1 - t0:.1f}s, mesh {time.time() - t1:.1f}s")

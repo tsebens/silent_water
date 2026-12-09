@@ -132,11 +132,15 @@ bpy.ops.object.light_add(type="SUN"); L = bpy.context.object; L.rotation_euler =
 L.data.energy = 3.0; L.data.color = (0.8, 0.95, 1.0); L.data.angle = 0.06
 fill = (v * -0.3 + u * -0.8 + Vector((0, 0, -0.4))).normalized()
 bpy.ops.object.light_add(type="SUN"); L2 = bpy.context.object; L2.rotation_euler = (-fill).to_track_quat("Z", "Y").to_euler(); L2.data.energy = 0.5
-bpy.ops.object.camera_add(); cam = bpy.context.object; sc.camera = cam; cam.data.lens = 28; cam.data.clip_end = 2000
+bpy.ops.object.camera_add(); cam = bpy.context.object; sc.camera = cam; cam.data.lens = 28; cam.data.clip_end = 8000
 sc.render.engine = "CYCLES"; sc.cycles.samples = 24; sc.cycles.use_denoising = True
 sc.render.resolution_x = 1800; sc.render.resolution_y = 1000; sc.view_settings.view_transform = "Filmic"
 views = {"wide": (v * 105 + u * 45 + Vector((0, 0, 22)), mid), "along": (v * 38 + u * -95 + Vector((0, 0, 4)), mid + u * 10), "near": (v * 30 + u * 12 + Vector((0, 0, -4)), mid + u * -6 + Vector((0, 0, 3)))}
+views["front"] = (v * 175 + u * 15 + Vector((0, 0, 12)), mid + Vector((0, 0, -4)))
+views["up"] = (v * 70 + u * -35 + Vector((0, 0, -22)), mid + Vector((0, 0, 6)))
 views["close"] = (v * 42 + u * -30 + Vector((0, 0, -7)), mid + u * 12 + Vector((0, 0, 1)))
+VS = float(os.environ.get("VIEW_SCALE", "1"))         # a landform built with SCALE: the same views from that much further out
+views = {k_: (p_ * VS, mid + (t_ - mid) * VS) for k_, (p_, t_) in views.items()}
 for name, (pos, tgt) in views.items():
     if name not in os.environ.get("VIEWS", "wide,along,near").split(","): continue
     cam.location = mid + pos
