@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="StationRecipeRules" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/link_requirement.gd" id="1_5j8s1"]
+[ext_resource type="Script" path="res://src/station_gen/station_recipe_rules.gd" id="2_3wfgg"]
+[ext_resource type="Script" path="res://src/station_gen/structure_requirement.gd" id="3_rff8j"]
+
+[sub_resource type="Resource" id="Resource_tljjs"]
+script = ExtResource("1_5j8s1")
+max_length_m = 40.0
+
+[sub_resource type="Resource" id="Resource_y5n2p"]
+script = ExtResource("1_5j8s1")
+b = &"maintenance"
+max_length_m = 40.0
+
+[sub_resource type="Resource" id="Resource_yd4k1"]
+script = ExtResource("1_5j8s1")
+a = &"dock"
+b = &"maintenance"
+max_length_m = 30.0
+
+[sub_resource type="Resource" id="Resource_kow2q"]
+script = ExtResource("1_5j8s1")
+a = &"reactor"
+b = &"maintenance"
+required = false
+max_length_m = 80.0
+
+[sub_resource type="Resource" id="Resource_w6mie"]
+script = ExtResource("3_rff8j")
+crew_per_unit = 12
+prefers_tags = Array[StringName]([&"flat"])
+
+[sub_resource type="Resource" id="Resource_2ikk5"]
+script = ExtResource("3_rff8j")
+kind = &"lab"
+prefers_tags = Array[StringName]([&"edge"])
+
+[sub_resource type="Resource" id="Resource_mf35q"]
+script = ExtResource("3_rff8j")
+kind = &"maintenance"
+prefers_tags = Array[StringName]([&"flat"])
+
+[sub_resource type="Resource" id="Resource_erta1"]
+script = ExtResource("3_rff8j")
+kind = &"dock"
+needs_feature = &"chasm"
+needs_within_m = 25.0
+prefers_tags = Array[StringName]([&"edge"])
+
+[sub_resource type="Resource" id="Resource_h453m"]
+script = ExtResource("3_rff8j")
+kind = &"reactor"
+prefers_tags = Array[StringName]([&"sheltered"])
+apart_from = &"habitat"
+apart_min_m = 50.0
+
+[resource]
+script = ExtResource("2_3wfgg")
+structures = Array[ExtResource("3_rff8j")]([SubResource("Resource_w6mie"), SubResource("Resource_2ikk5"), SubResource("Resource_mf35q"), SubResource("Resource_erta1"), SubResource("Resource_h453m")])
+links = Array[ExtResource("1_5j8s1")]([SubResource("Resource_tljjs"), SubResource("Resource_y5n2p"), SubResource("Resource_yd4k1"), SubResource("Resource_kow2q")])
