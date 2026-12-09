@@ -4,9 +4,28 @@ Offline prototype of the rock drape pathway: one solid slab over a cliff the ter
 weathered, with the seabed cut back to its foot. Not game code; the runtime port follows once the look is approved.
 
     godot --headless --path . -s tools/cliff_spike/dump_terrain.gd -- <seed> <terrain.json>
-    uv run --project tools/rockgen python tools/cliff_spike/cliff3.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
-    DECIMATE=0.22 VIEWS=wide,close blender -b -P tools/cliff_spike/render_cliff.py -- <out dir> <out prefix>
+    uv run --project tools/rockgen python tools/cliff_spike/cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
+    python tools/cliff_spike/bake_cliff.py <out dir> [map size]
+    VIEWS=wide,close blender -b -P tools/cliff_spike/render_cliff.py -- <out dir> <out prefix>
 
-Styles: `bedded`, `massive`, `eroded`, `fluted` (`STYLES` in `cliff3.py`). The patch used so far is seed 1,
-`60 -660 240 -540` (a seamount's south flank). `cliff.py` is the first, block-stacking attempt; `cliff3.py` reuses
-its terrain reader. `DECIMATE` simplifies the mesh in Blender, which removes the grid's stair-stepping.
+The steps (`cliff4.py`, the current approach):
+
+1. **Carve.** The face is a tiling of convex cells; lifts, columns, beds, joints and cracks are cuts that wander and
+   bend, each cell a flat facet at its own depth, chips are oblique planes. Styles: `bedded`, `massive`, `eroded`,
+   `fluted`, `blend` (all four mixed by noise fields). `BEND` scales how far the cut lines curve.
+2. **Mesh.** `cliff.glb`: about 8,000 to 15,000 flat-faced triangles for a 180 m face, bevels in the mesh, edge wear
+   in `COLOR_0`.
+3. **Bake** (`bake_cliff.py`, cadkit's `blender_bake_bpy.py` at a cliff's scale): unwraps `cliff.glb` and writes
+   `cliff_ao.png`, `cliff_normal.png` and `cliff_edges.png` beside it, 4096 px by default: the same three maps as a
+   baked cadkit asset (`docs/asset_process.md`, 8.3). At about 10 px per metre the maps carry what is 0.3 m and
+   larger: contact shadow in joints and under overhangs, and the relief of a more detailed source (`cliff_hi.glb`,
+   when there is one; today there is none, so the normal map is flat). Bevels are too fine for that density, which
+   is why they stay in the mesh. About 7 minutes on 4 cores. Regenerating the cliff deletes the maps.
+4. **Rockfall.** `rocks/` holds the library rocks and `rockfall.json` their placements, started above the ground. The
+   render script drops them with Blender's rigid bodies (convex hulls on the rocks) and keeps the result in
+   `rockfall_settled.json`; `RESETTLE=1` runs it again.
+5. **Render.** With the maps present the cliff is shown with them (`UNBAKED=1` ignores them).
+
+The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
+`cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`
+simplifies it in the render script).

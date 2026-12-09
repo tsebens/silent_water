@@ -3,6 +3,9 @@ cells over (along, up); every cut is a straight line that splits cells, every ce
 and chips are oblique planes. No grid: a slanted cut is one clean edge.
 
     python cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
+
+Writes `cliff.glb` (bevels in the mesh, edge wear in `COLOR_0`), `seabed.glb`, `rocks/` and `rockfall.json`.
+`bake_cliff.py` then unwraps `cliff.glb` and bakes its maps.
 """
 import json, os, sys, time
 from pathlib import Path
@@ -94,7 +97,7 @@ def over(lo, hi, a, b):
     return max(0.0, min(hi, b) - max(lo, a)) / max(hi - lo, 1e-6)
 
 
-def build(t, rect, seed=0, style="bedded"):
+def build(t, rect, seed=0, style="bedded", bevels=True):
     Q = {**BASE, **STYLES[style]}
     rng = np.random.default_rng(seed); r = np.random.default_rng([seed, sorted(STYLES).index(style)])
     x0, z0, x1, z1 = rect
@@ -241,9 +244,11 @@ def build(t, rect, seed=0, style="bedded"):
             ins &= e[0] * (samp[:, 1] - p[i, 1]) - e[1] * (samp[:, 0] - p[i, 0]) >= 0
         if ins.any():
             znb[ins] = zfront(c, samp[ins])
-    proud = {}
-    for (ci, i), x, zn in zip(owner, samp, znb):
-        proud[(ci, i)] = min(proud.get((ci, i), 1e9), zfront(cells[ci], x[None])[0] - zn)
+    proud, reach = {}, {}                              # reach: how far back a cell's sides can show (to its deepest
+    for (ci, i), x, zn in zip(owner, samp, znb):       # neighbour, with room for the bend); the full depth at the rim
+        d_ = zfront(cells[ci], x[None])[0] - zn
+        proud[(ci, i)] = min(proud.get((ci, i), 1e9), d_)
+        reach[ci] = max(reach.get(ci, 3.0), d_ + 2.5)
     # the cuts are bent: one smooth displacement of the whole face, so every line curves and deflects, long ones most
     def warp(lam, n=5):
         a = r.uniform(0, 6.283, n); ph = r.uniform(0, 6.283, n); k_ = 6.283 / (lam * r.uniform(0.6, 1.6, n))
@@ -280,7 +285,7 @@ def build(t, rect, seed=0, style="bedded"):
         if np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1)) <= 0:
             continue
         zc = lambda x: zfront(c, x)
-        z0 = float(zc(m[None])[0]); L = Q["deep"]
+        z0 = float(zc(m[None])[0]); L = min(Q["deep"], reach[ci])
         allq = np.column_stack([P - m, zc(P) - z0])
         chips = []                                     # chips come off what stands proud: corners first, then edges
         cs = [P[i] for i in range(n) if corner[i] and proud[(ci, of[i])] > 0.25 and proud[(ci, of[i - 1])] > 0.25]
@@ -317,14 +322,17 @@ def build(t, rect, seed=0, style="bedded"):
                 f = g if len(g) >= 4 else f
             if len(f) < 4:
                 continue
-            for a_ in range(1, N - 1):                 # bevel the rim where the edge shows
-                o = of[idx[a_ - 1]]
+            ks = list(dict.fromkeys([(idx[0] - 1) % n] + idx[:-1] + [idx[-1] % n]))
+            for k_ in (ks if bevels else []):          # bevel the rim where the edge shows; the next piece's first edge
+                o = of[k_]                             # too, so the two pieces meet without a gap
                 if proud[(ci, o)] < 0.03:
                     continue
-                bn = fn + wn[a_]; bn /= np.linalg.norm(bn)
-                g = facet.clip(f, bn, float(q[a_] @ bn) - bwe[o] * 0.6, True)
+                e = P[(k_ + 1) % n] - P[k_]; w_ = np.array([e[1], -e[0], 0.0]) / (np.linalg.norm(e) + 1e-12)
+                bn = fn + w_; bn /= np.linalg.norm(bn)
+                qk = np.array([P[k_][0] - m[0], P[k_][1] - m[1], float(zc(P[k_][None])[0]) - z0])
+                g = facet.clip(f, bn, float(qk @ bn) - bwe[o] * 0.6, True)
                 f = g if len(g) >= 4 else f
-            for a_ in range(2, N - 1):                 # and the upright corners between two edges that show
+            for a_ in (range(2, N - 1) if bevels else []):   # and the upright corners between two edges that show
                 k_ = idx[a_ - 1]
                 if corner[k_] and proud[(ci, of[k_])] >= 0.03 and proud[(ci, of[k_ - 1])] >= 0.03 and wn[a_ - 1] @ wn[a_] < 0.9:
                     bn = wn[a_ - 1] + wn[a_]; bn /= np.linalg.norm(bn)
@@ -455,11 +463,14 @@ if __name__ == "__main__":
     seed = int(sys.argv[7]) if len(sys.argv) > 7 else 0; style = sys.argv[8] if len(sys.argv) > 8 else "bedded"
     blocks, carved, info = build(t, rect, seed, style)
     t1 = time.time()
-    v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
+    v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
     m = rockgen.Mesh(v - c, tris, ["floor_rock"] * len(tris))
     m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
     rockgen.write_glb(rockgen.Rock("cliff", m, None, 0, 0), out / "cliff.glb")
+    (out / "cliff_hi.glb").unlink(missing_ok=True)
+    for k_ in ("normal", "ao", "edges"):
+        (out / f"cliff_{k_}.png").unlink(missing_ok=True)   # maps of an older mesh no longer fit
     places, lib = rockfall(info, carved, seed)
     (out / "rocks").mkdir(exist_ok=True)
     for rock in lib:

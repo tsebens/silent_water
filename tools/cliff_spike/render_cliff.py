@@ -11,12 +11,31 @@ exec(code[code.index("ROLE = {"):code.index("mats = {r: mat(r) for r in ROLE}")]
 rock = mat("floor_rock")
 sea = bpy.data.materials.new("sea"); sea.use_nodes = True
 b = sea.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0.196, 0.294, 0.29, 1); b.inputs["Roughness"].default_value = 0.9
+# with maps beside it (bake_cliff.py) the cliff is shown with them
+baked = all(os.path.exists(os.path.join(src, f"cliff_{k}.png")) for k in ("normal", "ao", "edges")) and not os.environ.get("UNBAKED")
+cliff_file = "cliff"
+if baked:
+    rock_b = mat("floor_rock"); nt = rock_b.node_tree
+    def tex(kind):
+        n = nt.nodes.new("ShaderNodeTexImage"); n.image = bpy.data.images.load(os.path.join(src, f"cliff_{kind}.png"))
+        n.image.colorspace_settings.name = "Non-Color"; return n
+    sep2 = nt.nodes.new("ShaderNodeSeparateColor"); comb = nt.nodes.new("ShaderNodeCombineColor")
+    inv = nt.nodes.new("ShaderNodeMath"); inv.operation = "SUBTRACT"; inv.inputs[0].default_value = 1.0
+    cre = nt.nodes.new("ShaderNodeMath"); cre.operation = "MULTIPLY"; cre.inputs[1].default_value = float(os.environ.get("AO_DARK", "0.8"))
+    nt.links.new(tex("ao").outputs["Color"], inv.inputs[1]); nt.links.new(inv.outputs[0], cre.inputs[0])
+    nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex("normal").outputs["Color"], nm.inputs["Color"])
+    for n in list(nt.nodes):                             # edge wear stays on the vertex colours; crevice dark from the AO map
+        if n.type == "ATTRIBUTE": nt.links.new(n.outputs["Color"], sep2.inputs[0])
+        if n.type == "BUMP": nt.links.new(nm.outputs["Normal"], n.inputs["Normal"])
+    nt.links.new(sep2.outputs[0], comb.inputs[0]); nt.links.new(cre.outputs[0], comb.inputs[1])
+    for n in nt.nodes:
+        if n.type == "SEPARATE_COLOR" and n != sep2: nt.links.new(comb.outputs[0], n.inputs[0])
 for name in (["seabed"] if nocliff else ["seabed", "cliff"] + (["rockfall"] if os.path.exists(os.path.join(src, "rockfall.glb")) else [])):
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(src, name + ".glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(src, (cliff_file if name == "cliff" else name) + ".glb"))
     for o in set(bpy.data.objects) - before:
         if o.type == "MESH":
-            for s in o.material_slots: s.material = sea if name == "seabed" else rock
+            for s in o.material_slots: s.material = sea if name == "seabed" else (rock_b if name == "cliff" and baked else rock)
             if name == "cliff" and float(os.environ.get("DECIMATE", "1")) < 1:
                 import bmesh
                 hi = o
@@ -25,26 +44,7 @@ for name in (["seabed"] if nocliff else ["seabed", "cliff"] + (["rockfall"] if o
                 m = lo.modifiers.new("d", "DECIMATE"); m.ratio = float(os.environ["DECIMATE"])
                 bpy.context.view_layer.objects.active = lo; bpy.ops.object.modifier_apply(modifier="d")
                 print("HIGH", len(hi.data.polygons), "LOW", len(lo.data.polygons))
-                if os.environ.get("BAKE"):
-                    for p in hi.data.polygons: p.use_smooth = True
-                    hi.data.set_sharp_from_angle(angle=math.radians(float(os.environ.get("HI_SHARP", "16"))))
-                    for p in lo.data.polygons: p.use_smooth = True
-                    lo.data.set_sharp_from_angle(angle=math.radians(float(os.environ.get("LO_SHARP", "28"))))
-                    bpy.ops.object.select_all(action="DESELECT"); lo.select_set(True); bpy.context.view_layer.objects.active = lo
-                    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
-                    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.002); bpy.ops.object.mode_set(mode="OBJECT")
-                    size = int(os.environ.get("BAKE_SIZE", "4096"))
-                    img = bpy.data.images.new("cliff_normal", size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = "Non-Color"
-                    nt = rock.node_tree; tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img; nt.nodes.active = tex
-                    sc0 = bpy.context.scene; sc0.render.engine = "CYCLES"; sc0.cycles.samples = 1
-                    hi.select_set(True)
-                    bpy.ops.object.bake(type="NORMAL", use_selected_to_active=True, cage_extrusion=0.35, max_ray_distance=1.2, margin=8)
-                    img.filepath_raw = out + "_normal.png"; img.file_format = "PNG"; img.save()
-                    nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
-                    for n in nt.nodes:
-                        if n.type == "BUMP": nt.links.new(nm.outputs["Normal"], n.inputs["Normal"])
-                else:
-                    for p in lo.data.polygons: p.use_smooth = False
+                for p in lo.data.polygons: p.use_smooth = False
                 bpy.data.objects.remove(hi)
             if name == "seabed":
                 for p in o.data.polygons: p.use_smooth = True
@@ -98,6 +98,26 @@ if os.path.exists(rf) and not nocliff:
         json.dump([[list(r_) for r_ in mw] for mw in final], open(settled, "w"))
         moved.sort()
         print(f"SETTLED {len(rocks)} rocks in {time.time() - t0:.0f}s; moved median {moved[len(moved) // 2]:.2f} m, max {moved[-1]:.1f} m, lowest z {min(mw.translation.z for mw in final):.1f}")
+    # a rock that tunnelled through the thin seabed goes back to rest where it started
+    from mathutils import Vector
+    def ground(x, y):
+        best = None
+        for o in static:
+            inv = o.matrix_world.inverted()
+            ok, loc, _n, _i = o.ray_cast(inv @ Vector((x, y, 500.0)), inv.to_3x3() @ Vector((0, 0, -1)))
+            if ok:
+                z = (o.matrix_world @ loc).z
+                best = z if best is None else max(best, z)
+        return best
+    lost = 0
+    for o, p in zip(rocks, places):
+        t_ = o.matrix_world.translation; g = ground(t_.x, t_.y)
+        if g is None or t_.z < g - 0.6 * p["size"] - 0.3:
+            lost += 1
+            m0 = Cm @ Matrix.Translation(p["at"]) @ Cm.inverted(); g0 = ground(m0.translation.x, m0.translation.y)
+            if g0 is None: o.hide_render = True; continue
+            mw = o.matrix_world.copy(); mw.translation = Vector((m0.translation.x, m0.translation.y, g0 + 0.3 * p["size"])); o.matrix_world = mw
+    print(f"RESEATED {lost} of {len(rocks)} rocks that ended under the ground")
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
 w = bpy.data.worlds.new("w"); w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.06, 0.08, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.7
