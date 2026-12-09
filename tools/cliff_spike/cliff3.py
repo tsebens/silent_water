@@ -173,7 +173,7 @@ def build(t, rect, seed=0, style="bedded"):
         plane = lvl + gr * (np.cos(a) * (U - u0) + np.sin(a) * (Y - yc))
         D -= np.clip(D - plane, 0, 1.8 * float(W["M"](u0, yc))) * np.clip(1.3 - ((U - u0) ** 2 + (Y - yc) ** 2) / (R * R), 0, 1)
     if Q["blur"] > 0:
-        D = D + (0.7 if style == "blend" else 1.0) * W["E"](U, Y) * (blur(D, Q["blur"] * 0.6 / s) - D)
+        D = D + float(os.environ.get("ERODE", "0.4" if style == "blend" else "1.0")) * W["E"](U, Y) * (blur(D, Q["blur"] * 0.7 * 0.6 / s) - D)
     for _ in range(Q["scoops"]):                        # scoured hollows, wider than tall
         u0, yc = r.uniform(u_lo, u_hi), r.uniform(foot, y_top + 2); ru = r.uniform(1.5, 5.0); ry = ru * r.uniform(0.35, 0.8)
         q = ((U - u0) / ru) ** 2 + ((Y - yc) / ry) ** 2
