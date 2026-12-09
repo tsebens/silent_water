@@ -317,7 +317,54 @@ def build(t, rect, seed=0, style="bedded"):
             u, v = p @ udir, p @ vdir
             return np.where((u > u_lo - 5) & (u < u_hi + 5), carved(u, v) + dip * u, t.y(x, z))
 
-    return blocks, Carved(), dict(udir=udir, vdir=vdir, big=n_big, cells=len(cells))
+    low = ys < foot + 4.0                              # for the rockfall: the wall's front near its foot, and how much broke away above
+    vfront = np.where((V[:, low] > -1e8).any(axis=1), V[:, low].max(axis=1), np.nan)
+    cov = V > -1e8
+    lost = np.where(cov, wall(us)[:, None] - tanb * (ys[None, :] - foot) - V, 0.0).sum(axis=1) / np.maximum(cov.sum(axis=1), 1)
+    return blocks, Carved(), dict(udir=udir, vdir=vdir, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
+
+
+def rockfall(info, carved, seed):
+    """Fallen blocks at the foot, from the free-rock generator: more where more broke away above, big ones close in.
+    One mesh here; in the game these are instances of the rock library."""
+    rng = np.random.default_rng([seed, 99])
+    us, vf, org, udir, vdir = info["us"], info["vfront"], info["org"], info["udir"], info["vdir"]
+    ok = ~np.isnan(vf) & (info["w_end"] > 0.35)
+    wgt = np.where(ok, 0.25 + info["lost"] / max(float(info["lost"][ok].max()), 1e-6), 0.0); wgt /= wgt.sum()
+    lib = {"boulders": [rockgen.make_rock("boulders", i, seed) for i in range(8)], "cobbles": [rockgen.make_rock("cobbles", i, seed) for i in range(6)]}
+    # a few slides: clumps under the places that lost the most
+    slides = us[rng.choice(len(us), 5, p=wgt)]
+    placed, verts, tris, cols, nv = [], [], [], [], 0
+    plan = [("boulders", 10, (3.0, 6.0), 2.5), ("boulders", 45, (1.0, 2.6), 4.5), ("cobbles", 150, (0.4, 1.0), 6.0)]
+    for cls, count, size, reach in plan:
+        for _ in range(count):
+            for _try in range(12):
+                if rng.random() < 0.6:
+                    u = float(np.clip(slides[rng.integers(len(slides))] + rng.normal(0, 7.0), us[0], us[-1]))
+                else:
+                    u = float(us[rng.choice(len(us), p=wgt)])
+                i = int(np.clip(np.searchsorted(us, u), 0, len(us) - 1))
+                if not ok[i]:
+                    continue
+                want = float(rng.uniform(*size)) * (0.6 + 0.4 * rng.random())
+                d = want * 0.45 + float(rng.exponential(reach))
+                if d > 16:
+                    continue
+                v = float(np.nanmax(vf[max(i - 3, 0):i + 4])) + d
+                if all((u - a) ** 2 + (v - b) ** 2 > ((want + c) * 0.42) ** 2 for a, b, c in placed):
+                    break
+            else:
+                continue
+            placed.append((u, v, want))
+            rock = lib[cls][int(rng.integers(len(lib[cls])))]; m = rock.visual
+            ext = float(np.ptp(m.verts, axis=0).max()); sc = want / ext
+            yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12, 2)
+            R = facet.tilt(tx, tz) @ facet.rot_y(yaw)
+            x = org[0] + u * udir[0] + v * vdir[0]; z = org[1] + u * udir[1] + v * vdir[1]
+            y = float(carved.y(np.array([x]), np.array([z]))[0]) - 0.12 * want
+            verts.append((m.verts * sc) @ R.T + np.array([x, y, z])); tris.append(m.tris + nv); nv += len(m.verts)
+            c = m.colors.copy(); c[:, 2] = rng.random(); cols.append(c)
+    return np.vstack(verts), np.vstack(tris), np.vstack(cols), len(placed)
 
 
 if __name__ == "__main__":
@@ -333,6 +380,10 @@ if __name__ == "__main__":
     m = rockgen.Mesh(v - c, tris, ["floor_rock"] * len(tris))
     m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
     rockgen.write_glb(rockgen.Rock("cliff", m, None, 0, 0), out / "cliff.glb")
+    rv, rt, rc, nr = rockfall(info, carved, seed)
+    rm = rockgen.Mesh(rv - c, rt, ["floor_rock"] * len(rt)); rm.colors = rc.astype(np.float32)
+    rockgen.write_glb(rockgen.Rock("rockfall", rm, None, 0, 0), out / "rockfall.glb")
+    print(f"rockfall: {nr} rocks, {len(rt)} triangles")
     tv, tt = C.terrain_mesh(carved, rect, step=1.0)
     rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh(tv - c, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
     (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2)}))

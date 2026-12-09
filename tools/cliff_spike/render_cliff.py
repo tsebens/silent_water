@@ -11,12 +11,12 @@ exec(code[code.index("ROLE = {"):code.index("mats = {r: mat(r) for r in ROLE}")]
 rock = mat("floor_rock")
 sea = bpy.data.materials.new("sea"); sea.use_nodes = True
 b = sea.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value = (0.196, 0.294, 0.29, 1); b.inputs["Roughness"].default_value = 0.9
-for name in (["seabed"] if nocliff else ["seabed", "cliff"]):
+for name in (["seabed"] if nocliff else ["seabed", "cliff"] + (["rockfall"] if os.path.exists(os.path.join(src, "rockfall.glb")) else [])):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=os.path.join(src, name + ".glb"))
     for o in set(bpy.data.objects) - before:
         if o.type == "MESH":
-            for s in o.material_slots: s.material = rock if name == "cliff" else sea
+            for s in o.material_slots: s.material = sea if name == "seabed" else rock
             if name == "cliff" and float(os.environ.get("DECIMATE", "1")) < 1:
                 import bmesh
                 hi = o
