@@ -36,7 +36,7 @@ The steps (`cliff4.py`, the current approach):
    `RESETTLE=1` runs it again.
 5. **Render.** With the maps present the cliff is shown with them (`UNBAKED=1` ignores them).
 
-**Seamount flanks (first pass).** The `mount` styles set `hug`, which keeps the rock close to the mountain near its top so the slab does not stand out in front of the rim as a wide flat shelf. `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
+**Seamount flanks (first pass).** The `mount` styles set `hug`, which keeps the rock close to the mountain near its top so the slab does not stand out in front of the rim as a wide flat shelf. It also stops a block being set back far into the plateau. Behind the top's front the silt banks steeply back up to the ground as it was, so the rim has no cut edge. `VIEWS=rim1,rim2,rim3,rim4` look down on a ring's rim a quarter at a time; `DEBUG=1` lists any place where the seabed is cut deep behind the rim. `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
 so the same cuts give 30 to 80 m masses on a 300 m flank; the styles `mount` (the blend, lying back in tiers) and
 `columnar` (basalt flows of upright columns with rubble bands between) are made for it. Render with
 `CRACK=0.03 VIEW_SCALE=6 VIEWS=front,high`. Stretch used: seed 1, `-420 -1240 120 -760` (610 m of the larger seamount's

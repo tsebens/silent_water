@@ -291,11 +291,12 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     for c in cells:
         m = c["p"].mean(0)
         c["d"] = min(c["d"], max((m[1] - float(y_qf(m[0]))) * 1.25 + 2.0, 0.0))
-        if Q["hug"] > 0:                               # and never far out in front of it near the top, where the gap
+        if Q["hug"] > 0 and G[int(np.clip(np.rint((m[0] - us[0]) / ds), 0, n_l - 1)), 0] >= box_of(c)[3]:   # (where the ground does reach that height)                               # and never far out in front of it near the top, where the gap
             yt = box_of(c)[3]; iu_ = int(np.clip(np.rint((m[0] - us[0]) / ds), 0, n_l - 1))   # would show as a wide flat shelf
             jn = int(np.argmax(G[iu_] < yt)); vn = vs[jn] if G[iu_, jn] < yt else v_hi
             room = float(wall(m[0])) - tanb * (yt - foot) - vn
-            c["d"] = max(c["d"], room - (1.0 + Q["hug"] * max(float(ip(m[0], Tu)) - yt, 0.0)))
+            below = max(float(ip(m[0], Tu)) - yt, 0.0)
+            c["d"] = min(max(c["d"], room - (1.0 + Q["hug"] * below)), max(room, 0.0) + 2.5 + 0.8 * below)   # nor far behind it: no pits in the rim
     n_big = len(cells)
 
     # the weathering, each kind with its own strength from place to place
@@ -532,23 +533,48 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
         sub = V[np.ix_(iu, iy)]; sub[ins] = (wall(UU) - tanb * (YY - foot) - c["d"])[ins]; V[np.ix_(iu, iy)] = sub
     H = np.repeat(ft_u[:, None], len(vs), axis=1); alive = np.ones(H.shape, bool)
     for j in range(len(ys)):
-        alive &= (vs[None, :] <= V[:, j:j + 1]) | (ys[j] < Bu[:, None] + 0.3)
-        H = np.where(alive, ys[j], H)
+        has = V[:, j:j + 1] > -1e8                        # a sample that fell between blocks says nothing
+        alive &= (vs[None, :] <= V[:, j:j + 1]) | ~has
+        H = np.where(alive & has, ys[j], H)
     Hp = np.pad(H, ((5, 5), (0, 5)), mode="edge")
     H = np.min([Hp[5 + du:5 + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-5, 6) for dv in (0, 3, 5)], axis=0)
     Vtop = np.array([col[col > -1e8][-1] if (col > -1e8).any() else 1e9 for col in V])
 
+    if os.environ.get("DEBUG"):
+        e_ = np.flatnonzero(np.diff(np.concatenate([[0], (Vtop > 1e8).astype(int), [0]])))
+        hole_ = np.array([((col < -1e8) & (ys > Bu[i_] + 0.5) & (ys < Tu[i_] - 0.5)).sum() for i_, col in enumerate(V)])
+        e2 = np.flatnonzero(np.diff(np.concatenate([[0], (hole_ > 0).astype(int), [0]])))
+        print("holes in the rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), int(hole_[a_:b_].max())) for a_, b_ in zip(e2[::2], e2[1::2])])
+        print("no rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), "Tu-Bu", round(float((Tu - Bu)[a_:b_].min()), 1), round(float((Tu - Bu)[a_:b_].max()), 1)) for a_, b_ in zip(e_[::2], e_[1::2])])
+    Vt = np.where(Vtop > 1e8, np.nan, Vtop); Vt = np.where(np.isnan(Vt), np.nanmin(Vt) if np.isfinite(Vt).any() else 0.0, Vt)
+    kk_ = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2); kk_ /= kk_.sum()                 # the top's front, without the jumps from block to block
+    Vts = np.convolve(np.pad(Vt, 9, mode="wrap" if closed else "edge"), kk_, mode="valid")
+
     def carved(u, v, n=None):
         u = np.asarray(u, float); v = np.asarray(v, float) + 0 * u
         n = nat(u, v) if n is None else n; w = w_end(u)
-        iu = np.clip(np.rint((u - us[0]) / ds).astype(int), 0, len(us) - 1)
-        iv = np.clip(np.rint((v - vs[0]) / 0.5).astype(int), 0, len(vs) - 1)
-        lid = H[iu, iv] + 0.35 + np.clip(Vtop[iu] - v, 0, 60) * 0.7
+        fu_ = np.clip((u - us[0]) / ds, 0, len(us) - 1); i0 = np.floor(fu_).astype(int); a = fu_ - i0
+        i1 = (i0 + 1) % len(us) if closed else np.minimum(i0 + 1, len(us) - 1)
+        fv_ = np.clip((v - vs[0]) / 0.5, 0, len(vs) - 1); j0 = np.floor(fv_).astype(int); b = fv_ - j0; j1 = np.minimum(j0 + 1, len(vs) - 1)
+        Hh = (H[i0, j0] * (1 - a) + H[i1, j0] * a) * (1 - b) + (H[i0, j1] * (1 - a) + H[i1, j1] * a) * b   # between samples, so no steps
+        iu = np.clip(np.rint(fu_).astype(int), 0, len(us) - 1)
+        vt = Vts[i0] * (1 - a) + Vts[i1] * a
+        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * 2.5                          # behind the top's front the silt banks up to the ground as it was
         fu = ft_u[iu]; wf = wall_u[iu] - tanb * (fu - foot)             # the face at its own foot
-        lid = np.where(H[iu, iv] <= fu, fu + np.clip(5.0 - (v - (wf - 3.0)), 0, 5) * 0.4, lid)
-        lid = np.where(v < Vtop[iu] - 3.0, 1e9, lid)                          # behind the top's front the ground is left as it is
+        lid = np.where(Hh <= fu, fu + np.clip(5.0 - (v - (wf - 3.0)), 0, 5) * 0.4, lid)
+        lid = np.where(Vtop[iu] > 1e8, 1e9, lid)                                  # no rock here: the ground stays
         return n + w * (np.minimum(n, lid) - n)
 
+    if os.environ.get("DEBUG"):
+        UU_, VV_ = np.meshgrid(us, vs, indexing="ij"); nn_ = nat(UU_, VV_); cc_ = carved(UU_, VV_, nn_)
+        bad = (nn_ - cc_ > 4) & (VV_ < Vts[:, None] - 8)
+        iu_b = np.flatnonzero(bad.any(axis=1))
+        if len(iu_b):
+            e3 = np.flatnonzero(np.diff(np.concatenate([[0], np.isin(np.arange(len(us)), iu_b).astype(int), [0]])))
+            for a_, b_ in zip(e3[::2], e3[1::2]):
+                i_ = (a_ + b_) // 2; jb = np.flatnonzero(bad[i_]); j_ = jb[len(jb) // 2] if len(jb) else 0
+                col = V[i_]; k0 = int(np.searchsorted(ys, Bu[i_] + 0.3)); print("  Bu", round(Bu[i_], 1), "ys0", round(ys[0], 1), "v_lo", round(v_lo, 1), "V up the column:", [(round(ys[k_], 1), round(col[k_], 1)) for k_ in range(max(k0 - 2, 0), len(ys), 12)][:14])
+                print("deep cut behind rim: u", round(us[a_], 1), round(us[b_ - 1], 1), "at v", vs[j_], "Vts", round(Vts[i_], 1), "Vtop", round(Vtop[i_], 1), "H", round(H[i_, j_], 1), "ft", round(ft_u[i_], 1), "Tu", round(Tu[i_], 1), "nat", round(nn_[i_, j_], 1), "carved", round(cc_[i_, j_], 1))
     class Carved:
         def y(self, x, z):
             u, v = UV(x, z)

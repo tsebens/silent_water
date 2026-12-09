@@ -209,6 +209,8 @@ views["high"] = (v * 110 + u * 20 + Vector((0, 0, 115)), mid)
 views["high2"] = (v * -110 + u * -20 + Vector((0, 0, 115)), mid)
 views["low2"] = (v * -120 + u * 30 + Vector((0, 0, 8)), mid + Vector((0, 0, -8)))
 views["close"] = (v * 42 + u * -30 + Vector((0, 0, -7)), mid + u * 12 + Vector((0, 0, 1)))
+for n_, d_ in (("rim1", v), ("rim2", u), ("rim3", -v), ("rim4", -u)):     # down onto the rim of a ring, a quarter at a time
+    views[n_] = (d_ * 62 + Vector((0, 0, 50)), mid + d_ * 26 + Vector((0, 0, 15)))
 VS = float(os.environ.get("VIEW_SCALE", "1"))         # a landform built with SCALE: the same views from that much further out
 views = {k_: (p_ * VS, mid + (t_ - mid) * VS) for k_, (p_, t_) in views.items()}
 if "seam" in info:                                     # where a ring's two ends meet
