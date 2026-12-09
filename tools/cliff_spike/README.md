@@ -29,11 +29,14 @@ The steps (`cliff4.py`, the current approach):
 4. **Rockfall.** `rocks/` holds the library rocks and `rockfall.json` their placements, started above the ground. A
    rock's size is `unit * (1 + k)`, k from a negative binomial with `r` and `p = h0 / (h0 + height ** power)`, where
    height is the face above that spot; volume and reach grow with the height too (`ROCKFALL` in `cliff4.py`). The
-   render script drops them with Blender's rigid bodies (convex hulls on the rocks) and keeps the result in
-   `rockfall_settled.json`; `RESETTLE=1` runs it again.
+   render script drops them with Blender's rigid bodies in layers (`LAYERS`, default 4), largest rocks first: each
+   layer falls onto the earlier ones, which are frozen where they came to rest, and a layer ends early once nearly
+   all of it is still. Rocks collide as simple hulls and the seabed as a coarse copy (`COARSE`), because testing
+   every rock against the full seabed mesh was most of the cost. The result is kept in `rockfall_settled.json`;
+   `RESETTLE=1` runs it again.
 5. **Render.** With the maps present the cliff is shown with them (`UNBAKED=1` ignores them).
 
-**Seamount flanks (first pass).** `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
+**Seamount flanks (first pass).** The `mount` styles set `hug`, which keeps the rock close to the mountain near its top so the slab does not stand out in front of the rim as a wide flat shelf. `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
 so the same cuts give 30 to 80 m masses on a 300 m flank; the styles `mount` (the blend, lying back in tiers) and
 `columnar` (basalt flows of upright columns with rubble bands between) are made for it. Render with
 `CRACK=0.03 VIEW_SCALE=6 VIEWS=front,high`. Stretch used: seed 1, `-420 -1240 120 -760` (610 m of the larger seamount's

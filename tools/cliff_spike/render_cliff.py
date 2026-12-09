@@ -74,23 +74,72 @@ if os.path.exists(rf) and not nocliff:
     if os.path.exists(settled) and not os.environ.get("RESETTLE"):
         for o, mw in zip(rocks, json.load(open(settled))): o.matrix_world = Matrix(mw)
     else:
-        # let them fall and come to rest: simple hulls for the rocks, the cliff and the seabed as they are
+        # let them fall and come to rest, in layers: the largest first, then frozen in place for the next layer to land
+        # on. Rocks collide as a rough hull of their own, and with a coarser copy of the seabed (testing every rock
+        # against the full seabed mesh on every step was most of the cost).
+        import bmesh, numpy as np
         t0 = time.time(); sc_ = bpy.context.scene
-        bpy.ops.rigidbody.world_add(); rw = sc_.rigidbody_world
-        if rw.collection is None: rw.collection = bpy.data.collections.new("rb")
-        rw.substeps_per_frame = 8; rw.solver_iterations = 15
-        frames = int(os.environ.get("SETTLE_FRAMES", "150")); rw.point_cache.frame_end = frames; sc_.frame_end = frames
+        gold = (1 + 5 ** 0.5) / 2; kk = np.arange(32)
+        zz = 1 - 2 * (kk + 0.5) / 32; rr = np.sqrt(1 - zz * zz); dirs = np.stack([rr * np.cos(2 * np.pi * kk / gold), rr * np.sin(2 * np.pi * kk / gold), zz], 1)
+        proxy = {}
+        for name, me in lib.items():                     # the hull of the rock's furthest points in 32 directions
+            vv = np.array([v_.co[:] for v_ in me.vertices]); pick = np.unique(np.argmax(vv @ dirs.T, axis=0))
+            bm = bmesh.new()
+            for q_ in vv[pick]: bm.verts.new(q_)
+            bmesh.ops.convex_hull(bm, input=bm.verts)
+            pm = bpy.data.meshes.new(name + "_hull"); bm.to_mesh(pm); bm.free(); proxy[name] = pm
+        colliders = []; coarse = None
         for o in static:
-            rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "MESH"; o.rigid_body.friction = 0.9
-            o.rigid_body.collision_margin = 0.0
-        for o, p in zip(rocks, places):
-            rw.collection.objects.link(o); b_ = o.rigid_body; b_.type = "ACTIVE"; b_.collision_shape = "CONVEX_HULL"
-            b_.mass = 500.0 * p["size"] ** 2; b_.friction = 0.9; b_.restitution = 0.0; b_.linear_damping = 0.35; b_.angular_damping = 0.6
-            b_.collision_margin = 0.01; b_.use_deactivation = True
-        for f_ in range(1, frames + 1): sc_.frame_set(f_)
-        dg = bpy.context.evaluated_depsgraph_get()
-        final = [o.evaluated_get(dg).matrix_world.copy() for o in rocks]
-        bpy.ops.rigidbody.world_remove()
+            if o.name.startswith("seabed") or "seabed" in o.data.name:
+                c_ = o.copy(); c_.data = o.data.copy(); bpy.context.collection.objects.link(c_)
+                md = c_.modifiers.new("d", "DECIMATE"); md.ratio = float(os.environ.get("COARSE", "0.08"))
+                bpy.context.view_layer.objects.active = c_; bpy.ops.object.modifier_apply(modifier="d")
+                colliders.append(c_); c_.hide_render = True; coarse = c_; print('COARSE seabed', len(o.data.polygons), '->', len(c_.data.polygons))
+            else:
+                colliders.append(o)
+        for o, p in zip(rocks, places): o.data = proxy[p["rock"]]
+        order = sorted(range(len(rocks)), key=lambda i_: -places[i_]["size"])
+        n_layers = int(os.environ.get("LAYERS", "4")); frames = int(os.environ.get("SETTLE_FRAMES", "150"))
+        done = []; used = 0
+        for li in range(n_layers):
+            batch = order[len(order) * li // n_layers:len(order) * (li + 1) // n_layers]
+            if not batch: continue
+            sc_.frame_set(0)
+            bpy.ops.rigidbody.world_add(); rw = sc_.rigidbody_world
+            if rw.collection is None: rw.collection = bpy.data.collections.new("rb")
+            rw.substeps_per_frame = int(os.environ.get("SUBSTEPS", "8")); rw.solver_iterations = int(os.environ.get("ITERS", "15"))
+            rw.point_cache.frame_start = 1; rw.point_cache.frame_end = frames; sc_.frame_end = frames
+            for o in colliders:
+                rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "MESH"; o.rigid_body.friction = 0.9
+                o.rigid_body.collision_margin = 0.0
+            for i_ in done:
+                o = rocks[i_]; rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "CONVEX_HULL"
+                o.rigid_body.friction = 0.9; o.rigid_body.collision_margin = 0.01
+            for i_ in batch:
+                o = rocks[i_]; p = places[i_]
+                rw.collection.objects.link(o); b_ = o.rigid_body; b_.type = "ACTIVE"; b_.collision_shape = "CONVEX_HULL"
+                b_.mass = 500.0 * p["size"] ** 2; b_.friction = 0.9; b_.restitution = 0.0; b_.linear_damping = 0.35; b_.angular_damping = 0.6
+                b_.collision_margin = 0.01; b_.use_deactivation = True
+            prev = None; tl = time.time()
+            for f_ in range(1, frames + 1):
+                sc_.frame_set(f_); used += 1
+                if f_ % 10 == 0:                         # stop the layer once nearly all of it is at rest
+                    dg = bpy.context.evaluated_depsgraph_get()
+                    now = [rocks[i_].evaluated_get(dg).matrix_world.translation.copy() for i_ in batch]
+                    if prev is not None and f_ >= 40:
+                        still = sum(1 for a_, b2, i_ in zip(now, prev, batch) if (a_ - b2).length < 0.03 * max(1.0, places[i_]["size"]))
+                        if still >= 0.93 * len(batch): break
+                    prev = now
+            dg = bpy.context.evaluated_depsgraph_get()
+            mats = [rocks[i_].evaluated_get(dg).matrix_world.copy() for i_ in batch]
+            bpy.ops.rigidbody.world_remove()
+            for i_, mw in zip(batch, mats): rocks[i_].matrix_world = mw
+            done += batch
+            print(f"SETTLE layer {li + 1}/{n_layers}: {len(batch)} rocks, {f_} frames, {time.time() - tl:.0f}s", flush=True)
+        if coarse is not None: bpy.data.objects.remove(coarse)
+        print('COLLIDERS', [(o.name, len(o.data.polygons)) for o in colliders if o != coarse])
+        final = [o.matrix_world.copy() for o in rocks]
+        for o, p in zip(rocks, places): o.data = lib[p["rock"]]
         moved = []
         for o, mw, p in zip(rocks, final, places):
             before = (Cm @ Matrix.Translation(p["at"]) @ Cm.inverted()).translation

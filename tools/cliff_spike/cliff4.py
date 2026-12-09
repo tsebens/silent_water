@@ -17,17 +17,17 @@ import cliff as C
 
 BASE = dict(batter_deg=5.0, master=(8.0, 22.0), taper=28.0, cuts=16, ledge=(1.0, 4.0), setback=(6.0, 14.0), buttress=(2.0, 5.0),
             bed=(2.0, 7.0), thin=(0.7, 1.4), thin_share=0.3, joint=(6.0, 16.0), inset=0.3, tilt=(0.04, 0.05),
-            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
+            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, cap=1.5, hug=0.0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
 STYLES = {
     "bedded": dict(weak_share=0.45, thin_share=0.45, bed=(2.0, 5.0), joint=(9.0, 24.0)),
     "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), chip=0.9, chip_size=(0.6, 2.6), cuts=11, tilt=(0.07, 0.09), cracks=9),
     "eroded": dict(round=1.0, weak_share=0.3, joint=(10.0, 26.0), cracks=3),
     "fluted": dict(flutes=1.0, bed=(4.0, 9.0), thin_share=0.15, joint=(12.0, 30.0), cracks=6),
     # seamount flanks (run with SCALE=4: one unit here is 4 m there). The face lies back and climbs in tiers.
-    "mount": dict(taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
+    "mount": dict(cap=-0.4, hug=0.5, taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
                   chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=9, tilt=(0.06, 0.08), mix=1),
     # columnar basalt: thick flows of upright columns, a rubbly band between flows, column tops broken off in steps
-    "columnar": dict(taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
+    "columnar": dict(cap=-0.4, hug=0.5, taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
                      weak_share=0.0, joint=(1.3, 2.3), columns=1, chip=0.35, chip_size=(0.3, 0.9), cracks=2, tilt=(0.02, 0.03),
                      bevel=(0.08, 0.16), inset=0.5, bend=0.25),
     "blend": dict(weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0), chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=7, tilt=(0.06, 0.08)),
@@ -229,7 +229,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     cr = np.array([vs[min(np.argmax(col < q_), len(vs) - 1)] for col, q_ in zip(G, yq_u)])
     wall_u = smooth(cr, 10.0 / s) + tanb * (ft_u - foot)
     wall = lambda u: ip(u, wall_u)
-    Tu = yq_u + (bot_u + drop_u + 1.5 - yq_u) * w_end(us)   # the top, tapering to the slope at open ends
+    Tu = yq_u + (bot_u + drop_u + Q["cap"] - yq_u) * w_end(us)   # the top, tapering to the slope at open ends
     Bu = ft_u - 4.0
     T = float(Tu.max())
 
@@ -291,6 +291,11 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     for c in cells:
         m = c["p"].mean(0)
         c["d"] = min(c["d"], max((m[1] - float(y_qf(m[0]))) * 1.25 + 2.0, 0.0))
+        if Q["hug"] > 0:                               # and never far out in front of it near the top, where the gap
+            yt = box_of(c)[3]; iu_ = int(np.clip(np.rint((m[0] - us[0]) / ds), 0, n_l - 1))   # would show as a wide flat shelf
+            jn = int(np.argmax(G[iu_] < yt)); vn = vs[jn] if G[iu_, jn] < yt else v_hi
+            room = float(wall(m[0])) - tanb * (yt - foot) - vn
+            c["d"] = max(c["d"], room - (1.0 + Q["hug"] * max(float(ip(m[0], Tu)) - yt, 0.0)))
     n_big = len(cells)
 
     # the weathering, each kind with its own strength from place to place
@@ -572,10 +577,10 @@ def mesh(blocks, t, rng):
 
 ROCKFALL = dict(
     unit=0.35,      # the smallest rock, m; a rock is unit * (1 + k), k drawn from a negative binomial
-    r=1.6,          # its shape: higher pushes the whole spread towards larger rocks
-    h0=3.85,        # p = h0 / (h0 + height ** power), from the height of the face above: the mean of k is r * height ** power / h0
+    r=0.8,          # its shape: higher pushes the whole spread towards larger rocks
+    h0=2.0,         # p = h0 / (h0 + height ** power), from the height of the face above: the mean of k is r * height ** power / h0
     power=0.65,     # 1 makes rock size grow in step with height; lower holds the big faces back
-    biggest=0.09,   # no rock larger than this share of the face's height
+    biggest=0.15,   # no rock larger than this share of the face's height
     volume=0.017,   # rock at the foot, m3 per metre of face, per m2 of height (so a face twice as tall sheds four times as much)
     reach=0.11,     # how far out the pile runs, as a share of the height
     most=2600,      # a cap on the number of rocks
