@@ -1,0 +1,98 @@
+class_name StructureDef
+extends Resource
+## One shell in the structure library (docs/station_generation.md, "The four definitions"). Made offline; at load
+## the generator picks and places it. Footprint-only to start: the shell's mesh and interior envelope come with M32.7.
+##
+## Frame: the footprint is [member size_cells] on the 0.5 m grid, x across the width, y from front to back; the
+## front faces -Z, toward a drop for an edge structure.
+
+const GRID_M: float = 0.5
+const KINDS: Array[StringName] = [&"habitat", &"lab", &"maintenance", &"dock", &"reactor", &"mast"]
+## How it meets the ground: on a plinth over a level pad, on stilts, or cantilevered over a drop from a supported back.
+const SUPPORTS: Array[StringName] = [&"slab", &"stilts", &"cantilever"]
+## Ground it suits, for picking (M32.2).
+const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
+
+@export var id: StringName = &""
+@export var kind: StringName = &"habitat"
+## Footprint in 0.5 m cells (width, depth).
+@export var size_cells: Vector2i = Vector2i(40, 30)
+@export var levels: int = 1
+@export var support: StringName = &"slab"
+## Height difference across the footprint that the base takes up with no stamped pad (m): a plinth's step or the
+## stilts' play. Past it, a level pad is stamped into the terrain.
+@export var relief_m: float = 1.5
+## Cantilever only: depth from the front that hangs unsupported, in cells.
+@export var overhang_cells: int = 0
+@export var site_tags: Array[StringName] = []
+@export var sockets: Array[StructureSocket] = []
+## Layout templates proven to fit this shell (the fit table, M32.6). Empty until then.
+@export var layouts: Array[StringName] = []
+
+
+func size_m() -> Vector2:
+	return Vector2(size_cells) * GRID_M
+
+
+func area_m2() -> float:
+	var s: Vector2 = size_m()
+	return s.x * s.y
+
+
+## Distance from the footprint's centre to a corner (m).
+func half_diagonal_m() -> float:
+	return size_m().length() * 0.5
+
+
+## Sockets of [param socket_kind].
+func sockets_of(socket_kind: StringName) -> Array[StructureSocket]:
+	var out: Array[StructureSocket] = []
+	for s: StructureSocket in sockets:
+		if s != null and s.kind == socket_kind:
+			out.append(s)
+	return out
+
+
+## Problems with the definition. Empty when fine.
+func problems() -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var tag: String = str(id) if id != &"" else "(no id)"
+	if id == &"":
+		out.append("structure has no id")
+	if not KINDS.has(kind):
+		out.append("%s: unknown kind %s" % [tag, kind])
+	if not SUPPORTS.has(support):
+		out.append("%s: unknown support %s" % [tag, support])
+	if size_cells.x < 1 or size_cells.y < 1:
+		out.append("%s: empty footprint" % tag)
+	if levels < 1:
+		out.append("%s: needs at least one level" % tag)
+	if relief_m < 0.0:
+		out.append("%s: negative relief" % tag)
+	if support == &"cantilever":
+		if overhang_cells < 1 or overhang_cells >= size_cells.y:
+			out.append("%s: cantilever overhang must be inside the footprint's depth" % tag)
+	elif overhang_cells != 0:
+		out.append("%s: only a cantilever overhangs" % tag)
+	for t: StringName in site_tags:
+		if not SITE_TAGS.has(t):
+			out.append("%s: unknown site tag %s" % [tag, t])
+	var seen: Dictionary = {}
+	for s: StructureSocket in sockets:
+		if s == null:
+			out.append("%s: null socket" % tag)
+			continue
+		if seen.has(s.id) or s.id == &"":
+			out.append("%s: socket id missing or repeated: %s" % [tag, s.id])
+		seen[s.id] = true
+		if not StructureSocket.KINDS.has(s.kind):
+			out.append("%s: socket %s has unknown kind %s" % [tag, s.id, s.kind])
+		if not s.on_edge(size_cells):
+			out.append("%s: socket %s is not on the edge it faces" % [tag, s.id])
+		if s.level < 0 or s.level >= levels:
+			out.append("%s: socket %s is on a level the structure lacks" % [tag, s.id])
+	if kind != &"mast" and sockets_of(&"tunnel").is_empty():
+		out.append("%s: needs a tunnel socket" % tag)
+	if kind == &"dock" and sockets_of(&"collar").is_empty():
+		out.append("%s: a dock needs a collar socket" % tag)
+	return out

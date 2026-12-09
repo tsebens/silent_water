@@ -1,6 +1,6 @@
 # Generated stations
 
-How a manned station (outpost, research station, hub) is made for a dive from the mission's needs and the ground at its site. Concept #2310, milestone M32 (#2315). The design is in the design doc, "Facilities"; this file is the process. Nothing here is built yet: it is the agreed plan, and each part names the arc that builds it.
+How a manned station (outpost, research station, hub) is made for a dive from the mission's needs and the ground at its site. Concept #2310, milestone M32 (#2315). The design is in the design doc, "Facilities"; this file is the process. It is the agreed plan; the arc table below says which parts are built.
 
 Unmanned infrastructure keeps its static models and exterior-site programs ([`asset_process.md`](asset_process.md), 10.6).
 
@@ -33,6 +33,17 @@ The first three are Godot Resources. The station program holds choices and posit
 **Sockets** are openings made offline in a shell: window, door, tunnel port, dock collar, cable gland. Each is on the 0.5 m grid with a facing and a level. At load a socket is live (a module is fitted) or blanked (a plug panel). A shell is never cut at load.
 
 **Shells and rooms are separate geometry.** Rooms are placed inside the shell's envelope. The space between rooms and shell is never seen, so it need not be truthful ([`asset_process.md`](asset_process.md), 10.1).
+
+### Where they live
+
+The definitions are in `src/station_gen/` (M32.1): `StationBrief`, `StationRecipeRules` with `StructureRequirement` and `LinkRequirement`, `CompoundRecipe` (built by `CompoundRecipe.build`), `StructureDef` with `StructureSocket`, `LayoutTemplate` with `RoomSpec` and `DoorSpec`, `StructureLibrary`, and `StationProgram`. Each Resource has a `problems()` check.
+
+Content is in `assets/station_gen/`:
+
+- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind: slab, stilts and cantilever variants) and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
+- `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock within 25 m of a chasm, and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
+
+**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per needed feature, reaching a footprint radius past the structure's own limit. The research station at a crew of ten asks for a 45 m footprint.
 
 ## Steps at load
 
@@ -89,7 +100,7 @@ An editor plugin like the Terrain Lab. It takes a seed and a brief and runs reci
 
 | Arc | What |
 | --- | --- |
-| M32.1 (#2316) | The four definitions and the research station recipe |
+| M32.1 (#2316) | The four definitions and the research station recipe (built) |
 | M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder |
 | M32.3 (#2318) | Station Lab: 2D view and seed runs |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads |
