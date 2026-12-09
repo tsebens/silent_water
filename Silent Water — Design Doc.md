@@ -557,6 +557,18 @@ A crew of about ten, lately; contact has been lost. Rooms, by what people do the
 
 The floorplan (#853) is laid out for play first: routes, loops and dead ends, doors that stay shut without power, room for a suited diver and for carrying a survivor, watertight zones for flooding, and where objectives sit. The exterior wraps the plan, and is far bigger than the rooms: thick walls, a plinth, a plant tier cantilevered toward the chasm on splayed struts, buttress fins, a comms mast. The docking arm hangs out over the drop, and the sub docks beneath it. The look follows the style board, and the locked concept art (painted over the greybox built from the floorplan) is in `assets/models/concepts/infrastructure/research_hub/concept/`. The floorplan, its checker and the greybox are in `assets/models/facilities/research_station/` and `tools/facility_plan/`.
 
+### Generated stations
+
+Decided with Tristan on 2026-12-09 (#2310, milestone M32). Unmanned sites keep static models; **manned stations are generated per dive** from the mission's needs and the ground at their site, so stations stay fresh. The process is in [Generated stations](docs/station_generation.md).
+
+- **A station is a compound** of structures (habitat, lab, maintenance, reactor, dock, mast) joined by tunnels.
+- **Structures and room layouts are made and reviewed offline** as libraries. At load the game picks from them, places each structure on the terrain, routes the tunnels, sizes and dresses the rooms and sets the mission state.
+- **Needs come before terrain.** The station's needs become site requirements; once the terrain supplies a site that meets them, the station generator must succeed there. Each step has a gate and bounded retries, and passes its result one way; a fixed fallback ladder ends in a known-good small station.
+- **The ground decides placement and type, never shape.** The dock gets first pick and sits at a drop; hanging types go to chasm edges; the reactor is set apart, behind a rise where there is one. Structures stand on stilts and plinths, with a small level pad stamped into the terrain where a slab needs it.
+- **Interiors vary in room size and dressing, not in the order of rooms.** Each layout is a pre-validated room graph, so the crew still knows the shape of a station and never quite knows its state.
+- **The host generates the station program and syncs it**; peers build from it.
+- The research station is first.
+
 ### Unmanned infrastructure
 
 Draft (#927). Machines people visit, not places people live: the commonest sites in a dive, and the loneliest. No galley, no bunks, no air inside by default. Everything is built for the crews who come to maintain it: service hatches and panels at a diver's working height, grab rails, mooring points for the sub, work lights, clear labels. Power comes down a cable from a larger station or from a small sealed source on site, so "the power's out" means a cut line to follow or a dead cell to swap. Comms go by cable to a surface buoy, or through a nearby station. The look is the style board's concrete and ribs at a smaller scale: single heavy monoliths, plinths and ribbed housings, little glass, amber running lights and a red beacon, a lone object in the dark. Some sites (the automated lab, the drone bay) may have a small dry interior one or two crew can enter. Sites are not tied to particular terrain: each is laid out in its own frame and declares the flat pad it needs, and a dive places it wherever one fits, at the edge of a chasm or not (Tristan, 2026-11-28). The sensor array's layout is `assets/models/facilities/sensor_array/program.yaml`, checked and drawn by `cadkit site`; its locked concept art is in `assets/models/concepts/infrastructure/sensor_array/concept/`.
