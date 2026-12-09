@@ -126,7 +126,7 @@ def sun(rot, e, col):
     bpy.ops.object.light_add(type="SUN", rotation=rot); l = bpy.context.object.data; l.energy = e; l.color = col; l.angle = 0.06
 info = eval(open(os.path.join(src, "view.txt")).read())
 v = Vector((info["v"][0], -info["v"][1], 0)); u = Vector((info["u"][0], -info["u"][1], 0))   # glTF z -> Blender -y
-mid = Vector((0, 0, info["ymid"]))
+cc = info.get("c", [0, 0]); mid = Vector((cc[0], -cc[1], info["ymid"]))
 key = (-(v * 0.5 + u * 0.6) + Vector((0, 0, -0.75))).normalized()                              # light travels this way
 bpy.ops.object.light_add(type="SUN"); L = bpy.context.object; L.rotation_euler = (-key).to_track_quat("Z", "Y").to_euler()
 L.data.energy = 3.0; L.data.color = (0.8, 0.95, 1.0); L.data.angle = 0.06
@@ -138,6 +138,7 @@ sc.render.resolution_x = 1800; sc.render.resolution_y = 1000; sc.view_settings.v
 views = {"wide": (v * 105 + u * 45 + Vector((0, 0, 22)), mid), "along": (v * 38 + u * -95 + Vector((0, 0, 4)), mid + u * 10), "near": (v * 30 + u * 12 + Vector((0, 0, -4)), mid + u * -6 + Vector((0, 0, 3)))}
 views["front"] = (v * 175 + u * 15 + Vector((0, 0, 12)), mid + Vector((0, 0, -4)))
 views["up"] = (v * 70 + u * -35 + Vector((0, 0, -22)), mid + Vector((0, 0, 6)))
+views["high"] = (v * 110 + u * 20 + Vector((0, 0, 115)), mid)
 views["close"] = (v * 42 + u * -30 + Vector((0, 0, -7)), mid + u * 12 + Vector((0, 0, 1)))
 VS = float(os.environ.get("VIEW_SCALE", "1"))         # a landform built with SCALE: the same views from that much further out
 views = {k_: (p_ * VS, mid + (t_ - mid) * VS) for k_, (p_, t_) in views.items()}

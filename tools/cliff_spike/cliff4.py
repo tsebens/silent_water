@@ -18,7 +18,7 @@ from cliff3 import field
 
 BASE = dict(batter_deg=5.0, master=(8.0, 22.0), taper=28.0, cuts=16, ledge=(1.0, 4.0), setback=(6.0, 14.0), buttress=(2.0, 5.0),
             bed=(2.0, 7.0), thin=(0.7, 1.4), thin_share=0.3, joint=(6.0, 16.0), inset=0.3, tilt=(0.04, 0.05),
-            weak_share=0.0, weak=(0.5, 1.4), cracks=5, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
+            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
 STYLES = {
     "bedded": dict(weak_share=0.45, thin_share=0.45, bed=(2.0, 5.0), joint=(9.0, 24.0)),
     "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), chip=0.9, chip_size=(0.6, 2.6), cuts=11, tilt=(0.07, 0.09), cracks=9),
@@ -111,33 +111,97 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
     xs, zs = np.meshgrid(np.arange(x0, x1, 2.0), np.arange(z0, z1, 2.0))
     gx = (t.y(xs + 1, zs) - t.y(xs - 1, zs)) / 2; gz = (t.y(xs, zs + 1) - t.y(xs, zs - 1)) / 2
     steep = np.degrees(np.arctan(np.hypot(gx, gz))) > C.P["steep_deg"]
-    vdir = -np.array([gx[steep].mean(), gz[steep].mean()]); vdir /= np.linalg.norm(vdir)
-    udir = np.array([-vdir[1], vdir[0]]); org = np.array([(x0 + x1) / 2, (z0 + z1) / 2])
-    pts = np.stack([xs[steep], zs[steep]], 1) - org
-    pu, pv = pts @ udir, pts @ vdir
-    u_lo, u_hi = float(np.percentile(pu, 2)), float(np.percentile(pu, 98))
-    v_lo, v_hi = pv.min() - 12, pv.max() + 12
-    dip = np.tan(np.radians(rng.uniform(-C.P["dip_deg"], C.P["dip_deg"])))
+    s = 0.6
+
+    # the guide: the terrain's own contour through the middle of the steep band, smoothed. The slab stands along it,
+    # so a face that curves round a plateau or a mountain is followed, not cut across.
+    def smooth(a, sigma):
+        n = max(1, int(3 * sigma)); k_ = np.exp(-0.5 * (np.arange(-n, n + 1) / sigma) ** 2); k_ /= k_.sum()
+        return np.stack([np.convolve(np.pad(col, n, mode="edge"), k_, mode="valid") for col in np.atleast_2d(a.T)], -1).reshape(a.shape)
+    from contourpy import contour_generator
+    hh = t.y(xs, zs); level = float(np.median(hh[steep]))
+    lines = contour_generator(x=xs, y=zs, z=hh).lines(level)
+    line = max(lines, key=lambda l: np.linalg.norm(np.diff(l, axis=0), axis=1).sum())
+    def resample(l, step):
+        d_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))])
+        a_ = np.arange(0, d_[-1], step)
+        return np.stack([np.interp(a_, d_, l[:, 0]), np.interp(a_, d_, l[:, 1])], 1)
+    line = resample(smooth(resample(line, s), Q["guide_smooth"] / s), s)
+    tan_ = np.gradient(line, axis=0); tan_ /= np.linalg.norm(tan_, axis=1, keepdims=True)
+    nrm_ = np.stack([tan_[:, 1], -tan_[:, 0]], 1)        # "out of the face" is downslope
+    mid_ = line[len(line) // 2]; n_mid = nrm_[len(line) // 2]
+    if t.y(*(mid_ + 4 * n_mid)) > t.y(*(mid_ - 4 * n_mid)):
+        line = line[::-1]; tan_ = -tan_[::-1]; nrm_ = np.stack([tan_[:, 1], -tan_[:, 0]], 1)
+    us = (np.arange(len(line)) - len(line) // 2) * s
+    u_lo, u_hi = float(us[0]), float(us[-1])
+    udir, vdir, org = tan_[len(line) // 2], nrm_[len(line) // 2], line[len(line) // 2]
+
+    def XZ(u, v):
+        """Along the guide and out from it, to the world."""
+        f = np.clip((np.asarray(u, float) - u_lo) / s, 0, len(line) - 1.001); i_ = f.astype(int); a_ = (f - i_)[..., None]
+        P_ = line[i_] * (1 - a_) + line[i_ + 1] * a_; N_ = nrm_[i_] * (1 - a_) + nrm_[i_ + 1] * a_
+        N_ = N_ / np.linalg.norm(N_, axis=-1, keepdims=True)
+        over_ = (np.asarray(u, float) - np.clip(np.asarray(u, float), u_lo, u_hi))[..., None]   # past an end: straight on
+        return P_ + over_ * (tan_[i_] * (1 - a_) + tan_[i_ + 1] * a_) + np.asarray(v, float)[..., None] * N_
+
+    def UV(x, z):
+        """The world to along and out: the nearest point of the guide."""
+        q = np.stack([np.asarray(x, float).ravel(), np.asarray(z, float).ravel()], 1); u_ = np.empty(len(q)); v_ = np.empty(len(q))
+        sub = line[::4]
+        for a_ in range(0, len(q), 4000):
+            qq = q[a_:a_ + 4000]
+            i_ = np.argmin(((qq[:, None, :] - sub[None, :, :]) ** 2).sum(-1), axis=1) * 4
+            for _ in range(2):                           # refine along the tangent
+                du_ = ((qq - line[i_]) * tan_[i_]).sum(-1)
+                i_ = np.clip(i_ + np.rint(du_ / s).astype(int), 0, len(line) - 1)
+            du_ = ((qq - line[i_]) * tan_[i_]).sum(-1)
+            u_[a_:a_ + 4000] = us[i_] + du_; v_[a_:a_ + 4000] = ((qq - line[i_]) * nrm_[i_]).sum(-1)
+        return u_.reshape(np.shape(x)), v_.reshape(np.shape(x))
+
+    su, sv = UV(xs[steep], zs[steep])
+    v_lo, v_hi = float(np.percentile(sv, 1)) - 12, float(np.percentile(sv, 99)) + 12
+    vs = np.arange(v_lo, v_hi, 0.5)
+    raw = lambda u, v: (lambda p_: t.y(p_[..., 0], p_[..., 1]))(XZ(u, v))
+    G0 = np.minimum.accumulate(raw(us[:, None] + 0 * vs[None, :], vs[None, :] + 0 * us[:, None]), axis=1)
+    # the foot and the top follow the terrain along the guide. Heights are measured from the foot: `base` is how far
+    # the foot at u lies above the lowest stretch, taken off the terrain here and put back on the way out.
+    bot_u = smooth(G0[:, -1], 15.0 / s); top_u = smooth(G0[:, 0], 15.0 / s)
+    y_bot = float(bot_u.min()); base_u = bot_u - y_bot
+    base = lambda u: np.interp(np.asarray(u, float), us, base_u)
+    dip = 0.0
 
     def nat(u, v):
-        p = org + np.multiply.outer(u, udir) + np.multiply.outer(v, vdir)
-        return t.y(p[..., 0], p[..., 1]) - dip * np.asarray(u)
+        u = np.asarray(u, float); v = np.asarray(v, float)
+        u, v = np.broadcast_arrays(u, v)
+        return raw(u, v) - base(u)
 
-    s = 0.6
-    us = np.arange(u_lo, u_hi + s, s); vs = np.arange(v_lo, v_hi, 0.5)
-    G = np.minimum.accumulate(nat(us[:, None], vs[None, :]), axis=1)
-    y_top, y_bot = float(np.percentile(G[:, 0], 50)), float(np.percentile(G[:, -1], 50))
-    y_q = y_bot + 0.2 * (y_top - y_bot)
-    cr = np.array([vs[min(np.argmax(col < y_q), len(vs) - 1)] for col in G])
-    k, c0 = np.polyfit(us, cr, 1); k = float(np.clip(k, -0.3, 0.3)); c0 = float(np.median(cr - k * us))
-    wall = lambda u: k * np.asarray(u) + c0
+    G = G0 - base_u[:, None]
+    foot = y_bot - 0.5; y0 = foot - 4.0
     w_end = lambda u: np.clip(np.minimum(np.asarray(u) - u_lo, u_hi - np.asarray(u)) / Q["taper"], 0, 1) ** 0.7
-    foot = y_bot - 0.5; T = y_top + 1.5; y0 = foot - 4.0
+    drop_u = np.maximum(top_u - bot_u, 1.0)
+    yq_u = y_bot + 0.2 * drop_u; y_qf = lambda u: np.interp(np.asarray(u, float), us, yq_u)
+    y_q = float(np.median(yq_u))
+    cr = np.array([vs[min(np.argmax(col < q_), len(vs) - 1)] for col, q_ in zip(G, yq_u)])
+    wall_u = smooth(cr, 10.0 / s)
+    wall = lambda u: np.interp(np.asarray(u, float), us, wall_u)
+    Tu = yq_u + (y_bot + drop_u + 1.5 - yq_u) * w_end(us)   # the top, tapering to the slope at both ends
+    T = float(Tu.max())
     tanb = np.tan(np.radians(Q["batter_deg"]))
 
-    # the slab: one cell, its top tapering to the slope at both ends
-    root = np.array([[u_lo, y0], [u_hi, y0], [u_hi, y_q], [u_hi - Q["taper"], T], [u_lo + Q["taper"], T], [u_lo, y_q]])
-    cells = [dict(p=root, d=0.0, bev=0.0)]
+    # the slab: everything under the top's profile, in as few convex pieces as its valleys allow
+    kn = np.unique(np.concatenate([[0], np.arange(0, len(us), int(12.0 / s)), [len(us) - 1]]))
+    ku, kT = us[kn], Tu[kn]
+    cells = []; a_ = 0
+    while a_ < len(ku) - 1:
+        b_ = a_ + 1
+        while b_ + 1 < len(ku):                          # keep going while the top chain stays convex (turns right)
+            e1 = np.array([ku[b_] - ku[b_ - 1], kT[b_] - kT[b_ - 1]]); e2 = np.array([ku[b_ + 1] - ku[b_], kT[b_ + 1] - kT[b_]])
+            if e1[0] * e2[1] - e1[1] * e2[0] > 1e-9:
+                break
+            b_ += 1
+        top_chain = [[ku[k_], kT[k_]] for k_ in range(b_, a_ - 1, -1)]
+        cells.append(dict(p=np.array([[ku[a_], y0], [ku[b_], y0]] + top_chain), d=0.0, bev=0.0))
+        a_ = b_
     anycell = lambda c: True
 
     # the big shape: blocks broken out from above between master columns, and buttresses
@@ -174,7 +238,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
     # never back under the slope: the room at a height, from the mean slope there
     for c in cells:
         m = c["p"].mean(0)
-        c["d"] = min(c["d"], max((m[1] - y_q) * 1.25 + 2.0, 0.0))
+        c["d"] = min(c["d"], max((m[1] - float(y_qf(m[0]))) * 1.25 + 2.0, 0.0))
     n_big = len(cells)
 
     # the weathering, each kind with its own strength from place to place
@@ -384,8 +448,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
                     continue
                 if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
                     continue                           # a wall between two pieces of the same cell
-                u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = k * u + c0 + a[:, 2] + z0
-                w = np.stack([org[0] + u * udir[0] + v * vdir[0], y + dip * u, org[1] + u * udir[1] + v * vdir[1]], 1)
+                u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = wall(u) + a[:, 2] + z0
+                xz_ = XZ(u, v); w = np.stack([xz_[:, 0], y + base(u), xz_[:, 1]], 1)
                 out.append({"pts": w, "bevel": face["bevel"]})
             blocks.append(out)
 
@@ -423,15 +487,14 @@ def build(t, rect, seed=0, style="bedded", bevels=True):
 
     class Carved:
         def y(self, x, z):
-            p = np.stack([np.asarray(x, float) - org[0], np.asarray(z, float) - org[1]], -1)
-            u, v = p @ udir, p @ vdir
-            return np.where((u > u_lo - 5) & (u < u_hi + 5), carved(u, v) + dip * u, t.y(x, z))
+            u, v = UV(x, z)
+            return np.where((u > u_lo) & (u < u_hi) & (v > v_lo - 20) & (v < v_hi + 40), carved(u, v) + base(u), t.y(x, z))
 
     low = ys < foot + 4.0                              # for the rockfall: the wall's front near its foot, and how much broke away above
     vfront = np.where((V[:, low] > -1e8).any(axis=1), V[:, low].max(axis=1), np.nan)
     cov = V > -1e8
     lost = np.where(cov, wall(us)[:, None] - tanb * (ys[None, :] - foot) - V, 0.0).sum(axis=1) / np.maximum(cov.sum(axis=1), 1)
-    return blocks, Carved(), dict(udir=udir, vdir=vdir, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
+    return blocks, Carved(), dict(udir=udir, vdir=vdir, XZ=XZ, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
 
 
 def mesh(blocks, t, rng):
@@ -488,7 +551,7 @@ def rockfall(info, carved, seed):
             ext = float(np.ptp(m.verts, axis=0).max()); sc = want / ext
             yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12 + 0.05 * min(lift, 4.0), 2)
             R = facet.tilt(tx, tz) @ facet.rot_y(yaw)
-            x = org[0] + u * udir[0] + v * vdir[0]; z = org[1] + u * udir[1] + v * vdir[1]
+            x, z = (float(a_) for a_ in info["XZ"](u, v))
             y = float(carved.y(np.array([x]), np.array([z]))[0]) + 0.3 * want + 0.25 + lift * 1.8   # dropped from just above, to settle
             verts.append(dict(rock=rock.name, m=[[float(a) for a in row] for row in (R * sc)], at=[float(x), float(y), float(z)], size=want))
     return verts, [r_ for g in lib.values() for r_ in g]
@@ -530,6 +593,7 @@ if __name__ == "__main__":
     print(f"rockfall: {len(places)} rocks")
     tv, tt = C.terrain_mesh(carved, rect, step=1.0)
     rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh((tv - c) * S, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
-    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S)}))
+    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S),
+        "c": [float((v[:, 0].mean() - c[0]) * S), float((v[:, 2].mean() - c[2]) * S)]}))
     print(f"face {(info['us'][-1] - info['us'][0]) * S:.0f} m long, {(v[:, 1].max() - v[:, 1].min()) * S:.0f} m tall")
     print(f"{style}: {info['big']} big cells, {info['cells']} cells, {len(tris)} triangles; carve {t1 - t0:.1f}s, mesh {time.time() - t1:.1f}s")

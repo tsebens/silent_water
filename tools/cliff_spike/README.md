@@ -4,12 +4,16 @@ Offline prototype of the rock drape pathway: one solid slab over a cliff the ter
 weathered, with the seabed cut back to its foot. Not game code; the runtime port follows once the look is approved.
 
     godot --headless --path . -s tools/cliff_spike/dump_terrain.gd -- <seed> <terrain.json>
-    uv run --project tools/rockgen python tools/cliff_spike/cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
+    uv run --project tools/rockgen --with contourpy python tools/cliff_spike/cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
     python tools/cliff_spike/bake_cliff.py <out dir> [map size]
     VIEWS=wide,close blender -b -P tools/cliff_spike/render_cliff.py -- <out dir> <out prefix>
 
 The steps (`cliff4.py`, the current approach):
 
+0. **Guide.** The slab stands along the terrain's own contour through the middle of the steep band in the rectangle,
+   smoothed (`guide_smooth`), so it follows a face that curves round a plateau or a mountain. Its foot and top heights
+   follow the terrain along the guide; all carving happens in a flat along-by-up plane that is bent onto the guide last.
+   Not done yet: a closed ring (a guide that meets itself).
 1. **Carve.** The face is a tiling of convex cells; lifts, columns, beds, joints and cracks are cuts that wander and
    bend, each cell a flat facet at its own depth, chips are oblique planes. Styles: `bedded`, `massive`, `eroded`,
    `fluted`, `blend` (all four mixed by noise fields). `BEND` scales how far the cut lines curve.
@@ -29,7 +33,8 @@ The steps (`cliff4.py`, the current approach):
 **Seamount flanks (first pass).** `SCALE=4` builds the formation at a quarter size and writes it out four times larger,
 so the same cuts give 30 to 80 m masses on a 300 m flank; the styles `mount` (the blend, lying back in tiers) and
 `columnar` (basalt flows of upright columns with rubble bands between) are made for it. Render with
-`CRACK=0.03 VIEW_SCALE=4 VIEWS=front,up`. Sector used: seed 1, `-300 -1140 -20 -860` (the larger seamount's north-west flank).
+`CRACK=0.03 VIEW_SCALE=6 VIEWS=front,high`. Stretch used: seed 1, `-420 -1240 120 -760` (610 m of the larger seamount's
+north-west flank).
 
 The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
 `cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`
