@@ -13,7 +13,8 @@ The steps (`cliff4.py`, the current approach):
 0. **Guide.** The slab stands along the terrain's own contour through the middle of the steep band in the rectangle,
    smoothed (`guide_smooth`), so it follows a face that curves round a plateau or a mountain. Its foot and top heights
    follow the terrain along the guide; all carving happens in a flat along-by-up plane that is bent onto the guide last.
-   Not done yet: a closed ring (a guide that meets itself).
+   A contour that closes gives a ring with no ends (the noise and the bend are made to meet themselves round it);
+   `LEVEL=<height>` picks the contour, e.g. a mountain's rim.
 1. **Carve.** The face is a tiling of convex cells; lifts, columns, beds, joints and cracks are cuts that wander and
    bend, each cell a flat facet at its own depth, chips are oblique planes. Styles: `bedded`, `massive`, `eroded`,
    `fluted`, `blend` (all four mixed by noise fields). `BEND` scales how far the cut lines curve.
@@ -25,7 +26,9 @@ The steps (`cliff4.py`, the current approach):
    larger: contact shadow in joints and under overhangs, and the relief of a more detailed source (`cliff_hi.glb`,
    when there is one; today there is none, so the normal map is flat). Bevels are too fine for that density, which
    is why they stay in the mesh. About 7 minutes on 4 cores. Regenerating the cliff deletes the maps.
-4. **Rockfall.** `rocks/` holds the library rocks and `rockfall.json` their placements, started above the ground. The
+4. **Rockfall.** `rocks/` holds the library rocks and `rockfall.json` their placements, started above the ground. A
+   rock's size is `unit * (1 + k)`, k from a negative binomial with `r` and `p = h0 / (h0 + height ** power)`, where
+   height is the face above that spot; volume and reach grow with the height too (`ROCKFALL` in `cliff4.py`). The
    render script drops them with Blender's rigid bodies (convex hulls on the rocks) and keeps the result in
    `rockfall_settled.json`; `RESETTLE=1` runs it again.
 5. **Render.** With the maps present the cliff is shown with them (`UNBAKED=1` ignores them).
@@ -34,7 +37,7 @@ The steps (`cliff4.py`, the current approach):
 so the same cuts give 30 to 80 m masses on a 300 m flank; the styles `mount` (the blend, lying back in tiers) and
 `columnar` (basalt flows of upright columns with rubble bands between) are made for it. Render with
 `CRACK=0.03 VIEW_SCALE=6 VIEWS=front,high`. Stretch used: seed 1, `-420 -1240 120 -760` (610 m of the larger seamount's
-north-west flank).
+north-west flank). The whole ring: `LEVEL=-40 SCALE=4`, rectangle `-440 -1420 680 -460`, `VIEW_SCALE=12 VIEWS=high,high2,low2`.
 
 The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
 `cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`

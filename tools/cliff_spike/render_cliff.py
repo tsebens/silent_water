@@ -139,9 +139,14 @@ views = {"wide": (v * 105 + u * 45 + Vector((0, 0, 22)), mid), "along": (v * 38 
 views["front"] = (v * 175 + u * 15 + Vector((0, 0, 12)), mid + Vector((0, 0, -4)))
 views["up"] = (v * 70 + u * -35 + Vector((0, 0, -22)), mid + Vector((0, 0, 6)))
 views["high"] = (v * 110 + u * 20 + Vector((0, 0, 115)), mid)
+views["high2"] = (v * -110 + u * -20 + Vector((0, 0, 115)), mid)
+views["low2"] = (v * -120 + u * 30 + Vector((0, 0, 8)), mid + Vector((0, 0, -8)))
 views["close"] = (v * 42 + u * -30 + Vector((0, 0, -7)), mid + u * 12 + Vector((0, 0, 1)))
 VS = float(os.environ.get("VIEW_SCALE", "1"))         # a landform built with SCALE: the same views from that much further out
 views = {k_: (p_ * VS, mid + (t_ - mid) * VS) for k_, (p_, t_) in views.items()}
+if "seam" in info:                                     # where a ring's two ends meet
+    sm_ = info["seam"]; sp = Vector((sm_[0], -sm_[1], info["ymid"])); sn = Vector((sm_[2], -sm_[3], 0))
+    views["seam"] = (sp - mid + sn * 95 * VS + Vector((0, 0, 10 * VS)), sp)
 for name, (pos, tgt) in views.items():
     if name not in os.environ.get("VIEWS", "wide,along,near").split(","): continue
     cam.location = mid + pos
