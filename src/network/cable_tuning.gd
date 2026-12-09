@@ -1,15 +1,17 @@
 class_name CableTuning
 extends Resource
-## Tunables of the seabed cables built by [NetworkSite]: gauge sizes come from [CableGauges]; sampling, and how deep a cable sits in the
-## ground. Biomes may supply their own embedding values through another instance of this Resource later.
+## Tunables of the seabed cables built by [NetworkSite]: gauge sizes come from [CableGauges]; sampling, how far a cable sinks into the ground, and how far its armour bands are drawn. Biomes may supply their own embedding values through another instance of this Resource later.
 
 ## Largest gap (m) between samples along a cable: the detail grid's cell size.
 @export var sample_step_m: float = 2.0
 ## Samples per mesh piece; a piece is shown or hidden as a whole by distance.
 @export var piece_samples: int = 32
-## How far below the ground (as a fraction of the cable's radius) its centre sits on soft sediment, and on bare rock.
-@export_range(0.0, 1.0) var embed_soft: float = 0.6
-@export_range(0.0, 1.0) var embed_rock: float = 0.15
+## How far the cable's underside sinks into the ground, as a fraction of its diameter, on soft sediment and on bare
+## rock. A cable lies on the seabed: most of it shows, and it is never left floating.
+@export_range(0.0, 1.0) var sink_soft: float = 0.3
+@export_range(0.0, 1.0) var sink_rock: float = 0.05
+## Armour bands are drawn within this distance (m) of the viewer.
+@export var band_range_m: float = 60.0
 ## Height (m) of a route marker's centre above the ground.
 @export var marker_lift_m: float = 0.12
 
@@ -33,11 +35,15 @@ func radius_for(gauge: int) -> float:
 	return CableGauges.diameter_for(gauge) * 0.5
 
 
-## Depth (m) the cable's centre sits below the ground for the surface ([param rock] 0..1, [param sediment] m) and
-## [param radius]. Blends from the soft value to the rock value by rock weight; the soft value is limited by the
-## sediment thickness (a cable cannot sink further than the sand lies) but never drops below the rock value, so a
-## cable is never left floating.
-func embed_depth(radius: float, rock: float, sediment: float) -> float:
-	var hard: float = embed_rock * radius
-	var soft: float = clampf(sediment, hard, maxf(embed_soft * radius, hard))
+## Depth (m) the underside of a cable of [param radius] sinks below the ground for the surface ([param rock] 0..1,
+## [param sediment] m). Blends from the soft value to the rock value by rock weight; the soft value is limited by the
+## sediment thickness (a cable cannot sink further than the sand lies) but never drops below the rock value.
+func sink_depth(radius: float, rock: float, sediment: float) -> float:
+	var hard: float = sink_rock * radius * 2.0
+	var soft: float = clampf(sediment, hard, maxf(sink_soft * radius * 2.0, hard))
 	return lerpf(soft, hard, clampf(rock, 0.0, 1.0))
+
+
+## Height (m) of the cable's centre above the ground on that surface: its radius less what it sinks.
+func centre_lift(radius: float, rock: float, sediment: float) -> float:
+	return radius - sink_depth(radius, rock, sediment)

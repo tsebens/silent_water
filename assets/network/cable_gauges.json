@@ -3,23 +3,38 @@
     "field": {
       "gauge": 1,
       "diameter_m": 0.06,
-      "sides": 6,
+      "sides": 10,
       "role": "infra_metal",
-      "surface_detail": { "armour_band_spacing_m": 0.5 }
+      "surface_detail": {
+        "armour_band_spacing_m": 0.5,
+        "armour_band_role": "infra_metal_light",
+        "armour_band_radius_factor": 1.2,
+        "armour_band_length_factor": 1.0
+      }
     },
     "trunk": {
       "gauge": 2,
       "diameter_m": 0.11,
-      "sides": 6,
+      "sides": 10,
       "role": "infra_metal",
-      "surface_detail": { "armour_band_spacing_m": 0.75 }
+      "surface_detail": {
+        "armour_band_spacing_m": 0.75,
+        "armour_band_role": "infra_metal_light",
+        "armour_band_radius_factor": 1.2,
+        "armour_band_length_factor": 1.0
+      }
     },
     "hub": {
       "gauge": 3,
       "diameter_m": 0.18,
-      "sides": 6,
+      "sides": 10,
       "role": "infra_metal",
-      "surface_detail": { "armour_band_spacing_m": 1.0 }
+      "surface_detail": {
+        "armour_band_spacing_m": 1.0,
+        "armour_band_role": "infra_metal_light",
+        "armour_band_radius_factor": 1.2,
+        "armour_band_length_factor": 1.0
+      }
     }
   }
 }
