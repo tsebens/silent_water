@@ -69,6 +69,23 @@ def cut(cells, n, h, sel, rng=None, jit=0.0, bev=0.0):
     return out
 
 
+def wander(cells, rng, along, a, b, at, trend, kink, step, lo, hi, sel=None, jrng=None, jit=0.0, bev=0.0):
+    """A cut that wanders: a chain of straight pieces from a to b along one axis ("u" or "y"), each at its own angle, so
+    the line kinks from cell to cell. `at` is where it starts on the other axis; lo..hi is its reach across."""
+    x = a; pos = at
+    while x < b - 0.5:
+        x1 = min(b, x + rng.uniform(*step)); slope = trend + rng.normal(0, kink)
+        if along == "u":                               # a bedding-like line: y = pos + slope (u - x)
+            n = (-slope, 1.0); h = pos - slope * x
+            pick = lambda c, x=x, x1=x1: x <= c["p"][:, 0].mean() < x1 and over(*box_of(c)[2:], lo, hi) > 0.0 and (sel is None or sel(c))
+        else:                                          # a joint-like line: u = pos + slope (y - x)
+            n = (1.0, -slope); h = pos - slope * x
+            pick = lambda c, x=x, x1=x1: x <= c["p"][:, 1].mean() < x1 and over(*box_of(c)[:2], lo, hi) > 0.0 and (sel is None or sel(c))
+        cells = cut(cells, n, h, pick, jrng, jit, bev)
+        pos += slope * (x1 - x); x = x1
+    return cells
+
+
 def box_of(c):
     return c["p"][:, 0].min(), c["p"][:, 0].max(), c["p"][:, 1].min(), c["p"][:, 1].max()
 
@@ -135,9 +152,11 @@ def build(t, rect, seed=0, style="bedded"):
         lean = rng.normal(0, 0.05, 2)
         iny = lambda c: over(*box_of(c)[2:], ya, yb) > 0.05
         inu = lambda c: over(*box_of(c)[:2], ua, ub) > 0.05
-        cells = cut(cells, (1, lean[0]), ua, iny); cells = cut(cells, (1, lean[1]), ub, iny)
+        yl = max(ya, y0)
+        for uu in (ua, ub):                            # the sides lean and kink; the ledge runs at a slant
+            cells = wander(cells, rng, "y", yl, T + 1, uu, rng.normal(0, 0.12), 0.14, (4.0, 10.0), uu - 6, uu + 6)
         if ya > -1e8:
-            cells = cut(cells, (rng.normal(0, 0.015), 1), ya, inu)
+            cells = wander(cells, rng, "u", ua - 2, ub + 2, ya, rng.normal(0, 0.03), 0.05, (6.0, 14.0), ya - 3, ya + 3)
         for c in cells:
             m = c["p"].mean(0)
             if ua < m[0] < ub and ya < m[1] < yb:
@@ -166,7 +185,7 @@ def build(t, rect, seed=0, style="bedded"):
             ua, ub = us[a], us[min(b, len(us) - 1)]
             if ub - ua < 6:
                 continue
-            cells = cut(cells, (r.normal(0, 0.012), 1), yb + r.normal(0, 0.3), lambda c: over(*box_of(c)[:2], ua, ub) > 0.45, r, Q["inset"] * 0.6)
+            cells = wander(cells, r, "u", ua, ub, yb + r.normal(0, 0.4), r.normal(0, 0.025), 0.05, (5.0, 14.0), yb - 2.5, yb + 2.5, None, r, Q["inset"] * 0.6)
     for c in cells:                                    # weak beds retreat, in stretches
         m = c["p"].mean(0); b = int(np.clip(np.searchsorted(beds, m[1]) - 1, 0, len(weak) - 1))
         hgt = box_of(c)[3] - box_of(c)[2]
@@ -175,16 +194,16 @@ def build(t, rect, seed=0, style="bedded"):
     gi = 0
     while gi < len(beds) - 1:                          # joints, their own set for each group of beds
         gj = min(len(beds) - 1, gi + int(r.integers(1, 5))); ya, yb = beds[gi], beds[gj]; ym = (ya + yb) / 2
+        set_lean = r.normal(0, 0.14)                    # the joints of one group lean together
         u = u_lo + r.uniform(0, 8)
         while u < u_hi:
             if r.random() < 0.25 + 0.7 * float(dens(u, ym)):
-                cells = cut(cells, (1, r.normal(0, 0.07)), u + r.normal(0, 0.07) * ym, lambda c: over(*box_of(c)[2:], ya, yb) > 0.5, r, Q["inset"] * 0.6)
+                cells = wander(cells, r, "y", ya, yb, u, set_lean + r.normal(0, 0.08), 0.16, (2.5, 7.0), u - 5, u + 5, None, r, Q["inset"] * 0.6)
             u += r.uniform(*Q["joint"]) * (2.4 - 1.9 * float(dens(u, ym)))
         gi = gj
     for _ in range(Q["cracks"]):                       # long slanted cracks
         u0 = r.uniform(u_lo, u_hi); lean = r.normal(0, 0.3); ya = r.uniform(foot, foot + 10); yb = ya + r.uniform(10, 35)
-        n = np.array([1.0, -lean]); h = u0 - lean * ya
-        cells = cut(cells, n, h, lambda c: over(*box_of(c)[2:], ya, yb) > 0.5, r, 0.12, 0.3)
+        cells = wander(cells, r, "y", ya, yb, u0, lean, 0.22, (3.0, 8.0), u0 - 12, u0 + 12, None, r, 0.12, 0.3)
     if Q["flutes"] > 0:                                # runnels: narrow strips set back, where the rock flutes
         f2 = field(r, lu=30.0, ly=20.0)
         fl = lambda c: sm(float(f2(*c["p"].mean(0))), 0.35, 0.6) * W["F"](*c["p"].mean(0)) > 0.5
@@ -224,18 +243,17 @@ def build(t, rect, seed=0, style="bedded"):
             znb[ins] = zfront(c, samp[ins])
     proud = {}
     for (ci, i), x, zn in zip(owner, samp, znb):
-        ok = zfront(cells[ci], x[None])[0] - zn > 0.25
-        proud[(ci, i)] = proud.get((ci, i), True) and ok
+        proud[(ci, i)] = min(proud.get((ci, i), 1e9), zfront(cells[ci], x[None])[0] - zn)
     for ci, c in enumerate(cells):
         p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
-        pr = [proud[(ci, i)] for i in range(N0)]
+        pr = [proud[(ci, i)] > 0.25 for i in range(N0)]; hid = [proud[(ci, i)] < 0.03 for i in range(N0)]
         wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
         bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
         # edges that do not stand proud reach on under their neighbour, so the slab stays one piece there
         big = np.array([[-1e4, -1e4], [1e4, -1e4], [1e4, 1e4], [-1e4, 1e4]]); pe = big
         for i in range(N0):
             e = p[(i + 1) % N0] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
-            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (0.0 if pr[i] else bw + 0.12))
+            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (bw + 0.12 if hid[i] else 0.0))
         corners = [p[i] for i in range(N0) if pr[i] and pr[i - 1]]
         edges_p = [((p[i] + p[(i + 1) % N0]) / 2) for i in range(N0) if pr[i]]
         p = ccw(pe)
@@ -333,38 +351,42 @@ def rockfall(info, carved, seed):
     wgt = np.where(ok, 0.25 + info["lost"] / max(float(info["lost"][ok].max()), 1e-6), 0.0); wgt /= wgt.sum()
     lib = {"boulders": [rockgen.make_rock("boulders", i, seed) for i in range(8)], "cobbles": [rockgen.make_rock("cobbles", i, seed) for i in range(6)]}
     # a few slides: clumps under the places that lost the most
-    slides = us[rng.choice(len(us), 5, p=wgt)]
-    placed, verts, tris, cols, nv = [], [], [], [], 0
-    plan = [("boulders", 10, (3.0, 6.0), 2.5), ("boulders", 45, (1.0, 2.6), 4.5), ("cobbles", 150, (0.4, 1.0), 6.0)]
+    slides = us[rng.choice(len(us), 7, p=wgt)]
+    vs = np.arange(-2.0, 26.0, 0.5); pile = np.zeros((len(us), len(vs)))   # the pile's height over the seabed, out from the wall
+    du = us[1] - us[0]
+    placed, verts, tris, cols, nv = 0, [], [], [], 0
+    plan = [("boulders", 70, (3.0, 6.5), 2.0), ("boulders", 420, (1.0, 2.8), 3.0), ("cobbles", 900, (0.35, 1.0), 4.5)]
     for cls, count, size, reach in plan:
         for _ in range(count):
-            for _try in range(12):
-                if rng.random() < 0.6:
-                    u = float(np.clip(slides[rng.integers(len(slides))] + rng.normal(0, 7.0), us[0], us[-1]))
-                else:
-                    u = float(us[rng.choice(len(us), p=wgt)])
-                i = int(np.clip(np.searchsorted(us, u), 0, len(us) - 1))
-                if not ok[i]:
-                    continue
-                want = float(rng.uniform(*size)) * (0.6 + 0.4 * rng.random())
-                d = want * 0.45 + float(rng.exponential(reach))
-                if d > 16:
-                    continue
-                v = float(np.nanmax(vf[max(i - 3, 0):i + 4])) + d
-                if all((u - a) ** 2 + (v - b) ** 2 > ((want + c) * 0.42) ** 2 for a, b, c in placed):
-                    break
+            if rng.random() < 0.55:
+                u = float(np.clip(slides[rng.integers(len(slides))] + rng.normal(0, 9.0), us[0], us[-1]))
             else:
+                u = float(us[rng.choice(len(us), p=wgt)])
+            i = int(np.clip(np.searchsorted(us, u), 0, len(us) - 1))
+            if not ok[i]:
                 continue
-            placed.append((u, v, want))
+            want = float(rng.uniform(*size)) * (0.6 + 0.4 * rng.random())
+            d = want * 0.3 + float(rng.exponential(reach))
+            if d > 22:
+                continue
+            j = int(np.clip((d - vs[0]) / 0.5, 0, len(vs) - 1))
+            v = float(np.nanmax(vf[max(i - 3, 0):i + 4])) + d
+            ru = max(1, int(want * 0.4 / du)); rv = max(1, int(want * 0.4 / 0.5))
+            foot_ = pile[max(i - ru, 0):i + ru + 1, max(j - rv, 0):j + rv + 1]
+            lift = float(np.percentile(foot_, 60))
+            if lift > 9.0:
+                continue
+            foot_[:] = np.maximum(foot_, lift + want * 0.45)
+            placed += 1
             rock = lib[cls][int(rng.integers(len(lib[cls])))]; m = rock.visual
             ext = float(np.ptp(m.verts, axis=0).max()); sc = want / ext
-            yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12, 2)
+            yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12 + 0.05 * min(lift, 4.0), 2)
             R = facet.tilt(tx, tz) @ facet.rot_y(yaw)
             x = org[0] + u * udir[0] + v * vdir[0]; z = org[1] + u * udir[1] + v * vdir[1]
-            y = float(carved.y(np.array([x]), np.array([z]))[0]) - 0.12 * want
+            y = float(carved.y(np.array([x]), np.array([z]))[0]) - 0.12 * want + lift
             verts.append((m.verts * sc) @ R.T + np.array([x, y, z])); tris.append(m.tris + nv); nv += len(m.verts)
             c = m.colors.copy(); c[:, 2] = rng.random(); cols.append(c)
-    return np.vstack(verts), np.vstack(tris), np.vstack(cols), len(placed)
+    return np.vstack(verts), np.vstack(tris), np.vstack(cols), placed
 
 
 if __name__ == "__main__":
