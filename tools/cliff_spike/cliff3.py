@@ -3,7 +3,7 @@ as a flat leaning wall and is carved: blocks broken out, then a weathering style
 
     python cliff3.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
 """
-import sys
+import os, sys
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rockgen"))
@@ -21,6 +21,8 @@ STYLES = {
     "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), bed_groove=(0.05, 0.25), spalls=40, spall_r=(5.0, 13.0),
                     cuts=11, tilt=(0.08, 0.1), cracks=8),
     "eroded": dict(blur=1.6, scoops=70, weak_share=0.3, joint=(10.0, 26.0), bed_groove=(0.2, 0.6), spalls=14, cracks=3),
+    "blend": dict(weak_share=0.45, thin_share=0.3, spalls=45, spall_r=(5.0, 13.0), scoops=70, flutes=0.8, blur=1.6, cracks=7,
+                  joint=(9.0, 28.0), tilt=(0.07, 0.09)),
     "fluted": dict(flutes=0.75, bed=(4.0, 9.0), thin_share=0.15, bed_groove=(0.05, 0.3), joint=(12.0, 30.0), spalls=14, cracks=6),
 }
 
@@ -41,6 +43,7 @@ def blur(a, sigma):
 
 def build(t, rect, seed=0, style="bedded"):
     Q = {**BASE, **STYLES[style]}
+    Q["step"] = float(os.environ.get("STEP", Q["step"]))
     rng = np.random.default_rng(seed)                  # the structure: the same for every style
     srng = np.random.default_rng([seed, sorted(STYLES).index(style)])
     x0, z0, x1, z1 = rect
@@ -90,7 +93,7 @@ def build(t, rect, seed=0, style="bedded"):
         back[kb:, j0:j1] += rng.uniform(*(Q["setback"] if big else Q["ledge"]))
     dens = field(rng)                                   # how broken the rock is, place to place
 
-    ys = np.arange(lifts[0], y_top + 1.5 + 7 * s, s)
+    ys = np.arange(lifts[0], y_top + 1.5 + 4.2 + s, s)
     U, Y = np.meshgrid(us, ys, indexing="ij")
     la, ca = np.array(lifts), np.array(cols)
     li = np.clip(np.searchsorted(la, Y, side="right") - 1, 0, nl - 1)
@@ -100,6 +103,11 @@ def build(t, rect, seed=0, style="bedded"):
     # the weathering: beds (their own joints, group by group), grooves, weak beds, cracks, spalls, scoops, flutes
     r = srng
     sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+    if style == "blend":                                # each kind of weathering has its own strength, place to place
+        fs = {k: field(r, n=4, lu=70.0, ly=22.0) for k in "BMEF"}
+        W = {k: (lambda u, y, f=f: sm(f(u, y), 0.3, 0.72)) for k, f in fs.items()}
+    else:
+        W = {k: (lambda u, y: 1.0 + 0 * np.asarray(u, float) * np.asarray(y, float)) for k in "BMEF"}
     band = field(r, lu=40.0, ly=9.0); wob = field(r, lu=55.0, ly=14.0); wk = field(r, lu=45.0, ly=8.0)
     beds = [lifts[0]]
     while beds[-1] < ys[-1]:
@@ -127,10 +135,10 @@ def build(t, rect, seed=0, style="bedded"):
         tu, ty = r.normal(0, Q["tilt"][0], n), r.normal(0.02, Q["tilt"][1], n)
         yy = ys[rows][None, :]; uu = us[:, None]
         sub = -ins[ji][:, None] + tu[ji][:, None] * (uu - ((js[ji] + js[ji + 1]) / 2)[:, None]) + ty[ji][:, None] * (yy - ym)
-        sub -= (weak_amt * sm(wk(us, ym), 0.3, 0.6))[:, None]          # a weak bed retreats in stretches, not end to end
+        sub -= (weak_amt * sm(wk(us, ym), 0.3, 0.6) * W["B"](us, ym))[:, None]          # a weak bed retreats in stretches, not end to end
         for yb in (beds[bi], beds[bi + 1]):                            # the groove wanders, deepens, thins and dies out
             rg = np.random.default_rng([seed, int(yb * 100) % 100000, 7])
-            g = rg.uniform(*Q["bed_groove"]) * 2.2 * sm(band(us, yb), 0.38, 0.72)
+            g = rg.uniform(*Q["bed_groove"]) * 2.2 * sm(band(us, yb), 0.38, 0.72) * (0.25 + 0.75 * W["B"](us, yb))
             line = yb + (wob(us, yb) - 0.5) * 2.4
             sub -= g[:, None] * np.clip(1 - np.abs(yy - line[:, None]) / (0.5 + 0.6 * band(us, yb + 3.0))[:, None], 0, 1)
         on = r.random(n + 1) < 0.25 + 0.7 * dens(js, ym)
@@ -154,7 +162,7 @@ def build(t, rect, seed=0, style="bedded"):
         depth = r.uniform(0.3, 1.0, len(fl))[fi] * Q["flutes"]
         prof = np.clip(np.abs(ph - 0.5) * 2, 0, 1) ** 1.6          # a rib between two runnels
         f2 = field(r, lu=30.0, ly=20.0)
-        D -= (depth * prof)[:, None] * 1.3 * sm(f2(U, Y), 0.3, 0.85)
+        D -= (depth * prof)[:, None] * 1.3 * sm(f2(U, Y), 0.3, 0.85) * W["F"](U, Y)
     for _ in range(Q["spalls"]):                        # a flat chip off whatever stands out there
         u0, yc = r.uniform(u_lo, u_hi), r.uniform(foot, y_top + 2); R = r.uniform(*Q["spall_r"])
         a = r.uniform(0, 6.28); gr = r.uniform(0.25, 0.8)
@@ -163,25 +171,25 @@ def build(t, rect, seed=0, style="bedded"):
             continue
         lvl = float(np.percentile(D[near], 80)) - r.uniform(0.0, 0.8)
         plane = lvl + gr * (np.cos(a) * (U - u0) + np.sin(a) * (Y - yc))
-        D -= np.clip(D - plane, 0, 1.8) * np.clip(1.3 - ((U - u0) ** 2 + (Y - yc) ** 2) / (R * R), 0, 1)
+        D -= np.clip(D - plane, 0, 1.8 * float(W["M"](u0, yc))) * np.clip(1.3 - ((U - u0) ** 2 + (Y - yc) ** 2) / (R * R), 0, 1)
     if Q["blur"] > 0:
-        D = blur(D, Q["blur"])
+        D = D + (0.7 if style == "blend" else 1.0) * W["E"](U, Y) * (blur(D, Q["blur"] * 0.6 / s) - D)
     for _ in range(Q["scoops"]):                        # scoured hollows, wider than tall
         u0, yc = r.uniform(u_lo, u_hi), r.uniform(foot, y_top + 2); ru = r.uniform(1.5, 5.0); ry = ru * r.uniform(0.35, 0.8)
         q = ((U - u0) / ru) ** 2 + ((Y - yc) / ry) ** 2
-        D -= r.uniform(0.3, 0.9) * np.clip(1 - q, 0, 1)
+        D -= r.uniform(0.3, 0.9) * float(W["E"](u0, yc)) * np.clip(1 - q, 0, 1)
 
     V = wall(U) + D
     Dv = D
     lap = np.zeros_like(Dv)
     lap[1:-1, 1:-1] = Dv[:-2, 1:-1] + Dv[2:, 1:-1] + Dv[1:-1, :-2] + Dv[1:-1, 2:] - 4 * Dv[1:-1, 1:-1]
-    wear = np.clip(-lap / 0.6, 0, 1) * rng.uniform(0.6, 1.0, D.shape); crev = np.clip(lap / 0.9, 0, 1)
+    wear = np.clip(-lap / (s + 0.0), 0, 1) * rng.uniform(0.6, 1.0, D.shape); crev = np.clip(lap / (1.5 * s), 0, 1)
     # the cap: above its top the slab runs back level into the slope
     tp = top(us); it = np.clip(np.searchsorted(ys, tp) - 1, 0, len(ys) - 1)
     n_over = np.clip(np.arange(len(ys))[None, :] - it[:, None], 0, None)
     Vt = V[np.arange(len(us)), it][:, None]
-    V = np.where(n_over > 0, Vt - n_over * 4.0, V)
-    Y = np.where(n_over > 0, ys[it][:, None] + 0.25 * np.minimum(n_over, 1) + 0.04 * n_over, Y)
+    V = np.where(n_over > 0, Vt - n_over * s * 6.7, V)
+    Y = np.where(n_over > 0, ys[it][:, None] + 0.25 * np.minimum(n_over, 1) + 0.07 * s * n_over, Y)
     wear = np.where(n_over == 1, 0.8, np.where(n_over > 1, 0.0, wear)); crev = np.where(n_over > 0, 0.0, crev)
 
     # the seabed may lie on the slab's ledges but never above them: H is the rock's height at each (u, v)
@@ -190,8 +198,9 @@ def build(t, rect, seed=0, style="bedded"):
     for j in range(len(ys)):
         alive &= (n_over[:, j] == 0)[:, None] & (vs[None, :] <= V[:, j:j + 1])
         H = np.where(alive, ys[j], H)
-    Hp = np.pad(H, ((5, 5), (0, 5)), mode="edge")      # only broad ledges carry silt: 3 m clear each way, 2.5 m in from the lip
-    H = np.min([Hp[5 + du:5 + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-5, 6) for dv in (0, 3, 5)], axis=0)
+    ku = int(round(3.0 / s))
+    Hp = np.pad(H, ((ku, ku), (0, 5)), mode="edge")      # only broad ledges carry silt: 3 m clear each way, 2.5 m in from the lip
+    H = np.min([Hp[ku + du:ku + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-ku, ku + 1, max(1, ku // 5)) for dv in (0, 3, 5)], axis=0)
     Vtop = Vt[:, 0]
 
     def carved(u, v):

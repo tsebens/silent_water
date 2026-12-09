@@ -19,11 +19,33 @@ for name in (["seabed"] if nocliff else ["seabed", "cliff"]):
             for s in o.material_slots: s.material = rock if name == "cliff" else sea
             if name == "cliff" and float(os.environ.get("DECIMATE", "1")) < 1:
                 import bmesh
-                bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001); bm.to_mesh(o.data); bm.free()
-                m = o.modifiers.new("d", "DECIMATE"); m.ratio = float(os.environ["DECIMATE"])
-                bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier="d")
-                for p in o.data.polygons: p.use_smooth = False
-                print("DECIMATED", len(o.data.polygons))
+                hi = o
+                bm = bmesh.new(); bm.from_mesh(hi.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001); bm.to_mesh(hi.data); bm.free()
+                lo = hi.copy(); lo.data = hi.data.copy(); bpy.context.collection.objects.link(lo)
+                m = lo.modifiers.new("d", "DECIMATE"); m.ratio = float(os.environ["DECIMATE"])
+                bpy.context.view_layer.objects.active = lo; bpy.ops.object.modifier_apply(modifier="d")
+                print("HIGH", len(hi.data.polygons), "LOW", len(lo.data.polygons))
+                if os.environ.get("BAKE"):
+                    for p in hi.data.polygons: p.use_smooth = True
+                    hi.data.set_sharp_from_angle(angle=math.radians(float(os.environ.get("HI_SHARP", "16"))))
+                    for p in lo.data.polygons: p.use_smooth = True
+                    lo.data.set_sharp_from_angle(angle=math.radians(float(os.environ.get("LO_SHARP", "28"))))
+                    bpy.ops.object.select_all(action="DESELECT"); lo.select_set(True); bpy.context.view_layer.objects.active = lo
+                    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+                    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.002); bpy.ops.object.mode_set(mode="OBJECT")
+                    size = int(os.environ.get("BAKE_SIZE", "4096"))
+                    img = bpy.data.images.new("cliff_normal", size, size, alpha=False, float_buffer=False); img.colorspace_settings.name = "Non-Color"
+                    nt = rock.node_tree; tex = nt.nodes.new("ShaderNodeTexImage"); tex.image = img; nt.nodes.active = tex
+                    sc0 = bpy.context.scene; sc0.render.engine = "CYCLES"; sc0.cycles.samples = 1
+                    hi.select_set(True)
+                    bpy.ops.object.bake(type="NORMAL", use_selected_to_active=True, cage_extrusion=0.35, max_ray_distance=1.2, margin=8)
+                    img.filepath_raw = out + "_normal.png"; img.file_format = "PNG"; img.save()
+                    nm = nt.nodes.new("ShaderNodeNormalMap"); nt.links.new(tex.outputs["Color"], nm.inputs["Color"])
+                    for n in nt.nodes:
+                        if n.type == "BUMP": nt.links.new(nm.outputs["Normal"], n.inputs["Normal"])
+                else:
+                    for p in lo.data.polygons: p.use_smooth = False
+                bpy.data.objects.remove(hi)
             if name == "seabed":
                 for p in o.data.polygons: p.use_smooth = True
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
