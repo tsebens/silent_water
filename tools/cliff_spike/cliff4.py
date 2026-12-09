@@ -448,6 +448,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
         return bool((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0] >= -1e-9).all())
 
     for ci, c in enumerate(cells):
+        if float(w_end(np.array([c["m"][0]]))[0]) < 0.25:   # where the rock has faded out, stray pieces would stand alone
+            continue
         p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
         wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
         bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
