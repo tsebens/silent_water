@@ -65,7 +65,7 @@ static func tube(pts: PackedVector3Array, radius: float, sides: int, v0: float =
 			var b: int = a + 1
 			var c: int = a + row
 			var d: int = b + row
-			indices.append_array([a, c, b, b, c, d])
+			indices.append_array([a, b, c, b, d, c])  # clockwise seen from outside: Godot's front face
 	for e: int in 2:
 		if not (cap_start if e == 0 else cap_end):
 			continue
@@ -84,7 +84,7 @@ static func tube(pts: PackedVector3Array, radius: float, sides: int, v0: float =
 		for s: int in sides:
 			var p: int = base + 1 + s
 			var q: int = base + 1 + (s + 1) % sides
-			indices.append_array([base, p, q] if e == 0 else [base, q, p])
+			indices.append_array([base, q, p] if e == 0 else [base, p, q])
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

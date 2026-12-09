@@ -2,10 +2,12 @@ class_name CableShot
 extends Node
 ## Review sheet of the seabed cables as a generated dive lays them (#2307; needs a display, run under xvfb-run):
 ## one column per gauge (field, trunk, hub), three rows: beside the cable at a diver's eye height, looking along it
-## from just above the ground, and from 4 m overhead.
+## from just above the ground, and from 4 m overhead. A dive suit stands beside each cable for scale.
 ##   godot --path . res://tests/cable_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--seed <n>]
 ##       [--along <0..1>] [--macro]
 ## `--macro` skips the 2 m detail pass (faster; the ground is then the coarse macro mesh).
+
+const DIVER: String = "res://assets/models/equipment/dive_suit_tripo/dive_suit_tripo.tscn"
 
 var _frames: int = 8
 
@@ -84,6 +86,8 @@ func _run(out_path: String, cell: Vector2i, seed_value: int, along: float, detai
 	lamp.position = Vector3(0.0, 0.3, 0.0)
 	cam.add_child(lamp)
 	cam.current = true
+	var diver: Node3D = (load(DIVER) as PackedScene).instantiate() as Node3D
+	add_child(diver)
 	var rows: Array = [[], [], []]
 	for gauge: int in [1, 2, 3]:
 		var pts: PackedVector3Array = _cable_of(site, out.network, gauge)
@@ -94,9 +98,13 @@ func _run(out_path: String, cell: Vector2i, seed_value: int, along: float, detai
 		var at: Vector3 = pts[k]
 		var dir: Vector3 = (pts[k + 3] - pts[k - 2]).normalized()
 		var side: Vector3 = dir.cross(Vector3.UP).normalized()
-		var eyes: Array[Vector3] = [at + side * 1.8 + Vector3(0, 1.0, 0), at - dir * 2.0 + side * 0.5 + Vector3(0, 0.6, 0),
+		var eyes: Array[Vector3] = [at + side * 3.2 + Vector3(0, 1.3, 0), at - dir * 2.5 + side * 0.6 + Vector3(0, 0.7, 0),
 				at + Vector3(0.01, 4.0, 0)]
-		var targets: Array[Vector3] = [at, at + dir * 2.0, at]
+		var targets: Array[Vector3] = [at + Vector3(0, 0.7, 0), at + dir * 2.0 + Vector3(0, 0.4, 0), at]
+		# A diver stands just past the cable, facing the first camera, for scale.
+		var feet: Vector3 = at - side * 0.6 + dir * 0.8
+		feet.y = ground.height_at(feet.x, feet.z)
+		diver.look_at_from_position(feet, feet - Vector3(side.x, 0.0, side.z), Vector3.UP)
 		for r: int in 3:
 			var eye: Vector3 = eyes[r]
 			eye.y = maxf(eye.y, ground.height_at(eye.x, eye.z) + 0.4)

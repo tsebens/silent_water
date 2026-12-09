@@ -2,7 +2,7 @@
   "gauges": {
     "field": {
       "gauge": 1,
-      "diameter_m": 0.06,
+      "diameter_m": 0.12,
       "sides": 10,
       "role": "infra_metal",
       "surface_detail": {
@@ -14,7 +14,7 @@
     },
     "trunk": {
       "gauge": 2,
-      "diameter_m": 0.11,
+      "diameter_m": 0.2,
       "sides": 10,
       "role": "infra_metal",
       "surface_detail": {
@@ -26,7 +26,7 @@
     },
     "hub": {
       "gauge": 3,
-      "diameter_m": 0.18,
+      "diameter_m": 0.32,
       "sides": 10,
       "role": "infra_metal",
       "surface_detail": {

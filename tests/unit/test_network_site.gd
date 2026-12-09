@@ -129,8 +129,31 @@ func test_tube_is_round_closed_and_carries_uvs_in_metres() -> void:
 	expect_near(uvs[10].x, 1.0, 0.0001, "u runs once around")
 	var open_ends: ArrayMesh = CableMesh.tube(pts, 0.1, 10)
 	expect_eq((open_ends.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 33, "no caps by default")
+	expect(_faces_outward(m), "the tube's faces and caps face outward")
+	expect(_faces_outward(CableMesh.band(0.1, 0.12, 0.2, 10)), "a band's faces face outward")
 	var box: AABB = m.get_aabb()
 	expect_near(box.size.x, 0.2, 0.001, "as wide as the diameter")
+
+
+## True when every triangle of [param m] is wound clockwise seen from the side its vertex normals point to (Godot's
+## front face), so the surface is drawn from outside and culled from inside.
+func _faces_outward(m: ArrayMesh) -> bool:
+	var arr: Array = m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = PackedInt32Array()
+	if arr[Mesh.ARRAY_INDEX] != null:
+		idx = arr[Mesh.ARRAY_INDEX]
+	else:
+		for k: int in v.size():
+			idx.append(k)
+	for t: int in range(0, idx.size(), 3):
+		var a: int = idx[t]
+		var b: int = idx[t + 1]
+		var c: int = idx[t + 2]
+		if (v[b] - v[a]).cross(v[c] - v[a]).dot(n[a] + n[b] + n[c]) >= 0.0:
+			return false
+	return true
 
 
 func test_armour_bands_follow_the_table_spacing_across_pieces() -> void:
