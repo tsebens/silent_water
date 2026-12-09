@@ -14,7 +14,7 @@ signal run_started
 signal run_finished(result: TerrainOutput)
 
 ## Stages in the order they run.
-const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate"]
+const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate", &"network"]
 
 var config: TerrainLabConfigModel
 var cache: TerrainLabStageCache = TerrainLabStageCache.new()
@@ -204,6 +204,16 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.log.append_array(late.log)
 	if not late.ok:
 		return _stopped(out, &"late_gate", late.reasons, ms, computed)
+
+	# Network layout: its own cached stage, so a tuning edit reruns nothing else.
+	var net_tuning: NetworkTuning = cfg.network if cfg.network != null else NetworkTuning.new()
+	var k_net: int = TerrainLabStageCache.combine([k_place, k_feat, k_shal, h.call(net_tuning), seed_value])
+	out.network = _stage(&"network", k_net, ms, computed, func() -> Variant:
+		var sites: Array[TerrainPlacement.Placed] = []
+		for id: StringName in placed.by_id:
+			sites.append(placed.by_id[id])
+		return NetworkStage.run(sites, surface, feat.fields, net_tuning, seed_value)) as NetworkRecord
+	out.log.append("network: %d junctions, %d lines" % [out.network.junctions.size(), out.network.lines.size()])
 	out.ok = true
 	out.timings_ms = ms.duplicate()
 	var total: int = 0
