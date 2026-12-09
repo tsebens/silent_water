@@ -17,17 +17,17 @@ import cliff as C
 
 BASE = dict(batter_deg=5.0, master=(8.0, 22.0), taper=28.0, cuts=16, ledge=(1.0, 4.0), setback=(6.0, 14.0), buttress=(2.0, 5.0),
             bed=(2.0, 7.0), thin=(0.7, 1.4), thin_share=0.3, joint=(6.0, 16.0), inset=0.3, tilt=(0.04, 0.05),
-            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, cap=1.5, hug=0.0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
+            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, cap=1.5, hug=0.0, min_drop=0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
 STYLES = {
     "bedded": dict(weak_share=0.45, thin_share=0.45, bed=(2.0, 5.0), joint=(9.0, 24.0)),
     "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), chip=0.9, chip_size=(0.6, 2.6), cuts=11, tilt=(0.07, 0.09), cracks=9),
     "eroded": dict(round=1.0, weak_share=0.3, joint=(10.0, 26.0), cracks=3),
     "fluted": dict(flutes=1.0, bed=(4.0, 9.0), thin_share=0.15, joint=(12.0, 30.0), cracks=6),
     # seamount flanks (run with SCALE=4: one unit here is 4 m there). The face lies back and climbs in tiers.
-    "mount": dict(cap=-0.4, hug=0.5, taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
+    "mount": dict(cap=-0.4, hug=0.5, min_drop=(10.0, 22.0), min_angle=(float(os.environ.get('A0', 28)), float(os.environ.get('A1', 38))), taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
                   chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=9, tilt=(0.06, 0.08), mix=1),
     # columnar basalt: thick flows of upright columns, a rubbly band between flows, column tops broken off in steps
-    "columnar": dict(cap=-0.4, hug=0.5, taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
+    "columnar": dict(cap=-0.4, hug=0.5, min_drop=(10.0, 22.0), min_angle=(float(os.environ.get('A0', 28)), float(os.environ.get('A1', 38))), taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
                      weak_share=0.0, joint=(1.3, 2.3), columns=1, chip=0.35, chip_size=(0.3, 0.9), cracks=2, tilt=(0.02, 0.03),
                      bevel=(0.08, 0.16), inset=0.5, bend=0.25),
     "blend": dict(weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0), chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=7, tilt=(0.06, 0.08)),
@@ -131,7 +131,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
         return np.stack([np.interp(a_, d_, l[:, 0]), np.interp(a_, d_, l[:, 1])], 1)
     if closed:
         line = line[:-1]
-    line = resample(smooth(resample(line, s), Q["guide_smooth"] / s), s)
+    line = resample(smooth(resample(line, s), float(os.environ.get("GS", Q["guide_smooth"])) / s), s)
     def frame(l):
         tn = (np.roll(l, -1, 0) - np.roll(l, 1, 0)) if closed else np.gradient(l, axis=0)
         tn = tn / np.linalg.norm(tn, axis=1, keepdims=True)
@@ -141,6 +141,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     if out_ > 0:
         line = line[::-1]; tan_, nrm_ = frame(line)
     n_l = len(line)
+    dn_ = (np.roll(nrm_, -1, 0) - np.roll(nrm_, 1, 0)) if closed else np.gradient(nrm_, axis=0) * 2
+    curv = (dn_ * tan_).sum(1) / (2 * float(np.linalg.norm(line[1] - line[0])))   # > 0: lines going back from the guide converge, meeting 1/curv behind it
+    if os.environ.get("DEBUG"):
+        print("tightest bend: radius", round(1 / max(curv.max(), 1e-9), 1), "behind the guide;", int((curv > 1 / 45.0).sum()), "of", n_l, "samples tighter than 45")
     ds = float(np.linalg.norm(line[1] - line[0]))
     us = np.arange(n_l) * ds if closed else (np.arange(n_l) - n_l // 2) * ds
     u_lo, u_hi = float(us[0]), float(us[-1]) + (ds if closed else 0.0)
@@ -190,7 +194,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     # guide, from where it starts to where it ends
     st = (R0[:, :-1] - R0[:, 1:]) / 0.5 > np.tan(np.radians(14.0))
     j0 = int(np.argmin(np.abs(vs)))
-    top_r, bot_r = np.empty(n_l), np.empty(n_l); end_r = np.full(n_l, 0.0)
+    top_r, bot_r = np.empty(n_l), np.empty(n_l); end_r = np.full(n_l, 0.0); wid_r = np.full(n_l, 1.0)
     for i_ in range(n_l):
         idx = np.flatnonzero(st[i_])
         if len(idx) == 0:
@@ -202,7 +206,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
         for k_ in idx[idx < a_][::-1]:
             if a_ - k_ > 8: break
             a_ = int(k_)
-        top_r[i_] = R0[i_, max(a_ - 2, 0)]; bot_r[i_] = R0[i_, min(b_ + 3, len(vs) - 1)]; end_r[i_] = vs[min(b_ + 3, len(vs) - 1)]
+        top_r[i_] = R0[i_, max(a_ - 2, 0)]; bot_r[i_] = R0[i_, min(b_ + 3, len(vs) - 1)]; end_r[i_] = vs[min(b_ + 3, len(vs) - 1)]; wid_r[i_] = vs[min(b_ + 3, len(vs) - 1)] - vs[max(a_ - 2, 0)]
     top_w = smooth(top_r, 15.0 / s); bot_w = smooth(bot_r, 15.0 / s); end_u = smooth(end_r, 15.0 / s)
     if os.environ.get("DEBUG"):
         print("v range", round(v_lo, 1), round(v_hi, 1), "drop raw pct 5/25/50/75/95", np.percentile(top_r - bot_r, [5, 25, 50, 75, 95]).round(1))
@@ -223,12 +227,28 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     foot = float(ft_u.min()); y0 = foot - 4.0            # the lowest foot: where the batter is measured from
     w_end = (lambda u: np.ones(np.shape(u))) if closed else (lambda u: np.clip(np.minimum(np.asarray(u) - u_lo, u_hi - np.asarray(u)) / Q["taper"], 0, 1) ** 0.7)
     drop_u = np.maximum(top_u - bot_u, 1.0)
+    if Q["min_drop"]:                                        # where the ground barely steps down there is no cliff to dress:
+        lo_, hi_ = Q["min_drop"]                           # the rock fades out there as it does at an open end
+        ang_ = np.degrees(np.arctan2(smooth(top_r - bot_r, 8.0 / s), smooth(np.maximum(wid_r, 0.5), 8.0 / s)))   # how steep the band is
+        a0_, a1_ = Q["min_angle"]
+        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1), 8.0 / s)
+        if os.environ.get("DEBUG"):
+            print("band angle pct 5/25/50/75/95", np.percentile(ang_, [5, 25, 50, 75, 95]).round(0))
+        w_open = w_end
+        w_end = lambda u, w_open=w_open: w_open(u) * ip(np.asarray(u, float), w_drop)
+        if os.environ.get("DEBUG"):
+            e4 = np.flatnonzero(np.diff(np.concatenate([[0], (w_drop < 0.5).astype(int), [0]])))
+            print("rock fades out at u:", [(round(us[a_], 1), round(us[min(b_, n_l - 1)], 1)) for a_, b_ in zip(e4[::2], e4[1::2])])
     yq_u = bot_u + 0.2 * drop_u; y_qf = lambda u: ip(u, yq_u)
     y_q = float(np.median(yq_u))
     tanb = np.tan(np.radians(Q["batter_deg"]))
     cr = np.array([vs[min(np.argmax(col < q_), len(vs) - 1)] for col, q_ in zip(G, yq_u)])
     wall_u = smooth(cr, 10.0 / s) + tanb * (ft_u - foot)
     wall = lambda u: ip(u, wall_u)
+    if os.environ.get("DEBUG"):
+        fr_ = wall_u - tanb * (ft_u - 4.0 - foot)                 # the face at its foot, the furthest out it goes
+        bad_ = (curv < -1e-4) & (fr_ > 0.7 / np.maximum(-curv, 1e-9))
+        print("inward bends: tightest radius", round(1 / max((-curv).max(), 1e-9), 1), "; face out to", round(float(fr_.max()), 1), ";", int(bad_.sum()), "samples where the foot is past 0.7 of the radius")
     Tu = yq_u + (bot_u + drop_u + Q["cap"] - yq_u) * w_end(us)   # the top, tapering to the slope at open ends
     Bu = ft_u - 4.0
     T = float(Tu.max())
@@ -452,6 +472,12 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
             continue
         zc = lambda x: zfront(c, x)
         z0 = float(zc(m[None])[0]); L = min(Q["deep"], reach[ci])
+        i0_, i1_ = (int(np.clip(np.rint((x_ - us[0]) / ds), 0, n_l - 1)) for x_ in (P[:, 0].min(), P[:, 0].max()))
+        cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
+        short = False
+        if cmax > 1e-4:                                # round a bend the lines going back close on each other and would cross:
+            Lb = max(2.0, 0.7 * (float(wall(m[0])) + z0 + 1.0 / cmax))           # stop well short of where they meet,
+            short = Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
         allq = np.column_stack([P - m, zc(P) - z0])
         chips = []                                     # chips come off what stands proud: corners first, then edges
         cs = [P[i] for i in range(n) if corner[i] and proud[(ci, of[i])] > 0.25 and proud[(ci, of[i - 1])] > 0.25]
@@ -507,7 +533,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
             out = []
             for face in f:
                 a = face["pts"]
-                if len(a) < 3 or (a[:, 2] < -L + 1.0).all():
+                if len(a) < 3 or ((a[:, 2] < -L + 1.0).all() and not short):
                     continue
                 if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
                     continue                           # a wall between two pieces of the same cell
