@@ -74,9 +74,8 @@ if os.path.exists(rf) and not nocliff:
     if os.path.exists(settled) and not os.environ.get("RESETTLE"):
         for o, mw in zip(rocks, json.load(open(settled))): o.matrix_world = Matrix(mw)
     else:
-        # let them fall and come to rest, in layers: the largest first, then frozen in place for the next layer to land
-        # on. Rocks collide as a rough hull of their own, and with a coarser copy of the seabed (testing every rock
-        # against the full seabed mesh on every step was most of the cost).
+        # let them fall and come to rest. Rocks collide as a rough hull of their own, and with a coarser copy of the
+        # seabed (testing every rock against the full seabed mesh on every step was most of the cost).
         import bmesh, numpy as np
         t0 = time.time(); sc_ = bpy.context.scene
         gold = (1 + 5 ** 0.5) / 2; kk = np.arange(32)
@@ -98,44 +97,34 @@ if os.path.exists(rf) and not nocliff:
             else:
                 colliders.append(o)
         for o, p in zip(rocks, places): o.data = proxy[p["rock"]]
-        order = sorted(range(len(rocks)), key=lambda i_: -places[i_]["size"])
-        n_layers = int(os.environ.get("LAYERS", "4")); frames = int(os.environ.get("SETTLE_FRAMES", "150"))
-        done = []; used = 0
-        for li in range(n_layers):
-            batch = order[len(order) * li // n_layers:len(order) * (li + 1) // n_layers]
-            if not batch: continue
-            sc_.frame_set(0)
-            bpy.ops.rigidbody.world_add(); rw = sc_.rigidbody_world
-            if rw.collection is None: rw.collection = bpy.data.collections.new("rb")
-            rw.substeps_per_frame = int(os.environ.get("SUBSTEPS", "8")); rw.solver_iterations = int(os.environ.get("ITERS", "15"))
-            rw.point_cache.frame_start = 1; rw.point_cache.frame_end = frames; sc_.frame_end = frames
-            for o in colliders:
-                rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "MESH"; o.rigid_body.friction = 0.9
-                o.rigid_body.collision_margin = 0.0
-            for i_ in done:
-                o = rocks[i_]; rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "CONVEX_HULL"
-                o.rigid_body.friction = 0.9; o.rigid_body.collision_margin = 0.01
-            for i_ in batch:
-                o = rocks[i_]; p = places[i_]
-                rw.collection.objects.link(o); b_ = o.rigid_body; b_.type = "ACTIVE"; b_.collision_shape = "CONVEX_HULL"
-                b_.mass = 500.0 * p["size"] ** 2; b_.friction = 0.9; b_.restitution = 0.0; b_.linear_damping = 0.35; b_.angular_damping = 0.6
-                b_.collision_margin = 0.01; b_.use_deactivation = True
-            prev = None; tl = time.time()
-            for f_ in range(1, frames + 1):
-                sc_.frame_set(f_); used += 1
-                if f_ % 10 == 0:                         # stop the layer once nearly all of it is at rest
-                    dg = bpy.context.evaluated_depsgraph_get()
-                    now = [rocks[i_].evaluated_get(dg).matrix_world.translation.copy() for i_ in batch]
-                    if prev is not None and f_ >= 40:
-                        still = sum(1 for a_, b2, i_ in zip(now, prev, batch) if (a_ - b2).length < 0.03 * max(1.0, places[i_]["size"]))
-                        if still >= 0.93 * len(batch): break
-                    prev = now
-            dg = bpy.context.evaluated_depsgraph_get()
-            mats = [rocks[i_].evaluated_get(dg).matrix_world.copy() for i_ in batch]
-            bpy.ops.rigidbody.world_remove()
-            for i_, mw in zip(batch, mats): rocks[i_].matrix_world = mw
-            done += batch
-            print(f"SETTLE layer {li + 1}/{n_layers}: {len(batch)} rocks, {f_} frames, {time.time() - tl:.0f}s", flush=True)
+        frames = int(os.environ.get("SETTLE_FRAMES", "150"))
+        sc_.frame_set(0)
+        bpy.ops.rigidbody.world_add(); rw = sc_.rigidbody_world
+        if rw.collection is None: rw.collection = bpy.data.collections.new("rb")
+        rw.substeps_per_frame = int(os.environ.get("SUBSTEPS", "8")); rw.solver_iterations = int(os.environ.get("ITERS", "15"))
+        rw.point_cache.frame_start = 1; rw.point_cache.frame_end = frames; sc_.frame_end = frames
+        for o in colliders:
+            rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "MESH"; o.rigid_body.friction = 0.9
+            o.rigid_body.collision_margin = 0.0
+        for o, p in zip(rocks, places):
+            rw.collection.objects.link(o); b_ = o.rigid_body; b_.type = "ACTIVE"; b_.collision_shape = "CONVEX_HULL"
+            b_.mass = 500.0 * p["size"] ** 2; b_.friction = 0.9; b_.restitution = 0.0; b_.linear_damping = 0.35; b_.angular_damping = 0.6
+            b_.collision_margin = 0.01; b_.use_deactivation = True
+        prev = None
+        for f_ in range(1, frames + 1):
+            sc_.frame_set(f_)
+            if f_ % 10 == 0:                             # stop once nearly all of them are at rest
+                dg = bpy.context.evaluated_depsgraph_get()
+                now = [o.evaluated_get(dg).matrix_world.translation.copy() for o in rocks]
+                if prev is not None and f_ >= 40:
+                    still = sum(1 for a_, b2, p in zip(now, prev, places) if (a_ - b2).length < 0.03 * max(1.0, p["size"]))
+                    if still >= 0.93 * len(rocks): break
+                prev = now
+        dg = bpy.context.evaluated_depsgraph_get()
+        mats = [o.evaluated_get(dg).matrix_world.copy() for o in rocks]
+        bpy.ops.rigidbody.world_remove()
+        for o, mw in zip(rocks, mats): o.matrix_world = mw
+        print(f"SETTLE {len(rocks)} rocks, {f_} frames", flush=True)
         if coarse is not None: bpy.data.objects.remove(coarse)
         print('COLLIDERS', [(o.name, len(o.data.polygons)) for o in colliders if o != coarse])
         final = [o.matrix_world.copy() for o in rocks]
@@ -167,6 +156,35 @@ if os.path.exists(rf) and not nocliff:
             if g0 is None: o.hide_render = True; continue
             mw = o.matrix_world.copy(); mw.translation = Vector((m0.translation.x, m0.translation.y, g0 + 0.3 * p["size"])); o.matrix_world = mw
     print(f"RESEATED {lost} of {len(rocks)} rocks that ended under the ground")
+    # a rock has to rest on something: the ground or the cliff just under it, or a rock that does. The rest (flung
+    # clear when two started overlapping, or still in the air when the drop ended) are taken out.
+    from mathutils import kdtree
+    live = [i_ for i_, o in enumerate(rocks) if not o.hide_render]
+    rad = {}; held = set()
+    for i_ in live:
+        o = rocks[i_]; mw = o.matrix_world; c = mw.translation
+        zs = [(mw @ v_.co).z for v_ in o.data.vertices]; rad[i_] = max((mw @ v_.co - c).length for v_ in o.data.vertices)
+        gap = None
+        for s_ in static:
+            inv = s_.matrix_world.inverted()
+            for dx, dy in ((0, 0), (0.5, 0), (-0.5, 0), (0, 0.5), (0, -0.5)):
+                q_ = Vector((c.x + dx * rad[i_], c.y + dy * rad[i_], c.z))
+                ok, loc, _n, _i = s_.ray_cast(inv @ q_, inv.to_3x3() @ Vector((0, 0, -1)))
+                if ok:
+                    g_ = min(zs) - (s_.matrix_world @ loc).z
+                    gap = g_ if gap is None else min(gap, g_)
+        if gap is not None and gap < 0.25 * rad[i_] + 0.1: held.add(i_)
+    kd = kdtree.KDTree(len(live))
+    for k_, i_ in enumerate(live): kd.insert(rocks[i_].matrix_world.translation, k_)
+    kd.balance(); rmax = max(rad.values(), default=0.0); todo = list(held)
+    while todo:
+        i_ = todo.pop()
+        for _co, k_, dist in kd.find_range(rocks[i_].matrix_world.translation, rad[i_] + rmax):
+            j_ = live[k_]
+            if j_ not in held and dist < 0.8 * (rad[i_] + rad[j_]): held.add(j_); todo.append(j_)
+    for i_ in live:
+        if i_ not in held: rocks[i_].hide_render = True
+    print(f"REMOVED {len(live) - len(held)} of {len(live)} rocks resting on nothing")
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
 w = bpy.data.worlds.new("w"); w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.06, 0.08, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.7
