@@ -200,13 +200,46 @@ def build(t, rect, seed=0, style="bedded"):
 
     # each cell: a prism with a flat, slightly tilted face; chips off it; bevelled; into the world
     blocks = []
+    ccw = lambda p: p if np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)) > 0 else p[::-1]
     for c in cells:
-        p = c["p"]; m = p.mean(0); span = float(np.sqrt(area(p)))
-        if np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)) < 0:
-            p = p[::-1]
-        tu, ty = r.normal(0, Q["tilt"][0]), r.normal(0.015, Q["tilt"][1])
-        lim = 0.5 / max(span, 1.0); tu, ty = np.clip(tu, -lim * 2, lim * 2), np.clip(ty, -lim * 2, lim * 2)
-        zf = -tanb * (p[:, 1] - foot) - c["d"] + tu * (p[:, 0] - m[0]) + ty * (p[:, 1] - m[1])
+        c["p"] = ccw(c["p"]); c["m"] = c["p"].mean(0); span = float(np.sqrt(area(c["p"])))
+        lim = 1.0 / max(span, 1.0)
+        c["tu"] = float(np.clip(r.normal(0, Q["tilt"][0]), -lim, lim)); c["ty"] = float(np.clip(r.normal(0.015, Q["tilt"][1]), -lim, lim))
+    zfront = lambda c, x: -tanb * (x[:, 1] - foot) - c["d"] + c["tu"] * (x[:, 0] - c["m"][0]) + c["ty"] * (x[:, 1] - c["m"][1])
+    # which of a cell's edges stand proud of what lies across them
+    samp, owner = [], []
+    for ci, c in enumerate(cells):
+        p = c["p"]
+        for i in range(len(p)):
+            e = p[(i + 1) % len(p)] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
+            for f_ in (0.2, 0.5, 0.8):
+                samp.append(p[i] + e * f_ + nrm * 0.15); owner.append((ci, i))
+    samp = np.array(samp); znb = np.full(len(samp), -1e9)
+    for c in cells:
+        p = c["p"]; ins = np.ones(len(samp), bool)
+        for i in range(len(p)):
+            e = p[(i + 1) % len(p)] - p[i]
+            ins &= e[0] * (samp[:, 1] - p[i, 1]) - e[1] * (samp[:, 0] - p[i, 0]) >= 0
+        if ins.any():
+            znb[ins] = zfront(c, samp[ins])
+    proud = {}
+    for (ci, i), x, zn in zip(owner, samp, znb):
+        ok = zfront(cells[ci], x[None])[0] - zn > 0.25
+        proud[(ci, i)] = proud.get((ci, i), True) and ok
+    for ci, c in enumerate(cells):
+        p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
+        pr = [proud[(ci, i)] for i in range(N0)]
+        wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
+        bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
+        # edges that do not stand proud reach on under their neighbour, so the slab stays one piece there
+        big = np.array([[-1e4, -1e4], [1e4, -1e4], [1e4, 1e4], [-1e4, 1e4]]); pe = big
+        for i in range(N0):
+            e = p[(i + 1) % N0] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
+            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (0.0 if pr[i] else bw + 0.12))
+        corners = [p[i] for i in range(N0) if pr[i] and pr[i - 1]]
+        edges_p = [((p[i] + p[(i + 1) % N0]) / 2) for i in range(N0) if pr[i]]
+        p = ccw(pe)
+        zf = zfront(c, p)
         z0 = float(zf.mean()); L = Q["deep"]
         q = np.column_stack([p - m, zf - z0]); qb = q.copy(); qb[:, 2] = -L
         N = len(p)
@@ -215,14 +248,19 @@ def build(t, rect, seed=0, style="bedded"):
         for i in range(N):
             j = (i + 1) % N; e = p[j] - p[i]
             f.append({"pts": np.array([q[i], qb[i], qb[j], q[j]]), "n": np.array([e[1], -e[0], 0.0]) / np.linalg.norm(e), "bevel": False})
-        wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
-        nchip = int(r.random() < Q["chip"] * wm) + int(r.random() < 0.4 * Q["chip"] * wm) + (int(r.integers(2, 5)) if Q["round"] * we > 0.5 else 0)
-        for _ in range(nchip):                         # an oblique plane takes a corner or an edge off
-            n = np.array([r.choice([-1, 1]) * r.uniform(0.2, 1.0), r.choice([-1, 1]) * r.uniform(0.2, 1.0), r.uniform(0.5, 1.1)]); n /= np.linalg.norm(n)
-            g = facet.clip(f, n, float((q @ n).max()) - r.uniform(*Q["chip_size"]) * min(1.0, span / 6.0))
+        targets = []                                   # chips come off what stands proud: corners first, then edges
+        if corners and r.random() < Q["chip"] * wm:
+            targets.append((corners[int(r.integers(len(corners)))], r.uniform(*Q["chip_size"])))
+        if edges_p and r.random() < 0.5 * Q["chip"] * wm:
+            targets.append((edges_p[int(r.integers(len(edges_p)))], r.uniform(*Q["chip_size"]) * 0.6))
+        if Q["round"] * we > 0.5:
+            targets += [(x, r.uniform(0.25, 0.7)) for x in corners]
+        for x, size in targets:
+            o = x - m; o = o / (np.linalg.norm(o) + 1e-9) * r.uniform(0.5, 1.0)
+            n = np.array([o[0] + r.normal(0, 0.15), o[1] + r.normal(0, 0.15), r.uniform(0.5, 1.1)]); n /= np.linalg.norm(n)
+            g = facet.clip(f, n, float((q @ n).max()) - size * min(1.0, span / 6.0))
             if len(g) >= 4:
                 f = g
-        bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
         g = facet.bevel(f, r, bw)
         if not facet.is_closed(facet.weld(g)[1]):
             g = f
