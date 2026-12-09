@@ -4,7 +4,7 @@ and chips are oblique planes. No grid: a slanted cut is one clean edge.
 
     python cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
 """
-import sys, time
+import json, os, sys, time
 from pathlib import Path
 import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rockgen"))
@@ -244,58 +244,103 @@ def build(t, rect, seed=0, style="bedded"):
     proud = {}
     for (ci, i), x, zn in zip(owner, samp, znb):
         proud[(ci, i)] = min(proud.get((ci, i), 1e9), zfront(cells[ci], x[None])[0] - zn)
+    # the cuts are bent: one smooth displacement of the whole face, so every line curves and deflects, long ones most
+    def warp(lam, n=5):
+        a = r.uniform(0, 6.283, n); ph = r.uniform(0, 6.283, n); k_ = 6.283 / (lam * r.uniform(0.6, 1.6, n))
+        return lambda x: sum(np.sin(k_[i] * (x[:, 0] * np.cos(a[i]) + x[:, 1] * np.sin(a[i])) + ph[i]) for i in range(n)) / n * 1.7
+    wa, wb, wc, wd = warp(8.0), warp(8.0), warp(22.0), warp(22.0)
+    amp = float(os.environ.get("BEND", "1.0"))
+    bend = lambda x: x + amp * np.stack([0.75 * wa(x) + 1.3 * wc(x), 0.75 * wb(x) + 1.3 * wd(x)], 1)
+
+    def convex(poly):
+        q = np.array(poly); e1 = np.roll(q, -1, 0) - q; e2 = np.roll(q, -2, 0) - np.roll(q, -1, 0)
+        return bool((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0] >= -1e-9).all())
+
     for ci, c in enumerate(cells):
         p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
-        pr = [proud[(ci, i)] > 0.25 for i in range(N0)]; hid = [proud[(ci, i)] < 0.03 for i in range(N0)]
         wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
         bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
-        # edges that do not stand proud reach on under their neighbour, so the slab stays one piece there
+        nrm0 = []
         big = np.array([[-1e4, -1e4], [1e4, -1e4], [1e4, 1e4], [-1e4, 1e4]]); pe = big
-        for i in range(N0):
-            e = p[(i + 1) % N0] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
-            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (bw + 0.12 if hid[i] else 0.0))
-        corners = [p[i] for i in range(N0) if pr[i] and pr[i - 1]]
-        edges_p = [((p[i] + p[(i + 1) % N0]) / 2) for i in range(N0) if pr[i]]
-        p = ccw(pe)
-        zf = zfront(c, p)
-        z0 = float(zf.mean()); L = Q["deep"]
-        q = np.column_stack([p - m, zf - z0]); qb = q.copy(); qb[:, 2] = -L
-        N = len(p)
-        fn = np.cross(q[1] - q[0], q[2] - q[0])
-        f = [{"pts": q, "n": fn / np.linalg.norm(fn), "bevel": False}, {"pts": qb[::-1], "n": np.array([0, 0, -1.0]), "bevel": False}]
-        for i in range(N):
-            j = (i + 1) % N; e = p[j] - p[i]
-            f.append({"pts": np.array([q[i], qb[i], qb[j], q[j]]), "n": np.array([e[1], -e[0], 0.0]) / np.linalg.norm(e), "bevel": False})
-        targets = []                                   # chips come off what stands proud: corners first, then edges
-        if corners and r.random() < Q["chip"] * wm:
-            targets.append((corners[int(r.integers(len(corners)))], r.uniform(*Q["chip_size"])))
-        if edges_p and r.random() < 0.5 * Q["chip"] * wm:
-            targets.append((edges_p[int(r.integers(len(edges_p)))], r.uniform(*Q["chip_size"]) * 0.6))
+        for i in range(N0):                            # edges wholly hidden by a neighbour reach on under it
+            e = p[(i + 1) % N0] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12); nrm0.append(nrm)
+            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (bw + 0.12 if proud[(ci, i)] < 0.03 else 0.0))
+        pe = ccw(pe); Ne = len(pe)
+        src = []                                       # each edge of the grown outline: the cell edge it came from
+        for j in range(Ne):
+            e = pe[(j + 1) % Ne] - pe[j]; nj = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
+            src.append(int(np.argmax([nj @ x for x in nrm0])))
+        bwe = {i: bw * r.uniform(0.7, 1.3) for i in range(N0)}
+        pts, of, corner = [], [], []
+        for j in range(Ne):                            # subdivide, then bend
+            a_, b_ = pe[j], pe[(j + 1) % Ne]; n_ = max(1, int(np.ceil(np.linalg.norm(b_ - a_) / 1.8)))
+            for t_ in range(n_):
+                pts.append(a_ + (b_ - a_) * t_ / n_); of.append(src[j]); corner.append(t_ == 0)
+        P = bend(np.array(pts)); n = len(P); cen = P.mean(0)
+        if np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1)) <= 0:
+            continue
+        zc = lambda x: zfront(c, x)
+        z0 = float(zc(m[None])[0]); L = Q["deep"]
+        allq = np.column_stack([P - m, zc(P) - z0])
+        chips = []                                     # chips come off what stands proud: corners first, then edges
+        cs = [P[i] for i in range(n) if corner[i] and proud[(ci, of[i])] > 0.25 and proud[(ci, of[i - 1])] > 0.25]
+        es = [P[i] for i in range(n) if not corner[i] and proud[(ci, of[i])] > 0.25]
+        targets = []
+        if cs and r.random() < Q["chip"] * wm:
+            targets.append((cs[int(r.integers(len(cs)))], r.uniform(*Q["chip_size"])))
+        if es and r.random() < 0.5 * Q["chip"] * wm:
+            targets.append((es[int(r.integers(len(es)))], r.uniform(*Q["chip_size"]) * 0.6))
         if Q["round"] * we > 0.5:
-            targets += [(x, r.uniform(0.25, 0.7)) for x in corners]
+            targets += [(x, r.uniform(0.25, 0.7)) for x in cs]
         for x, size in targets:
-            o = x - m; o = o / (np.linalg.norm(o) + 1e-9) * r.uniform(0.5, 1.0)
-            n = np.array([o[0] + r.normal(0, 0.15), o[1] + r.normal(0, 0.15), r.uniform(0.5, 1.1)]); n /= np.linalg.norm(n)
-            g = facet.clip(f, n, float((q @ n).max()) - size * min(1.0, span / 6.0))
-            if len(g) >= 4:
-                f = g
-        g = facet.bevel(f, r, bw)
-        if not facet.is_closed(facet.weld(g)[1]):
-            g = f
-        out = []
-        for face in g:
-            a = face["pts"]
-            if (a[:, 2] < -L + 1.0).all():             # the back, never seen
+            o = x - cen; o = o / (np.linalg.norm(o) + 1e-9) * r.uniform(0.5, 1.0)
+            cn = np.array([o[0] + r.normal(0, 0.15), o[1] + r.normal(0, 0.15), r.uniform(0.5, 1.1)]); cn /= np.linalg.norm(cn)
+            xq = np.array([x[0] - m[0], x[1] - m[1], float(zc(x[None])[0]) - z0])
+            chips.append((cn, float(xq @ cn) - size * min(1.0, span / 6.0)))
+        i = 0
+        while i < n:                                   # convex pieces: fans from the middle, each as wide as stays convex
+            j = i + 1
+            while j < n and j - i < n - 1 and convex([cen] + [P[k % n] for k in range(i, j + 2)]):
+                j += 1
+            idx = [k % n for k in range(i, j + 1)]; i = j
+            poly = np.array([cen] + [P[k] for k in idx]); N = len(poly)
+            q = np.column_stack([poly - m, zc(poly) - z0]); qb = q.copy(); qb[:, 2] = -L
+            fn = np.cross(q[1] - q[0], q[2] - q[0]); fn /= np.linalg.norm(fn)
+            f = [{"pts": q, "n": fn, "bevel": False}, {"pts": qb[::-1], "n": np.array([0, 0, -1.0]), "bevel": False}]
+            wn = []
+            for a_ in range(N):
+                b_ = (a_ + 1) % N; e = poly[b_] - poly[a_]; w_ = np.array([e[1], -e[0], 0.0]) / (np.linalg.norm(e) + 1e-12); wn.append(w_)
+                f.append({"pts": np.array([q[a_], qb[a_], qb[b_], q[b_]]), "n": w_, "bevel": False})
+            inner = [(wn[0], float(q[0] @ wn[0])), (wn[N - 1], float(q[0] @ wn[N - 1]))]
+            for cn, ch in chips:
+                g = facet.clip(f, cn, ch)
+                f = g if len(g) >= 4 else f
+            if len(f) < 4:
                 continue
-            u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = k * u + c0 + a[:, 2] + z0
-            w = np.stack([org[0] + u * udir[0] + v * vdir[0], y + dip * u, org[1] + u * udir[1] + v * vdir[1]], 1)
-            nn = np.zeros(3)
-            for i in range(1, len(w) - 1):
-                nn = np.cross(w[i] - w[0], w[i + 1] - w[0])
-                if np.linalg.norm(nn) > 1e-9:
-                    break
-            out.append({"pts": w, "n": nn / (np.linalg.norm(nn) + 1e-12), "bevel": face["bevel"]})
-        blocks.append(out)
+            for a_ in range(1, N - 1):                 # bevel the rim where the edge shows
+                o = of[idx[a_ - 1]]
+                if proud[(ci, o)] < 0.03:
+                    continue
+                bn = fn + wn[a_]; bn /= np.linalg.norm(bn)
+                g = facet.clip(f, bn, float(q[a_] @ bn) - bwe[o] * 0.6, True)
+                f = g if len(g) >= 4 else f
+            for a_ in range(2, N - 1):                 # and the upright corners between two edges that show
+                k_ = idx[a_ - 1]
+                if corner[k_] and proud[(ci, of[k_])] >= 0.03 and proud[(ci, of[k_ - 1])] >= 0.03 and wn[a_ - 1] @ wn[a_] < 0.9:
+                    bn = wn[a_ - 1] + wn[a_]; bn /= np.linalg.norm(bn)
+                    g = facet.clip(f, bn, float(q[a_] @ bn) - bw * 0.45, True)
+                    f = g if len(g) >= 4 else f
+            out = []
+            for face in f:
+                a = face["pts"]
+                if len(a) < 3 or (a[:, 2] < -L + 1.0).all():
+                    continue
+                if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
+                    continue                           # a wall between two pieces of the same cell
+                u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = k * u + c0 + a[:, 2] + z0
+                w = np.stack([org[0] + u * udir[0] + v * vdir[0], y + dip * u, org[1] + u * udir[1] + v * vdir[1]], 1)
+                out.append({"pts": w, "bevel": face["bevel"]})
+            blocks.append(out)
 
     # the seabed: cut back to the foot, lying only on broad ledges (the rock's height at each (u, v), from the cells)
     ys = np.arange(y0, T + s, s)
@@ -342,6 +387,20 @@ def build(t, rect, seed=0, style="bedded"):
     return blocks, Carved(), dict(udir=udir, vdir=vdir, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
 
 
+def mesh(blocks, t, rng):
+    """Faces to triangles, each face its own vertices (flat). Wear lies on the bevels; faces under the seabed go."""
+    verts, tris, wear = [], [], []
+    for b in blocks:
+        for f in b:
+            q = f["pts"]
+            if (q[:, 1] < t.y(q[:, 0], q[:, 2]) - 0.3).all():
+                continue
+            base = len(verts); verts.extend(q)
+            wear.extend(rng.uniform(0.55, 1.0, len(q)) if f["bevel"] else np.zeros(len(q)))
+            tris += [(base, base + i, base + i + 1) for i in range(1, len(q) - 1)]
+    return np.array(verts), np.array(tris, dtype=np.int64), np.array(wear), np.zeros(len(verts))
+
+
 def rockfall(info, carved, seed):
     """Fallen blocks at the foot, from the free-rock generator: more where more broke away above, big ones close in.
     One mesh here; in the game these are instances of the rock library."""
@@ -383,10 +442,9 @@ def rockfall(info, carved, seed):
             yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12 + 0.05 * min(lift, 4.0), 2)
             R = facet.tilt(tx, tz) @ facet.rot_y(yaw)
             x = org[0] + u * udir[0] + v * vdir[0]; z = org[1] + u * udir[1] + v * vdir[1]
-            y = float(carved.y(np.array([x]), np.array([z]))[0]) - 0.12 * want + lift
-            verts.append((m.verts * sc) @ R.T + np.array([x, y, z])); tris.append(m.tris + nv); nv += len(m.verts)
-            c = m.colors.copy(); c[:, 2] = rng.random(); cols.append(c)
-    return np.vstack(verts), np.vstack(tris), np.vstack(cols), placed
+            y = float(carved.y(np.array([x]), np.array([z]))[0]) + 0.3 * want + 0.25 + lift * 1.8   # dropped from just above, to settle
+            verts.append(dict(rock=rock.name, m=[[float(a) for a in row] for row in (R * sc)], at=[float(x), float(y), float(z)], size=want))
+    return verts, [r_ for g in lib.values() for r_ in g]
 
 
 if __name__ == "__main__":
@@ -397,15 +455,21 @@ if __name__ == "__main__":
     seed = int(sys.argv[7]) if len(sys.argv) > 7 else 0; style = sys.argv[8] if len(sys.argv) > 8 else "bedded"
     blocks, carved, info = build(t, rect, seed, style)
     t1 = time.time()
-    v, tris, wear, crev = C.mesh(blocks, carved, np.random.default_rng(seed + 1))
+    v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
     m = rockgen.Mesh(v - c, tris, ["floor_rock"] * len(tris))
     m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
     rockgen.write_glb(rockgen.Rock("cliff", m, None, 0, 0), out / "cliff.glb")
-    rv, rt, rc, nr = rockfall(info, carved, seed)
-    rm = rockgen.Mesh(rv - c, rt, ["floor_rock"] * len(rt)); rm.colors = rc.astype(np.float32)
-    rockgen.write_glb(rockgen.Rock("rockfall", rm, None, 0, 0), out / "rockfall.glb")
-    print(f"rockfall: {nr} rocks, {len(rt)} triangles")
+    places, lib = rockfall(info, carved, seed)
+    (out / "rocks").mkdir(exist_ok=True)
+    for rock in lib:
+        rock.convcol = None
+        rockgen.write_glb(rock, out / "rocks" / f"{rock.name}.glb")
+    for pl in places:
+        pl["at"] = [pl["at"][0] - c[0], pl["at"][1], pl["at"][2] - c[2]]
+    (out / "rockfall.json").write_text(json.dumps(places))
+    (out / "rockfall.glb").unlink(missing_ok=True)
+    print(f"rockfall: {len(places)} rocks")
     tv, tt = C.terrain_mesh(carved, rect, step=1.0)
     rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh(tv - c, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
     (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2)}))

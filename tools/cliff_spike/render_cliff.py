@@ -48,6 +48,56 @@ for name in (["seabed"] if nocliff else ["seabed", "cliff"] + (["rockfall"] if o
                 bpy.data.objects.remove(hi)
             if name == "seabed":
                 for p in o.data.polygons: p.use_smooth = True
+rf = os.path.join(src, "rockfall.json")
+if os.path.exists(rf) and not nocliff:
+    import json, time
+    from mathutils import Matrix
+    static = [o for o in bpy.data.objects if o.type == "MESH"]
+    places = json.load(open(rf)); lib = {}
+    for name in sorted({p["rock"] for p in places}):
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(src, "rocks", name + ".glb"))
+        new = [o for o in set(bpy.data.objects) - before]
+        best = max((o for o in new if o.type == "MESH"), key=lambda o: len(o.data.polygons))
+        lib[name] = best.data
+        for o in new: bpy.data.objects.remove(o)
+    Cm = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # glTF (y up) to Blender (z up)
+    settled = os.path.join(src, "rockfall_settled.json")
+    rocks = []
+    for i, p in enumerate(places):
+        o = bpy.data.objects.new(f"rock_{i}", lib[p["rock"]]); bpy.context.collection.objects.link(o)
+        m = p["m"]; at = p["at"]
+        M = Matrix(((m[0][0], m[0][1], m[0][2], at[0]), (m[1][0], m[1][1], m[1][2], at[1]), (m[2][0], m[2][1], m[2][2], at[2]), (0, 0, 0, 1)))
+        o.matrix_world = Cm @ M @ Cm.inverted()
+        for sl in o.material_slots: sl.material = rock
+        rocks.append(o)
+    if os.path.exists(settled) and not os.environ.get("RESETTLE"):
+        for o, mw in zip(rocks, json.load(open(settled))): o.matrix_world = Matrix(mw)
+    else:
+        # let them fall and come to rest: simple hulls for the rocks, the cliff and the seabed as they are
+        t0 = time.time(); sc_ = bpy.context.scene
+        bpy.ops.rigidbody.world_add(); rw = sc_.rigidbody_world
+        if rw.collection is None: rw.collection = bpy.data.collections.new("rb")
+        rw.substeps_per_frame = 8; rw.solver_iterations = 15
+        frames = int(os.environ.get("SETTLE_FRAMES", "150")); rw.point_cache.frame_end = frames; sc_.frame_end = frames
+        for o in static:
+            rw.collection.objects.link(o); o.rigid_body.type = "PASSIVE"; o.rigid_body.collision_shape = "MESH"; o.rigid_body.friction = 0.9
+            o.rigid_body.collision_margin = 0.0
+        for o, p in zip(rocks, places):
+            rw.collection.objects.link(o); b_ = o.rigid_body; b_.type = "ACTIVE"; b_.collision_shape = "CONVEX_HULL"
+            b_.mass = 500.0 * p["size"] ** 2; b_.friction = 0.9; b_.restitution = 0.0; b_.linear_damping = 0.35; b_.angular_damping = 0.6
+            b_.collision_margin = 0.01; b_.use_deactivation = True
+        for f_ in range(1, frames + 1): sc_.frame_set(f_)
+        dg = bpy.context.evaluated_depsgraph_get()
+        final = [o.evaluated_get(dg).matrix_world.copy() for o in rocks]
+        bpy.ops.rigidbody.world_remove()
+        moved = []
+        for o, mw, p in zip(rocks, final, places):
+            before = (Cm @ Matrix.Translation(p["at"]) @ Cm.inverted()).translation
+            moved.append((mw.translation - before).length); o.matrix_world = mw
+        json.dump([[list(r_) for r_ in mw] for mw in final], open(settled, "w"))
+        moved.sort()
+        print(f"SETTLED {len(rocks)} rocks in {time.time() - t0:.0f}s; moved median {moved[len(moved) // 2]:.2f} m, max {moved[-1]:.1f} m, lowest z {min(mw.translation.z for mw in final):.1f}")
 objs = [o for o in bpy.data.objects if o.type == "MESH"]
 w = bpy.data.worlds.new("w"); w.use_nodes = True
 w.node_tree.nodes["Background"].inputs[0].default_value = (0.02, 0.06, 0.08, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 0.7
