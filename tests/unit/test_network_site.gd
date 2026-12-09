@@ -76,7 +76,7 @@ func test_one_cable_group_per_line_and_trunk_is_heavier() -> void:
 	_free(a)
 
 
-func test_samples_are_at_most_two_metres_apart() -> void:
+func test_samples_are_no_further_apart_than_the_step() -> void:
 	var a: Array = _make()
 	var ns: NetworkSite = a[0]
 	for id: int in [1, 2]:
@@ -84,7 +84,7 @@ func test_samples_are_at_most_two_metres_apart() -> void:
 		expect(pts.size() > 100, "resampled finer than the route's 5 m")
 		for k: int in range(1, pts.size()):
 			var d: float = Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length()
-			expect(d <= 2.0 + 0.0001, "gap %.3f" % d)
+			expect(d <= ns.tuning.sample_step_m + 0.0001, "gap %.3f" % d)
 	_free(a)
 
 
@@ -97,9 +97,10 @@ func test_cable_lies_on_the_ground_and_sinks_by_surface() -> void:
 		var r: float = ns.cable_radius(id)
 		var expected: float = (tune.sink_soft if id == 1 else tune.sink_rock) * r * 2.0
 		for p: Vector3 in ns.cable_points(id):
-			var sunk: float = ts.height_at(p.x, p.z) - (p.y - r)
-			expect(sunk >= 0.0, "the underside is never above the ground")
-			expect(p.y > ts.height_at(p.x, p.z), "the centre is above the ground, so most of the cable shows")
+			var sunk: float = ts.mesh_height_at(p.x, p.z) - (p.y - r)
+			expect(sunk <= expected + 0.0001, "never sunk further than the surface allows")
+			expect(p.y > ts.mesh_height_at(p.x, p.z), "the centre is above the ground, so most of the cable shows")
+			# Both lines run along level ground (the ramp's contour), so the cable touches all the way.
 			expect_near(sunk, expected, 0.01)
 	expect(tune.sink_soft > tune.sink_rock, "soft ground takes more of the cable than rock")
 	expect(tune.sink_soft < 0.5, "less than half the cable is ever buried")
@@ -193,6 +194,52 @@ func test_armour_bands_follow_the_table_spacing_across_pieces() -> void:
 	_free(a)
 
 
+func test_a_lighter_cable_drapes_over_a_heavier_one_it_crosses() -> void:
+	var ts: TerrainSite = TerrainSite.new()
+	ts.build(_output())
+	var r: NetworkRecord = NetworkRecord.new()
+	var field: NetworkLine = NetworkLine.new()  # along z at x = 0, listed first but laid second
+	field.id = 1
+	field.gauge = 1
+	for k: int in range(0, 21):
+		field.polyline.append(Vector3(0.0, -200.0, SOFT_Z - 50.0 + k * 5.0))
+	r.lines.append(field)
+	r.lines.append(_line(2, 3, SOFT_Z, false))  # hub, along x
+	var ns: NetworkSite = NetworkSite.new()
+	ns.build(r, ts)
+	var hub_r: float = ns.cable_radius(2)
+	var field_r: float = ns.cable_radius(1)
+	var ground_rest: float = ns.cable_points(1)[0].y
+	var hub_y: float = ns.cable_points(2)[0].y
+	var over: float = -INF
+	var lifted: float = 0.0
+	var pts: PackedVector3Array = ns.cable_points(1)
+	for k: int in pts.size():
+		if absf(pts[k].z - SOFT_Z) < 0.3:
+			over = maxf(over, pts[k].y)
+		if pts[k].y > ground_rest + 0.01:
+			lifted = maxf(lifted, absf(pts[k].z - SOFT_Z))
+	expect(over >= hub_y + hub_r + field_r - 0.001, "the field cable clears the hub cable (%.3f over %.3f)" % [over, hub_y])
+	expect(lifted > hub_r + field_r + 0.2, "and leaves the ground either side to do it (%.2f m)" % lifted)
+	expect(lifted < 8.0, "but only near the crossing")
+	for p: Vector3 in ns.cable_points(2):
+		expect_near(p.y, hub_y, 0.001, "the hub cable, laid first, stays on the ground")
+	expect_near(pts[0].y, ground_rest, 0.001)
+	ns.free()
+	ts.free()
+
+
+func test_mesh_height_is_on_the_drawn_triangle() -> void:
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.5, 0.5), 1.0, 1.0e-6, "on the diagonal the mesh keeps")
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.25, 0.25), 0.5, 1.0e-6)
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.75, 0.75), 0.5, 1.0e-6)
+	expect_near(TerrainTile.triangle_height(2.0, 3.0, 5.0, 7.0, 1.0, 1.0), 7.0, 1.0e-6)
+	var a: Array = _make()
+	var ts: TerrainSite = a[1]
+	expect_near(ts.mesh_height_at(13.0, SOFT_Z), ts.height_at(13.0, SOFT_Z), 1.0e-4, "agree on a plane")
+	_free(a)
+
+
 func test_one_marker_view_per_line_at_marker_positions() -> void:
 	var a: Array = _make()
 	var ns: NetworkSite = a[0]
@@ -222,8 +269,8 @@ func test_detail_tile_reseats_cables_and_markers() -> void:
 	var moved: int = 0
 	for k: int in range(after.size()):
 		var s: Vector2 = ts.surface_at(after[k].x, after[k].z)
-		var want: float = ts.height_at(after[k].x, after[k].z) + ns.tuning.centre_lift(ns.cable_radius(1), s.x, s.y)
-		expect_near(after[k].y, want, 0.0001)
+		var rest: float = ts.mesh_height_at(after[k].x, after[k].z) + ns.tuning.centre_lift(ns.cable_radius(1), s.x, s.y)
+		expect(after[k].y >= rest - 0.0001, "never below where it would rest on the detail ground")
 		if absf(after[k].y - before[k].y) > 0.01:
 			moved += 1
 	expect(moved > after.size() / 4, "cable followed the detail ground (%d moved)" % moved)

@@ -21,6 +21,31 @@ static func resample(line: PackedVector3Array, step: float) -> PackedVector3Arra
 	return out
 
 
+## Indices of the samples of [param pts] worth drawing: the first and last always, and any that stands more than
+## [param tolerance] off the straight line from the last one kept to the next sample.
+static func simplify(pts: PackedVector3Array, tolerance: float) -> PackedInt32Array:
+	var keep: PackedInt32Array = PackedInt32Array()
+	if pts.is_empty():
+		return keep
+	keep.append(0)
+	var anchor: int = 0
+	for i: int in range(2, pts.size()):
+		var a: Vector3 = pts[anchor]
+		var b: Vector3 = pts[i]
+		var ab: Vector3 = b - a
+		var len2: float = ab.length_squared()
+		for k: int in range(anchor + 1, i):
+			var off: Vector3 = pts[k] - a
+			var t: float = clampf(off.dot(ab) / len2, 0.0, 1.0) if len2 > 0.0 else 0.0
+			if (off - ab * t).length() > tolerance:
+				anchor = i - 1
+				keep.append(anchor)
+				break
+	if pts.size() > 1:
+		keep.append(pts.size() - 1)
+	return keep
+
+
 ## The frame of the cross-section at sample [param i] of [param pts]: x to the side, y up across the cable, z along it.
 static func frame_at(pts: PackedVector3Array, i: int) -> Basis:
 	var a: Vector3 = pts[maxi(i - 1, 0)]

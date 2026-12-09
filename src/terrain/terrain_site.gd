@@ -385,6 +385,21 @@ func height_at(x: float, z: float) -> float:
 	return output.height.sample(x, z)
 
 
+## Height (world y) of the drawn ground at (x, z): on the mesh triangle under the point, where [method height_at] is
+## the smooth height. Seat things that must touch the ground with this.
+func mesh_height_at(x: float, z: float) -> float:
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null:
+		return t.mesh_height(x, z)
+	var g: TerrainGrid = output.height
+	var fx: float = clampf((x - g.x_of(0)) / g.cell_m, 0.0, g.nx - 1.0)
+	var fz: float = clampf((z - g.z_of(0)) / g.cell_m, 0.0, g.nz - 1.0)
+	var i0: int = mini(int(floor(fx)), g.nx - 2)
+	var j0: int = mini(int(floor(fz)), g.nz - 2)
+	return TerrainTile.triangle_height(g.get_cell(i0, j0), g.get_cell(i0 + 1, j0), g.get_cell(i0, j0 + 1),
+			g.get_cell(i0 + 1, j0 + 1), fx - i0, fz - j0)
+
+
 ## The surface at (x, z) as Vector2(rock weight 0..1, sediment thickness m): bilinear on the finished 2 m tile, else
 ## from the macro grids (rock from slope and sediment, as the detail pass derives it).
 func surface_at(x: float, z: float) -> Vector2:

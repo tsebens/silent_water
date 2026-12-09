@@ -1,7 +1,7 @@
 class_name CableGauges
 extends RefCounted
 ## The seabed cable gauge table, read from `assets/network/cable_gauges.json`: per gauge (field 1, trunk 2, hub 3) a
-## diameter, the sides of the swept cross-section, a material role and a surface-detail block: the spacing, role and proportions of the armour bands clamped along it.
+## diameter, the tightest bend radius, the sides of the swept cross-section, a material role and a surface-detail block: the spacing, role and proportions of the armour bands clamped along it.
 ## This is the one place a cable's size is written down.
 
 const PATH: String = "res://assets/network/cable_gauges.json"
@@ -51,6 +51,11 @@ static func role_for(gauge: int) -> String:
 ## Surface-detail block of [param gauge] (empty when none).
 static func surface_detail_for(gauge: int) -> Dictionary:
 	return entry(gauge).get("surface_detail", {}) as Dictionary
+
+
+## Tightest radius (m) a cable of [param gauge] bends to.
+static func bend_radius_for(gauge: int) -> float:
+	return float(entry(gauge).get("min_bend_radius_m", diameter_for(gauge) * 12.5))
 
 
 ## Spacing (m) of the armour bands along a cable of [param gauge]; 0 when it has none.

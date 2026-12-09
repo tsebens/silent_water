@@ -2,10 +2,17 @@ class_name CableTuning
 extends Resource
 ## Tunables of the seabed cables built by [NetworkSite]: gauge sizes come from [CableGauges]; sampling, how far a cable sinks into the ground, and how far its armour bands are drawn. Biomes may supply their own embedding values through another instance of this Resource later.
 
-## Largest gap (m) between samples along a cable: the detail grid's cell size.
-@export var sample_step_m: float = 2.0
+## Largest gap (m) between samples along a cable: a quarter of the detail grid's cell, so the cable can follow and
+## bridge relief finer than the grid's creases.
+@export var sample_step_m: float = 0.5
 ## Samples per mesh piece; a piece is shown or hidden as a whole by distance.
-@export var piece_samples: int = 32
+@export var piece_samples: int = 128
+## A settled sample is left out of the drawn tube when it lies within this distance (m) of the straight line between
+## the samples kept either side, so a cable on even ground costs few triangles.
+@export var mesh_tolerance_m: float = 0.004
+## When ground changes, the cable is settled again this far (m) to either side of the change: further than a cable
+## spans between two touches.
+@export var settle_margin_m: float = 24.0
 ## How far the cable's underside sinks into the ground, as a fraction of its diameter, on soft sediment and on bare
 ## rock. A cable lies on the seabed: most of it shows, and it is never left floating.
 @export_range(0.0, 1.0) var sink_soft: float = 0.3
