@@ -1,0 +1,123 @@
+# Generated stations
+
+How a manned station (outpost, research station, hub) is made for a dive from the mission's needs and the ground at its site. Concept #2310, milestone M32 (#2315). The design is in the design doc, "Facilities"; this file is the process. It is the agreed plan; the arc table below says which parts are built.
+
+Unmanned infrastructure keeps its static models and exterior-site programs ([`asset_process.md`](asset_process.md), 10.6).
+
+## In one line
+
+**Structures and room layouts are made and reviewed offline; at load the game picks them, places them on the terrain, joins them with tunnels and dresses the rooms.**
+
+## Principles
+
+- **A station is a compound.** Several structures (habitat, lab, maintenance with life support, reactor, dock, mast), each from its own library, joined by tunnels. Variety multiplies across the libraries, and a crew can learn to recognise a structure type.
+- **Offline what is expensive or judged by eye; at load what is cheap and gives a dive its feel.** Exterior shells and room graphs are offline. Choice, placement, links, room sizes, dressing and mission state are at load.
+- **Needs come before terrain.** The station's needs become site requirements that the terrain honours. The station generator must then succeed on any site that meets them. The two never iterate.
+- **One-way gates.** A step may retry itself a bounded number of times. Once it passes, later steps work with its output. No step's gate runs the steps after it, and no step sends work back to the one before.
+- **Terrain decides placement and choice, never shape.** Every structure is ordinary architecture on a level base. The ground decides where it goes and which type suits.
+- **Play is gated on the room graph, look is gated by review.** Neither is judged at load.
+- **Dressing is cosmetic.** It never moves a door, a window or collision.
+- **The host generates and syncs the station program.** Peers build geometry from it.
+
+## The four definitions
+
+| Definition | Made | What it holds |
+| --- | --- | --- |
+| **Compound recipe** | At load, from the brief | Structure kinds required; which pairs must or may be linked by a tunnel; siting rules (dock at a drop, reactor set apart and preferably behind a rise); the site requirements sent to the terrain |
+| **Structure definition** | Offline, one per shell | Kind; footprint; how it meets the ground (slab, stilts, cantilever and its overhang); site tags it suits; interior envelope (a box per level); sockets; the layout templates proven to fit |
+| **Layout template** | Offline, per structure kind | Rooms by role with a size range and needs; the door graph with door kinds and watertight zones; which room meets each tunnel port; anchors for objectives and the refuge; the routes the play gates check |
+| **Station program** | At load, synced from the host | Per structure: definition, layout, grid position, rotation in fixed steps, mirror; live sockets; final room sizes; tunnels (from socket, to socket, path); pad stamps; state (power, flooding, air, objective and survivor placement) |
+
+The first three are Godot Resources. The station program holds choices and positions on the 0.5 m grid only, never computed geometry, so it is small and reads the same on every machine.
+
+**Sockets** are openings made offline in a shell: window, door, tunnel port, dock collar, cable gland. Each is on the 0.5 m grid with a facing and a level. At load a socket is live (a module is fitted) or blanked (a plug panel). A shell is never cut at load.
+
+**Shells and rooms are separate geometry.** Rooms are placed inside the shell's envelope. The space between rooms and shell is never seen, so it need not be truthful ([`asset_process.md`](asset_process.md), 10.1).
+
+### Where they live
+
+The definitions are in `src/station_gen/` (M32.1): `StationBrief`, `StationRecipeRules` with `StructureRequirement` and `LinkRequirement`, `CompoundRecipe` (built by `CompoundRecipe.build`), `StructureDef` with `StructureSocket`, `LayoutTemplate` with `RoomSpec` and `DoorSpec`, `StructureLibrary`, and `StationProgram`. Each Resource has a `problems()` check.
+
+Content is in `assets/station_gen/`:
+
+- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind: slab, stilts and cantilever variants) and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
+- `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock within 25 m of a chasm, and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
+
+**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per needed feature, reaching a footprint radius past the structure's own limit. The research station at a crew of ten asks for a 45 m footprint.
+
+## Steps at load
+
+| # | Step | Gate | If it cannot pass |
+| --- | --- | --- | --- |
+| 1 | **Recipe.** Brief (class, crew, mission) to compound recipe and site requirements. Runs before terrain. | None: pure rules, cannot fail | |
+| 2 | **Terrain** places the site: one wide, loose footprint that requires features (a drop, a rise), not flatness. | The terrain's own gates | The terrain's own retry |
+| 3 | **Pick.** Structure and layout pairs from the libraries, filtered by the site's features and the mission. | A pair exists in the fit table | Next rung of the ladder |
+| 4 | **Site.** Place each structure on the terrain slice, dock first, then by how much each depends on the ground. Decide slab, stilts or cantilever and any pad stamp. | Footprint supported; clearances; dock approach clear; separation rules | Other picks, then the ladder |
+| 5 | **Link.** Route tunnels between sockets. | Length, slope and bend limits | Drop an optional link; re-site for a required one, within step 4's retries |
+| 6 | **Rooms.** Size each room inside its range and envelope; choose live sockets. | Rooms inside the envelope without overlap; windows on live sockets | Template defaults, which the fit table proved |
+| 7 | **State.** Power, flooding, air, objectives, survivors. | Objective anchors reachable | Mission rules |
+| 8 | **Build.** Instance shells, stamp pads, assemble rooms from `facility_parts`, build tunnels, furnish. | None: it builds what the program says | |
+
+Steps 3 to 7 write the station program. Step 8 runs on every peer.
+
+### The fallback ladder
+
+When siting fails on a site that met the requirements, the generator steps down a fixed ladder and never loops back:
+
+1. Retry with other library picks.
+2. Drop optional links.
+3. Shrink to a compact compound.
+4. A single known-good small station that fits the minimum site.
+
+Seed runs record how often each rung is reached; libraries and rules are tuned until the last is rare.
+
+## Meeting the ground
+
+- **Stilts and plinths absorb most relief**, with no change to the terrain.
+- **A late local pad** is stamped under a structure that needs a slab: a small level patch, taken from the station program after siting, so every peer stamps the same one.
+- **Cantilevered types** are picked for a drop; the overhang is part of the structure definition.
+
+## Tunnels
+
+Built at load from a segment kit: straight runs, fixed-angle bends, and a stair or ladder shaft for a height change beyond what the slope allows. Tunnels stand on stilts like the structures. Slope is capped at what a crew carrying a survivor can climb; widths and headroom follow the carry-route clearances (`cadkit plan`). A link past the length or climb limit is dropped if optional and forces a re-site if required. The reactor's tunnel is optional: without it the crew follows the power line through the water (design doc, "Shared systems").
+
+## Rooms
+
+Assembled at load from the wall, floor and door panels in `facility_parts`, on the 0.5 m grid, so room size can vary inside the template's range. The order of rooms does not vary: it is the template's graph. Furnishing follows the terrain decorators' pattern: each room role lists what it places and how densely.
+
+## Offline work
+
+- **Shell library.** One parametric cadkit script per structure kind, run over a range of numbers (wall thickness, plinth, tier, struts, fins, window rows: the vocabulary of the research station's `program.yaml`). Each result is rendered to a contact sheet; Tristan keeps the good ones ([`asset_process.md`](asset_process.md), 6.8). Rejected shells never ship.
+- **Layout templates.** Authored, a few per structure kind. The play gates run on the graph: a door on every room, a loop on every level, watertight doors between zones, a dark-start route with no powered door, the rescue carry route (the checks of `cadkit plan`, 10.3).
+- **Fit table.** Every structure is tested against every template of its kind; the pairs that fit ship with the libraries, so that gate never runs at load.
+- **Seed runs.** The whole process is run headless over thousands of seeds; failures and ladder rungs are counted per step.
+
+## Station Lab
+
+An editor plugin like the Terrain Lab. It takes a seed and a brief and runs recipe, terrain and station together, because the recipe feeds the terrain. It shows the site, the structures, the tunnels and which ladder rung was used, and lays many seeds side by side. Saved terrain slices serve as fixed test sites for the siting step.
+
+## Arcs
+
+| Arc | What |
+| --- | --- |
+| M32.1 (#2316) | The four definitions and the research station recipe (built) |
+| M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder |
+| M32.3 (#2318) | Station Lab: 2D view and seed runs |
+| M32.4 (#2319) | Terrain interface: feature requirements and late pads |
+| M32.5 (#2320) | Tunnel routing and the segment kit |
+| M32.6 (#2321) | Layout templates, play gates and the fit table |
+| M32.7 (#2324) | Structure shell library |
+| M32.8 (#2322) | Assembly at load |
+| M32.9 (#2323) | Station program sync and mission state |
+
+## Order of work
+
+The research station is first. The first buildable piece is in two dimensions only: the recipe, a handful of footprint-only structure definitions, siting on real generated terrain, and the Station Lab view of it. Shells, rooms and tunnels in 3D follow once siting holds up over many seeds.
+
+## Not settled
+
+- How many structures and templates each library needs before repetition stops showing.
+- Rotation steps for structures, and whether a structure may be mirrored when its sockets are not symmetric.
+- Multi-level structures: how a template spans levels.
+- How the cable network's glands and the comms mast join the compound.
+- Outposts and hubs: whether they are the same process with other recipes.
