@@ -26,8 +26,14 @@ shader_type spatial;
 // metres. A mid-scale (mid_scale_m, 10-30 m) brightness and roughness variation comes from one more macro_variation read:
 // a darker silt drift or a lighter scoured strip. Subtle, and colour still comes only from the palette tints.
 //
-// Final fetch counts: flat ground within the detail distance is 25 (the 23 below, plus 1 second-scale and 1 mid-scale);
-// steep fragments add 2 for the second scale's side planes and 1 for the mid-scale, so at worst 68. With tiling off: 15 flat. Beyond the
+// Roughness per layer (#2331): each layer has its own roughness (rough_<layer>), blended with the same weights as the colour,
+// so silt keeps a soft sheen under a lamp while gravel and rock stay matte. A soft layer also has a roughness texture
+// (roughness_mud; 0.5 is neutral, so it only varies the layer's value: smoother on fresh mounds and in settled lows, rough
+// in burrow openings). It is read like the detail texture, only where the layer has weight and within the detail distance:
+// 2 more fetches on flat ground, 6 on steep. roughness_scale multiplies the result (1 is as authored).
+//
+// Final fetch counts: flat ground within the detail distance is 27 (the 23 below, plus 1 second-scale, 1 mid-scale and 2 mud
+// roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and 4 for the roughness, so at worst 74. With tiling off: 15 flat. Beyond the
 // detail distance: 4. (The second scale and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
 //
 // Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
@@ -88,7 +94,15 @@ uniform float detail_second_mix : hint_range(0.0, 1.0) = 0.5;
 // Mid-scale brightness and roughness variation: metres per repeat (10-30), and strength (0 is off).
 uniform float mid_scale_m : hint_range(10.0, 30.0) = 18.0;
 uniform float mid_strength : hint_range(0.0, 1.0) = 0.12;
-uniform float roughness : hint_range(0.0, 1.0) = 0.95;
+// Each layer's roughness, the strength of the soft layers' roughness textures, and a scale over the whole floor.
+uniform float rough_mud : hint_range(0.0, 1.0) = 0.78;
+uniform float rough_sand : hint_range(0.0, 1.0) = 0.88;
+uniform float rough_gravel : hint_range(0.0, 1.0) = 0.84;
+uniform float rough_rock : hint_range(0.0, 1.0) = 0.90;
+uniform float rough_cliff : hint_range(0.0, 1.0) = 0.95;
+uniform sampler2D roughness_mud : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float rough_detail : hint_range(0.0, 2.0) = 1.0;
+uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
 varying vec4 w_mrsg;
 varying float depth_m;
@@ -282,8 +296,14 @@ void fragment() {
 		mid = mix(mid, texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / mid_scale_m + 0.31).r, steep);
 	}
 	ALBEDO = albedo * biome_tint * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
+	// Each layer's own roughness, blended like its colour. Mud's texture varies its value around the layer's.
+	float r_mud = rough_mud;
+	if (far < 1.0 && b[0] > 0.0) {
+		r_mud += (detail(roughness_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) - 0.5) * rough_detail * (1.0 - far);
+	}
+	float rough = (r_mud * b[0] + rough_sand * b[1] + rough_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
 	// Lighter scoured patches are a little smoother, darker silt a little rougher.
-	ROUGHNESS = clamp(roughness - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
+	ROUGHNESS = clamp(rough * roughness_scale - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
 	SPECULAR = 0.3;
 
 	// The mesh normal in world axes, bent by the layers' normal maps. Skipped beyond the detail distance and for unused layers.

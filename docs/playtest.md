@@ -128,9 +128,9 @@ Arousal fades about 30 seconds after you go quiet. Patrolling lasts a minute or 
 
 Open `src/lab/terrain_material_lab.tscn` in the editor and run it (F6). It is single-player and not reachable from a session. One strip of seabed in seven lanes, drawn with the game's terrain material: mud, mud to sand, sand, sand and gravel, gravel, gravel and rock, rock. It is where the sea floor's look is judged and tuned (M33, #2327).
 
-Keys: 1 to 7 stand in front of a lane; V cycles the view (diver at 1.7 m, sub at 5 m, sub at 20 m); L swaps a lamp on the camera at 120 m for the sun at 15 m; T turns stochastic tiling on or off. The mouse and W A S D Q E fly the camera (right-drag to look).
+Keys: 1 to 7 stand in front of a lane; V cycles the view (diver at 1.7 m, sub at 5 m, sub at 20 m); L cycles the light (a lamp on the camera at 120 m, the sun at 15 m, a lamp off to one side at 120 m, which shows each layer's sheen); T turns stochastic tiling on or off. The mouse and W A S D Q E fly the camera (right-drag to look).
 
-`xvfb-run -a tools/terrain_material_sheet.sh [lamp|sun] [out.png]` writes a contact sheet, a row per lane and a column per view. The current sheets are in `docs/shots/2329/`.
+`xvfb-run -a tools/terrain_material_sheet.sh [lamp|sun|side] [out.png]` writes a contact sheet, a row per lane and a column per view. The current sheets are in `docs/shots/2331/`.
 
 ## Suit lab
 

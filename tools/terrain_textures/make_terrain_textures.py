@@ -9,6 +9,10 @@ Outputs, for each layer in LAYERS (mud, sand, gravel, rock, cliff_rock):
     <layer>_normal.png   256 x 256, 8-bit RGB tangent-space normal (OpenGL, +Y up), encoded n * 0.5 + 0.5
 and macro_variation.png, 512 x 512 greyscale, low-frequency variation used to break repetition.
 
+Soft layers (SOFT_LAYERS: mud so far) are built differently, by soft_ground.py: in metres, at 1024 x 1024 over the same
+4 m, as a calm surface carrying a few distinct forms (mounds, burrow openings, pits, trails), with normals from the true
+slopes and a third file, <layer>_roughness.png (8-bit greyscale). See M33.3 (#2330).
+
 Textures are greyscale or normals only: colour comes from the palette. Every texture tiles seamlessly: all noise is
 periodic on the texture size. Deterministic: the same seed gives the same bytes (numpy's PCG64 stream plus plain
 float arithmetic; no FFT, no threads). No strata banding in cliff rock: its pattern is isotropic.
@@ -21,11 +25,18 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+import soft_ground
+
 DEFAULT_SEED = 1
 SIZE = 256
 MACRO_SIZE = 512
 LAYERS = ("mud", "sand", "gravel", "rock", "cliff_rock")
 # Normal strength: height 0..1 spans this many texel widths of relief when computing slopes.
+# Soft layers are built in metres by soft_ground.py at a finer size (a diver stands on them), with a roughness map.
+SOFT_LAYERS = {"mud": soft_ground.mud}
+SOFT_SIZE = 1024
+# How much a soft layer's true slopes are exaggerated in its normal map.
+SOFT_RELIEF = {"mud": 1.5}
 NORMAL_STRENGTH = {"mud": 1.0, "sand": 0.8, "gravel": 5.0, "rock": 6.0, "cliff_rock": 8.0}
 
 
@@ -161,6 +172,13 @@ def generate(seed: int = DEFAULT_SEED) -> dict[str, Image.Image]:
     out: dict[str, Image.Image] = {}
     for i, layer in enumerate(LAYERS):
         rng = np.random.Generator(np.random.PCG64([seed, i]))
+        if layer in SOFT_LAYERS:
+            maps = SOFT_LAYERS[layer](rng, SOFT_SIZE)
+            out[f"{layer}_detail"] = Image.fromarray(to_u8(maps.detail), "L")
+            n = soft_ground.normal_from_height_m(maps.height_m, SOFT_RELIEF[layer])
+            out[f"{layer}_normal"] = Image.fromarray(to_u8(n * 0.5 + 0.5), "RGB")
+            out[f"{layer}_roughness"] = Image.fromarray(to_u8(maps.roughness), "L")
+            continue
         h = _layer_height(layer, rng)
         out[f"{layer}_detail"] = Image.fromarray(to_u8(h), "L")
         n = normal_from_height(h, NORMAL_STRENGTH[layer])
@@ -174,7 +192,7 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
     for stem, img in generate(seed).items():
-        surface = stem.removesuffix("_detail").removesuffix("_normal")  # one folder per surface
+        surface = stem.removesuffix("_detail").removesuffix("_normal").removesuffix("_roughness")  # one folder per surface
         (out_dir / surface).mkdir(parents=True, exist_ok=True)
         p = out_dir / surface / f"{stem}.png"
         img.save(p, format="PNG", optimize=True)  # no metadata: PIL writes none by default
