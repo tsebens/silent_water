@@ -307,9 +307,12 @@ For an arc that creates or changes a generated scene:
    every constraint of the brief or the arc that geometry can express: fits, clearances, reach, sight lines, travel
    at both ends of a motion, nothing behind a mount face (`expect_in_front`, which counts as an `expect`). Measure
    the solids (`bbox_mm`), not just the parameters. A constraint without a check is not met.
-3. **Build.** `cadkit build`. It always builds the whole tree, in a staging folder, and writes nothing unless every
-   scene passes, so a change to a shared part is checked against all its users. A failure names the scene and the
-   check. Fix the cause; never weaken a check to pass.
+3. **Build.** `cadkit build`. With no names it builds the whole tree, in a staging folder, and writes nothing unless
+   every scene passes, so a change to a shared part is checked against all its users. `cadkit build <slug>...` is
+   scoped: it builds the named scenes, every scene that uses any of them (transitively, so a changed part is still
+   checked against all its users), and the dependencies of all of those, and writes only those scenes' files. The
+   output's `reasons` lists each built scene as named, user or dependency. An unknown slug fails and writes nothing.
+   A failure names the scene and the check. Fix the cause; never weaken a check to pass.
 4. **Test in Godot.** One test file per scene. A static part or display: it loads, has the script it should (or
    none), and its meshes fit its stated footprint and stand-out. A control: its parts are wired and it works at both
    ends of its travel. A station or panel: the wiring, every function's control present, reach from the shoulder and line of sight from the eye,
@@ -427,9 +430,9 @@ need it; locally, `uv run --project tools/cadkit cadkit ...`.
 | Command | What it does |
 | --- | --- |
 | `cadkit catalogue [words] [--json]` | The library, read fresh |
-| `cadkit check` | Build everything in staging; write nothing; non-zero if a check fails |
-| `cadkit build` | The same, then write the result if every scene passed |
-| `cadkit verify` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte; mesh geometry is compared by surface within tolerance, independent of vertex order and triangulation (CI runs it through `tests/test_tree.py`) |
+| `cadkit check [slug...]` | Build everything in staging; write nothing; non-zero if a check fails. With slugs: only the named scenes, their users and their dependencies (the closure under `USES`), each reported with its reason |
+| `cadkit build [slug...]` | The same, then write the result if every scene passed (only the scoped scenes' files, when scoped) |
+| `cadkit verify [slug...]` | The same, then report generated files that are stale or hand-edited, comparing GLBs and `component.yaml` within the drift tolerances of `cadkit/drift.py`, not byte for byte; mesh geometry is compared by surface within tolerance, independent of vertex order and triangulation (CI runs it through `tests/test_tree.py`) |
 | `cadkit render <slug>` | PNGs of a scene from its review cameras, into `build/renders/<slug>/` (not committed) |
 | `cadkit sheet <slug>` | Review sheets in `<scene>/review/` (committed) |
 | `cadkit plan <program.yaml> [out_dir]` | Check a facility's floorplan program (section 10) and draw its plans; non-zero if a check fails |
