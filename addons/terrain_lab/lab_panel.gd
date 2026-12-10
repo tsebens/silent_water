@@ -15,6 +15,7 @@ const LAYOUT: Array[Dictionary] = [
 	{"label": "Sites", "parts": [], "sites": true},
 	{"label": "Layout", "parts": [["Layout", "rules.layout"]]},
 	{"label": "Gates", "parts": [["Gates", "rules.gate"]]},
+	{"label": "Network", "parts": [["Network", "network"]]},
 ]
 
 var model: TerrainLabConfigModel = TerrainLabConfigModel.new()
@@ -48,6 +49,7 @@ func _init() -> void:
 	run_model.run_started.connect(_refresh_stages)
 	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stages())
 	map_view = TerrainLabMapView.new()
+	map_view.network_tuning = model.network
 	run_model.run_started.connect(func() -> void: map_view.set_stale(true))
 	run_model.run_finished.connect(map_view.show_output)
 	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stations())

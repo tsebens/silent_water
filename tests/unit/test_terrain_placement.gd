@@ -1,6 +1,7 @@
 extends TestCase
 ## TerrainPlacement (stage 6), TerrainLateGate (stage 7) and TerrainGenerator. Constructed grids for the rules;
-## the full generator for determinism and the viability statistics.
+## the full generator for determinism. The viability statistics are test_terrain_viable_fraction.gd and
+## test_terrain_deepest_ground.gd.
 
 const CELL: float = 10.0
 const NX: int = 101
@@ -223,72 +224,3 @@ func test_generate_is_pure_and_repeatable() -> void:
 	for id: StringName in a.placements:
 		expect_eq((a.placements[id] as TerrainPlacement.Placed).position(), (b.placements[id] as TerrainPlacement.Placed).position(), "%s in the same place" % id)
 	expect(a.timings_ms.has(&"total"), "stage timings are recorded")
-
-
-var _stat_stations: StationList
-var _stat_rules: TerrainRules
-var _stat_out: Array = []
-
-
-func _stat_run(k: int) -> void:
-	_stat_out[k] = TerrainGenerator.generate(MapPreset.new(), _stat_stations, _stat_rules, k + 1)
-
-
-## Viable seeds of 1..30 on the placeholder list at a 40% territory share, generated in parallel (the generator
-## shares no state). The prototype passes 19 of 30 with attractors. The port's maps are not the prototype's (a
-## different noise and random draws): measured 15 of 30 on seeds 1..30 and 18 of 30 on 31..60, so the bar is
-## 15 points either side of the prototype's fraction rather than 10, which sampling noise alone (about 9 points) can break.
-func test_viable_fraction_matches_the_prototype() -> void:
-	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
-	_stat_rules = TerrainRules.new()
-	_stat_rules.gate.min_station_share = 0.4
-	# The prototype has no shallow banks; compare like with like. (Banks cost viable seeds, see #1658.)
-	_stat_rules.landform.bank_count = Vector2i(0, 0)
-	# Nor the shallow remap, which lifts ground in the middle of the stations' depth bands (#1659).
-	_stat_rules.shallow.target_share = 0.0
-	_stat_rules.shallow.min_share = 0.0
-	_stat_out.resize(30)
-	var t0: int = Time.get_ticks_msec()
-	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(group)
-	var viable: int = 0
-	var early: int = 0
-	var late: int = 0
-	for o: TerrainOutput in _stat_out:
-		if o.ok:
-			viable += 1
-		elif o.stopped_at == &"early_gate":
-			early += 1
-		else:
-			late += 1
-	print("terrain placement: viable %d of 30 at 40%% (early gate %d, late gate %d), %d ms" % [viable, early, late, Time.get_ticks_msec() - t0])
-	# #1676: the territory is a share of the map's water volume (default 0.19, the volume share of the old 35% area
-	# territories) with a 60 m minimum passage. The area-flood baseline on this setup was 15 of 30; the bar is 10
-	# points under it.
-	expect(viable / 30.0 >= 15.0 / 30.0 - 0.10 - 1.0e-9, "viable %d of 30, area-flood baseline 15 of 30" % viable)
-
-
-## #1728: the deepest ground of a viable map lands at about 500 m (the preset floor of 520 m less what the
-## erosion and the soft clamp leave). Measured on seeds 1..30: viable maps bottom out between 482 m and 509 m.
-func test_the_deepest_point_of_a_viable_map_is_about_500_m() -> void:
-	_stat_stations = load("res://src/terrain/placeholder_stations.tres")
-	_stat_rules = TerrainRules.new()
-	_stat_rules.gate.min_station_share = 0.4
-	_stat_rules.landform.bank_count = Vector2i(0, 0)
-	# No banks, so the remap's lift is steep; this test is about depth, not the slope gate (#1660).
-	_stat_rules.shallow.max_slope_factor = 100.0
-	_stat_out.resize(30)
-	var group: int = WorkerThreadPool.add_group_task(_stat_run, 30, -1, true)
-	WorkerThreadPool.wait_for_group_task_completion(group)
-	var checked: int = 0
-	for o: TerrainOutput in _stat_out:
-		if not o.ok:
-			continue
-		var lo: float = INF
-		for y: float in o.height.data:
-			lo = minf(lo, y)
-		expect(absf(-lo - 500.0) <= 30.0, "seed %d deepest %.0f m" % [o.seed_value, -lo])
-		checked += 1
-	expect(checked >= 5, "%d viable seeds checked" % checked)
-	var seven: TerrainOutput = _stat_out[6]
-	expect(seven.ok, "the default seed 7 stays viable")

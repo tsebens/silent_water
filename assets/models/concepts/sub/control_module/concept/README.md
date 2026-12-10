@@ -1,0 +1,28 @@
+# Control module: concept art
+
+The **standard control module** (#2267; design note #2265): the one shell every major tool module's panel is built on. The tool bolts onto the hull outside, and its control module slides through a round hull opening, so its panel appears in the sub's wall. These are the locked layouts (Nano Banana 2.1).
+
+| File | Notes |
+| --- | --- |
+| `control_module_arming_key.png` | The shell for a tool that needs arming: the **arming key** and a **guarded switch** (red flip-up cover, base glows when armed) side by side in the notch at the lower right |
+| `control_module_no_key.png` | The shell for every other tool: the same notch, closed with a round blanking cap |
+| `panel_blast_drill.png` | The **blast drill** (arming shell; hard instruments). Left: depth gauge with target marker, bit temperature. Centre: main lever (down, hold, up); bit-worn lamp and replace-bit button below it. Right: head selector (bit, charge, plug), head-up lamp, place, fill with its light bar. Bottom: the clear lamp. The guarded switch detonates |
+| `panel_coring_drill.png` | The **coring drill** (no-key shell; screen-led). Left: a tall, narrow ground-radar column showing the layers, their thickness, the bit and the target line. Centre: feed and spin levers, each with a dial carrying a set-point marker. Right: bit condition, bit-worn lamp, replace bit, the breaking turn button and the core catcher switch |
+| `panel_pile_driver.png` | The **pile driver** (arming shell; hard instruments). Left: a tall backlit ram gauge with the green strike window at the bottom, and the lockout lamp. Centre: pile depth dial with target mark, stroke counter, the big strike button. Right: the lean level and the trim stick. The guarded switch makes the ram live |
+| `panel_lift_bag_rig.png` | The **lift-bag rig** (no-key shell; hard pneumatic instruments). Left: a tall load-depth gauge, seabed to surface. Centre: bag, air and ascent dials, and the big red valve handwheel with its open/shut scale. Right: the hose-strain light bar, the valve-open lamp and the upright disconnect handle |
+| `panel_torque_socket.png` | The **torque socket** (no-key shell; screen-led). A wide screen shows a stylised diagram of the job: here a valve junction, each valve with how far open it is, flow arrows, the valve being driven boxed, a surge bar and the docked state. Below it the only fixed controls: the torque dial (red shear band), a general SELECT wheel (detented, push to confirm) and the big rate lever (open, stop, shut). The screen and status strip change with the mission; the fixed controls don't |
+| `panel_net_tag_launcher.png` | The **net and tag launcher** (arming shell; screen-led). Left: a sonar screen with the creature's blip, its predicted path, the firing-solution diamond and the aiming reticle. Beside it a tall solution light bar. Right: the aim joystick and the net/tag load selector. The guarded switch fires |
+| `panel_dredge_pump.png` | The **dredge pump** (no-key shell; screen-led). A wide sub-bottom profile screen: the sediment layers, the buried target, the zone to expose, the trench cleared so far and the nozzle. Below it: the sweep joystick, the suction lever (off to max), intake and motor dials, the proximity light bar and the reverse flush button |
+| `panel_manipulator_arm.png` | The **manipulator arm** (no-key shell; camera-led). Two monitors: **WIDE** (a hull camera on the arm and the target, for rough positioning) and **WRIST** (down the claw at the grab handle, with two laser dots, for the final approach). Below: the hand controller, the GRAB (lit when a grab point is in reach) and RELEASE buttons, the HELD lamp and the LOAD dial. **The feeds are the point:** grainy, low-resolution black-and-white live video lit by the sub's floodlight, never a diagram or game graphics. **The arm is driven by direct key mappings** (WASD left, right, forward, back; Q/E down and up; grab and release on keys); the panel's hand controller and buttons **act out** those inputs, they are not the input |
+
+**What is fixed** (Tristan, 2026-12-07):
+- **The shell:** a bulky rectangular steel block with chamfered corners and two grab handles, set in a heavy bolted ring.
+- **The top row, the same on every module:** a guarded **power** toggle top-left, a **status strip** along the top edge, and the **deploy / stow** rocker top-right.
+- **The tool plate:** one large, removable, **matte-black inset plate** filling the face below the top row, with a bolt-width steel margin at the sides. Its **lower-right corner is notched**, and the notch is the **same size on every shell**, whether it holds the key or the cap.
+- **Arming:** the **key enables, the guarded switch acts.** Both sit in the notch on the shell's face; the switch's base glows while armed. Each tool decides what the switch does (blast drill: detonate; pile driver: ram live; net launcher: fire). A blanking cap fills the notch on shells without them.
+
+**Why a plate:** each tool's controls and displays are built on its own plate, as one asset. The full control module is the shell, the key or cap, and the tool's plate set into the recess. Every plate has the same outline, so any plate fits either shell.
+
+**What varies:** the plate. Some tools' plates are mostly digital (a screen), others mostly hard sensors (gauges, light bars, needles).
+
+**Slips to ignore:** the key is drawn withdrawn (only the keyhole shows); the status strip's glyphs on the blank shells are placeholder; the depth scale numbers on the coring radar are placeholder.

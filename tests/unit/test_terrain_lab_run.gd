@@ -158,3 +158,31 @@ func test_shortcut_rebind_and_lookup() -> void:
 	var restored: TerrainLabShortcuts = TerrainLabShortcuts.new()
 	restored.from_dict(s.to_dict())
 	expect_eq(restored.binding(TerrainLabShortcuts.RUN)["keycode"], KEY_G)
+
+
+func test_network_stage_matches_the_generator_and_reruns_alone() -> void:
+	var rm: TerrainLabRunModel = _run_model()
+	# The coarse test map is too small for the whole placeholder list; a few stations fit, on one of the first seeds.
+	rm.config.stations.stations = rm.config.stations.stations.slice(0, 4)
+	var got: TerrainOutput = null
+	var seed_value: int = 0
+	for s: int in range(1, 13):
+		rm.config.seed_model.set_value(s)
+		got = rm.run_blocking()
+		seed_value = s
+		if got.ok:
+			break
+	expect(got.ok, "a run reaches the network stage (last stopped at %s: %s)" % [got.stopped_at, got.reasons])
+	if not got.ok:
+		rm.free()
+		return
+	expect(got.network != null and not got.network.lines.is_empty(), "the run has a network")
+	var want: TerrainOutput = TerrainGenerator.generate(rm.config.preset, rm.config.stations, rm.config.rules, seed_value,
+			rm.config.network)
+	expect_eq(got.network.digest(), want.network.digest(), "the lab's network is the generator's")
+	expect(rm.stage_status().back()["stage"] == &"network", "network is the last stage row")
+	rm.config.network.dead_line_fraction = 0.5
+	var edited: TerrainOutput = rm.run_blocking()
+	expect_eq(rm.last_computed, [&"network"] as Array[StringName], "a network edit reruns the network stage only")
+	expect(edited.network.digest() != got.network.digest(), "the edit changed the network")
+	rm.free()
