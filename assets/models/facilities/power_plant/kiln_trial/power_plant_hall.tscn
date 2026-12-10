@@ -1,0 +1,27 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/power_plant/kiln_trial/power_plant_hall.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_board.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_cast.tres" id="4"]
+[ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_cast_dark.tres" id="5"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_metal.tres" id="6"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_lamp_amber.tres" id="7"]
+[ext_resource type="Material" path="res://assets/palette/roles/hazard_stripe.tres" id="8"]
+[ext_resource type="Material" path="res://assets/palette/roles/pipe_metal.tres" id="9"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_metal_light.tres" id="10"]
+
+[node name="PowerPlantHall" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"concrete_light": ExtResource("4"),
+&"concrete_dark": ExtResource("5"),
+&"steel": ExtResource("10"),
+&"steel_dark": ExtResource("6"),
+&"grille": ExtResource("9"),
+&"lamp_amber": ExtResource("7"),
+&"hazard": ExtResource("8")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]

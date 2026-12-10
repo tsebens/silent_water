@@ -133,13 +133,13 @@ def board(nz: Noise):
     fy = v - row
     rr = np.random.default_rng(nz.rng.integers(1 << 30))
     offs = rr.normal(size=boards) * 0.0008          # per-board height offset
-    shade = rr.normal(size=boards) * 0.05           # per-board albedo
+    shade = rr.normal(size=boards) * 0.035          # per-board albedo
     ends = rr.integers(0, 4, size=boards) / 4.0     # each board's end, staggered; one butt joint per board per tile
     u = (np.arange(n) + 0.5) / n
     U, R = np.meshgrid(u, row)
     _, FY = np.meshgrid(u, fy)
     du = np.abs(((U - ends[R]) + 0.5) % 1.0 - 0.5) * TILE_M          # metres to this board's butt joint
-    grain = nz.band(4, 200, 1.2, stretch=(30.0, 1.0)) * 0.0003      # long along the board (x)
+    grain = nz.band(4, 120, 1.6, stretch=(30.0, 1.0)) * 0.00018     # long along the board (x)
     seam_d = np.minimum(FY, 1 - FY) * TILE_M / boards                 # metres to a seam
     fin = smooth(0.003, 0.0, seam_d) * 0.0015 * (0.6 + 0.4 * smooth(-1, 1, nz.band(6, 20, 1.5)))
     joint = smooth(0.004, 0.0, du) * -0.0008
@@ -147,11 +147,11 @@ def board(nz: Noise):
     cluster = 0.15 + 0.7 * smooth(0.012, 0.0, seam_d)
     pit_d, pit = bugholes(nz, 150, cluster)
     h = h - pit_d
-    lin = 0.31 * (1 + shade[R] + nz.band(1, 3, 2.0) * 0.07 + nz.band(60, 200, 0.5) * 0.025 + grain / 0.0003 * 0.02)
+    lin = 0.31 * (1 + shade[R] + nz.band(1, 3, 2.0) * 0.07 + nz.band(60, 200, 0.5) * 0.025 + grain / 0.00018 * 0.012)
     lin = lin * (1 - 0.10 * smooth(0.003, 0.0, seam_d)) * (1 - 0.22 * pit)
     alb = lin[..., None] * np.array([1.01, 1.0, 0.975])
     rough = 0.82 + 0.05 * smooth(0.003, 0.0, seam_d) + 0.13 * pit + nz.band(10, 60, 1.0) * 0.03
-    return alb, h, rough, 1.0
+    return alb, h, rough, 0.8
 
 
 def stones(nz: Noise, cells: int):
