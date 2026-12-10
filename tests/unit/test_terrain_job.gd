@@ -158,3 +158,76 @@ func test_begin_output_returns_done_job_on_cache_hit() -> void:
 	expect(again.output() == out, "same cached output")
 	expect(DiveTerrain.output(seed_value) == out, "synchronous output shares the cache")
 	DiveTerrain.with_network = was
+
+
+func _count_attempt(_index: int) -> void:
+	_attempts += 1
+
+
+var _attempts: int = 0
+
+
+func test_first_viable_returns_the_first_seed_when_it_passes() -> void:
+	var inp: Array = _inputs(true)
+	var viable: int = -1
+	for s: int in range(1, 12):
+		if _sync(inp, s, false).ok:
+			viable = s
+			break
+	expect(viable > 0, "a relaxed seed is viable")
+	_attempts = 0
+	var seeds: Array[int] = [viable, viable + 1]
+	var out: TerrainOutput = TerrainGenerator.generate_first_viable(inp[0], inp[1], inp[2], seeds, null, false,
+			Callable(), _count_attempt)
+	expect(out.ok, "viable")
+	expect_eq(out.seed_value, viable, "the first seed is used")
+	expect_eq(_attempts, 0, "no retry")
+
+
+func test_first_viable_falls_back_to_the_first_seed() -> void:
+	var inp: Array = _inputs(false)
+	_attempts = 0
+	var seeds: Array[int] = [3, 4, 5]
+	var out: TerrainOutput = TerrainGenerator.generate_first_viable(inp[0], inp[1], inp[2], seeds, null, false,
+			Callable(), _count_attempt)
+	expect(not out.ok, "every seed is rejected")
+	expect_eq(out.seed_value, 3, "the first seed's output comes back")
+	expect_eq(_attempts, 2, "two retries")
+	expect(out.log[out.log.size() - 1].contains("no viable seed in 3 tries"), "the log says so")
+
+
+func test_job_retries_a_rejected_seed() -> void:
+	# A rejected seed followed by a viable one: the strict rules reject at the early gate, so mix the two rule sets
+	# by seed is not possible; use the relaxed rules and find a seed they reject.
+	var inp: Array = _inputs(true)
+	var rejected: int = -1
+	var viable: int = -1
+	for s: int in range(1, 60):
+		var ok: bool = _sync(inp, s, false).ok
+		if ok and viable < 0:
+			viable = s
+		if not ok and rejected < 0:
+			rejected = s
+		if viable > 0 and rejected > 0:
+			break
+	expect(viable > 0, "a viable seed exists")
+	if rejected < 0:
+		return
+	var retry: Array[int] = [viable]
+	var job: TerrainJob = TerrainJob.start(inp[0], inp[1], inp[2], rejected, null, false, retry)
+	var out: TerrainOutput = job.wait()
+	expect(out.ok, "the retry is viable")
+	expect_eq(out.seed_value, viable, "the output is the retry seed's")
+	expect_near(job.progress(), 1.0, 0.0001, "progress ends at one")
+
+
+func test_dive_seed_candidates_are_stable() -> void:
+	var a: Array[int] = DiveTerrain.seed_candidates(31)
+	expect_eq(a.size(), DiveTerrain.SEED_TRIES, "one per try")
+	expect_eq(a[0], 31, "the asked seed first")
+	expect_eq(a, DiveTerrain.seed_candidates(31), "the same list every time")
+	var seen: Dictionary = {}
+	for s: int in a:
+		expect(s >= 0, "non-negative")
+		seen[s] = true
+	expect_eq(seen.size(), a.size(), "all different")

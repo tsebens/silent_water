@@ -6,12 +6,17 @@ extends RefCounted
 ## (it is deterministic from the seed; nothing is synced) while [member with_network] is on; the test runner turns
 ## it off, since it costs about 1.5 s per distinct seed and most tests never read it.
 ##
-## Seed policy (retrying a rejected seed) belongs to the constructor, #981. Until then a seed whose late gate
-## rejects it is still played: its grids, start, territory and placements are all filled in; only the gate's
-## promise about them is broken. The reasons are logged.
+## Seed policy: a seed the gates reject is followed by [constant SEED_TRIES] - 1 others derived from it
+## ([method seed_candidates]), and the first viable map is played; [member TerrainOutput.seed_value] says which. The
+## result is cached under the seed that was asked for, and every peer derives the same list, so nothing is synced.
+## If no candidate is viable the first seed's map is still played: its grids, start, territory and placements are
+## all filled in; only the gate's promise about them is broken. The reasons are logged. The constructor (#981)
+## owns real selection.
 
 ## A seed the placeholder list passes both gates on (found by scanning; the constructor, #981, owns real selection).
 const DEFAULT_SEED: int = 31
+## How many seeds a dive tries before it plays a rejected map (the asked seed, then derived ones).
+const SEED_TRIES: int = 6
 const STATIONS_PATH: String = "res://src/terrain/placeholder_stations.tres"
 ## The placeholder station the scan objective anchors to.
 const OBJECTIVE_STATION: StringName = &"station_b"
@@ -53,6 +58,14 @@ static func dive_rules(_seed_value: int = -1) -> TerrainRules:
 	return rules
 
 
+## The seeds a dive tries for [param seed_value], in order: itself, then [constant SEED_TRIES] - 1 derived from it.
+static func seed_candidates(seed_value: int) -> Array[int]:
+	var seeds: Array[int] = [seed_value]
+	for k: int in range(1, SEED_TRIES):
+		seeds.append((seed_value * 1000003 + k * 7919) & 0x7fffffff)
+	return seeds
+
+
 static func stations() -> StationList:
 	return load(STATIONS_PATH) as StationList
 
@@ -71,7 +84,7 @@ static func output(seed_value: int = DEFAULT_SEED) -> TerrainOutput:
 	if cached != null:
 		return _finish(key, seed_value, cached, "")
 	sync_generations += 1
-	var out: TerrainOutput = TerrainGenerator.generate(pre, st, rules, seed_value, null, with_network)
+	var out: TerrainOutput = TerrainGenerator.generate_first_viable(pre, st, rules, seed_candidates(seed_value), null, with_network)
 	return _finish(key, seed_value, out, disk_key)
 
 
@@ -91,7 +104,7 @@ static func begin_output(seed_value: int = DEFAULT_SEED) -> TerrainJob:
 	var cached: TerrainOutput = TerrainCache.load_entry(disk_key) if disk_key != "" else null
 	if cached != null:
 		return TerrainJob.completed(_finish(key, seed_value, cached, ""))
-	var job: TerrainJob = TerrainJob.start(pre, st, rules, seed_value, null, with_network)
+	var job: TerrainJob = TerrainJob.start(pre, st, rules, seed_value, null, with_network, seed_candidates(seed_value).slice(1))
 	job.on_done = func(out: TerrainOutput) -> void:
 		_jobs.erase(key)
 		_finish(key, seed_value, out, disk_key, true)
@@ -118,7 +131,10 @@ static func _finish(key: int, seed_value: int, out: TerrainOutput, disk_key: Str
 	for stage: Variant in out.timings_ms:
 		StartupTimings.detail("terrain " + str(stage), float(out.timings_ms[stage]))
 	if not out.ok:
-		push_warning("terrain seed %d rejected at the %s: %s" % [seed_value, out.stopped_at, "; ".join(out.reasons)])
+		push_warning("terrain seed %d rejected at the %s, and no other of %d tries was viable: %s" % [seed_value,
+				out.stopped_at, SEED_TRIES, "; ".join(out.reasons)])
+	elif out.seed_value != seed_value:
+		print("terrain: seed %d was rejected; playing seed %d" % [seed_value, out.seed_value])
 	if disk_key != "":
 		TerrainCache.store(disk_key, out)
 	if out.height == null or out.territory.is_empty():
