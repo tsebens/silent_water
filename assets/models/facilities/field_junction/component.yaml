@@ -35,7 +35,7 @@ uses:
 - service_hatch
 - readout_housing
 - marker_mast
-triangles: 1444
+triangles: 1708
 built_by: tools/cadkit/scenes/field_junction.py
 files:
 - component.yaml

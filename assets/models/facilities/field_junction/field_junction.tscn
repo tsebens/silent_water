@@ -11,13 +11,13 @@
 [node name="Exterior" parent="." instance=ExtResource("1")]
 
 [node name="Gland_feed_in" parent="." instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 1.5)
+transform = Transform3D(0.83205, 0, -0.5547, 0, 1, 0, 0.5547, 0, 0.83205, -1, 0, 1.5)
 
 [node name="Gland_out_w" parent="." instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 0.75)
+transform = Transform3D(0.351123, 0, -0.936329, 0, 1, 0, 0.936329, 0, 0.351123, -2, 0, 0.75)
 
 [node name="Gland_out_e" parent="." instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2, 0, 0.75)
+transform = Transform3D(0.351123, 0, 0.936329, 0, 1, 0, -0.936329, 0, 0.351123, 2, 0, 0.75)
 
 [node name="Mast" parent="." instance=ExtResource("3")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.4, 1.4, 0.9)

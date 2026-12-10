@@ -14,19 +14,19 @@
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -7.1)
 
 [node name="Gland_feed_in" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 2)
+transform = Transform3D(0.8, 0, -0.6, 0, 1, 0, 0.6, 0, 0.8, -1.5, 0, 2)
 
 [node name="Gland_out_1" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, 0.68)
+transform = Transform3D(0.221059, 0, -0.97526, 0, 1, 0, 0.97526, 0, 0.221059, -3, 0, 0.68)
 
 [node name="Gland_out_2" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.27, 0, 2)
+transform = Transform3D(0.844182, 0, -0.536056, 0, 1, 0, 0.536056, 0, 0.844182, -1.27, 0, 2)
 
 [node name="Gland_out_3" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.27, 0, 2)
+transform = Transform3D(0.844182, 0, 0.536056, 0, 1, 0, -0.536056, 0, 0.844182, 1.27, 0, 2)
 
 [node name="Gland_out_4" parent="." instance=ExtResource("3")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0.68)
+transform = Transform3D(0.221059, 0, 0.97526, 0, 1, 0, -0.97526, 0, 0.221059, 3, 0, 0.68)
 
 [node name="MarkerMast" parent="." instance=ExtResource("4")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.4, 0, 3.2)

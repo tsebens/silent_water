@@ -1,9 +1,9 @@
 slug: cable_gland
 group: facility_parts
 kind: element
-summary: 'Heavy cable gland, 1.0 m tall: a flanged concrete collar with a steel clamp ring and an armoured cable
-  stub rising from it. Three sizes by flange radius: field 0.57 m, trunk 0.78 m, hub 1.43 m. Static; no script.
-  Cable is the stub''s end on the axis, (0, 1.0, 0).'
+summary: 'Heavy cable gland, 1.0 m tall: a flanged concrete collar capped by a steel clamp ring, with an armoured
+  cable stub leaving low and level along +Z through a steel bend-stiffener sleeve. Three sizes by flange radius:
+  field 0.57 m, trunk 0.78 m, hub 1.43 m. Static; no script. Cable is the stub''s tip (sizes.*.cable_exit_mm).'
 tags:
 - cable
 - gland
@@ -19,27 +19,41 @@ sizes:
     footprint_mm:
     - 1140.0
     - 1140.0
-    triangles: 216
+    cable_exit_mm:
+    - 0.0
+    - 246.0
+    - 870.0
+    triangles: 288
   trunk:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn
     radius_mm: 780.0
     footprint_mm:
     - 1560.0
     - 1560.0
-    triangles: 216
+    cable_exit_mm:
+    - 0.0
+    - 310.0
+    - 1080.0
+    triangles: 288
   hub:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn
     radius_mm: 1430.0
     footprint_mm: &id001
     - 2860.0
     - 2860.0
-    triangles: 216
+    cable_exit_mm:
+    - 0.0
+    - 406.0
+    - 1730.0
+    triangles: 288
 footprint_mm: *id001
 stand_out_mm: 0.0
-mount: floor at Y=0, cable axis through the origin; place the size whose radius the program gives
-anchor: Cable (Marker3D) at (0, 1.0, 0), the cable's exit point on the axis
+mount: floor at Y=0, centre on the origin; place the size whose radius the program gives, turned so +Z points away
+  from the junction's centre
+anchor: 'Cable (Marker3D) at the stub''s tip, (0, exit height, tip) per size (sizes.*.cable_exit_mm): the cable
+  leaves it level along +Z'
 uses: []
-triangles: 216
+triangles: 288
 built_by: tools/cadkit/scenes/cable_gland.py
 files:
 - cable_gland_field.glb
