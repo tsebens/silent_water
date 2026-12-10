@@ -33,7 +33,7 @@ def test_expected_files(tmp_path):
     names = {p.name for p in mt.write(tmp_path)}
     want = {f"{l}_{k}.png" for l in mt.LAYERS for k in ("detail", "normal")} | {"macro_variation.png"}
     want |= {f"{l}_roughness.png" for l in mt.SOFT_LAYERS}
-    want |= {f"{mt.ARRAY_STEM}.png"}
+    want |= {f"{mt.ARRAY_STEM}.webp"}
     assert names == want
 
 
@@ -66,8 +66,9 @@ def test_the_layer_array_packs_each_layer_into_one_slice():
 
 def test_the_committed_layer_array_matches_the_committed_layers():
     """Fast check of the committed array (the full regeneration test covers it too, slowly)."""
-    committed = ASSETS / mt.ARRAY_STEM / f"{mt.ARRAY_STEM}.png"
+    committed = ASSETS / mt.ARRAY_STEM / f"{mt.ARRAY_STEM}.webp"
     assert np.array_equal(np.asarray(Image.open(committed)), np.asarray(mt.pack_layers(_committed_maps())))
+    assert committed.stat().st_size < 5 * 1024 * 1024, "within the repository's file size limit"
 
 
 def _edge_ok(a: np.ndarray) -> bool:

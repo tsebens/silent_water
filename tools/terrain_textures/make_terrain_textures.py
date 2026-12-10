@@ -11,11 +11,12 @@ Outputs, for each layer in LAYERS (mud, sand, gravel, rock, cliff_rock), all bui
     <layer>_roughness.png  8-bit greyscale, soft layers only: a variation about 0.5 (the material holds the level)
 and macro_variation.png, 512 x 512 greyscale, low-frequency variation used to break repetition.
 
-The shader does not read the per-layer files: it reads terrain_layers/terrain_layers.png (#2332), a texture array of
+The shader does not read the per-layer files: it reads terrain_layers/terrain_layers.webp (#2332), a texture array of
 one 1024 x 1024 slice per layer in LAYERS order, stacked top to bottom (imported as a 2D array of 5 vertical slices).
 A slice packs the layer's maps into RGBA: R detail, G roughness (0.5, neutral, for the hard layers), B and A the normal's
 x and y (its z is rebuilt in the shader). One fetch reads all of a layer. The per-layer files stay as the reviewable
-output; the array is packed from them (pack_layers), so the two always agree.
+output; the array is packed from them (pack_layers), so the two always agree. The array is lossless WebP, not PNG: as a
+PNG it is over the repository's 5 MB file limit (tools/check_asset_sizes.py), as WebP about 4.7 MB, pixel for pixel the same.
 
 Soft layers (soft_ground.py, M33.3 #2330) are a calm surface carrying a few distinct forms: mud has mounds, burrow
 openings, pits and trails; sand low wandering ripples; gravel separate rounded stones in silt. Hard layers
@@ -133,6 +134,11 @@ def pack_layers(maps: dict[str, Image.Image]) -> Image.Image:
     return Image.fromarray(np.concatenate(slices, axis=0), "RGBA")
 
 
+def save_array(img: Image.Image, path: Path) -> None:
+    """Lossless WebP; exact keeps every channel's value, whatever the alpha (the alpha is a normal's y, not coverage)."""
+    img.save(path, format="WEBP", lossless=True, quality=100, method=4, exact=True)
+
+
 def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     paths = []
@@ -144,8 +150,8 @@ def write(out_dir: Path, seed: int = DEFAULT_SEED) -> list[Path]:
         img.save(p, format="PNG", optimize=True)  # no metadata: PIL writes none by default
         paths.append(p)
     (out_dir / ARRAY_STEM).mkdir(parents=True, exist_ok=True)
-    p = out_dir / ARRAY_STEM / f"{ARRAY_STEM}.png"
-    pack_layers(maps).save(p, format="PNG", optimize=True)
+    p = out_dir / ARRAY_STEM / f"{ARRAY_STEM}.webp"
+    save_array(pack_layers(maps), p)
     paths.append(p)
     return paths
 

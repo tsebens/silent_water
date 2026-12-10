@@ -10,7 +10,7 @@ const SHADER: Shader = preload("res://src/terrain/terrain.gdshader")
 const TEXTURE_DIR: String = "res://assets/palette/textures/"
 ## The layers' texture array (#2332): a slice per layer in [TerrainLayerWeights] order; R detail, G roughness, B/A the
 ## normal's x and y.
-const LAYER_ARRAY: String = TEXTURE_DIR + "terrain_layers/terrain_layers.png"
+const LAYER_ARRAY: String = TEXTURE_DIR + "terrain_layers/terrain_layers.webp"
 ## Layer names (the shader's uniform suffixes), in [TerrainLayerWeights] order, and the texture generator's file stems.
 const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff"]
 const TEXTURE_STEMS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
