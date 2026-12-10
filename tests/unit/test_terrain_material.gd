@@ -188,3 +188,9 @@ func test_the_shader_reads_one_texture_array_and_blends_the_heaviest_layers() ->
 	expect_eq(int(m.get_shader_parameter(&"layer_count")), 3)
 	m.layer_count = 2
 	expect_eq(int(m.get_shader_parameter(&"layer_count")), 2, "settable")
+
+
+func test_an_exact_tie_of_the_kept_and_dropped_layers_keeps_a_weight() -> void:
+	# #2370: four layers at 64/255 made the cut equal to every kept weight, so the pixel had none and drew black.
+	var code: String = TerrainMaterial.SHADER.code
+	expect(code.contains("float cut = min(w[ord[kept]], w[ord[0]] - 0.0001);"), "the cut stays below the heaviest weight")
