@@ -174,3 +174,11 @@ def expect_clear_approach(start: tuple[float, float, float], hatch: tuple[float,
         p = (start[0] + d[0] * t, start[1] + d[1] * t, start[2] + d[2] * t)
         hit = _hits(obstacles, _envelope(p, heading, 0.0, hatch_offset_mm))
         expect(not hit, f"{what}: {', '.join(hit)} block the sub's straight approach, {t * length:.0f} mm along it")
+
+
+def wall_heading_deg(x: float, z: float, box: tuple[float, float, float, float]) -> float:
+    """Heading (degrees; 0 is +Z, 90 is +X) of the normal of the wall of `box` (x0, x1, z0, z1) nearest (x, z): the way
+    a part mounted on that wall faces, square out of it (a cable gland, #2309). Same units for the point and the box."""
+    x0, x1, z0, z1 = box
+    faces = [(abs(z - z1), 0.0), (abs(x - x1), 90.0), (abs(z - z0), 180.0), (abs(x - x0), -90.0)]
+    return min(faces)[1]

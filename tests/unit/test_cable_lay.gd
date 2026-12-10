@@ -108,7 +108,7 @@ func test_uneven_spacing_and_repeated_samples_are_handled() -> void:
 
 
 func test_a_clamped_cable_leaves_level_and_bends_down_at_its_limit() -> void:
-	# A stub tip 0.4 m over flat ground at x = 0, held level behind it (x < 0).
+	# A gland's plug end 0.4 m over flat ground at x = 0, held level behind it (x < 0).
 	var dist: PackedFloat64Array = PackedFloat64Array()
 	var support: PackedFloat64Array = PackedFloat64Array()
 	for i: int in range(-16, 41):

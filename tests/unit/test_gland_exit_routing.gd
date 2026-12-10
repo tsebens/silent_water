@@ -52,7 +52,7 @@ func _ends(rec: NetworkRecord, l: NetworkLine) -> Array:
 	return out
 
 
-## The stub tip of gland [param g] on [param j], in world space: where a line starts.
+## The end of the plug in gland [param g] on [param j], in world space: where a line starts.
 func _world_gland(j: NetworkJunction, g: int) -> Vector3:
 	var local: Vector3 = GlandTable.exit_of(j.size, g)
 	var c: float = cos(j.facing)
@@ -70,12 +70,12 @@ func test_first_and_last_segments_follow_gland_axis() -> void:
 		var ends: Array = _ends(o.network, l)
 		var a: NetworkJunction = ends[0][0]
 		var ga: int = ends[0][1]
-		var ha: float = GlandTable.heading_of(a.size, ga) + a.facing
+		var ha: float = GlandTable.axis_of(a.size, ga) + a.facing
 		var d0: Vector2 = (_plan(pl[1]) - _plan(pl[0])).normalized()
 		expect(rad_to_deg(d0.angle_to(Vector2(sin(ha), cos(ha)))) < 1.0, "line %d start off axis" % l.id)
 		var b: NetworkJunction = ends[1][0]
 		if b != null:
-			var hb: float = GlandTable.heading_of(b.size, ends[1][1]) + b.facing
+			var hb: float = GlandTable.axis_of(b.size, ends[1][1]) + b.facing
 			var n: int = pl.size()
 			var d1: Vector2 = (_plan(pl[n - 2]) - _plan(pl[n - 1])).normalized()
 			expect(rad_to_deg(d1.angle_to(Vector2(sin(hb), cos(hb)))) < 1.0, "line %d end off axis" % l.id)

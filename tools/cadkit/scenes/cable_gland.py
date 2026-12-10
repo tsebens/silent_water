@@ -1,13 +1,12 @@
-"""cable_gland: a heavy cable gland, a vault's entry for an armoured cable. A facility part (docs/asset_process.md, 10.1).
+"""cable_gland: a heavy cable gland, where an armoured cable enters a vault's wall. A facility part (docs/asset_process.md, 10.1).
 
-Three named sizes, one scene each, matching the site programs' gland radii: field 0.57 m, trunk 0.78 m, hub 1.43 m. Each is
-1.0 m tall. Frame: the gland's centre on the origin (centred on X), floor at Y=0, the cable leaving along +Z. A flanged
-concrete collar (the flange radius is the size's radius) is capped by a steel clamp ring. The cable leaves low and level
-(#2309): a black armoured cable stub, sized from the cable gauge table (assets/network/cable_gauges.json) for its size,
-runs out of the collar's +Z face through a steel bend-stiffener sleeve and ends past the flange. The `Cable` Marker3D is
-the stub's tip on its axis, (0, exit height, tip): the cable's exit point, where the cable is clamped level and from
-which it eases down to the seabed. A junction turns each gland so +Z points away from its centre. Static; no script.
-Parameters in millimetres.
+A "top hat" lying on its side (#2309): a brim flush against the vault wall and a body standing out from it, square to the
+wall, with a steel clamp ring at its mouth. The cable's plug sits in the mouth and tapers into the cable. Sized from the
+cable gauge table (assets/network/cable_gauges.json) for each of the three sizes (field, trunk, hub, one per junction
+size): the plug is twice the cable's diameter and the gland body 1.2 times the plug's (Tristan). Frame: the wall at Z=0,
+the gland standing out along +Z, the seabed at Y=0, centred on X; the axis is just high enough for the brim to clear the
+seabed. The plug is its own node, `Plug`, so a gland without a line can hide it. The `Cable` Marker3D is the plug's end on
+the axis, where the cable leaves level along +Z and eases down to the seabed. Static; no script. Parameters in millimetres.
 """
 import json
 
@@ -18,46 +17,53 @@ from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "cable_gland", "facility_parts"
 USES: list[str] = []
-SIZES = {"field": 570.0, "trunk": 780.0, "hub": 1430.0}   # flange radius, mm
-HEIGHT = 1000.0
-RING_H = 80.0
-FLANGE_H = RING_H * 1.5    # derived: a bare literal would match the field cable diameter
-COLLAR_H = HEIGHT - RING_H  # collar top; the clamp ring caps it
-SLEEVE_FACTOR = 1.6        # sleeve radius over the stub's
-SLEEVE_CLEAR = 30.0        # sleeve underside above the flange
-SLEEVE_OUT = 150.0         # sleeve end past the flange
-STUB_OUT = 150.0           # stub tip past the sleeve
-SINK = 0.9                 # how far into the collar the sleeve and stub start, as a fraction of the collar radius
+SIZES = ("field", "trunk", "hub")   # one per junction size, each carrying that size's cable gauge
+PLUG_FACTOR = 2.0          # plug diameter over the cable's (Tristan, #2309)
+GLAND_FACTOR = 1.2         # gland body diameter over the plug's (Tristan, #2309)
+BRIM_FACTOR = 1.35         # brim (wall flange) radius over the body's
+BRIM_T_FACTOR = 0.25       # brim thickness over the body radius
+BODY_FACTOR = 1.2          # body length over its radius
+RING_FACTOR = 1.08         # clamp ring radius over the body's, at the mouth
+RING_L_FACTOR = 0.2        # clamp ring length over the body radius
+PLUG_IN_FACTOR = 0.25      # how far the plug sits inside the mouth, over the plug radius
+PLUG_OUT_FACTOR = 1.2      # how far it stands out of the mouth, over the plug radius
+TAPER = 0.9                # how much of the step from plug to cable the plug's end chamfer takes
+CLEAR = 40.0               # the brim's lowest point above the seabed
 SIDES = 16
 BUDGET = 1000
-TOL = 0.02 * 1000.0
 
 
 def up(shape):
     return at(shape, rx=-90.0)
 
 
-def exit_mm(name: str, r: float) -> tuple[float, float]:
-    """The stub tip (the Cable anchor) as (height, distance out along +Z), mm."""
-    sleeve_r = SLEEVE_FACTOR * cable_gauges.diameter_mm(name) / 2.0
-    return FLANGE_H + SLEEVE_CLEAR + sleeve_r, r + SLEEVE_OUT + STUB_OUT
+def dims(name: str) -> dict:
+    """Every size of the gland for one gauge, mm: radii, lengths, the axis height and the mouth and tip along +Z."""
+    cable_r = cable_gauges.diameter_mm(name) / 2.0
+    plug_r = PLUG_FACTOR * cable_r
+    body_r = GLAND_FACTOR * plug_r
+    brim_r = BRIM_FACTOR * body_r
+    brim_t = BRIM_T_FACTOR * body_r
+    mouth = brim_t + BODY_FACTOR * body_r
+    return {"cable_r": cable_r, "plug_r": plug_r, "body_r": body_r, "brim_r": brim_r, "brim_t": brim_t,
+            "axis_y": brim_r + CLEAR, "mouth": mouth, "tip": mouth + PLUG_OUT_FACTOR * plug_r}
 
 
-def solids_for(name: str, r: float) -> list[Solid]:
-    collar_r, ring_r = 0.72 * r, 0.62 * r
-    stub_r = cable_gauges.diameter_mm(name) / 2.0
-    stub_sides = cable_gauges.sides(name)
-    sleeve_r = SLEEVE_FACTOR * stub_r
-    exit_y, tip = exit_mm(name, r)
-    start = SINK * collar_r
-    flange = up(prism(SIDES, r, FLANGE_H, rotation_deg=0.0))
-    collar = at(up(prism(SIDES, collar_r, COLLAR_H - FLANGE_H, chamfer_top=15.0, rotation_deg=0.0)), y=FLANGE_H)
-    ring = at(up(prism(8, ring_r, RING_H, chamfer_top=10.0, rotation_deg=0.0)), y=COLLAR_H)
-    sleeve = at(prism(stub_sides, sleeve_r, r + SLEEVE_OUT - start, chamfer_top=0.4 * (sleeve_r - stub_r), rotation_deg=0.0),
-                y=exit_y, z=start)
-    stub = at(prism(stub_sides, stub_r, tip - start, rotation_deg=0.0), y=exit_y, z=start)
-    return [Solid(flange, "concrete_dark"), Solid(collar, "concrete"), Solid(ring, "infra_metal"), Solid(stub, "trim_black"),
-            Solid(sleeve, "infra_metal")]
+def solids_for(name: str) -> tuple[list[Solid], list[Solid]]:
+    """The gland (brim, body, clamp ring) and, apart, the plug on the cable's end that sits in its mouth."""
+    d = dims(name)
+    y = d["axis_y"]
+    sides = cable_gauges.sides(name)
+    ring_l = RING_L_FACTOR * d["body_r"]
+    brim = at(prism(SIDES, d["brim_r"], d["brim_t"], rotation_deg=0.0), y=y)
+    body = at(prism(SIDES, d["body_r"], d["mouth"] - d["brim_t"] - ring_l, rotation_deg=0.0), y=y, z=d["brim_t"])
+    ring = at(prism(SIDES, RING_FACTOR * d["body_r"], ring_l, chamfer_top=0.3 * ring_l, rotation_deg=0.0),
+              y=y, z=d["mouth"] - ring_l)
+    plug_in = d["mouth"] - PLUG_IN_FACTOR * d["plug_r"]
+    plug = at(prism(sides, d["plug_r"], d["tip"] - plug_in, chamfer_top=TAPER * (d["plug_r"] - d["cable_r"]),
+                    rotation_deg=0.0), y=y, z=plug_in)
+    return ([Solid(brim, "concrete_dark"), Solid(body, "concrete"), Solid(ring, "infra_metal")],
+            [Solid(plug, "trim_black")])
 
 
 def corner_span(solid: Solid) -> float:
@@ -66,31 +72,29 @@ def corner_span(solid: Solid) -> float:
     return max(hi[0] - lo[0], hi[1] - lo[1])
 
 
-def checks(name: str, r: float, solids: list[Solid]) -> None:
-    lo = [min(bbox_mm(s.shape)[0][i] for s in solids) for i in range(3)]
-    hi = [max(bbox_mm(s.shape)[1][i] for s in solids) for i in range(3)]
-    exit_y, tip = exit_mm(name, r)
-    expect(abs(lo[1]) < 0.01, f"{name}: grounded on Y=0; got {lo[1]:.2f}")
-    expect(abs(hi[1] - HEIGHT) < 0.01, f"{name}: height {HEIGHT:g} mm; got {hi[1]:.2f}")
-    expect(abs(hi[0] - r) < TOL and abs(lo[0] + r) < TOL and abs(lo[2] + r) < TOL,
-           f"{name}: radius {r:g} mm within {TOL:g}; got X {lo[0]:.1f}..{hi[0]:.1f}, Z from {lo[2]:.1f}")
-    expect(abs(hi[2] - tip) < 0.01, f"{name}: the stub reaches {tip:g} mm out along +Z; got {hi[2]:.2f}")
-    slo, shi = bbox_mm(solids[3].shape)
-    expect(abs(shi[2] - tip) < 0.01 and abs(slo[0] + shi[0]) < 0.01 and abs((slo[1] + shi[1]) / 2.0 - exit_y) < 0.01,
-           f"{name}: the cable stub ends at the Cable anchor, (0, {exit_y:g}, {tip:g})")
-    # Corner to corner the stub is the gauge's table diameter (the runtime sweep uses half of it as its radius).
-    diameter = cable_gauges.diameter_mm(name)
-    expect(abs(corner_span(solids[3]) - diameter) < 0.01, f"{name}: stub diameter {corner_span(solids[3]):.2f} mm equals gauge diameter {diameter:g} mm")
-    vlo, _ = bbox_mm(solids[4].shape)
-    expect(vlo[1] > FLANGE_H, f"{name}: the sleeve clears the flange ({vlo[1]:.1f} mm over {FLANGE_H:g})")
-    expect(exit_y + corner_span(solids[4]) / 2.0 < COLLAR_H, f"{name}: the sleeve leaves the collar below its top")
+def checks(name: str, gland: list[Solid], plug: list[Solid]) -> None:
+    d = dims(name)
+    lo = [min(bbox_mm(s.shape)[0][i] for s in gland + plug) for i in range(3)]
+    hi = [max(bbox_mm(s.shape)[1][i] for s in gland + plug) for i in range(3)]
+    expect(abs(lo[2]) < 0.01, f"{name}: the brim's back is flush on the wall at Z=0; got {lo[2]:.2f}")
+    expect(abs(lo[1] - CLEAR) < 0.5, f"{name}: the brim clears the seabed by {CLEAR:g} mm; got {lo[1]:.2f}")
+    expect(abs(hi[2] - d["tip"]) < 0.01, f"{name}: the plug ends at the Cable tip, {d['tip']:.1f} mm out; got {hi[2]:.2f}")
+    expect(abs(lo[0] + hi[0]) < 0.01, f"{name}: centred on X")
+    plo, phi = bbox_mm(plug[0].shape)
+    expect(abs((plo[1] + phi[1]) / 2.0 - d["axis_y"]) < 0.01, f"{name}: the plug is on the gland's axis")
+    cable = cable_gauges.diameter_mm(name)
+    expect(abs(corner_span(plug[0]) - PLUG_FACTOR * cable) < 0.01,
+           f"{name}: plug {corner_span(plug[0]):.1f} mm across, {PLUG_FACTOR:g} x the {cable:g} mm cable")
+    body = corner_span(gland[1])
+    expect(abs(body - GLAND_FACTOR * corner_span(plug[0])) < 0.01,
+           f"{name}: gland body {body:.1f} mm across, {GLAND_FACTOR:g} x the plug")
 
 
 def _review(d) -> None:
     cams = [
-        {"name": "three_quarter", "pos": [2.6, 1.8, 3.2], "look_at": [0.0, 0.5, 0.0], "fov": 45.0},
-        {"name": "side", "pos": [4.5, 0.6, 0.0], "look_at": [0.0, 0.5, 0.0], "fov": 40.0},
-        {"name": "top", "pos": [0.0, 4.5, 0.5], "look_at": [0.0, 0.5, 0.0], "fov": 40.0},
+        {"name": "three_quarter", "pos": [1.6, 1.1, 2.2], "look_at": [0.0, 0.4, 0.5], "fov": 45.0},
+        {"name": "side", "pos": [3.0, 0.5, 0.5], "look_at": [0.0, 0.4, 0.5], "fov": 40.0},
+        {"name": "front", "pos": [0.0, 0.5, 3.0], "look_at": [0.0, 0.4, 0.0], "fov": 40.0},
     ]
     review = d / "review"
     review.mkdir(parents=True, exist_ok=True)
@@ -101,36 +105,41 @@ def _review(d) -> None:
 
 
 def build() -> dict:
-    d = out_dir(GROUP, SLUG)
+    d_out = out_dir(GROUP, SLUG)
     sizes, tris = {}, {}
-    for name, r in SIZES.items():
-        sol = solids_for(name, r)
-        checks(name, r, sol)
-        rep = export_solids_glb(sol, d / f"{SLUG}_{name}.glb", f"CableGland{name.title()}")
-        expect(rep["triangles"] < BUDGET, f"{name}: {rep['triangles']} triangles; budget under {BUDGET}")
-        s = Scene(f"CableGland{name.title()}", script=None)
+    for name in SIZES:
+        d = dims(name)
+        gland, plug = solids_for(name)
+        checks(name, gland, plug)
+        title = f"CableGland{name.title()}"
+        rep = export_solids_glb(gland, d_out / f"{SLUG}_{name}.glb", title)
+        prep = export_solids_glb(plug, d_out / f"{SLUG}_{name}_plug.glb", f"{title}Plug")
+        total = rep["triangles"] + prep["triangles"]
+        expect(total < BUDGET, f"{name}: {total} triangles; budget under {BUDGET}")
+        s = Scene(title, script=None)
         s.node("Body", instance=rep["glb"])
-        exit_y, tip = exit_mm(name, r)
-        s.node("Cable", type_="Marker3D", props={"transform": Xform(origin=(0.0, exit_y / 1000, tip / 1000))})
-        s.write(d / f"{SLUG}_{name}.tscn")
-        sizes[name] = {"scene": res(d / f"{SLUG}_{name}.tscn"), "radius_mm": r, "footprint_mm": [2 * r, 2 * r],
-                       "cable_exit_mm": [0.0, round(exit_y, 2), round(tip, 2)], "triangles": rep["triangles"]}
-        tris[name] = rep["triangles"]
-    _review(d)
+        s.node("Plug", instance=prep["glb"])
+        s.node("Cable", type_="Marker3D", props={"transform": Xform(origin=(0.0, d["axis_y"] / 1000, d["tip"] / 1000))})
+        s.write(d_out / f"{SLUG}_{name}.tscn")
+        sizes[name] = {"scene": res(d_out / f"{SLUG}_{name}.tscn"), "radius_mm": round(d["brim_r"], 2),
+                       "footprint_mm": [round(2 * d["brim_r"], 2), round(d["tip"], 2)],
+                       "cable_exit_mm": [0.0, round(d["axis_y"], 2), round(d["tip"], 2)], "triangles": total}
+        tris[name] = total
+    _review(d_out)
     write_entry(GROUP, SLUG, {
         "kind": "element",
-        "summary": "Heavy cable gland, 1.0 m tall: a flanged concrete collar capped by a steel clamp ring, with an armoured cable "
-                   "stub leaving low and level along +Z through a steel bend-stiffener sleeve. Three sizes by flange radius: "
-                   "field 0.57 m, trunk 0.78 m, hub 1.43 m. Static; no script. Cable is the stub's tip (sizes.*.cable_exit_mm).",
+        "summary": "Heavy cable gland on a vault wall: a top hat on its side, its brim flush on the wall and its body square to "
+                   "it, a steel clamp ring at the mouth and the cable's plug (2 x the cable, the body 1.2 x the plug) in it. "
+                   "Three sizes from the cable gauge table: field, trunk, hub. Static; no script. Plug is its own node; Cable "
+                   "is the plug's end (sizes.*.cable_exit_mm).",
         "tags": ["cable", "gland", "vault", "facility", "concrete", "static"],
         "scene": sizes["trunk"]["scene"],
         "sizes": sizes,
         "footprint_mm": sizes["hub"]["footprint_mm"],
-        "stand_out_mm": 0.0,
-        "mount": "floor at Y=0, centre on the origin; place the size whose radius the program gives, turned so +Z points away "
-                 "from the junction's centre",
-        "anchor": "Cable (Marker3D) at the stub's tip, (0, exit height, tip) per size (sizes.*.cable_exit_mm): the cable "
-                  "leaves it level along +Z",
+        "stand_out_mm": sizes["hub"]["cable_exit_mm"][2],
+        "mount": "on a vault wall: the origin on the wall at the seabed, +Z out along the wall's normal; radius_mm is the brim's",
+        "anchor": "Cable (Marker3D) at the plug's end on the axis, (0, axis height, tip) per size (sizes.*.cable_exit_mm): the "
+                  "cable leaves it level along +Z",
         "uses": USES,
         "triangles": max(tris.values()),
     })

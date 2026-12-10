@@ -48,6 +48,7 @@ func build(j: NetworkJunction, system: Node, trunk: LockoutTrunk) -> void:
 	scene = SCENES[j.size].instantiate() as Node3D
 	scene.name = "Scene"
 	add_child(scene)
+	_show_plugs(j)
 	_add_body()
 	var hatch: Vector3 = anchor(&"breaker_bay").position
 	var n: int = j.line_ids.size()
@@ -93,6 +94,18 @@ func build(j: NetworkJunction, system: Node, trunk: LockoutTrunk) -> void:
 		dock.network = system as NetworkSystem
 		dock.trunk = trunk
 		add_child(dock)
+
+
+## A gland holds a cable's plug only where a line enters it: the plug is part of the cable's end, so a spare gland is
+## left open.
+func _show_plugs(j: NetworkJunction) -> void:
+	var used: Dictionary = {}
+	for k: int in range(j.line_ids.size()):
+		used[_gland_of(j, k)] = true
+	for g: int in range(GlandTable.count(j.size)):
+		var plug: Node3D = scene.get_node_or_null(NodePath(String(GlandTable.NAMES[j.size][g]) + "/Plug")) as Node3D
+		if plug != null:
+			plug.visible = used.has(g)
 
 
 ## Gland index of the line at [param k] in the junction's line list (the list order when the record has none).

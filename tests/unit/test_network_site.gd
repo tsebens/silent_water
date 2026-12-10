@@ -542,7 +542,7 @@ func test_a_cable_leaves_its_gland_level_at_the_stub_tip_and_eases_down() -> voi
 		for k: int in range(pts.size()):
 			at.append(k if end == 0 else pts.size() - 1 - k)
 		var p0: Vector3 = pts[at[0]]
-		expect(absf(p0.y - tip) < 0.01, "end %d clamped at the stub tip: %.3f, want %.3f" % [end, p0.y, tip])
+		expect(absf(p0.y - tip) < 0.01, "end %d clamped at the plug's end: %.3f, want %.3f" % [end, p0.y, tip])
 		var p1: Vector3 = pts[at[1]]
 		var run: float = Vector2(p1.x - p0.x, p1.z - p0.z).length()
 		# Level at the tip, then bending at most at its limit: over one step the chord falls no more than run / 2r.
@@ -562,4 +562,16 @@ func test_a_cable_leaves_its_gland_level_at_the_stub_tip_and_eases_down() -> voi
 		dist.append(0.0 if k == 0 else dist[k - 1] + Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length())
 		ys.append(pts[k].y)
 	expect(CableLay.max_curvature(dist, ys) <= 1.0 / r * 1.05, "bend %.3f against %.3f" % [CableLay.max_curvature(dist, ys), 1.0 / r])
+	_free(a)
+
+
+func test_only_glands_with_a_line_hold_a_plug() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	var rec: NetworkRecord = _vault_record()
+	for j: NetworkJunction in rec.junctions:
+		var v: JunctionVault = ns.vault(j.id)
+		for g: int in range(GlandTable.count(j.size)):
+			var plug: Node3D = v.scene.get_node(NodePath(String(GlandTable.NAMES[j.size][g]) + "/Plug")) as Node3D
+			expect_eq(plug.visible, g < j.line_ids.size(), "junction %d gland %d plug" % [j.id, g])
 	_free(a)

@@ -9,7 +9,7 @@ extends Node3D
 ##   [method CableTuning.sink_depth]): a little into sand, barely into rock.
 ## - Settling: [method CableLay.settle] then lays the cable on its supports as a heavy cable that cannot bend
 ##   tighter than its gauge's bend radius: it arcs over a crest and bridges a hollow it cannot sag into.
-## - Glands: a cable that ends at a junction is clamped level in its gland's stub, [method GlandTable.exit_height]
+## - Glands: a cable that ends at a junction is clamped level in its gland's plug, [method GlandTable.exit_height]
 ##   above the vault's ground, and eases down to the seabed from there within its bend radius (#2309).
 ## - Crossings: cables are laid heaviest first. Where a cable passes over one already laid, the lower cable's top is
 ##   its support there, so it drapes over.
@@ -39,7 +39,7 @@ var _laid: Dictionary = {}  # Vector2i cell -> PackedInt32Array of (line id, sam
 const LAID_CELL_M: float = 2.0
 ## An end that no gland holds.
 const NO_CLAMP: Vector3 = Vector3(INF, INF, INF)
-## Length of the level hold behind a clamped end, in bend radii: the stub it leaves from, so it leaves level.
+## Length of the level hold behind a clamped end, in bend radii: the plug and gland it leaves from, so it leaves level.
 const CLAMP_HOLD_RADII: float = 2.0
 
 
@@ -68,7 +68,7 @@ class Line:
 	var lengths: PackedFloat32Array = PackedFloat32Array()
 	var group: Node3D
 	var pieces: Array[Piece] = []
-	## Where each end is clamped in a gland: the junction's centre (x, z) with the stub tip's height above the vault's
+	## Where each end is clamped in a gland: the junction's centre (x, z) with the plug end's height above the vault's
 	## ground in y. [constant NO_CLAMP] for an end that is not at a gland (an off-map line's far end).
 	var clamp_start: Vector3 = NO_CLAMP
 	var clamp_end: Vector3 = NO_CLAMP
@@ -273,7 +273,7 @@ func _seat_cable(l: Line, area: Rect2, only_area: bool) -> void:
 		support[k - lo] = maxf(terrain.mesh_height_at(xz.x, xz.y) + tuning.centre_lift(l.radius, s.x, s.y),
 				_laid_support(l, xz))
 	var dist: PackedFloat64Array = l.dist.slice(lo, hi + 1)
-	# A clamped end is held level behind it over a stub's length, so the cable leaves the gland level.
+	# A clamped end is held level behind it, as in its gland, so the cable leaves the gland level.
 	var step: float = maxf(tuning.sample_step_m, 0.01)
 	var hold: int = int(ceil(CLAMP_HOLD_RADII * l.bend_radius / step))
 	var front: int = 0
@@ -338,7 +338,7 @@ func _seat_cable(l: Line, area: Rect2, only_area: bool) -> void:
 		p.rect = Rect2(corner, far - corner)
 
 
-## The clamp of a cable end at junction [param junction_id]'s gland: the junction's centre (x, z) and the stub tip's
+## The clamp of a cable end at junction [param junction_id]'s gland: the junction's centre (x, z) and the plug end's
 ## height above its ground. [constant NO_CLAMP] for no junction.
 func _clamp_at(junction_id: int) -> Vector3:
 	if junction_id < 0 or record == null:
@@ -349,7 +349,7 @@ func _clamp_at(junction_id: int) -> Vector3:
 	return Vector3(j.position.x, GlandTable.exit_height(j.size), j.position.z)
 
 
-## World height of a clamped end: the stub tip over the ground its vault is seated on ([method JunctionVault.seat]).
+## World height of a clamped end: the plug's end over the ground its vault is seated on ([method JunctionVault.seat]).
 func _clamp_height(c: Vector3) -> float:
 	return terrain.height_at(c.x, c.z) + c.y
 
