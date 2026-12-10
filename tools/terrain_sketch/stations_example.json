@@ -5,12 +5,12 @@
    -320,
    -200
   ],
-  "footprint_m": 60,
-  "max_relief_m": 16,
+  "footprint_m": 45,
+  "max_relief_m": 30,
   "attractors": [
    {
     "feature": "chasm",
-    "max_m": 200,
+    "max_m": -1,
     "weight": 1.0
    }
   ]
