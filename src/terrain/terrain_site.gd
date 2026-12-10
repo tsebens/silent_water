@@ -115,6 +115,7 @@ func begin_detail(stations: StationList, preset: MapPreset, rules: TerrainRules,
 	_created = 0
 	WorldRoleMaterial.mark_world(self)
 	_scheduler = TerrainTileScheduler.new(out, stations, preset, rules, seed_value, start_radius)
+	_scheduler.biome_tints = biome_tints(Palette.main())
 	_scheduler.tile_finished.connect(_on_detail_tile)
 	_scheduler.start_ready.connect(start_ready.emit)
 	_scheduler.begin(false)
@@ -527,3 +528,16 @@ func territory_bounds() -> Rect2:
 		return Rect2()
 	var a: Vector2 = g.cell_to_world(lo.x, lo.y)
 	return Rect2(a, g.cell_to_world(hi.x, hi.y) - a)
+
+
+## Each biome's ground tint colour by id, from its swatch in [param pal] (#2333). A swatch the palette lacks is left out,
+## which the generator reads as neutral.
+static func biome_tints(pal: Palette) -> Dictionary:
+	var out: Dictionary = {}
+	if pal == null:
+		return out
+	var swatches: Dictionary = BiomeGround.tint_swatches()
+	for id: StringName in swatches:
+		if pal.has(swatches[id]):
+			out[id] = pal.color(swatches[id])
+	return out

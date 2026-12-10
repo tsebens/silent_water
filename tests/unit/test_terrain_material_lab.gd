@@ -80,3 +80,9 @@ func test_sheet_arguments() -> void:
 	var shot: Dictionary = TerrainMaterialLab.parse_args(PackedStringArray(["--shot", "b.png", "--lane", "5", "--view", "3"]))
 	expect(String(shot["shot"]) == "b.png" and String(shot["out"]) == "", "one shot, no sheet")
 	expect(int(shot["lane"]) == 4 and int(shot["view"]) == 2, "lane and view are 1-based on the command line")
+
+
+func test_ripple_argument_sets_the_biome_ripple_strength() -> void:
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray([]))["ripple"]), 1.0, 0.0001, "full ripples by default")
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray(["--ripple", "0.2", "--shot", "a.png"]))["ripple"]), 0.2, 0.0001, "--ripple")
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray(["--ripple", "3", "--shot", "a.png"]))["ripple"]), 1.0, 0.0001, "clamped")

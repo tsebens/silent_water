@@ -36,6 +36,9 @@ class Context:
 	var prepare_ms: int = 0
 	## The biome's layer multipliers; null is neutral.
 	var bias: TerrainLayerWeights.Bias = null
+	## [constant BiomeGround.CH] floats per macro cell: the biomes' blended layer bias, tint and ripple (#2333). Empty
+	## when the output has no biome map: the ground is then neutral.
+	var ground: PackedFloat32Array = PackedFloat32Array()
 
 
 ## What one pad did in one tile.
@@ -71,6 +74,9 @@ class Tile:
 	var sediment: PackedFloat32Array = PackedFloat32Array()
 	## Layer weights (mud, sand, gravel, rock, cliff rock; see [TerrainLayerWeights]), 5 per vertex, summing to 1.
 	var layers: PackedFloat32Array = PackedFloat32Array()
+	## The biomes' look per vertex ([constant BiomeGround.LOOK] floats: tint red, green, blue, ripple strength); empty
+	## when the map has no biomes.
+	var ground: PackedFloat32Array = PackedFloat32Array()
 	## Boulders as world (x, z, y), and their sizes (m).
 	var boulders: PackedVector3Array = PackedVector3Array()
 	var boulder_sizes: PackedFloat32Array = PackedFloat32Array()
@@ -100,8 +106,9 @@ static func tile_origin(preset: MapPreset, tx: int, tz: int) -> Vector2:
 
 
 ## The macro fields every tile reads. Build once, hand to every [method build].
+## [param tints] maps biome id to its ground tint colour, resolved from the palette by scene code (#2333).
 static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules,
-		bias: TerrainLayerWeights.Bias = null) -> Context:
+		bias: TerrainLayerWeights.Bias = null, tints: Dictionary = {}) -> Context:
 	var t0: int = Time.get_ticks_msec()
 	var d: DetailRules = rules.detail
 	var c: Context = Context.new()
@@ -162,6 +169,9 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 			c.mat[b + _CLIFF] = rk * smoothstep(28.0, 45.0, s)
 			c.mat[b + _SED] = out.sediment.data[k] if out.sediment != null else 0.0
 			c.mat[b + _SLOPE] = s
+	var bm: BiomeMap.Result = out.biome_map
+	if bm != null and bm.nx == c.nx and bm.nz == c.nz and not bm.ids.is_empty():
+		c.ground = BiomeGround.blend(bm, BiomeGround.defs(), tints)
 	for s: StationEntry in stations.stations:
 		c.stations[s.id] = s
 	# In station-list order, so overlapping pads are applied in the same order everywhere.
@@ -201,6 +211,9 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 	tile.rock.resize(n * n)
 	tile.sediment.resize(n * n)
 	tile.layers.resize(n * n * TerrainLayerWeights.COUNT)
+	var has_ground: bool = win.ground.size() == w * w * BiomeGround.LOOK
+	if has_ground:
+		tile.ground.resize(n * n * BiomeGround.LOOK)
 	for j: int in range(n):
 		for i: int in range(n):
 			var kw: int = (j + margin) * w + i + margin
@@ -210,6 +223,9 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 			tile.sediment[k] = win.sediment[kw]
 			for q: int in range(TerrainLayerWeights.COUNT):
 				tile.layers[k * TerrainLayerWeights.COUNT + q] = win.layers[kw * TerrainLayerWeights.COUNT + q]
+			if has_ground:
+				for q: int in range(BiomeGround.LOOK):
+					tile.ground[k * BiomeGround.LOOK + q] = win.ground[kw * BiomeGround.LOOK + q]
 
 	var tile_span: float = preset.tile_cells * cell
 	var touching: Array[PadReport] = []
@@ -239,6 +255,8 @@ class Field:
 	var scree: PackedFloat32Array = PackedFloat32Array()
 	## 5 layer weights per sample.
 	var layers: PackedFloat32Array = PackedFloat32Array()
+	## [constant BiomeGround.LOOK] floats per sample; empty without biomes.
+	var ground: PackedFloat32Array = PackedFloat32Array()
 	## Macro slope (deg), bilinear.
 	var slope: PackedFloat32Array = PackedFloat32Array()
 
@@ -295,6 +313,12 @@ static func _ground(c: Context, d: DetailRules, noises: Array[FastNoiseLite], se
 	f.scree.resize(cnt)
 	f.slope.resize(cnt)
 	f.layers.resize(cnt * TerrainLayerWeights.COUNT)
+	var gr: PackedFloat32Array = c.ground
+	var has_ground: bool = gr.size() == c.nx * c.nz * BiomeGround.CH
+	var gv: PackedFloat32Array = PackedFloat32Array()
+	if has_ground:
+		f.ground.resize(cnt * BiomeGround.LOOK)
+		gv.resize(BiomeGround.CH)
 	var hd: PackedFloat32Array = c.height.data
 	var mat: PackedFloat32Array = c.mat
 	var mnx: int = c.nx
@@ -374,7 +398,19 @@ static func _ground(c: Context, d: DetailRules, noises: Array[FastNoiseLite], se
 				h += ripple * flat_sed * (0.55 + 0.45 * smoothstep(0.3, 2.0, sed))
 			var k: int = j * nx + i
 			f.height[k] = h
-			var lw: PackedFloat32Array = TerrainLayerWeights.from_fields(rock, scree, flat_sed, cliff, sed, c.bias)
+			if has_ground:
+				var g00: int = (j0 * mnx + i0) * BiomeGround.CH
+				var g10: int = g00 + BiomeGround.CH
+				var g01: int = g00 + mnx * BiomeGround.CH
+				var g11: int = g01 + BiomeGround.CH
+				for q: int in range(BiomeGround.CH):
+					gv[q] = gr[g00 + q] * w00 + gr[g10 + q] * w10 + gr[g01 + q] * w01 + gr[g11 + q] * w11
+				var gb: int = (j * nx + i) * BiomeGround.LOOK
+				f.ground[gb] = gv[BiomeGround.TINT]
+				f.ground[gb + 1] = gv[BiomeGround.TINT + 1]
+				f.ground[gb + 2] = gv[BiomeGround.TINT + 2]
+				f.ground[gb + 3] = gv[BiomeGround.RIPPLE]
+			var lw: PackedFloat32Array = TerrainLayerWeights.from_fields(rock, scree, flat_sed, cliff, sed, c.bias, gv)
 			for q: int in range(TerrainLayerWeights.COUNT):
 				f.layers[k * TerrainLayerWeights.COUNT + q] = lw[q]
 			f.rock[k] = rock

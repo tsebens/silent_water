@@ -13,6 +13,9 @@ shader_type spatial;
 // are skipped and the floor is its layer colours only.
 // World light is as world_role.gdshader: directional light is absorbed by the depth of the fragment (water_light.gdshaderinc),
 // as is the preset's ambient; spot and omni lights are not.
+// Biomes (#2333): a detail tile's vertex colour carries the biomes' blended look (BiomeGround): rgb multiplies the floor's
+// colour (a palette swatch per biome, white when none), alpha scales sand's ripple normals. A mesh without vertex colours
+// reads white, which is neutral. The biomes' layer bias is already in the CUSTOM0 weights.
 //
 // Stochastic tiling (#1701): the 4 m detail and normal textures would repeat in visible rows on large flats. Each fetch is
 // instead the blend of two samples, each with its own hashed offset and rotation (Quilez's texture-repetition blend, with
@@ -310,7 +313,7 @@ void fragment() {
 	if (steep > 0.0) {
 		mid = mix(mid, texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / mid_scale_m + 0.31).r, steep);
 	}
-	ALBEDO = albedo * biome_tint * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
+	ALBEDO = albedo * biome_tint * COLOR.rgb * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
 	// Each layer's own roughness, blended like its colour. The soft layers' textures vary their value around the layer's.
 	float r_mud = rough_mud;
 	if (far < 1.0 && b[0] > 0.0) {
@@ -334,7 +337,8 @@ void fragment() {
 	if (far < 1.0) {
 		vec3 t = vec3(0.0);
 		if (b[0] > 0.0) { t += tilt(normal_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[0]; }
-		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) * b[1]; }
+		// The biomes' ripple strength (vertex alpha) flattens sand's ripples where they would not form.
+		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) * b[1] * COLOR.a; }
 		if (b[2] > 0.0) { t += tilt(normal_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[2]; }
 		if (b[3] > 0.0) { t += tilt(normal_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[3]; }
 		if (b[4] > 0.0) { t += tilt(normal_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[4]; }
