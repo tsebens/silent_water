@@ -114,9 +114,43 @@ func test_gland_table_matches_scenes() -> void:
 			expect(node != null, "%s has %s" % [SCENES[size], GlandTable.NAMES[size][g]])
 			if node != null:
 				expect(node.position.distance_to(GlandTable.position_of(size, g)) < 0.01, "%s %s moved" % [SCENES[size], node.name])
+				# Turned so its stub (+Z) points away from the junction's centre, along the routing's gland axis.
+				expect(absf(angle_difference(node.rotation.y, GlandTable.heading_of(size, g))) < 0.01,
+						"%s %s faces outward" % [SCENES[size], node.name])
 		var glands: int = 0
 		for c: Node in root.get_children():
 			if String(c.name).begins_with("Gland_"):
 				glands += 1
 		expect_eq(glands, GlandTable.count(size), "no extra glands in %s" % SCENES[size])
 		root.free()
+
+
+const GLAND_SCENES: Array[String] = [
+	"res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn",
+	"res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn",
+	"res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn",
+]
+
+
+func test_gland_exits_match_the_gland_scenes() -> void:
+	for size: int in range(3):
+		var root: Node = (load(GLAND_SCENES[size]) as PackedScene).instantiate()
+		var cable: Marker3D = root.get_node_or_null(^"Cable") as Marker3D
+		expect(cable != null, "%s has a Cable marker" % GLAND_SCENES[size])
+		if cable != null:
+			var want: Vector3 = Vector3(0.0, GlandTable.EXITS[size].y, GlandTable.EXITS[size].x)
+			expect(cable.position.distance_to(want) < 0.002, "%s Cable at %s, table %s" % [GLAND_SCENES[size], cable.position, want])
+			expect(GlandTable.exit_height(size) < 0.5, "the cable leaves low")
+		root.free()
+
+
+func test_exit_is_out_along_the_heading_from_the_gland() -> void:
+	for size: int in range(3):
+		for g: int in range(GlandTable.count(size)):
+			var base: Vector3 = GlandTable.position_of(size, g)
+			var tip: Vector3 = GlandTable.exit_of(size, g)
+			var h: float = GlandTable.heading_of(size, g)
+			var out: Vector2 = Vector2(tip.x - base.x, tip.z - base.z)
+			expect(absf(out.length() - GlandTable.EXITS[size].x) < 0.0001)
+			expect(absf(angle_difference(atan2(out.x, out.y), h)) < 0.0001, "size %d gland %d exits along its heading" % [size, g])
+			expect(absf(tip.y - GlandTable.exit_height(size)) < 0.0001)

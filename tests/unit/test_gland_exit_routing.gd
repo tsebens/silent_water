@@ -52,8 +52,9 @@ func _ends(rec: NetworkRecord, l: NetworkLine) -> Array:
 	return out
 
 
+## The stub tip of gland [param g] on [param j], in world space: where a line starts.
 func _world_gland(j: NetworkJunction, g: int) -> Vector3:
-	var local: Vector3 = GlandTable.position_of(j.size, g)
+	var local: Vector3 = GlandTable.exit_of(j.size, g)
 	var c: float = cos(j.facing)
 	var s: float = sin(j.facing)
 	return j.position + Vector3(local.x * c + local.z * s, local.y, -local.x * s + local.z * c)

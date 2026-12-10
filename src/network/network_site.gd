@@ -9,6 +9,8 @@ extends Node3D
 ##   [method CableTuning.sink_depth]): a little into sand, barely into rock.
 ## - Settling: [method CableLay.settle] then lays the cable on its supports as a heavy cable that cannot bend
 ##   tighter than its gauge's bend radius: it arcs over a crest and bridges a hollow it cannot sag into.
+## - Glands: a cable that ends at a junction is clamped level in its gland's stub, [method GlandTable.exit_height]
+##   above the vault's ground, and eases down to the seabed from there within its bend radius (#2309).
 ## - Crossings: cables are laid heaviest first. Where a cable passes over one already laid, the lower cable's top is
 ##   its support there, so it drapes over.
 ## - Armour bands: a collar every [method CableGauges.band_spacing_for] metres along the cable, one MultiMesh per
@@ -35,6 +37,10 @@ var _laid: Dictionary = {}  # Vector2i cell -> PackedInt32Array of (line id, sam
 
 ## Cell (m) of the index of laid cable segments.
 const LAID_CELL_M: float = 2.0
+## An end that no gland holds.
+const NO_CLAMP: Vector3 = Vector3(INF, INF, INF)
+## Length of the level hold behind a clamped end, in bend radii: the stub it leaves from, so it leaves level.
+const CLAMP_HOLD_RADII: float = 2.0
 
 
 class Piece:
@@ -62,6 +68,10 @@ class Line:
 	var lengths: PackedFloat32Array = PackedFloat32Array()
 	var group: Node3D
 	var pieces: Array[Piece] = []
+	## Where each end is clamped in a gland: the junction's centre (x, z) with the stub tip's height above the vault's
+	## ground in y. [constant NO_CLAMP] for an end that is not at a gland (an off-map line's far end).
+	var clamp_start: Vector3 = NO_CLAMP
+	var clamp_end: Vector3 = NO_CLAMP
 
 
 ## Build the cables, marker views, junction vaults and splice points for [param rec] on [param ground].
@@ -183,6 +193,8 @@ func _build_line(src: NetworkLine, system: Node) -> void:
 		l.band_mesh = CableMesh.band(l.radius, l.radius * CableGauges.band_radius_factor_for(src.gauge),
 				l.radius * 2.0 * CableGauges.band_length_factor_for(src.gauge), tuning.sides)
 		band_material = WorldRoleMaterial.lookup(CableGauges.band_role_for(src.gauge))
+	l.clamp_start = _clamp_at(src.from_junction)
+	l.clamp_end = _clamp_at(src.to_junction)
 	var samples: PackedVector3Array = CableMesh.resample(src.polyline, tuning.sample_step_m)
 	for p: Vector3 in samples:
 		var here: Vector2 = Vector2(p.x, p.z)
@@ -260,7 +272,36 @@ func _seat_cable(l: Line, area: Rect2, only_area: bool) -> void:
 		var s: Vector2 = terrain.surface_at(xz.x, xz.y)
 		support[k - lo] = maxf(terrain.mesh_height_at(xz.x, xz.y) + tuning.centre_lift(l.radius, s.x, s.y),
 				_laid_support(l, xz))
-	var y: PackedFloat64Array = CableLay.settle(l.dist.slice(lo, hi + 1), support, l.bend_radius)
+	var dist: PackedFloat64Array = l.dist.slice(lo, hi + 1)
+	# A clamped end is held level behind it over a stub's length, so the cable leaves the gland level.
+	var step: float = maxf(tuning.sample_step_m, 0.01)
+	var hold: int = int(ceil(CLAMP_HOLD_RADII * l.bend_radius / step))
+	var front: int = 0
+	var clamps: PackedInt32Array = PackedInt32Array()
+	if lo == 0 and l.clamp_start != NO_CLAMP:
+		var pin: float = _clamp_height(l.clamp_start)
+		support[0] = maxf(support[0], pin)
+		var ext_d: PackedFloat64Array = PackedFloat64Array()
+		var ext_s: PackedFloat64Array = PackedFloat64Array()
+		for i: int in range(hold, 0, -1):
+			ext_d.append(dist[0] - i * step)
+			ext_s.append(pin)
+		ext_d.append_array(dist)
+		ext_s.append_array(support)
+		dist = ext_d
+		support = ext_s
+		front = hold
+		clamps.append(hold)
+	if hi == n - 1 and l.clamp_end != NO_CLAMP:
+		var pin: float = _clamp_height(l.clamp_end)
+		var last: int = support.size() - 1
+		support[last] = maxf(support[last], pin)
+		var end_d: float = dist[last]
+		clamps.append(last)
+		for i: int in range(1, hold + 1):
+			dist.append(end_d + i * step)
+			support.append(pin)
+	var y: PackedFloat64Array = CableLay.settle(dist, support, l.bend_radius, clamps).slice(front, front + hi - lo + 1)
 	# A stretch cut out of a longer cable is not trusted at its cut ends, where the cable beyond would have held it
 	# up: only the middle is kept.
 	var trim: int = int(tuning.settle_margin_m * 0.5 / maxf(tuning.sample_step_m, 0.01))
@@ -295,6 +336,22 @@ func _seat_cable(l: Line, area: Rect2, only_area: bool) -> void:
 			corner = corner.min(l.xz[k])
 			far = far.max(l.xz[k])
 		p.rect = Rect2(corner, far - corner)
+
+
+## The clamp of a cable end at junction [param junction_id]'s gland: the junction's centre (x, z) and the stub tip's
+## height above its ground. [constant NO_CLAMP] for no junction.
+func _clamp_at(junction_id: int) -> Vector3:
+	if junction_id < 0 or record == null:
+		return NO_CLAMP
+	var j: NetworkJunction = record.junction(junction_id)
+	if j == null:
+		return NO_CLAMP
+	return Vector3(j.position.x, GlandTable.exit_height(j.size), j.position.z)
+
+
+## World height of a clamped end: the stub tip over the ground its vault is seated on ([method JunctionVault.seat]).
+func _clamp_height(c: Vector3) -> float:
+	return terrain.height_at(c.x, c.z) + c.y
 
 
 ## Enter the segments of [param l] in the index of laid cable, so a cable laid after it can find where it crosses.

@@ -105,3 +105,25 @@ func test_uneven_spacing_and_repeated_samples_are_handled() -> void:
 	for i: int in y.size():
 		expect(y[i] >= s[i] - 1.0e-9 and is_finite(y[i]), "sample %d" % i)
 	expect_near(y[5], 0.4, 1.0e-3)
+
+
+func test_a_clamped_cable_leaves_level_and_bends_down_at_its_limit() -> void:
+	# A stub tip 0.4 m over flat ground at x = 0, held level behind it (x < 0).
+	var dist: PackedFloat64Array = PackedFloat64Array()
+	var support: PackedFloat64Array = PackedFloat64Array()
+	for i: int in range(-16, 41):
+		dist.append(i * 0.5)
+		support.append(0.4 if i <= 0 else 0.0)
+	var r: float = 4.0
+	var y: PackedFloat64Array = CableLay.settle(dist, support, r, PackedInt32Array([16]))
+	expect(absf(y[16] - 0.4) < 1.0e-6, "held at the tip: %f" % y[16])
+	expect(absf(y[17] - (0.4 - 0.25 / (2.0 * r))) < 1.0e-3, "leaves level, then the tightest bend: %f" % y[17])
+	expect(CableLay.max_curvature(dist, y) <= 1.0 / r + 1.0e-3)
+	var down: float = INF
+	for i: int in range(17, y.size()):
+		if y[i] <= 1.0e-4:
+			down = dist[i]
+			break
+	expect(down <= 2.0 * sqrt(r * 0.4) + 0.5, "on the ground %.2f m out" % down)
+	for i: int in range(y.size()):
+		expect(y[i] >= support[i] - 1.0e-6)

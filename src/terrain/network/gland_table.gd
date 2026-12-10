@@ -22,6 +22,13 @@ const POSITIONS: Array = [
 ]
 
 
+## Where a gland of each size (indexed by NetworkJunction.Size) holds its cable: the stub tip, as (distance out along the
+## gland's axis, height above the gland's floor), metres. Copied from the `Cable` marker of
+## `assets/models/facility_parts/cable_gland/cable_gland_{field,trunk,hub}.tscn` (+Z is the axis); a unit test keeps the
+## two equal. The cable is clamped level there and eases down to the seabed (#2309).
+const EXITS: Array[Vector2] = [Vector2(0.87, 0.246), Vector2(1.08, 0.31), Vector2(1.73, 0.406)]
+
+
 ## Glands on a junction of this size, the feed included.
 static func count(size: int) -> int:
 	return POSITIONS[size].size()
@@ -37,3 +44,16 @@ static func position_of(size: int, index: int) -> Vector3:
 static func heading_of(size: int, index: int) -> float:
 	var p: Vector3 = POSITIONS[size][index]
 	return atan2(p.x, p.z)
+
+
+## Local position (junction frame) of gland [param index]'s stub tip, where its cable leaves level along the gland's
+## outward heading. Each gland is turned so its +Z points along [method heading_of].
+static func exit_of(size: int, index: int) -> Vector3:
+	var h: float = heading_of(size, index)
+	var e: Vector2 = EXITS[size]
+	return POSITIONS[size][index] + Vector3(sin(h) * e.x, e.y, cos(h) * e.x)
+
+
+## Height (m) of a gland's stub tip above the gland's floor, for a junction of [param size].
+static func exit_height(size: int) -> float:
+	return EXITS[size].y

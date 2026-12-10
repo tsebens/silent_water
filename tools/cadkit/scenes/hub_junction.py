@@ -236,7 +236,7 @@ def build() -> dict:
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
-                props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
+                props={"transform": Xform(rot_y(math.degrees(math.atan2(e.at[0], e.at[1]))), (e.at[0], 0.0, e.at[1]))})
     mx, mz = mast.at
     sc.node("MarkerMast", instance=mast_e["scene"].replace("marker_mast_trunk", "marker_mast_hub"), props={"transform": Xform(origin=(mx, mast.base, mz))})
     rp = next(p for p in s.p["service_points"] if p["id"] == "readout")

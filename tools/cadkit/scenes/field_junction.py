@@ -275,7 +275,7 @@ def build() -> dict:
     for gid in L.ids("cable_bay"):
         e = L.el[gid]
         s.node("Gland_" + gid.removeprefix("gland_"), instance=gland["sizes"]["field"]["scene"],
-               props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
+               props={"transform": Xform(rot_y(math.degrees(math.atan2(e.at[0], e.at[1]))), (e.at[0], 0.0, e.at[1]))})
     mx, mz, _, mb, _ = L.cyl("marker_mast")
     s.node("Mast", instance=mast["variants"]["field"], props={"transform": Xform(origin=(mx / 1000.0, mb / 1000.0, mz / 1000.0))})
     hb, ro, ls = L.sp["breaker_bay"], L.sp["readout"], L.sp["lead_socket"]

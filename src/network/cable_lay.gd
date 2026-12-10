@@ -9,20 +9,24 @@ extends RefCounted
 
 
 ## Settled centre heights for a cable with samples at [param dist] metres along its route (increasing) resting on
-## [param support], bent no tighter than [param bend_radius] metres.
-static func settle(dist: PackedFloat64Array, support: PackedFloat64Array, bend_radius: float) -> PackedFloat64Array:
+## [param support], bent no tighter than [param bend_radius] metres. [param clamps] are samples where the cable is
+## held level (the tip of a gland's stub): it leaves them level and bends down from there, never tilted.
+static func settle(dist: PackedFloat64Array, support: PackedFloat64Array, bend_radius: float,
+		clamps: PackedInt32Array = PackedInt32Array()) -> PackedFloat64Array:
 	if dist.size() < 3 or bend_radius <= 0.0:
 		return support.duplicate()
 	var d: PackedFloat64Array = _strictly_increasing(dist)
 	var k: float = 1.0 / bend_radius
-	return sag(d, crown(d, support, k), k)
+	return sag(d, crown(d, support, k, clamps), k)
 
 
 ## A line over [param support] that never curves downward more sharply than [param curvature] (1/m). Wherever the
 ## support turns down too sharply for the cable (a crest, a spike, the lip of a ledge), a cap of that curvature is
 ## set on it, most prominent first and tilted to stand as little above the ground either side as it can; a sample
-## already under a cap needs none. Ground the cable can follow is left exactly as it is.
-static func crown(dist: PackedFloat64Array, support: PackedFloat64Array, curvature: float) -> PackedFloat64Array:
+## already under a cap needs none. Ground the cable can follow is left exactly as it is. A sample in [param clamps]
+## gets a level cap first, whatever the ground beside it.
+static func crown(dist: PackedFloat64Array, support: PackedFloat64Array, curvature: float,
+		clamps: PackedInt32Array = PackedInt32Array()) -> PackedFloat64Array:
 	var n: int = dist.size()
 	var out: PackedFloat64Array = support.duplicate()
 	if n < 3:
@@ -39,10 +43,21 @@ static func crown(dist: PackedFloat64Array, support: PackedFloat64Array, curvatu
 		var rq: float = support[q] - under[q]
 		return rp > rq if rp != rq else p < q)
 	var window: float = 2.0 / curvature
+	var held: Dictionary = {}
+	for j: int in clamps:
+		if j >= 0 and j < n:
+			held[j] = true
+	var order: Array[int] = []
+	for j: int in clamps:
+		if held.has(j) and not order.has(j):
+			order.append(j)
 	for j: int in sharp:
-		if out[j] > support[j] + TOLERANCE:
+		if not held.has(j):
+			order.append(j)
+	for j: int in order:
+		if not held.has(j) and out[j] > support[j] + TOLERANCE:
 			continue
-		var tilt: float = _best_tilt(dist, support, j, a, window)
+		var tilt: float = 0.0 if held.has(j) else _best_tilt(dist, support, j, a, window)
 		for side: int in [-1, 1]:
 			var below: int = 0
 			var i: int = j + side

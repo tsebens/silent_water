@@ -53,17 +53,23 @@ static func gland_position(j: NetworkJunction, index: int) -> Vector3:
 	return j.position + GlandTable.position_of(j.size, index).rotated(Vector3.UP, j.facing)
 
 
+## World position of gland [param index]'s stub tip on [param j]: where its cable leaves, level along the gland axis,
+## [method GlandTable.exit_height] above the junction's ground.
+static func gland_tip(j: NetworkJunction, index: int) -> Vector3:
+	return j.position + GlandTable.exit_of(j.size, index).rotated(Vector3.UP, j.facing)
+
+
 ## Plan direction (x, z) out of gland [param index] on [param j], in world space.
 static func gland_axis(j: NetworkJunction, index: int) -> Vector2:
 	var h: float = GlandTable.heading_of(j.size, index) + j.facing
 	return Vector2(sin(h), cos(h))
 
 
-## Where the routed part of a line meets the lead of gland [param index] on [param j]: out along the gland axis
-## past the straight run, by one bend radius more. [param gauge] (0 for none) is the line's cable gauge: its lead
+## Where the routed part of a line meets the lead of gland [param index] on [param j]: out along the gland axis from
+## the stub tip, past the straight run, by one bend radius more. [param gauge] (0 for none) is the line's cable gauge: its lead
 ## bends no tighter than [method lead_radius].
 static func gland_exit_point(j: NetworkJunction, index: int, tuning: NetworkTuning, gauge: int = 0) -> Vector2:
-	var p: Vector3 = gland_position(j, index)
+	var p: Vector3 = gland_tip(j, index)
 	return Vector2(p.x, p.z) + gland_axis(j, index) * (tuning.gland_exit_m + lead_radius(tuning, gauge))
 
 
@@ -75,7 +81,7 @@ static func lead_radius(tuning: NetworkTuning, gauge: int) -> float:
 	return maxf(tuning.min_bend_radius_m, CableGauges.bend_radius_for(gauge))
 
 
-## A line's whole polyline: start lead, the route between the two gland exit points, end lead reversed. An
+## A line's whole polyline, from stub tip to stub tip: start lead, the route between the two gland exit points, end lead reversed. An
 ## off-map line has no end gland and runs on to its source.
 static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, heights: TerrainGrid,
 		tuning: NetworkTuning) -> PackedVector3Array:
@@ -93,15 +99,15 @@ static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, he
 		var far: Vector3 = _far_end(rec, l)
 		b = Vector2(far.x, far.z)
 	var route: PackedVector3Array = router.route(a, b)
-	var out: PackedVector3Array = GlandLead.build(gland_position(ja, ga), gland_axis(ja, ga), a,
+	var out: PackedVector3Array = GlandLead.build(gland_tip(ja, ga), gland_axis(ja, ga), a,
 			_heading_into(route, false), heights, tuning, LEAD_STEP_M, radius)
-	out[0] = gland_position(ja, ga)
+	out[0] = gland_tip(ja, ga)
 	out.resize(out.size() - 1)
 	out.append_array(route)
 	if jb != null:
-		var lead: PackedVector3Array = GlandLead.build(gland_position(jb, gb), gland_axis(jb, gb), b,
+		var lead: PackedVector3Array = GlandLead.build(gland_tip(jb, gb), gland_axis(jb, gb), b,
 				_heading_into(route, true), heights, tuning, LEAD_STEP_M, radius)
-		lead[0] = gland_position(jb, gb)
+		lead[0] = gland_tip(jb, gb)
 		out.resize(out.size() - 1)
 		for k: int in range(lead.size() - 1, -1, -1):
 			out.append(lead[k])
