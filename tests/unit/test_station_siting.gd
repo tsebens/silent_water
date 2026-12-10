@@ -1,7 +1,7 @@
 extends TestCase
 ## Generated stations, step 2 (M32.2): siting the research station's structures on small synthetic terrain slices.
-## A shelf with a chasm along one side should take every structure at the first rung; a slice with no chasm cannot
-## take the dock, and so falls down the ladder to the single fallback structure.
+## A shelf with a chasm along one side takes every structure at the first rung, the dock by the chasm; so does a
+## plain shelf with no chasm, the dock on the flat. A slope too steep for any stilts falls to the fallback structure.
 
 const LIBRARY: StructureLibrary = preload("res://assets/station_gen/library.tres")
 const RESEARCH: StationRecipeRules = preload("res://assets/station_gen/rules/research.tres")
@@ -23,15 +23,16 @@ func _recipe() -> CompoundRecipe:
 	return CompoundRecipe.build(b, RESEARCH, LIBRARY)
 
 
-## A gently tilted shelf, dropping into a chasm beyond [constant EDGE_Z]; the chasm field is metres to its edge.
-func _shelf(with_chasm: bool = true) -> TerrainOutput:
+## A shelf tilted by [param tilt] (rise per metre along x), dropping into a chasm beyond [constant EDGE_Z]; the chasm
+## field is metres to its edge.
+func _shelf(with_chasm: bool = true, tilt: float = 0.02) -> TerrainOutput:
 	var out: TerrainOutput = TerrainOutput.new()
 	out.height = TerrainGrid.create(CELLS, CELLS, CELL_M)
 	var chasm: TerrainGrid = TerrainGrid.create(CELLS, CELLS, CELL_M, INF)
 	for j: int in range(CELLS):
 		for i: int in range(CELLS):
 			var p: Vector2 = out.height.cell_to_world(i, j)
-			var y: float = SHELF_Y + p.x * 0.02 - p.y * 0.01
+			var y: float = SHELF_Y + p.x * tilt - p.y * 0.01
 			if with_chasm and p.y > EDGE_Z:
 				y = CHASM_Y
 			out.height.set_cell(i, j, y)
@@ -116,12 +117,32 @@ func test_dock_sits_by_the_chasm_and_reactor_apart_from_habitat() -> void:
 		"reactor apart from the habitat")
 
 
-func test_no_chasm_falls_back_to_the_compact_station() -> void:
+func test_no_chasm_still_sites_the_dock_on_the_flat() -> void:
 	var r: StationSiter.Result = _site(_shelf(false))
+	expect_eq(r.rung, StationSiter.RUNG_FIRST, "rung; rejections %s" % r.rejections)
+	expect_eq(r.program.structures.size(), 5, "five structures")
+	expect(_of_kind(r.program, &"dock") != null, "a dock")
+	expect_eq(r.program.problems(LIBRARY), PackedStringArray(), "program problems")
+
+
+func test_small_gap_stands_on_a_slab_and_large_on_stilts() -> void:
+	var gentle: StationProgram = _site(_shelf(false, 0.0)).program
+	for p: StationProgram.Placed in gentle.structures:
+		expect(p.pad, "%s on a pad and slab on a near-level shelf" % p.slot)
+	var steep: StationProgram = _site(_shelf(false, 0.25)).program
+	var stilts: int = 0
+	for p: StationProgram.Placed in steep.structures:
+		if not p.pad:
+			stilts += 1
+	expect(stilts > 0, "some structure on stilts on a steep shelf")
+
+
+func test_too_steep_falls_back_to_the_compact_station() -> void:
+	var r: StationSiter.Result = _site(_shelf(false, 1.0))
 	expect_eq(r.rung, StationSiter.RUNG_FALLBACK, "rung")
 	expect_eq(r.program.structures.size(), 1, "one structure")
 	if r.program.structures.size() == 1:
 		expect_eq(r.program.structures[0].structure, SITING.fallback_structure, "the fallback structure")
-	expect(r.rejections.has("too far from chasm") or r.rejections.has("dock approach not over a drop"),
-		"the dock was refused for want of a chasm: %s" % r.rejections)
+		expect(not r.program.structures[0].pad, "on stilts")
+	expect(r.rejections.has("too much relief for stilts"), "refused for the relief: %s" % r.rejections)
 	expect_eq(r.program.problems(LIBRARY), PackedStringArray(), "program problems")

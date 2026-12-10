@@ -136,7 +136,8 @@ func _footprint(library: StructureLibrary) -> float:
 	return ceilf(radius)
 
 
-## The terrain's view of this station: one wide, loose footprint, with an attractor for each feature a slot needs.
+## The terrain's view of this station: one wide, loose footprint, with an attractor for each feature a slot needs or
+## prefers. A preferred feature's attractor only pulls (no limit).
 ## A slot must sit within [member StructureRequirement.needs_within_m] of its feature with its whole footprint inside
 ## the site's, so its centre is at most the site radius less its largest shell's half-diagonal from the site's
 ## centre; the attractor reaches that much further, rounded down to a whole metre.
@@ -154,7 +155,9 @@ func site_entry() -> StationEntry:
 		seen[req.needs_feature] = true
 		var a: FeatureAttractor = FeatureAttractor.new()
 		a.feature = req.needs_feature
-		a.max_m = floorf(footprint_m - _half_diagonals.get(req.kind, 0.0) + req.needs_within_m)
+		a.max_m = -1.0
+		if req.feature_required:
+			a.max_m = floorf(footprint_m - _half_diagonals.get(req.kind, 0.0) + req.needs_within_m)
 		a.weight = 1.0
 		entry.attractors.append(a)
 	return entry

@@ -9,8 +9,9 @@ extends Resource
 const GRID_M: float = 0.5
 ## &"compact" is a self-contained small station: the fallback ladder's last rung.
 const KINDS: Array[StringName] = [&"habitat", &"lab", &"maintenance", &"dock", &"reactor", &"mast", &"compact"]
-## How it meets the ground: on a plinth over a level pad, on stilts, or cantilevered over a drop from a supported back.
-const SUPPORTS: Array[StringName] = [&"slab", &"stilts", &"cantilever"]
+## How it meets the ground. A grounded shell stands wholly on the ground; a cantilevered one hangs its front over a
+## drop from a supported back. Siting puts either's supported part on a slab or on stilts, by the gap under it.
+const SUPPORTS: Array[StringName] = [&"ground", &"cantilever"]
 ## Ground it suits, for picking (M32.2).
 const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
 
@@ -19,10 +20,9 @@ const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
 ## Footprint in 0.5 m cells (width, depth).
 @export var size_cells: Vector2i = Vector2i(40, 30)
 @export var levels: int = 1
-@export var support: StringName = &"slab"
-## Height difference across the footprint that the base takes up with no stamped pad (m): a plinth's step or the
-## stilts' play. Past it, a level pad is stamped into the terrain.
-@export var relief_m: float = 1.5
+@export var support: StringName = &"ground"
+## Tallest stilts the shell may stand on: the most ground relief under it that siting accepts (m).
+@export var stilt_max_m: float = 8.0
 ## Cantilever only: depth from the front that hangs unsupported, in cells.
 @export var overhang_cells: int = 0
 @export var site_tags: Array[StringName] = []
@@ -68,8 +68,8 @@ func problems() -> PackedStringArray:
 		out.append("%s: empty footprint" % tag)
 	if levels < 1:
 		out.append("%s: needs at least one level" % tag)
-	if relief_m < 0.0:
-		out.append("%s: negative relief" % tag)
+	if stilt_max_m < 0.0:
+		out.append("%s: negative stilt height" % tag)
 	if support == &"cantilever":
 		if overhang_cells < 1 or overhang_cells >= size_cells.y:
 			out.append("%s: cantilever overhang must be inside the footprint's depth" % tag)

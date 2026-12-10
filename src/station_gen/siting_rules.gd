@@ -15,8 +15,12 @@ extends Resource
 ## Weight of the seeded randomness against the score, so a site is not always laid out the same way.
 @export var noise: float = 1.5
 @export_group("Ground")
-## Most relief a stamped pad may level (m). Past it, a slab cannot stand there.
-@export var pad_max_relief_m: float = 8.0
+## A structure's underside sits level with the highest ground under its supported part. When the largest gap
+## between the two is at most this (m), a pad is stamped under it to fill the gap and it stands on a slab;
+## past it, it stands on stilts, up to the shell's [member StructureDef.stilt_max_m].
+@export var slab_max_gap_m: float = 2.0
+## Thickness of the slab on the pad (m): the floor stands this far above the highest ground.
+@export var slab_m: float = 1.0
 ## Stilts lift the floor this far above the highest ground under them (m).
 @export var stilt_clearance_m: float = 0.5
 ## Ground counts as a drop when it is this far below the floor (m): under a cantilever's overhang, in front of a
@@ -37,6 +41,11 @@ extends Resource
 @export var link_weight: float = 0.08
 ## Reward when the joined sockets face each other (cosine, -1 to 1).
 @export var facing_weight: float = 1.0
+## Reward when a dock's approach runs out over a drop: the sub comes in from open water.
+@export var drop_weight: float = 4.0
+## Reward for standing within reach of a preferred feature, and the penalty per metre short of it past that reach.
+@export var feature_weight: float = 6.0
+@export var feature_falloff: float = 0.1
 ## Penalty per metre from the site's centre.
 @export var centre_weight: float = 0.02
 @export_group("Fallback")

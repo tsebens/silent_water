@@ -4,17 +4,21 @@ extends RefCounted
 ## (docs/station_generation.md, "Steps at load"). Works on the 10 m macro height and the feature fields; writes a
 ## [StationProgram] with structures and no tunnels.
 ##
-## Slots go in order: those needing a feature first (the dock gets first pick), then each slot linked to one already
-## placed, deferring a slot whose apart rule names a kind not yet placed, larger shells first. Each slot takes the
-## best-scoring shell, centre and quarter turn on a lattice around the site that passes every hard rule:
-## inside the site; clear of other structures and of the dock's approach; its feature near; its apart rules met;
-## every required tunnel within length; its base able to stand there (a slab within its relief or a pad's, stilts
-## within theirs, a cantilever's back within its relief and its overhang over a drop); a dock's approach over a drop.
-## The score rewards preferred site tags, short tunnels, facing sockets and staying central, plus seeded noise.
+## Slots go in order: those needing or preferring a feature first (the dock gets first pick), then each slot linked
+## to one already placed, deferring a slot whose apart rule names a kind not yet placed, larger shells first. Each
+## slot takes the best-scoring shell, centre and quarter turn on a lattice around the site that passes every hard
+## rule: inside the site; clear of other structures and of the dock's approach; a required feature near; its apart
+## rules met; every required tunnel within length; able to stand there (the ground's relief within the shell's
+## tallest stilts, and a cantilever's overhang over a drop).
+## The score rewards preferred site tags, a preferred feature within reach, a dock's approach over a drop, short
+## tunnels, facing sockets and staying central, plus seeded noise.
+##
+## Each structure's underside sits level with the highest ground under its supported part: on a stamped pad and a
+## slab when the largest gap is small ([member SitingRules.slab_max_gap_m]), else on stilts.
 ##
 ## When a slot cannot be placed the attempt fails and the ladder steps down, never back: more tries, then without
 ## optional structures and links, then a compact compound (each kind's smallest shell, half the gap), then the
-## fallback structure alone at the centre on a pad. Same inputs and seed give the same program.
+## fallback structure alone at the centre. Same inputs and seed give the same program.
 
 const RUNG_FIRST: int = 0
 const RUNG_RETRY: int = 1
@@ -34,7 +38,7 @@ class Result:
 	var attempts: int = 0
 	## Reason to the number of candidate placements it rejected, over every attempt.
 	var rejections: Dictionary = {}
-	## Slot to a short line on how it sits: shell, support, site tags, relief.
+	## Slot to a short line on how it sits: shell, support, largest gap, site tags.
 	var notes: Dictionary = {}
 	var log: PackedStringArray = PackedStringArray()
 
@@ -232,7 +236,7 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 		var theirs: StructureRequirement = recipe.slot(p.slot).requirement
 		if theirs.apart_from == req.kind and c.distance_to(p.centre) < theirs.apart_min_m:
 			return _reject("apart rule")
-	if req.needs_feature != &"":
+	if req.needs_feature != &"" and req.feature_required:
 		var field: TerrainGrid = features.get(req.needs_feature) as TerrainGrid
 		if field == null or field.sample(c.x, c.y) > req.needs_within_m:
 			return _reject("too far from %s" % req.needs_feature)
@@ -258,8 +262,6 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 		for p: Spot in placed:
 			if _approach(spot).intersects(p.rect):
 				return _reject("in the dock's approach")
-		if _mean_ground(_approach(spot)) > spot.base_y - rules.drop_min_m:
-			return _reject("dock approach not over a drop")
 	return spot
 
 
@@ -272,33 +274,32 @@ func _stand(spot: Spot) -> bool:
 		var parts: Array[Rect2] = _split_front(def, spot.centre, spot.turns, def.overhang_cells * GRID_M)
 		overhang_rect = parts[0]
 		support_rect = parts[1]
-	var hs: PackedFloat32Array = _samples(support_rect)
+	var gap: float = _ground(spot, support_rect)
+	if gap > rules.slab_max_gap_m and gap > def.stilt_max_m:
+		_reject("too much relief for stilts")
+		return false
+	if def.support == &"cantilever" and _mean_ground(overhang_rect) > spot.base_y - rules.drop_min_m:
+		_reject("overhang not over a drop")
+		return false
+	return true
+
+
+## Sets [param spot]'s base and support from the ground under [param rect]: its underside level with the highest
+## ground, on a pad and slab when the largest gap is small, else on stilts. Returns that largest gap (m).
+func _ground(spot: Spot, rect: Rect2) -> float:
+	var hs: PackedFloat32Array = _samples(rect)
 	var lo: float = INF
 	var hi: float = -INF
 	for h: float in hs:
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	var relief: float = hi - lo
-	var sorted: PackedFloat32Array = hs.duplicate()
-	sorted.sort()
-	var median: float = sorted[sorted.size() / 2]
-	if def.support == &"stilts":
-		if relief > def.relief_m:
-			_reject("stilts cannot take the relief")
-			return false
-		spot.base_y = hi + rules.stilt_clearance_m
-		spot.pad = false
-	else:
-		if relief > rules.pad_max_relief_m:
-			_reject("too steep for a pad")
-			return false
-		spot.pad = relief > def.relief_m
-		spot.base_y = median
-	if def.support == &"cantilever" and _mean_ground(overhang_rect) > spot.base_y - rules.drop_min_m:
-		_reject("overhang not over a drop")
-		return false
-	spot.note = "%s, %s%s, relief %.1f m" % [def.id, def.support, ", pad" if spot.pad else "", relief]
-	return true
+	var gap: float = hi - lo
+	spot.pad = gap <= rules.slab_max_gap_m
+	spot.base_y = hi + (rules.slab_m if spot.pad else rules.stilt_clearance_m)
+	spot.note = "%s, %s, gap %.1f m" % [spot.def.id if spot.def != null else &"", "pad and slab" if spot.pad else "stilts", gap]
+	if spot.def != null and spot.def.support == &"cantilever":
+		spot.note += ", cantilever"
+	return gap
 
 
 ## Site tags the ground gives [param spot]: flat or slope by relief under it, edge when the ground ahead of its
@@ -353,6 +354,17 @@ func _score(slot: CompoundRecipe.Slot, spot: Spot, placed: Array[Spot], rung: in
 		score += float(link[1]) * rules.facing_weight
 		if not l.required and float(link[0]) > l.max_length_m:
 			score -= rules.tag_weight
+	if req.needs_feature != &"" and not req.feature_required:
+		var field: TerrainGrid = features.get(req.needs_feature) as TerrainGrid
+		if field != null:
+			var d: float = field.sample(spot.centre.x, spot.centre.y)
+			if d <= req.needs_within_m:
+				score += rules.feature_weight
+			elif is_finite(d):
+				score -= (d - req.needs_within_m) * rules.feature_falloff
+	if spot.def.kind == &"dock" and _mean_ground(_approach(spot)) <= spot.base_y - rules.drop_min_m:
+		score += rules.drop_weight
+		tags.append(&"approach over a drop")
 	score -= spot.centre.distance_to(centre) * rules.centre_weight
 	spot.note += ", " + ",".join(PackedStringArray(tags))
 	return score
@@ -367,11 +379,8 @@ func _fallback_spot() -> Spot:
 	spot.centre = centre
 	spot.turns = 0
 	spot.rect = _rect(def, centre, 0)
-	var hs: PackedFloat32Array = _samples(spot.rect)
-	hs.sort()
-	spot.base_y = hs[hs.size() / 2]
-	spot.pad = true
-	spot.note = "%s, fallback on a pad" % rules.fallback_structure
+	_ground(spot, spot.rect)
+	spot.note += ", fallback"
 	return spot
 
 
