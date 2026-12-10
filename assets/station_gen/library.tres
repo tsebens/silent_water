@@ -319,35 +319,89 @@ port_rooms = Array[StringName]([&"corridor"])
 
 [sub_resource type="Resource" id="Resource_rlkrk"]
 script = ExtResource("2_1tj8x")
+a = &"airlock"
+b = &"work"
+kind = &"watertight"
+
+[sub_resource type="Resource" id="Resource_tm4wv"]
+script = ExtResource("2_1tj8x")
+a = &"work"
+b = &"quarters"
+
+[sub_resource type="Resource" id="Resource_6i1lk"]
+script = ExtResource("2_1tj8x")
+a = &"work"
+b = &"life_support"
+kind = &"watertight"
+
+[sub_resource type="Resource" id="Resource_jq7sn"]
+script = ExtResource("3_h3vx0")
+id = &"airlock"
+role = &"airlock"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(8, 8)
+
+[sub_resource type="Resource" id="Resource_4ktic"]
+script = ExtResource("3_h3vx0")
+id = &"work"
+role = &"workshop"
+min_cells = Vector2i(14, 12)
+max_cells = Vector2i(18, 14)
+
+[sub_resource type="Resource" id="Resource_66ktm"]
+script = ExtResource("3_h3vx0")
+id = &"quarters"
+role = &"dorm"
+max_cells = Vector2i(10, 10)
+needs = Array[StringName]([&"window"])
+
+[sub_resource type="Resource" id="Resource_r4xiu"]
+script = ExtResource("3_h3vx0")
+id = &"life_support"
+role = &"life_support"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(8, 8)
+needs = Array[StringName]([&"sealed"])
+
+[sub_resource type="Resource" id="Resource_yqdwf"]
+script = ExtResource("1_gv1lq")
+id = &"compact_module"
+kind = &"compact"
+rooms = Array[ExtResource("3_h3vx0")]([SubResource("Resource_jq7sn"), SubResource("Resource_4ktic"), SubResource("Resource_66ktm"), SubResource("Resource_r4xiu")])
+doors = Array[ExtResource("2_1tj8x")]([SubResource("Resource_rlkrk"), SubResource("Resource_tm4wv"), SubResource("Resource_6i1lk")])
+port_rooms = Array[StringName]([&"work"])
+
+[sub_resource type="Resource" id="Resource_fuhth"]
+script = ExtResource("2_1tj8x")
 a = &"entry"
 b = &"control"
 
-[sub_resource type="Resource" id="Resource_tm4wv"]
+[sub_resource type="Resource" id="Resource_ewpoj"]
 script = ExtResource("2_1tj8x")
 a = &"entry"
 b = &"plant"
 kind = &"watertight"
 
-[sub_resource type="Resource" id="Resource_6i1lk"]
+[sub_resource type="Resource" id="Resource_dbtpb"]
 script = ExtResource("2_1tj8x")
 a = &"control"
 b = &"plant"
 kind = &"watertight"
 
-[sub_resource type="Resource" id="Resource_jq7sn"]
+[sub_resource type="Resource" id="Resource_w1qq4"]
 script = ExtResource("2_1tj8x")
 a = &"plant"
 b = &"coolant"
 kind = &"watertight"
 
-[sub_resource type="Resource" id="Resource_4ktic"]
+[sub_resource type="Resource" id="Resource_aelle"]
 script = ExtResource("3_h3vx0")
 id = &"entry"
 role = &"hall"
 min_cells = Vector2i(6, 6)
 max_cells = Vector2i(8, 6)
 
-[sub_resource type="Resource" id="Resource_66ktm"]
+[sub_resource type="Resource" id="Resource_42bpu"]
 script = ExtResource("3_h3vx0")
 id = &"control"
 role = &"control"
@@ -355,7 +409,7 @@ min_cells = Vector2i(8, 6)
 max_cells = Vector2i(10, 8)
 needs = Array[StringName]([&"window"])
 
-[sub_resource type="Resource" id="Resource_r4xiu"]
+[sub_resource type="Resource" id="Resource_84l5l"]
 script = ExtResource("3_h3vx0")
 id = &"plant"
 role = &"plant"
@@ -363,81 +417,81 @@ min_cells = Vector2i(16, 16)
 max_cells = Vector2i(20, 20)
 needs = Array[StringName]([&"sealed"])
 
-[sub_resource type="Resource" id="Resource_yqdwf"]
+[sub_resource type="Resource" id="Resource_sgg6q"]
 script = ExtResource("3_h3vx0")
 id = &"coolant"
 role = &"plant"
 max_cells = Vector2i(10, 10)
 needs = Array[StringName]([&"sealed"])
 
-[sub_resource type="Resource" id="Resource_fuhth"]
+[sub_resource type="Resource" id="Resource_1waij"]
 script = ExtResource("1_gv1lq")
 id = &"reactor_plant"
 kind = &"reactor"
-rooms = Array[ExtResource("3_h3vx0")]([SubResource("Resource_4ktic"), SubResource("Resource_66ktm"), SubResource("Resource_r4xiu"), SubResource("Resource_yqdwf")])
-doors = Array[ExtResource("2_1tj8x")]([SubResource("Resource_rlkrk"), SubResource("Resource_tm4wv"), SubResource("Resource_6i1lk"), SubResource("Resource_jq7sn")])
+rooms = Array[ExtResource("3_h3vx0")]([SubResource("Resource_aelle"), SubResource("Resource_42bpu"), SubResource("Resource_84l5l"), SubResource("Resource_sgg6q")])
+doors = Array[ExtResource("2_1tj8x")]([SubResource("Resource_fuhth"), SubResource("Resource_ewpoj"), SubResource("Resource_dbtpb"), SubResource("Resource_w1qq4")])
 port_rooms = Array[StringName]([&"entry"])
 
-[sub_resource type="Resource" id="Resource_ewpoj"]
+[sub_resource type="Resource" id="Resource_5v8fm"]
 script = ExtResource("6_tum85")
 id = &"t_left"
 cell = Vector2i(0, 20)
 facing = 3
 
-[sub_resource type="Resource" id="Resource_dbtpb"]
+[sub_resource type="Resource" id="Resource_cecmn"]
 script = ExtResource("6_tum85")
 id = &"t_right"
 cell = Vector2i(56, 20)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_w1qq4"]
+[sub_resource type="Resource" id="Resource_latq0"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(28, 40)
 facing = 2
 
-[sub_resource type="Resource" id="Resource_aelle"]
+[sub_resource type="Resource" id="Resource_hjadc"]
 script = ExtResource("6_tum85")
 id = &"w_front"
 kind = &"window"
 cell = Vector2i(28, 0)
 level = 1
 
-[sub_resource type="Resource" id="Resource_42bpu"]
+[sub_resource type="Resource" id="Resource_pxlbf"]
 script = ExtResource("5_c2un1")
 id = &"habitat_block"
 size_cells = Vector2i(56, 40)
 levels = 2
 site_tags = Array[StringName]([&"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_ewpoj"), SubResource("Resource_dbtpb"), SubResource("Resource_w1qq4"), SubResource("Resource_aelle")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_5v8fm"), SubResource("Resource_cecmn"), SubResource("Resource_latq0"), SubResource("Resource_hjadc")])
 layouts = Array[StringName]([&"habitat_two_shift"])
 
-[sub_resource type="Resource" id="Resource_84l5l"]
+[sub_resource type="Resource" id="Resource_p7t0b"]
 script = ExtResource("6_tum85")
 id = &"t_left"
 cell = Vector2i(0, 16)
 facing = 3
 
-[sub_resource type="Resource" id="Resource_sgg6q"]
+[sub_resource type="Resource" id="Resource_sgpx2"]
 script = ExtResource("6_tum85")
 id = &"t_right"
 cell = Vector2i(44, 16)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_1waij"]
+[sub_resource type="Resource" id="Resource_xiso4"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(22, 32)
 facing = 2
 
-[sub_resource type="Resource" id="Resource_5v8fm"]
+[sub_resource type="Resource" id="Resource_2rohx"]
 script = ExtResource("6_tum85")
 id = &"w_front"
 kind = &"window"
 cell = Vector2i(22, 0)
 level = 1
 
-[sub_resource type="Resource" id="Resource_cecmn"]
+[sub_resource type="Resource" id="Resource_j52b2"]
 script = ExtResource("5_c2un1")
 id = &"habitat_terrace"
 size_cells = Vector2i(44, 32)
@@ -445,70 +499,14 @@ levels = 2
 support = &"stilts"
 relief_m = 5.0
 site_tags = Array[StringName]([&"slope", &"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_84l5l"), SubResource("Resource_sgg6q"), SubResource("Resource_1waij"), SubResource("Resource_5v8fm")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_p7t0b"), SubResource("Resource_sgpx2"), SubResource("Resource_xiso4"), SubResource("Resource_2rohx")])
 layouts = Array[StringName]([&"habitat_two_shift"])
 
-[sub_resource type="Resource" id="Resource_latq0"]
+[sub_resource type="Resource" id="Resource_dhule"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(20, 28)
 facing = 2
-
-[sub_resource type="Resource" id="Resource_hjadc"]
-script = ExtResource("6_tum85")
-id = &"t_left"
-cell = Vector2i(0, 20)
-facing = 3
-
-[sub_resource type="Resource" id="Resource_pxlbf"]
-script = ExtResource("6_tum85")
-id = &"w_front"
-kind = &"window"
-cell = Vector2i(20, 0)
-
-[sub_resource type="Resource" id="Resource_p7t0b"]
-script = ExtResource("5_c2un1")
-id = &"lab_edge"
-kind = &"lab"
-size_cells = Vector2i(40, 28)
-support = &"cantilever"
-overhang_cells = 8
-site_tags = Array[StringName]([&"edge"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_latq0"), SubResource("Resource_hjadc"), SubResource("Resource_pxlbf")])
-layouts = Array[StringName]([&"lab_science"])
-
-[sub_resource type="Resource" id="Resource_sgpx2"]
-script = ExtResource("6_tum85")
-id = &"t_left"
-cell = Vector2i(0, 12)
-facing = 3
-
-[sub_resource type="Resource" id="Resource_xiso4"]
-script = ExtResource("6_tum85")
-id = &"t_right"
-cell = Vector2i(36, 12)
-facing = 1
-
-[sub_resource type="Resource" id="Resource_2rohx"]
-script = ExtResource("6_tum85")
-id = &"t_back"
-cell = Vector2i(18, 24)
-facing = 2
-
-[sub_resource type="Resource" id="Resource_j52b2"]
-script = ExtResource("6_tum85")
-id = &"w_front"
-kind = &"window"
-cell = Vector2i(18, 0)
-
-[sub_resource type="Resource" id="Resource_dhule"]
-script = ExtResource("5_c2un1")
-id = &"lab_block"
-kind = &"lab"
-size_cells = Vector2i(36, 24)
-site_tags = Array[StringName]([&"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_sgpx2"), SubResource("Resource_xiso4"), SubResource("Resource_2rohx"), SubResource("Resource_j52b2")])
-layouts = Array[StringName]([&"lab_science"])
 
 [sub_resource type="Resource" id="Resource_k6t1n"]
 script = ExtResource("6_tum85")
@@ -518,62 +516,118 @@ facing = 3
 
 [sub_resource type="Resource" id="Resource_yofsk"]
 script = ExtResource("6_tum85")
+id = &"w_front"
+kind = &"window"
+cell = Vector2i(20, 0)
+
+[sub_resource type="Resource" id="Resource_b4krr"]
+script = ExtResource("5_c2un1")
+id = &"lab_edge"
+kind = &"lab"
+size_cells = Vector2i(40, 28)
+support = &"cantilever"
+overhang_cells = 8
+site_tags = Array[StringName]([&"edge"])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_dhule"), SubResource("Resource_k6t1n"), SubResource("Resource_yofsk")])
+layouts = Array[StringName]([&"lab_science"])
+
+[sub_resource type="Resource" id="Resource_ag0yt"]
+script = ExtResource("6_tum85")
+id = &"t_left"
+cell = Vector2i(0, 12)
+facing = 3
+
+[sub_resource type="Resource" id="Resource_lprwg"]
+script = ExtResource("6_tum85")
+id = &"t_right"
+cell = Vector2i(36, 12)
+facing = 1
+
+[sub_resource type="Resource" id="Resource_xwg8x"]
+script = ExtResource("6_tum85")
+id = &"t_back"
+cell = Vector2i(18, 24)
+facing = 2
+
+[sub_resource type="Resource" id="Resource_3xhvy"]
+script = ExtResource("6_tum85")
+id = &"w_front"
+kind = &"window"
+cell = Vector2i(18, 0)
+
+[sub_resource type="Resource" id="Resource_fd6ht"]
+script = ExtResource("5_c2un1")
+id = &"lab_block"
+kind = &"lab"
+size_cells = Vector2i(36, 24)
+site_tags = Array[StringName]([&"flat"])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_ag0yt"), SubResource("Resource_lprwg"), SubResource("Resource_xwg8x"), SubResource("Resource_3xhvy")])
+layouts = Array[StringName]([&"lab_science"])
+
+[sub_resource type="Resource" id="Resource_edgnc"]
+script = ExtResource("6_tum85")
+id = &"t_left"
+cell = Vector2i(0, 20)
+facing = 3
+
+[sub_resource type="Resource" id="Resource_ee7kn"]
+script = ExtResource("6_tum85")
 id = &"t_right"
 cell = Vector2i(40, 20)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_b4krr"]
+[sub_resource type="Resource" id="Resource_wpilj"]
 script = ExtResource("6_tum85")
 id = &"t_front"
 cell = Vector2i(20, 0)
 
-[sub_resource type="Resource" id="Resource_ag0yt"]
+[sub_resource type="Resource" id="Resource_hmdut"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(20, 40)
 facing = 2
 
-[sub_resource type="Resource" id="Resource_lprwg"]
+[sub_resource type="Resource" id="Resource_rqudc"]
 script = ExtResource("6_tum85")
 id = &"g_power"
 kind = &"gland"
 cell = Vector2i(40, 32)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_xwg8x"]
+[sub_resource type="Resource" id="Resource_hwci2"]
 script = ExtResource("5_c2un1")
 id = &"maintenance_hall"
 kind = &"maintenance"
 size_cells = Vector2i(40, 40)
 site_tags = Array[StringName]([&"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_k6t1n"), SubResource("Resource_yofsk"), SubResource("Resource_b4krr"), SubResource("Resource_ag0yt"), SubResource("Resource_lprwg")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_edgnc"), SubResource("Resource_ee7kn"), SubResource("Resource_wpilj"), SubResource("Resource_hmdut"), SubResource("Resource_rqudc")])
 layouts = Array[StringName]([&"maintenance_workshop"])
 
-[sub_resource type="Resource" id="Resource_3xhvy"]
+[sub_resource type="Resource" id="Resource_qwwwn"]
 script = ExtResource("6_tum85")
 id = &"t_left"
 cell = Vector2i(0, 16)
 facing = 3
 
-[sub_resource type="Resource" id="Resource_fd6ht"]
+[sub_resource type="Resource" id="Resource_ecml2"]
 script = ExtResource("6_tum85")
 id = &"t_right"
 cell = Vector2i(36, 16)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_edgnc"]
+[sub_resource type="Resource" id="Resource_eh7xu"]
 script = ExtResource("6_tum85")
 id = &"t_front"
 cell = Vector2i(18, 0)
 
-[sub_resource type="Resource" id="Resource_ee7kn"]
+[sub_resource type="Resource" id="Resource_74e5d"]
 script = ExtResource("6_tum85")
 id = &"g_power"
 kind = &"gland"
 cell = Vector2i(36, 26)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_wpilj"]
+[sub_resource type="Resource" id="Resource_0i1py"]
 script = ExtResource("5_c2un1")
 id = &"maintenance_stilts"
 kind = &"maintenance"
@@ -581,22 +635,22 @@ size_cells = Vector2i(36, 32)
 support = &"stilts"
 relief_m = 5.0
 site_tags = Array[StringName]([&"slope", &"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_3xhvy"), SubResource("Resource_fd6ht"), SubResource("Resource_edgnc"), SubResource("Resource_ee7kn")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_qwwwn"), SubResource("Resource_ecml2"), SubResource("Resource_eh7xu"), SubResource("Resource_74e5d")])
 layouts = Array[StringName]([&"maintenance_workshop"])
 
-[sub_resource type="Resource" id="Resource_hmdut"]
+[sub_resource type="Resource" id="Resource_uj4y7"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(8, 28)
 facing = 2
 
-[sub_resource type="Resource" id="Resource_rqudc"]
+[sub_resource type="Resource" id="Resource_ayrf1"]
 script = ExtResource("6_tum85")
 id = &"collar"
 kind = &"collar"
 cell = Vector2i(8, 0)
 
-[sub_resource type="Resource" id="Resource_hwci2"]
+[sub_resource type="Resource" id="Resource_17lx6"]
 script = ExtResource("5_c2un1")
 id = &"dock_arm"
 kind = &"dock"
@@ -604,22 +658,22 @@ size_cells = Vector2i(16, 28)
 support = &"cantilever"
 overhang_cells = 18
 site_tags = Array[StringName]([&"edge"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_hmdut"), SubResource("Resource_rqudc")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_uj4y7"), SubResource("Resource_ayrf1")])
 layouts = Array[StringName]([&"dock_closed"])
 
-[sub_resource type="Resource" id="Resource_qwwwn"]
+[sub_resource type="Resource" id="Resource_8c3k8"]
 script = ExtResource("6_tum85")
 id = &"t_back"
 cell = Vector2i(10, 24)
 facing = 2
 
-[sub_resource type="Resource" id="Resource_ecml2"]
+[sub_resource type="Resource" id="Resource_fxlh5"]
 script = ExtResource("6_tum85")
 id = &"collar"
 kind = &"collar"
 cell = Vector2i(10, 0)
 
-[sub_resource type="Resource" id="Resource_eh7xu"]
+[sub_resource type="Resource" id="Resource_jaoh6"]
 script = ExtResource("5_c2un1")
 id = &"dock_stilts"
 kind = &"dock"
@@ -627,43 +681,64 @@ size_cells = Vector2i(20, 24)
 support = &"stilts"
 relief_m = 6.0
 site_tags = Array[StringName]([&"edge"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_qwwwn"), SubResource("Resource_ecml2")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_8c3k8"), SubResource("Resource_fxlh5")])
 layouts = Array[StringName]([&"dock_closed"])
 
-[sub_resource type="Resource" id="Resource_74e5d"]
+[sub_resource type="Resource" id="Resource_uib3k"]
+script = ExtResource("6_tum85")
+id = &"collar"
+kind = &"collar"
+cell = Vector2i(24, 0)
+
+[sub_resource type="Resource" id="Resource_ok3ai"]
+script = ExtResource("6_tum85")
+id = &"t_back"
+cell = Vector2i(24, 32)
+facing = 2
+
+[sub_resource type="Resource" id="Resource_c7vjh"]
+script = ExtResource("5_c2un1")
+id = &"compact_station"
+kind = &"compact"
+size_cells = Vector2i(48, 32)
+site_tags = Array[StringName]([&"flat"])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_uib3k"), SubResource("Resource_ok3ai")])
+layouts = Array[StringName]([&"compact_module"])
+
+[sub_resource type="Resource" id="Resource_b2odk"]
 script = ExtResource("6_tum85")
 id = &"t_front"
 cell = Vector2i(14, 0)
 
-[sub_resource type="Resource" id="Resource_0i1py"]
+[sub_resource type="Resource" id="Resource_e3l8p"]
 script = ExtResource("6_tum85")
 id = &"g_power"
 kind = &"gland"
 cell = Vector2i(28, 14)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_uj4y7"]
+[sub_resource type="Resource" id="Resource_7p1u6"]
 script = ExtResource("5_c2un1")
 id = &"reactor_house"
 kind = &"reactor"
 size_cells = Vector2i(28, 28)
 site_tags = Array[StringName]([&"sheltered", &"flat"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_74e5d"), SubResource("Resource_0i1py")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_b2odk"), SubResource("Resource_e3l8p")])
 layouts = Array[StringName]([&"reactor_plant"])
 
-[sub_resource type="Resource" id="Resource_ayrf1"]
+[sub_resource type="Resource" id="Resource_xxab7"]
 script = ExtResource("6_tum85")
 id = &"t_front"
 cell = Vector2i(12, 0)
 
-[sub_resource type="Resource" id="Resource_17lx6"]
+[sub_resource type="Resource" id="Resource_ssyom"]
 script = ExtResource("6_tum85")
 id = &"g_power"
 kind = &"gland"
 cell = Vector2i(24, 18)
 facing = 1
 
-[sub_resource type="Resource" id="Resource_8c3k8"]
+[sub_resource type="Resource" id="Resource_51k5k"]
 script = ExtResource("5_c2un1")
 id = &"reactor_stilts"
 kind = &"reactor"
@@ -671,10 +746,10 @@ size_cells = Vector2i(24, 36)
 support = &"stilts"
 relief_m = 5.0
 site_tags = Array[StringName]([&"slope", &"sheltered"])
-sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_ayrf1"), SubResource("Resource_17lx6")])
+sockets = Array[ExtResource("6_tum85")]([SubResource("Resource_xxab7"), SubResource("Resource_ssyom")])
 layouts = Array[StringName]([&"reactor_plant"])
 
 [resource]
 script = ExtResource("4_dyoeu")
-structures = Array[ExtResource("5_c2un1")]([SubResource("Resource_42bpu"), SubResource("Resource_cecmn"), SubResource("Resource_p7t0b"), SubResource("Resource_dhule"), SubResource("Resource_xwg8x"), SubResource("Resource_wpilj"), SubResource("Resource_hwci2"), SubResource("Resource_eh7xu"), SubResource("Resource_uj4y7"), SubResource("Resource_8c3k8")])
-layouts = Array[ExtResource("1_gv1lq")]([SubResource("Resource_o7qic"), SubResource("Resource_w2cw6"), SubResource("Resource_k4tvm"), SubResource("Resource_t2mm7"), SubResource("Resource_fuhth")])
+structures = Array[ExtResource("5_c2un1")]([SubResource("Resource_pxlbf"), SubResource("Resource_j52b2"), SubResource("Resource_b4krr"), SubResource("Resource_fd6ht"), SubResource("Resource_hwci2"), SubResource("Resource_0i1py"), SubResource("Resource_17lx6"), SubResource("Resource_jaoh6"), SubResource("Resource_c7vjh"), SubResource("Resource_7p1u6"), SubResource("Resource_51k5k")])
+layouts = Array[ExtResource("1_gv1lq")]([SubResource("Resource_o7qic"), SubResource("Resource_w2cw6"), SubResource("Resource_k4tvm"), SubResource("Resource_t2mm7"), SubResource("Resource_yqdwf"), SubResource("Resource_1waij")])

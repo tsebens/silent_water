@@ -7,7 +7,8 @@ extends Resource
 ## front faces -Z, toward a drop for an edge structure.
 
 const GRID_M: float = 0.5
-const KINDS: Array[StringName] = [&"habitat", &"lab", &"maintenance", &"dock", &"reactor", &"mast"]
+## &"compact" is a self-contained small station: the fallback ladder's last rung.
+const KINDS: Array[StringName] = [&"habitat", &"lab", &"maintenance", &"dock", &"reactor", &"mast", &"compact"]
 ## How it meets the ground: on a plinth over a level pad, on stilts, or cantilevered over a drop from a supported back.
 const SUPPORTS: Array[StringName] = [&"slab", &"stilts", &"cantilever"]
 ## Ground it suits, for picking (M32.2).
@@ -93,6 +94,6 @@ func problems() -> PackedStringArray:
 			out.append("%s: socket %s is on a level the structure lacks" % [tag, s.id])
 	if kind != &"mast" and sockets_of(&"tunnel").is_empty():
 		out.append("%s: needs a tunnel socket" % tag)
-	if kind == &"dock" and sockets_of(&"collar").is_empty():
-		out.append("%s: a dock needs a collar socket" % tag)
+	if (kind == &"dock" or kind == &"compact") and sockets_of(&"collar").is_empty():
+		out.append("%s: a dock or compact station needs a collar socket" % tag)
 	return out

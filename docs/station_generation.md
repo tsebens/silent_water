@@ -40,10 +40,20 @@ The definitions are in `src/station_gen/` (M32.1): `StationBrief`, `StationRecip
 
 Content is in `assets/station_gen/`:
 
-- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind: slab, stilts and cantilever variants) and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
+- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind: slab, stilts and cantilever variants), the `compact_station` fallback, and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
 - `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock within 25 m of a chasm, and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
 
-**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per needed feature, reaching a footprint radius past the structure's own limit. The research station at a crew of ten asks for a 45 m footprint.
+**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per needed feature. A structure's whole footprint must lie inside the site, so its centre is at most the site radius less its largest shell's half-diagonal from the site's centre; the attractor reaches that much past the structure's own limit, rounded down to a whole metre. The research station at a crew of ten asks for a 45 m footprint, and its chasm attractor reaches 61 m.
+
+### Siting (step 4)
+
+`StationSiter.run(recipe, library, siting_rules, terrain, site_centre, seed)` (M32.2) places each slot on the terrain's macro height and feature fields, in 2D, and returns a `StationProgram` with the rung it reached, the attempt count, a count of rejections by reason, and a note per slot. `SitingRules` (`assets/station_gen/siting.tres`) holds the search and sample steps, the gap between structures, the tries per rung, the pad and stilt limits, the drop and shelter tests, the dock's approach corridor, the scoring weights and the fallback structure.
+
+- **Order.** Slots that need a feature first (the dock), then those linked to a placed slot, larger shells first; a slot waiting on an apart rule goes after the one it must keep away from. Retries shuffle the order.
+- **Candidates.** Every shell of the slot's kind, at every turn, on a lattice inside the site. The hard checks: inside the site, clear of placed structures and the dock's approach, apart rules both ways, within reach of a needed feature, required tunnels within their length (socket to socket), and the ground (below). The best-scoring candidate wins: preferred site tags, short links, sockets facing their partners, near the centre, with a little seeded noise.
+- **Ground.** Stilts take relief up to the shell's `relief_m` and stand clear of the highest point. A slab takes relief up to the pad limit, at the median ground, with a pad when the relief is over its own `relief_m`. A cantilever's overhang must be over a drop. The dock's approach must be over a drop.
+- **Site tags** are read from the ground: flat or slope by relief, edge when the ground ahead falls away, sheltered when a rise stands between it and every habitat.
+- **Determinism.** One RNG seeded from the seed and the station id drives every choice, so a seed gives a byte-identical program. Only the host sites; peers receive the program.
 
 ## Steps at load
 
@@ -64,10 +74,11 @@ Steps 3 to 7 write the station program. Step 8 runs on every peer.
 
 When siting fails on a site that met the requirements, the generator steps down a fixed ladder and never loops back:
 
-1. Retry with other library picks.
-2. Drop optional links.
-3. Shrink to a compact compound.
-4. A single known-good small station that fits the minimum site.
+0. The first try.
+1. Retry with other library picks and another order.
+2. Drop optional structures and links.
+3. Shrink to a compact compound: the smallest shell of each kind, half the gap.
+4. A single known-good small station that fits the minimum site (`compact_station`, kind `compact`).
 
 Seed runs record how often each rung is reached; libraries and rules are tuned until the last is rare.
 
@@ -101,7 +112,7 @@ An editor plugin like the Terrain Lab. It takes a seed and a brief and runs reci
 | Arc | What |
 | --- | --- |
 | M32.1 (#2316) | The four definitions and the research station recipe (built) |
-| M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder |
+| M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder (built) |
 | M32.3 (#2318) | Station Lab: 2D view and seed runs |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads |
 | M32.5 (#2320) | Tunnel routing and the segment kit |

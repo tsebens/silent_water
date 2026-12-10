@@ -36,6 +36,8 @@ var slots: Array[Slot] = []
 var links: Array[Link] = []
 ## Site footprint radius (m), sized from the library's largest shells, the rules' spread and the apart rules.
 var footprint_m: float = 0.0
+## Kind to its largest shell's half-diagonal (m), from the library the recipe was built against.
+var _half_diagonals: Dictionary = {}
 ## Why the brief cannot be built; empty when it can.
 var problems: PackedStringArray = PackedStringArray()
 
@@ -75,6 +77,8 @@ static func build(station_brief: StationBrief, class_rules: StationRecipeRules, 
 		for slot: Slot in recipe.slots_of(rule.a):
 			recipe.links.append(Link.new(slot.id, to.id, rule.required, rule.max_length_m))
 	recipe.footprint_m = recipe._footprint(library)
+	for s: Slot in recipe.slots:
+		recipe._half_diagonals[s.requirement.kind] = library.largest_half_diagonal_m(s.requirement.kind)
 	return recipe
 
 
@@ -133,8 +137,9 @@ func _footprint(library: StructureLibrary) -> float:
 
 
 ## The terrain's view of this station: one wide, loose footprint, with an attractor for each feature a slot needs.
-## A slot must sit within [member StructureRequirement.needs_within_m] of its feature and inside the footprint, so
-## the site's centre may be up to the footprint radius further away.
+## A slot must sit within [member StructureRequirement.needs_within_m] of its feature with its whole footprint inside
+## the site's, so its centre is at most the site radius less its largest shell's half-diagonal from the site's
+## centre; the attractor reaches that much further, rounded down to a whole metre.
 func site_entry() -> StationEntry:
 	var entry: StationEntry = StationEntry.new()
 	entry.id = brief.id
@@ -149,7 +154,7 @@ func site_entry() -> StationEntry:
 		seen[req.needs_feature] = true
 		var a: FeatureAttractor = FeatureAttractor.new()
 		a.feature = req.needs_feature
-		a.max_m = footprint_m + req.needs_within_m
+		a.max_m = floorf(footprint_m - _half_diagonals.get(req.kind, 0.0) + req.needs_within_m)
 		a.weight = 1.0
 		entry.attractors.append(a)
 	return entry
