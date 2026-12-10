@@ -33,7 +33,7 @@ anchors:
 - vault
 footprint_mm:
 - 37000
-- 35218
+- 36118
 mount: 'the program''s site frame: seabed at Y=0, front toward -z, cables out toward +z; the hall is half-sunk (base
   at -1.5 m)'
 uses:
@@ -41,7 +41,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 1994
+triangles: 2774
 built_by: tools/cadkit/scenes/power_plant.py
 files:
 - component.yaml

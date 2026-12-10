@@ -31,10 +31,12 @@ USES: list[str] = ["cable_gland", "marker_mast", "readout_housing", "dry_cube"]
 PROGRAM = library.REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
 M = 1000.0
 
-CAP_T, CAP_OVER = 250.0, 150.0              # the hall's roof cap and how far it overhangs
+CAP_T, CAP_OVER = 250.0, 150.0              # the annex's roof cap and how far it overhangs
 RIB_W, RIB_T = 500.0, 250.0                 # buttress ribs on the hall's long walls
 RIB_PITCH = 4400.0                          # rib spacing along the long walls
-DOME_RISE = 1800.0                          # the containment dome above its drum
+DOME_RISE = 2400.0                          # the containment dome above its drum
+FIN_T, FIN_H = 250.0, 500.0                 # fins under the roof's overhang: thickness, and depth below the slab
+FIN_PITCH = 1500.0                          # fin spacing along each wall
 DOME_RINGS = 4                              # frustums the dome is stacked from
 STACK_BAND = 300.0                          # the amber lamp band on the stack, below its top lip
 HATCH_W, HATCH_H = 1100.0, 1500.0           # the personnel hatch leaf
@@ -85,10 +87,28 @@ def capped(s, id_: str) -> tuple[bd.Shape, bd.Shape]:
     return body + cap, body
 
 
+def hall_and_roof(s) -> tuple[bd.Shape, bd.Shape]:
+    """(the hall's walls up to its roof slab, the slab overhanging them as the program draws it, and fins under the
+    overhang from the walls to the slab's edge; the walls alone)."""
+    x0, x1, y0, _, z0, z1 = box_of(s, "hall")
+    rx0, rx1, ry0, ry1, rz0, rz1 = box_of(s, "roof")
+    body = bx(x0, x1, y0, ry0, z0, z1)
+    fins = []
+    for k in range(int((x1 - x0) // FIN_PITCH) + 1):            # front and back walls
+        x = min(max(x0 + k * FIN_PITCH + FIN_PITCH / 2, x0 + FIN_T), x1 - FIN_T)
+        fins.append(bx(x - FIN_T / 2, x + FIN_T / 2, ry0 - FIN_H, ry0, rz0, z0))
+        fins.append(bx(x - FIN_T / 2, x + FIN_T / 2, ry0 - FIN_H, ry0, z1, rz1))
+    for k in range(int((z1 - z0) // FIN_PITCH) + 1):            # the two ends
+        z = min(max(z0 + k * FIN_PITCH + FIN_PITCH / 2, z0 + FIN_T), z1 - FIN_T)
+        fins.append(bx(rx0, x0, ry0 - FIN_H, ry0, z - FIN_T / 2, z + FIN_T / 2))
+        fins.append(bx(x1, rx1, ry0 - FIN_H, ry0, z - FIN_T / 2, z + FIN_T / 2))
+    return union([body, bx(rx0, rx1, ry0, ry1, rz0, rz1)] + fins), body
+
+
 def hall_ribs(s) -> bd.Shape:
     """Buttress ribs up the hall's two long walls (front and back), clear of the hatch and the readout."""
-    x0, x1, _, y1, z0, z1 = box_of(s, "hall")
-    top = y1 - CAP_T
+    x0, x1, _, _, z0, z1 = box_of(s, "hall")
+    top = box_of(s, "roof")[2] - FIN_H
     widths = {"plant_hatch": HATCH_W, "breaker_bay": BAY_W}
     keep = [(p["at"][0] * M, (widths.get(p["id"]) or p.get("size", [0.5])[0] * M) / 2 + FRAME + 300.0)
             for p in s.p["service_points"] if p["element"] == "hall"]
@@ -205,9 +225,10 @@ def link_conduit(s, c: dict) -> bd.Shape:
     return union([run, rise, over])
 
 
-def colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth) -> list[tuple[str, bd.Shape]]:
-    """The massing solids that get a collision box each, by node name."""
-    return [("Hall", hall), ("Annex", annex), ("Containment", dome), ("Stack", shaft), ("Intake", intake_block),
+def colliders(hall, roof, annex, dome, shaft, intake_block, outfall_block, plinth) -> list[tuple[str, bd.Shape]]:
+    """The massing solids that get a collision box each, by node name: the hall's walls and its roof slab apart, so the
+    water under the overhang stays open."""
+    return [("Hall", hall), ("Roof", roof), ("Annex", annex), ("Containment", dome), ("Stack", shaft), ("Intake", intake_block),
             ("Outfall", outfall_block), ("Plinth", plinth)]
 
 
@@ -229,7 +250,7 @@ def build() -> dict:
     gland, mast_e, readout = (entry(k) for k in ("cable_gland", "marker_mast", "readout_housing"))
     cube_mod = library.scene_module("dry_cube")
 
-    hall, hall_body = capped(s, "hall")
+    hall, hall_body = hall_and_roof(s)
     hall = hall + hall_ribs(s)
     annex, annex_body = capped(s, "switch_vault")
     dome = containment(s)
@@ -249,6 +270,12 @@ def build() -> dict:
     expect(abs(lo[0] - hx0) <= 1 and abs(hi[0] - hx1) <= 1 and abs(lo[2] - hz0) <= 1 and abs(hi[2] - hz1) <= 1,
            "the hall body is the program's footprint")
     expect(abs(bbox_mm(hall)[1][1] - hy1) <= 1, "the hall's roof is the program's height")
+    rx0, rx1, ry0, ry1, rz0, rz1 = box_of(s, "roof")
+    expect(abs(ry1 - hy1) <= 1 and rx0 < hx0 and rx1 > hx1 and rz0 < hz0 and rz1 > hz1,
+           "the roof slab tops the hall and overhangs every wall")
+    rlo, rhi = bbox_mm(hall)
+    expect(abs(rlo[0] - rx0) <= 1 and abs(rhi[0] - rx1) <= 1 and abs(rlo[2] - rz0) <= 1 and abs(rhi[2] - rz1) <= 1,
+           "the overhang is the program's roof")
     expect_grounded(annex_body, "switchyard annex, half-sunk", ground_y=box_of(s, "switch_vault")[2])
     expect(dome.distance_to(hall) <= 1.0, "the containment drum stands on the hall's roof")
     expect(shaft.distance_to(hall) <= 1.0, "the vent stack stands on the hall's roof")
@@ -314,7 +341,8 @@ def build() -> dict:
     cx, cz = ce.centre()
     cube_y = ce.base
     docked = cube_mod.anchors_m()["dock_saddle"]
-    expect(abs(cx - 0.0) <= 0.01 and abs(cz - (-12.1)) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include [0, -12.1]")
+    want = next(i["at"] for i in s.p["include"] if i["id"] == "cube")
+    expect(abs(cx - want[0]) <= 0.01 and abs(cz - want[1]) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include {want}")
     expect(abs(cube_y + docked[1] - saddle.top) <= 0.1, f"the cube instance's saddle top is {cube_y + docked[1]:.2f} m; the program's is {saddle.top:.2f}")
     lock = cube_mod.anchors_m()["diver_lock"]
     sp_lock = next(p for p in s.p["service_points"] if p["id"] == "cube_diver_lock")
@@ -376,7 +404,7 @@ def build() -> dict:
     # One box per massing element, so the sub can hover over the plinth and past the stack: the plant is too large and
     # too uneven for the single bounding box a junction's vault gets (JunctionVault uses this body where present).
     sc.node("Collision", type_="StaticBody3D")
-    for name, shape in colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth):
+    for name, shape in colliders(hall_body, prog_box(s, "roof"), annex, dome, shaft, intake_block, outfall_block, plinth):
         bb = shape.bounding_box()
         size = (bb.size.X / M, bb.size.Y / M, bb.size.Z / M)
         centre = (bb.center().X / M, bb.center().Y / M, bb.center().Z / M)
