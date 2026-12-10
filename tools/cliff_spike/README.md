@@ -54,7 +54,8 @@ simplifies it in the render script).
   of the same wall, so the nose comes out as a rock prow.
 - `RIM=<share>` caps the rim with very large horizontal slabs (their size that share of the wall height, 0.5 say):
   the same jointing, cracks, bevels and chipped corners as the face, laid flat on bedding planes. The silt is
-  cleared down to the tops of the slabs near the rim; further back they sink under it. `BANK=<slope>` sets how steeply
+  cleared down to the tops of the slabs near the rim; further back they sink under it. No slab is laid where it would be squeezed or sheared behind a bend
+  of the wall, reach past where the ground falls away on a ridge, or sit in a pit. `BANK=<slope>` sets how steeply
   the silt climbs behind the rim (0.8 with a cap).
 - `CAM=x,y,z,tx,ty,tz` (world metres, y up) in `render_cliff.py` adds a view from anywhere.
 - `DUMP=<prefix>` writes the along-wall profiles, the seabed cut and the rock mesh, for checking.

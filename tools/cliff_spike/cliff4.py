@@ -722,10 +722,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             k_ = k_ * k_ * (3 - 2 * k_)
             out_ = np.where(k_ > 0, n_ + k_ * (carved(u, v, n_ - base(u)) + base(u) - n_), n_)
             if cap["H"] is not None:                   # the silt lies no higher than the tops of the rim's slabs
-                w_ = ip(u, Vts) - v
+                w_ = ip(u, cap["V"]) - v
                 iu_ = np.clip(np.rint((u - us[0]) / ds).astype(int), 0, n_l - 1); iw_ = np.rint(w_ / 0.5).astype(int)
                 okc = (iw_ >= 0) & (iw_ < cap["H"].shape[1])
-                out_ = np.where(okc, np.minimum(out_, cap["H"][iu_, np.clip(iw_, 0, cap["H"].shape[1] - 1)]), out_)
+                out_ = np.where(okc, np.minimum(out_, np.maximum(cap["H"][iu_, np.clip(iw_, 0, cap["H"].shape[1] - 1)], out_ - 2.0 - 12.0 * np.clip(1.0 - w_ / cap["w"], 0, 1))), out_)   # no pits further back: a slab deep under the silt there stays under
             return out_
 
         def y(self, x, z):
@@ -761,6 +761,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         noise = lambda u_, w_: sum(np.sin(u_ * a_ + p_) * np.sin(w_ * b_ + q_) for p_, q_, a_, b_ in nz) / 2.2
         wcap = smooth(np.clip(1.7 * rim_w * (0.8 + 0.3 * np.sin(us * 0.03 + rr.uniform(0, 6.28))), 4.0, None) * w_end(us), 6.0 / s)
         wcap = np.minimum(wcap, np.where(np.isfinite(room_b), np.maximum(0.45 * (room_b + 2 * Vts), 0.0), 1e9))   # a thin spur: each side takes its half
+        wcap = np.minimum(wcap, np.where(stop_u > -1e8, np.maximum(0.8 * (Vts - stop_u) - 2.0, 0.0), 1e9))   # on a ridge: only as far as the ground holds up
+        wsq = np.full(n_l, 1e9)                          # behind a bend of the wall the ground is squeezed: how far back before it is by half
+        for w_ in np.arange(3.0 * rim_w, 0.0, -1.5):
+            P_ = XZ(us, Vts - w_); sp = np.linalg.norm(np.diff(P_, axis=0), axis=1) / ds; sp = np.append(sp, sp[-1])
+            wsq = np.where(sp < 0.5, w_, wsq)
+        wsq = -smooth(-np.minimum(wsq, 3.0 * rim_w), 1.5 / s) if False else np.minimum.reduce([np.roll(wsq, k_) for k_ in range(-3, 4)]) if closed else np.minimum.reduce([wsq[np.clip(np.arange(n_l) + k_, 0, n_l - 1)] for k_ in range(-3, 4)])
+        wcap = np.minimum(wcap, 0.8 * wsq)
         top_abs = Tu + base_u; wmax = float(wcap.max()) + 2.0
         bed_h = float(os.environ.get("RIM_BED", 1.4))    # the beds the tops step by
         rows = [0.4]
@@ -788,11 +795,18 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                 u0 = rr.uniform(u_lo, u_hi); w0 = rr.uniform(rows[0], rows[-1] * 0.8)
                 cc = wander(cc, rr, "u", u0, u0 + rr.uniform(0.5, 1.8) * rim_w, w0, rr.normal(0, 0.08), 0.1, (5.0, 12.0), w0 - 6, w0 + 6, None, rr, 0.35, 0.12)
         dip = rr.normal(0, 0.012, 2)                     # one gentle dip for all the beds
+        Vcap = smooth(np.minimum(Vts, np.where(np.abs(Vtop) < 1e8, Vtop, Vts) + 0.1), 2.0 / s)   # never out past the top of the face itself
+        wback = np.where(stop_u > -1e8, Vts - stop_u - 1.0, 1e9)
+        cap["V"] = Vcap
+        cap["w"] = 1.3 * rim_w
         capH = np.full((n_l, int(rows[-1] / 0.5) + 2), 1e9); wgrid = np.arange(capH.shape[1]) * 0.5
-        for c in cc:
+        big_top = {}
+        for c in sorted(cc, key=lambda c: -area(c["p"])):
             q = c["p"]; m_ = q.mean(0); um, wm = float(m_[0]), float(m_[1]); cw = float(ip(um, wcap))
             if wm > cw or area(q) < 3.0:
                 why["small"] = why.get("small", 0) + 1; continue
+            ext_ = max(float(np.linalg.norm(q[a_] - q[b_])) for a_ in range(len(q)) for b_ in range(a_))
+            thin_ = area(q) / ext_; sliver = thin_ < 0.1 * rim_w   # a sliver a crack cut off a slab: flush with the slab, or it stands as a blade
             if np.dot(q[:, 0], np.roll(q[:, 1], -1)) - np.dot(q[:, 1], np.roll(q[:, 0], -1)) < 0:
                 q = q[::-1]
             qs = []                                      # more points along the long edges, so the slab follows a bend of the wall
@@ -800,9 +814,20 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                 b_ = q[(a_ + 1) % len(q)]; n_e = max(1, int(np.linalg.norm(b_ - q[a_]) / 6.0))
                 qs += [q[a_] + (b_ - q[a_]) * t_ / n_e for t_ in range(n_e)]
             q = np.array(qs); q[:, 1] = np.clip(q[:, 1], 0.3, None)
-            xz = XZ(q[:, 0], ip(q[:, 0], Vts) - q[:, 1]); cx = xz.mean(0)
+            if (q[:, 1] > ip(q[:, 0], wback)).any():       # it would reach past where the ground falls away behind (a ridge)
+                why["ridge"] = why.get("ridge", 0) + 1; continue
+            xz = XZ(q[:, 0], ip(q[:, 0], Vcap) - q[:, 1]); cx = xz.mean(0)
             if not (rect[0] + 4 < cx[0] < rect[2] - 4 and rect[1] + 4 < cx[1] < rect[3] - 4):
                 why["edge"] = why.get("edge", 0) + 1; continue
+            a_w = 0.5 * abs(float(np.dot(xz[:, 0], np.roll(xz[:, 1], -1)) - np.dot(xz[:, 1], np.roll(xz[:, 0], -1))))
+            e_w = float(np.linalg.norm(xz[:, None] - xz[None], axis=2).max())
+            if float(np.ptp(ip(q[:, 0], Vcap))) > 0.35 * float(np.ptp(q[:, 0])) + 2.0:   # the top of the face swings back here: the slab would shear into an arc
+                why["sheared"] = why.get("sheared", 0) + 1; continue
+            if (q[:, 1] > ip(q[:, 0], wsq)).any():   # squeezed behind a bend of the wall: thin arcs, not slabs
+                why["pinched"] = why.get("pinched", 0) + 1; continue
+            uq, vq = UV(xz[:, 0], xz[:, 1]); du_q = np.abs(uq - q[:, 0]); du_q = np.minimum(du_q, Lr - du_q) if closed else du_q
+            if (du_q > 5.0).mean() > 0.4:                       # behind a sharp bend of the wall the cap would fold over itself
+                why["fold"] = why.get("fold", 0) + 1; continue
             uc, vc = UV(np.array([cx[0]]), np.array([cx[1]]))
             du_c = abs(float(uc[0]) - um); du_c = min(du_c, Lr - du_c) if closed else du_c
             if du_c > 6.0:                               # nearer another stretch of the guide: that stretch's ground
@@ -813,7 +838,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             want = (1 - f_) * (float(ip(um, top_abs)) + 0.3) + f_ * (float(np.median(g)) + lift)
             top = np.floor(want / bed_h + 0.5) * bed_h - c["d"]   # a bedding plane
             top = min(top, float(g.min()) + 3.5)         # never standing far clear of the ground
-            if top < float(g.max()) - 8.0 or float(g.min()) < float(ip(um, top_abs)) - 6.0 or lift < -1.0:
+            if sliver and c["big"] in big_top:
+                top = big_top[c["big"]]
+            big_top.setdefault(c["big"], top)
+            if top < float(g.max()) - 8.0 or top < float(np.median(g)) - 3.0 or float(g.min()) < float(ip(um, top_abs)) - 6.0 or lift < -1.0:
                 why["sunk"] = why.get("sunk", 0) + 1; continue
             if lift > -0.3:                              # this far forward the slab shows: the silt is cleared down to its top
                 q0 = c["p"]; b0 = box_of(c)
