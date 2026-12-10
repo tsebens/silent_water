@@ -393,7 +393,7 @@ static func _plants(res: Result, sites: Array[TerrainPlacement.Placed], hub: Net
 		tuning: NetworkTuning, count: int, rng: RandomNumberGenerator, placed: Array[Vector2]) -> void:
 	var half: Vector2 = Vector2(heights.width_m(), heights.length_m()) / 2.0
 	var centre: Vector2 = Vector2(hub.position.x, hub.position.z)
-	var edge_keep: float = tuning.plant_footprint_m + SEARCH_M * 0.25
+	var edge_keep: float = NetworkJunction.PLANT_FOOTPRINT_M + SEARCH_M * 0.25
 	for _k: int in range(count):
 		var dist: float = rng.randf_range(tuning.plant_distance_m.x, tuning.plant_distance_m.y)
 		var phase: float = rng.randf() * TAU / float(PLANT_HEADINGS)

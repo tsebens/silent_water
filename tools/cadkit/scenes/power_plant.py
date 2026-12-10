@@ -205,6 +205,12 @@ def link_conduit(s, c: dict) -> bd.Shape:
     return union([run, rise, over])
 
 
+def colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth) -> list[tuple[str, bd.Shape]]:
+    """The massing solids that get a collision box each, by node name."""
+    return [("Hall", hall), ("Annex", annex), ("Containment", dome), ("Stack", shaft), ("Intake", intake_block),
+            ("Outfall", outfall_block), ("Plinth", plinth)]
+
+
 def cameras(s) -> list[dict]:
     out = []
     for c in s.p["cameras"]:
@@ -329,7 +335,7 @@ def build() -> dict:
 
     # ---- files ----
     ext_solids = [Solid(hall, "concrete"), Solid(annex, "concrete"), Solid(dome, "concrete_dark"),
-                  Solid(shaft, "concrete_dark"), Solid(band, "infra_lamp_amber"),
+                  Solid(shaft, "concrete_dark"),
                   Solid(intake_block, "concrete_dark"), Solid(intake_mouths, "trim_black"),
                   Solid(outfall_block, "concrete_dark"), Solid(outfall_mouth, "trim_black"),
                   Solid(hatch["frame"], "trim_black"), Solid(hatch["leaf"], "infra_metal"),
@@ -339,12 +345,15 @@ def build() -> dict:
                   Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
     ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "PowerPlantExterior")
+    # The stack's lamp band is its own mesh, so the dive can darken it when the plant has no power (JunctionLamp).
+    lamp = export_solids_glb([Solid(band, "infra_lamp_amber")], d / f"{SLUG}_lamp.glb", "PowerPlantLamp")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + parts
+    triangles = ext["triangles"] + lamp["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("PowerPlant", script=None)
     sc.node("Exterior", instance=ext["glb"])
+    sc.node("Lamp", instance=lamp["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in glands:
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
@@ -364,6 +373,15 @@ def build() -> dict:
     anchors["beacon"] = (mx, s.els["strobe"].top, mz)
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
+    # One box per massing element, so the sub can hover over the plinth and past the stack: the plant is too large and
+    # too uneven for the single bounding box a junction's vault gets (JunctionVault uses this body where present).
+    sc.node("Collision", type_="StaticBody3D")
+    for name, shape in colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth):
+        bb = shape.bounding_box()
+        size = (bb.size.X / M, bb.size.Y / M, bb.size.Z / M)
+        centre = (bb.center().X / M, bb.center().Y / M, bb.center().Z / M)
+        sh = sc.sub("BoxShape3D", name.lower(), {"size": size})
+        sc.node(name, parent="Collision", type_="CollisionShape3D", props={"transform": Xform(origin=centre), "shape": sh})
     sc.write(d / f"{SLUG}.tscn")
 
     review = d / "review"
@@ -378,8 +396,9 @@ def build() -> dict:
                    "and a vent stack on its roof, a cooling-water intake and an outfall on its sides, a switchyard annex at the back "
                    "with two hub cable_gland instances, a personnel hatch and a readout_housing on its front, a marker mast with its "
                    "strobe, the cube_link conduit and the shared dry_cube on its plinth in front, where the sub docks on the roof "
-                   "saddle. Static; anchors only.",
-        "tags": ["facility", "power plant", "reactor", "network", "unmanned", "site", "hatch", "readout", "dry cube"],
+                   "saddle. The stack's lamp band is its own Lamp node (the dive darkens it without power), and a Collision body "
+                   "holds a box per massing element. Static; anchors only.",
+        "tags": ["facility", "power plant", "reactor", "network", "unmanned", "site", "hatch", "readout", "dry cube", "lamp", "collision"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
         "anchors": sorted(anchors),

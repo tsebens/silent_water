@@ -378,6 +378,7 @@ const SCENE_PATHS: Array[String] = [
 	"res://assets/models/facilities/field_junction/field_junction.tscn",
 	"res://assets/models/facilities/trunk_junction/trunk_junction.tscn",
 	"res://assets/models/facilities/hub_junction/hub_junction.tscn",
+	"res://assets/models/facilities/power_plant/power_plant.tscn",
 ]
 
 
@@ -575,3 +576,48 @@ func test_only_glands_with_a_line_hold_a_plug() -> void:
 			var plug: Node3D = v.scene.get_node(NodePath(String(GlandTable.NAMES[j.size][g]) + "/Plug")) as Node3D
 			expect_eq(plug.visible, g < j.line_ids.size(), "junction %d gland %d plug" % [j.id, g])
 	_free(a)
+
+
+## A plant's vault (#2363): its scene, its breakers in its hatch, its own collision body on the world layer that
+## leaves the sub's hover point and the cube's plinth top clear, and its lamp.
+func test_power_plant_vault() -> void:
+	var j: NetworkJunction = _junction(4, NetworkJunction.Size.PLANT, Vector3.ZERO, 0.0, [7])
+	j.gland_ids = PackedInt32Array([0])
+	var v: JunctionVault = JunctionVault.new()
+	v.build(j, null, null)
+	expect_eq(v.scene.scene_file_path, SCENE_PATHS[NetworkJunction.Size.PLANT])
+	expect_eq(v.bay_count(), 1)
+	var hatch: Vector3 = v.anchor(&"breaker_bay").position
+	expect(v.bay(7).position.distance_to(hatch) <= JunctionVault.BAY_PROUD_M + POSITION_TOL_M, "breaker in the plant's hatch")
+	expect(v.dock != null and v.dock.can_dock(), "the sub docks at a plant")
+	expect(v.body != null and v.body.collision_layer == JunctionVault.WORLD_LAYER and v.body.collision_mask == 0,
+			"the plant's own body on the world layer")
+	expect(v.body.get_child_count() >= 5, "a box per massing element")
+	var hover: Vector3 = v.anchor(&"sub_hover").position
+	var hatch_face: Vector3 = v.anchor(&"plant_hatch").position
+	for c: Node in v.body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var box: BoxShape3D = cs.shape as BoxShape3D
+		var aabb: AABB = AABB(cs.position - box.size / 2.0, box.size)
+		expect(not aabb.has_point(hover), "%s clear of the sub's hover point" % cs.name)
+		expect(not aabb.grow(-0.01).has_point(hatch_face + Vector3(0.0, 0.0, -0.5)), "%s clear of the water at the hatch" % cs.name)
+	expect(v.lamp != null and v.lamp.meshes().size() > 0, "the stack lamp is driven")
+	v.free()
+
+
+func test_junction_lamp_dark_without_power() -> void:
+	var holder: Node3D = Node3D.new()
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	holder.add_child(mi)
+	var lamp: JunctionLamp = JunctionLamp.new()
+	lamp.lamp = holder
+	lamp.set_lit(false)
+	expect(not lamp.lit and mi.material_override != null, "dark: an override")
+	var mat: StandardMaterial3D = mi.material_override as StandardMaterial3D
+	expect(mat != null and not mat.emission_enabled, "dark: no emission")
+	lamp.set_lit(true)
+	expect(lamp.lit and mi.material_override == null, "lit: the lamp's own role material")
+	expect(not JunctionLamp.should_light(null, 0), "no graph, no light")
+	lamp.free()
+	holder.free()

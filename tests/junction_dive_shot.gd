@@ -1,14 +1,23 @@
 class_name JunctionDiveShot
 extends Node
-## Review sheet of the three junction sizes as a generated dive places them (#1790; needs a display, run under
-## xvfb-run): one field, one trunk and one hub junction of `DiveTerrain.output(seed)`, each seen from in front.
+## Review sheet of the three junction sizes and the power plant as a generated dive places them (#1790, #2363; needs a
+## display, run under xvfb-run): one field, one trunk and one hub junction and a plant of `DiveTerrain.output(seed)`,
+## each seen from in front.
 ##   godot --path . res://tests/junction_dive_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--seed <n>] [--glands]
+##   [--top] [--plant] [--detail]
 ## `--glands` looks at the back of each junction instead, low, where the cables leave their glands; `--top` looks
-## straight down on each junction, to see where every cable meets its gland.
+## straight down on each junction, to see where every cable meets its gland. `--plant` shoots the plant alone.
+## `--detail` builds the 2 m detail ground first, as the dive does (slow: the whole map), so a plant stands on its
+## levelled pad; without it the ground is the 10 m macro grid.
+
+## How far the camera stands off each size (m): field, trunk, hub, plant.
+const REACH_M: Array[float] = [9.0, 13.0, 17.0, 40.0]
 
 var _frames: int = 8
 var _glands: bool = false
 var _top: bool = false
+var _plant_only: bool = false
+var _detail: bool = false
 
 
 func _ready() -> void:
@@ -36,6 +45,10 @@ func _ready() -> void:
 				_glands = true
 			"--top":
 				_top = true
+			"--plant":
+				_plant_only = true
+			"--detail":
+				_detail = true
 		i += 1
 	get_window().size = cell
 	print("[shot] renderer: %s on %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
@@ -68,6 +81,9 @@ func _run(out_path: String, cell: Vector2i, seed_value: int) -> void:
 	var ground: TerrainSite = TerrainSite.new()
 	add_child(ground)
 	ground.build(out)
+	if _detail:
+		ground.begin_detail(DiveTerrain.stations(), DiveTerrain.preset(), DiveTerrain.dive_rules(seed_value), seed_value)
+		ground.finish_detail()
 	var site: NetworkSite = NetworkSite.new()
 	add_child(site)
 	site.build(out.network, ground)
@@ -81,27 +97,32 @@ func _run(out_path: String, cell: Vector2i, seed_value: int) -> void:
 	lamp.omni_range = 40.0
 	cam.add_child(lamp)
 	var shots: Array[Image] = []
-	for size: int in [NetworkJunction.Size.FIELD, NetworkJunction.Size.TRUNK, NetworkJunction.Size.HUB]:
+	var sizes: Array[int] = [NetworkJunction.Size.FIELD, NetworkJunction.Size.TRUNK, NetworkJunction.Size.HUB,
+			NetworkJunction.Size.PLANT]
+	if _plant_only:
+		sizes = [NetworkJunction.Size.PLANT]
+	for size: int in sizes:
 		var v: JunctionVault = _first_of(site, out.network, size)
 		if v == null:
 			print("[shot] no junction of size %d" % size)
 			continue
-		var reach: float = 9.0 + 4.0 * size
+		var reach: float = REACH_M[size]
 		var basis: Basis = v.global_transform.basis
-		var eye: Vector3 = v.global_position + basis * Vector3(reach * 0.3, 2.5 + size, -reach)
-		var target: Vector3 = v.global_position + Vector3(0, 1.0, 0)
+		var eye: Vector3 = v.global_position + basis * Vector3(reach * 0.3, 2.5 + reach * 0.15, -reach)
+		var target: Vector3 = v.global_position + Vector3(0, 1.0 + reach * 0.08, 0)
 		if _glands:
 			# The glands are on the back (+z); look across them from behind and a little above the seabed.
 			var row: Vector3 = v.global_position + basis * Vector3(0.0, 0.3, GlandTable.position_of(size, 0).z)
-			eye = row + basis * Vector3(reach * 0.3, 0.9 + 0.3 * size, reach * 0.4)
+			eye = row + basis * Vector3(reach * 0.3, 0.9 + reach * 0.07, reach * 0.4)
 			target = row
 		if _top:
-			eye = v.global_position + Vector3(0.0, 8.0 + 4.0 * size, 0.0)
+			eye = v.global_position + Vector3(0.0, reach * 1.2, 0.0)
 			target = v.global_position
 			cam.look_at_from_position(eye, target, basis.z)
 		else:
 			cam.look_at_from_position(eye, target, Vector3.UP)
 		lamp.position = Vector3(0.0, 1.0, 0.0)
+		lamp.omni_range = maxf(40.0, reach * 2.0)
 		cam.current = true
 		for f: int in range(_frames):
 			await RenderingServer.frame_post_draw

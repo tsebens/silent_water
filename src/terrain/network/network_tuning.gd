@@ -18,7 +18,8 @@ extends Resource
 @export var junction_min_separation_m: float = 60.0
 
 ## Footprint radius (m) and pad relief (m) per junction size (field, trunk, hub), indexed by NetworkJunction.Size.
-## A plant's are [member plant_footprint_m] and [member plant_pad_relief_m]; read either through [method footprint_for].
+## A plant's are [constant NetworkJunction.PLANT_FOOTPRINT_M] and [member plant_pad_relief_m]; read either through
+## [method footprint_for] and [method relief_for].
 @export var footprint_m: PackedFloat32Array = PackedFloat32Array([8.0, 12.0, 18.0])
 @export var pad_relief_m: PackedFloat32Array = PackedFloat32Array([2.0, 3.0, 4.0])
 
@@ -29,8 +30,7 @@ extends Resource
 @export var plant_distance_m: Vector2 = Vector2(180.0, 320.0)
 ## A plant keeps at least this far (m) from every placed site, where the map allows.
 @export var plant_site_clearance_m: float = 150.0
-## A plant's footprint radius (m), its 37 x 35 m pad, and the relief (m) its pad allows.
-@export var plant_footprint_m: float = 21.0
+## The relief (m) a plant's pad allows (its footprint is the model's, [constant NetworkJunction.PLANT_FOOTPRINT_M]).
 @export var plant_pad_relief_m: float = 3.0
 
 ## Routing costs over the macro grid.
@@ -71,7 +71,7 @@ extends Resource
 
 ## Footprint radius (m) of a junction or plant of [param size] (a [enum NetworkJunction.Size]).
 func footprint_for(size: int) -> float:
-	return plant_footprint_m if size == NetworkJunction.Size.PLANT else footprint_m[size]
+	return NetworkJunction.PLANT_FOOTPRINT_M if size == NetworkJunction.Size.PLANT else footprint_m[size]
 
 
 ## The pad relief (m) a junction or plant of [param size] allows.
@@ -96,7 +96,7 @@ func is_valid() -> bool:
 		return false
 	if plant_count.x < 0 or plant_count.x > plant_count.y or plant_distance_m.x > plant_distance_m.y:
 		return false
-	if plant_footprint_m <= 0.0 or plant_pad_relief_m < 0.0 or plant_site_clearance_m < 0.0:
+	if plant_pad_relief_m < 0.0 or plant_site_clearance_m < 0.0:
 		return false
 	for k: Variant in source_strength:
 		var r: Vector2 = source_strength[k]
