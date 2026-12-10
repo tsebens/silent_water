@@ -84,3 +84,45 @@ func test_shader_reads_vertex_data_and_has_no_per_frame_gdscript() -> void:
 	var gd: String = FileAccess.get_file_as_string(DIR + "rock_material.gd")
 	expect(not gd.contains("_process"), "no per-frame GDScript")
 	expect(not src.contains("sampler2D"), "no texture reads")
+
+
+func test_silt_comes_from_the_biome() -> void:
+	expect_near(Decorator.rock_silt_of(&"mud_flat"), 1.0, 0.001)
+	expect(Decorator.rock_silt_of(&"sediment_plain") > 0.0, "sediment plain has some silt")
+	expect_near(Decorator.rock_silt_of(&"hard_ground"), 0.0, 0.001)
+	expect_near(Decorator.rock_silt_of(&"no_such_biome"), 0.0, 0.001)
+	var m: RockMaterial = RockMaterial.for_role(&"floor_rock")
+	var got: Vector3 = m.get_shader_parameter(&"tint_silt") as Vector3
+	expect_near(got.y, Palette.main().color(&"floor_silt").g, 0.001)
+
+
+func test_tile_batches_carry_each_rocks_silt() -> void:
+	var d: DecorationDef = _def(&"rock_cobbles")
+	expect(d != null, "rock_cobbles registered")
+	if d == null:
+		return
+	var list: Array[Decorator.Placed] = []
+	for i: int in range(3):
+		var p: Decorator.Placed = _placed(d, i)
+		p.variant = 0
+		p.silt = 0.25 * float(i + 1)
+		list.append(p)
+	var tile: DecoratorTile = DecoratorTile.new()
+	tile.build(list, {})
+	expect(not tile.batches.is_empty(), "batches built")
+	for bi: int in range(tile.batches.size()):
+		var b: MultiMeshInstance3D = tile.batches[bi]
+		expect(b.multimesh.use_custom_data, "%s carries custom data" % b.name)
+		var seen: Array[float] = []
+		for c: Color in tile.batch_customs(bi):
+			seen.append(snappedf(c.r, 0.01))
+			expect_near(c.g, d.burial_depth, 0.001)
+		seen.sort()
+		expect_eq(seen, [0.25, 0.5, 0.75] as Array[float])
+	tile.free()
+
+
+func test_shader_draws_cracks_and_silt_from_its_inputs() -> void:
+	var src: String = FileAccess.get_file_as_string(DIR + "rock.gdshader")
+	expect(src.contains("rock_data.a"), "crack cell size from COLOR alpha")
+	expect(src.contains("INSTANCE_CUSTOM"), "silt from the instance's custom data")
