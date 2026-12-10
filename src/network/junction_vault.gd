@@ -18,6 +18,7 @@ const SCENES: Array[PackedScene] = [
 	preload("res://assets/models/facilities/field_junction/field_junction.tscn"),
 	preload("res://assets/models/facilities/trunk_junction/trunk_junction.tscn"),
 	preload("res://assets/models/facilities/hub_junction/hub_junction.tscn"),
+	preload("res://assets/models/facilities/power_plant/power_plant.tscn"),
 ]
 ## Interactables are found on this physics layer.
 const GRAB_LAYER: int = 2

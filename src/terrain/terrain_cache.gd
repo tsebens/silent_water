@@ -10,7 +10,7 @@ extends RefCounted
 
 ## Bump when generator code changes the output (any stage, any default it reads that the digest cannot see).
 ## test_terrain_cache.gd pins a digest of a small fixed-seed output; a changed output without a bump fails it.
-const GENERATOR_VERSION: int = 5
+const GENERATOR_VERSION: int = 6
 const EXTENSION: String = "swto"
 const DEFAULT_DIR: String = "user://terrain_cache"
 const DEFAULT_MAX_BYTES: int = 1 << 30  # 1 GiB

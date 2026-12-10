@@ -1,8 +1,9 @@
 class_name NetworkJunction
 extends Resource
-## One junction of the seabed network: a vault with a breaker per outgoing line.
+## One junction of the seabed network: a vault with a breaker per outgoing line. A power plant (#2362) is a node of
+## size PLANT: its lines leave by its own glands and breakers, and a reactor source feeds it.
 
-enum Size { FIELD, TRUNK, HUB }
+enum Size { FIELD, TRUNK, HUB, PLANT }
 enum BreakerState { CLOSED, TRIPPED, BLOWN }
 
 @export var id: int = 0

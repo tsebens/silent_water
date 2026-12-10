@@ -6,6 +6,7 @@ const SCENES: Array[String] = [
 	"res://assets/models/facilities/field_junction/field_junction.tscn",
 	"res://assets/models/facilities/trunk_junction/trunk_junction.tscn",
 	"res://assets/models/facilities/hub_junction/hub_junction.tscn",
+	"res://assets/models/facilities/power_plant/power_plant.tscn",
 ]
 
 
@@ -106,7 +107,7 @@ func test_each_line_takes_nearest_free_gland_and_facing_points_feed_at_upstream(
 
 
 func test_gland_table_matches_scenes() -> void:
-	for size: int in range(3):
+	for size: int in range(SCENES.size()):
 		var packed: PackedScene = load(SCENES[size]) as PackedScene
 		expect(packed != null, "scene loads: %s" % SCENES[size])
 		if packed == null:
@@ -133,11 +134,12 @@ const GLAND_SCENES: Array[String] = [
 	"res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn",
 	"res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn",
 	"res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn",
+	"res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn",
 ]
 
 
 func test_gland_exits_match_the_gland_scenes() -> void:
-	for size: int in range(3):
+	for size: int in range(SCENES.size()):
 		var root: Node = (load(GLAND_SCENES[size]) as PackedScene).instantiate()
 		var cable: Marker3D = root.get_node_or_null(^"Cable") as Marker3D
 		expect(cable != null, "%s has a Cable marker" % GLAND_SCENES[size])
@@ -149,7 +151,7 @@ func test_gland_exits_match_the_gland_scenes() -> void:
 
 
 func test_exit_is_out_along_the_heading_from_the_gland() -> void:
-	for size: int in range(3):
+	for size: int in range(SCENES.size()):
 		for g: int in range(GlandTable.count(size)):
 			var base: Vector3 = GlandTable.position_of(size, g)
 			var tip: Vector3 = GlandTable.exit_of(size, g)
