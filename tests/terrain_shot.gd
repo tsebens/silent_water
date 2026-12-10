@@ -200,6 +200,20 @@ func _ready() -> void:
 	_run(cfg)
 
 
+## A shader from before the texture array (#2332) reads each layer's files through its own samplers: bind those it declares.
+static func bind_layer_files(mat: ShaderMaterial) -> void:
+	var declared: Dictionary = {}
+	for u: Dictionary in mat.shader.get_shader_uniform_list():
+		declared[String(u["name"])] = true
+	for i: int in TerrainMaterial.LAYERS.size():
+		var stem: String = TerrainMaterial.TEXTURE_STEMS[i]
+		for kind: String in ["detail", "normal", "roughness"]:
+			var param: String = "%s_%s" % [kind, TerrainMaterial.LAYERS[i]]
+			var path: String = "%s%s/%s_%s.png" % [TerrainMaterial.TEXTURE_DIR, stem, stem, kind]
+			if declared.has(param) and ResourceLoader.exists(path):
+				mat.set_shader_parameter(StringName(param), load(path))
+
+
 func _run(cfg: Dictionary) -> void:
 	var kind: String = String(cfg["kind"])
 	var setup: Dictionary = SETUP[kind]
@@ -225,6 +239,7 @@ func _run(cfg: Dictionary) -> void:
 		var sh: Shader = Shader.new()
 		sh.code = FileAccess.get_file_as_string(String(cfg["before"]))
 		mat.shader = sh
+		bind_layer_files(mat)
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = build_mesh(ground)
 	mi.material_override = mat
