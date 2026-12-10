@@ -27,18 +27,19 @@ shader_type spatial;
 // a darker silt drift or a lighter scoured strip. Subtle, and colour still comes only from the palette tints.
 //
 // Roughness per layer (#2331): each layer has its own roughness (rough_<layer>), blended with the same weights as the colour,
-// so silt keeps a soft sheen under a lamp while gravel and rock stay matte. A soft layer also has a roughness texture
-// (roughness_mud, roughness_sand; 0.5 is neutral, so it only varies the layer's value: for mud, smoother on fresh mounds
-// and in settled lows, rough in burrow openings; for sand, coarser on ripple crests). It is read like the detail texture,
-// only where the layer has weight and within the detail distance: 2 more fetches a layer on flat ground, 6 on steep.
-// roughness_scale multiplies the result (1 is as authored).
+// so silt keeps a soft sheen under a lamp while gravel and rock stay matte. A soft layer (mud, sand, gravel) also has a
+// roughness texture (roughness_<layer>; 0.5 is neutral, so it only varies the layer's value). Mud is smoother on fresh
+// mounds and in settled lows and rough in burrow openings; sand is coarser on ripple crests; gravel's stones are smoother
+// than the silt between them. It is read like the detail texture, only where the layer has weight and within the detail
+// distance: 2 more fetches a layer on flat ground, 6 on steep. roughness_scale multiplies the result (1 is as authored).
 //
 // Sand's own tiling (#2330): sand's ripples have a heading, which a full-turn variant rotation would scramble patch by
 // patch. Sand's fetches use a second Tiling with the same variants and offsets but a small turn (tiling_rotation_sand).
 //
-// Final fetch counts: flat ground within the detail distance is 29 (the 23 below, plus 1 second-scale, 1 mid-scale and 2 each
-// for mud and sand roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and 4 a layer for the roughness, so at worst 80. With tiling off: 15 flat. Beyond the
-// detail distance: 4. (The second scale and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
+// Final fetch counts: flat ground within the detail distance is 31 (the 23 below, plus 1 second-scale, 1 mid-scale and
+// 2 for each soft layer's roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and
+// 4 a layer for the roughness, so at worst 86. With tiling off: 18 flat. Beyond the detail distance: 4. (The second scale
+// and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
 //
 // Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
 // for the layers that have weight, each 2 samples, plus 3 macro variation); triplanar only on steep fragments, where each
@@ -108,6 +109,7 @@ uniform float rough_rock : hint_range(0.0, 1.0) = 0.90;
 uniform float rough_cliff : hint_range(0.0, 1.0) = 0.95;
 uniform sampler2D roughness_mud : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D roughness_sand : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D roughness_gravel : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float rough_detail : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
@@ -313,7 +315,11 @@ void fragment() {
 	if (far < 1.0 && b[1] > 0.0) {
 		r_sand += (detail(roughness_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) - 0.5) * rough_detail * (1.0 - far);
 	}
-	float rough = (r_mud * b[0] + r_sand * b[1] + rough_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
+	float r_gravel = rough_gravel;
+	if (far < 1.0 && b[2] > 0.0) {
+		r_gravel += (detail(roughness_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) - 0.5) * rough_detail * (1.0 - far);
+	}
+	float rough = (r_mud * b[0] + r_sand * b[1] + r_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
 	// Lighter scoured patches are a little smoother, darker silt a little rougher.
 	ROUGHNESS = clamp(rough * roughness_scale - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
 	SPECULAR = 0.3;

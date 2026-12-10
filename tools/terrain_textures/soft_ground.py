@@ -1,4 +1,4 @@
-"""Soft-ground height fields for the terrain layers (M33.3, #2330): mud and sand.
+"""Soft-ground height fields for the terrain layers (M33.3, #2330): mud, sand and gravel.
 
 A soft layer is built in metres, as a diver sees it: a calm surface that carries a few distinct, soft forms at 5 to 50 cm
 (animal mounds with their burrow openings, pits, small holes in clusters, wandering trails), never an even grain.
@@ -316,6 +316,68 @@ def sand(rng: np.random.Generator, size: int) -> SoftMaps:
     crest = np.clip((h - blur(h, 0.04 * px)) / 0.005, -1.0, 1.0)
     detail = 0.5 + 0.2 * soft_noise(rng, size, 3, 3) + 0.07 * crest - 0.2 * holes
     rough = 0.5 + 0.05 * soft_noise(rng, size, 5, 2) + 0.06 * crest + 0.2 * holes
+    return SoftMaps(h, np.clip(detail, 0.0, 1.0), np.clip(rough, 0.0, 1.0))
+
+
+def _stones(rng: np.random.Generator, height: np.ndarray, tone: np.ndarray, cover: np.ndarray, cells: int,
+            r_lo_m: float, r_hi_m: float, keep: float) -> None:
+    """One size pass of rounded stones, one candidate per cell of a jittered cells x cells grid (so they tile and are
+    spread evenly; where two overlap the higher one shows). A stone is kept more often where `cover` is high. Each is a low dome with a lobed outline, standing about a
+    third of its radius proud of the silt; where it is the highest thing it also sets `tone` to its own grey."""
+    size = height.shape[0]
+    px = size / TILE_M
+    cell = size / cells
+    for cy in range(cells):
+        for cx in range(cells):
+            jx, jy, pick, rr, proud, grey = rng.random(6)
+            x = (cx + jx) * cell
+            y = (cy + jy) * cell
+            stretch = 1.0 + 0.35 * rng.random()
+            seeds = rng.random(3)
+            if pick > keep * cover[int(y) % size, int(x) % size]:
+                continue
+            radius = (r_lo_m + (r_hi_m - r_lo_m) * rr * rr) * px
+            top = radius / px * (0.3 + 0.25 * proud)
+            idx, dx, dy = _window(size, x, y, radius * 1.5)
+            ang = seeds[0] * np.pi
+            c, sn = np.cos(ang), np.sin(ang)
+            u = (c * dx + sn * dy) / stretch
+            v = (-sn * dx + c * dy) * stretch
+            theta = np.arctan2(v, u)
+            lobes = 1.0 + 0.12 * np.sin(2.0 * theta + seeds[1] * 6.28) + 0.08 * np.sin(3.0 * theta + seeds[2] * 6.28)
+            t = np.hypot(u, v) / (radius * lobes)
+            dome = top * np.clip(1.0 - t * t, 0.0, 1.0) ** 0.6
+            win = height[idx]
+            higher = dome > win
+            height[idx] = np.where(higher, dome, win)
+            tone[idx] = np.where(higher, grey - 0.5, tone[idx])
+
+
+def gravel(rng: np.random.Generator, size: int) -> SoftMaps:
+    """Gravel: separate rounded stones in three sizes (cobbles to 6 cm, pebbles, grit), partly buried in silt.
+
+    The stones are distinct forms with silt between them, never touching plates. They gather in patches and thin out
+    where silt has settled over them, so the layer reads as stony ground and not as an even grain. Each stone has its
+    own grey; the silt between is darker and a little rougher.
+    """
+    px = size / TILE_M
+    cover = np.clip(soft_noise(rng, size, 3, 3) * 1.5 + 1.0, 0.0, 1.0)
+    stones = np.zeros((size, size))
+    tone = np.zeros((size, size))
+    _stones(rng, stones, tone, cover, 16, 0.03, 0.06, 0.6)
+    _stones(rng, stones, tone, cover, 64, 0.013, 0.028, 0.9)
+    _stones(rng, stones, tone, cover, 150, 0.006, 0.012, 0.95)
+    # Silt settles between and over the lower stones: it fills to a level that rises where cover is thin.
+    silt = 0.0008 + 0.006 * (1.0 - cover) + 0.0015 * soft_noise(rng, size, 6, 2)
+    is_stone = np.clip((stones - silt) / 0.0015, 0.0, 1.0)
+    h = np.maximum(stones, silt)
+    h = blur(h, 0.7) + 0.008 * soft_noise(rng, size, 2, 2)
+    h += 0.0003 * (rng.random((size, size)) - 0.5)
+    is_stone = blur(is_stone, 0.7)
+    tone = blur(tone, 0.7)
+
+    detail = 0.42 + 0.1 * soft_noise(rng, size, 3, 3) + is_stone * (0.12 + 0.3 * tone)
+    rough = 0.55 + 0.04 * soft_noise(rng, size, 5, 2) - is_stone * (0.1 + 0.1 * tone)
     return SoftMaps(h, np.clip(detail, 0.0, 1.0), np.clip(rough, 0.0, 1.0))
 
 

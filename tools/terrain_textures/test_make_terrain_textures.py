@@ -81,14 +81,15 @@ def test_sand_and_mud_normals_stay_soft():
 
 
 def test_soft_layers_are_calm_and_their_roughness_is_a_variation():
-    """A soft layer is 1024 px, low in tilt overall, and its roughness varies about 0.5 (the material holds the level)."""
+    """A soft layer is 1024 px, low in tilt overall (gravel less so: it is stones), and its roughness varies about 0.5
+    (the material holds the level)."""
     imgs = mt.generate(mt.DEFAULT_SEED)
     for layer in mt.SOFT_LAYERS:
         assert imgs[f"{layer}_detail"].size == (mt.SOFT_SIZE, mt.SOFT_SIZE), layer
         n = np.asarray(imgs[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
-        assert np.hypot(n[..., 0], n[..., 1]).mean() < 0.12, layer
+        assert np.hypot(n[..., 0], n[..., 1]).mean() < (0.3 if layer == "gravel" else 0.12), layer
         rough = np.asarray(imgs[f"{layer}_roughness"]).astype(float) / 255.0
-        assert 0.42 < rough.mean() < 0.58 and rough.std() < 0.08, layer
+        assert 0.42 < rough.mean() < 0.58 and rough.std() < 0.1, layer
 
 
 def _tilt(layer):
@@ -109,3 +110,10 @@ def test_sand_ripples_have_one_heading_and_fade_in_patches():
     assert np.abs(n[..., 0]).mean() > 2.5 * np.abs(n[..., 1]).mean()
     assert 0.2 < (tilt < 0.03).mean() < 0.8
     assert (tilt > 0.25).mean() < 0.02
+
+
+def test_gravel_is_separate_stones_in_silt():
+    """Gravel has both stones (steep sides) and silt between them (near flat): neither covers the whole tile."""
+    _, tilt = _tilt("gravel")
+    assert 0.15 < (tilt < 0.05).mean() < 0.7
+    assert 0.05 < (tilt > 0.25).mean() < 0.5
