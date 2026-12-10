@@ -1,0 +1,29 @@
+ok   needs a flat pad 37 x 35 m (x -18..18, z -19..16), front toward -z
+ok   service point plant_hatch sits on hall
+ok   service point plant_hatch: 1.0 m above where the diver hangs (band 0.6-1.8)
+ok   service point plant_hatch is within hall's height
+ok   service point plant_hatch: 1.5 m of clear water in front
+ok   service point readout sits on hall
+ok   service point readout: 1.1 m above where the diver hangs (band 0.6-1.8)
+ok   service point readout is within hall's height
+ok   service point readout: 1.5 m of clear water in front
+ok   service point cube_diver_lock sits on cube_lock
+ok   service point cube_diver_lock: 1.2 m above where the diver hangs (band 0.6-1.8)
+ok   service point cube_diver_lock is within cube_lock's height
+ok   service point cube_diver_lock: 1.5 m of clear water in front
+ok   cable cube_link starts at hall
+ok   cable cube_link ends at cube_chamber
+ok   cable cube_link: 4 m
+ok   cable out_1 starts at gland_out_1
+ok   cable out_2 starts at gland_out_2
+ok   the connector at [0, -12.1] is on cube_dock_saddle
+ok   the sub's belly port is over the connector
+ok   resting on cube_dock_saddle, the sub's keel is at y = 3.9 m with nothing else under its hull
+ok   approach from (0, -90) to (0, -12.1), 8 m wide at the sub's height, is clear, then the sub settles 2 m onto the dock
+
+# swims
+plant_hatch (enter_plant): 8 m swim from the sub's lock-out
+readout (read_network): 10 m swim from the sub's lock-out
+cube_diver_lock (enter_dry): 4 m swim from the sub's lock-out
+
+0 problem(s)
