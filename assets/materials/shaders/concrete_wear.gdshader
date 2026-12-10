@@ -53,12 +53,12 @@ uniform float triplanar_sharpness : hint_range(1.0, 16.0) = 6.0;
 uniform float worn_lo : hint_range(0.0, 1.0) = 0.06;           // edge-map value where the aggregate starts to show
 uniform float worn_hi : hint_range(0.0, 1.0) = 0.35;
 uniform float worn_amount : hint_range(0.0, 1.0) = 0.9;
-uniform float broken_lo : hint_range(0.0, 1.0) = 0.35;         // edge-map value where corners start to break off
+uniform float broken_lo : hint_range(0.0, 1.0) = 0.3;          // edge-map value where corners start to break off
 uniform float broken_hi : hint_range(0.0, 1.0) = 0.8;
 uniform float broken_amount : hint_range(0.0, 1.0) = 0.8;
 uniform float broken_patch : hint_range(0.0, 1.0) = 0.55;      // share of the edges that are broken at all (patchy)
 uniform float breakup_m = 1.4;                                 // size of the noise that breaks the wear up, metres
-uniform float breakup_strength : hint_range(0.0, 1.0) = 0.5;
+uniform float breakup_strength : hint_range(0.0, 1.0) = 0.85;
 uniform float height_blend : hint_range(0.0, 1.0) = 0.35;      // how much a layer's height decides where it shows
 
 group_uniforms silt_masks;
@@ -159,9 +159,10 @@ void fragment() {
 	float n3 = fbm(obj_pos / silt_breakup_m + 19.1);
 
 	// Masks.
-	float m_worn = smoothstep(worn_lo, worn_hi, edge + (n1 - 0.5) * breakup_strength * 0.5) * worn_amount;
+	// The noise scales the edge mask, so the worn band widens, narrows and stops along an edge rather than framing it.
+	float m_worn = smoothstep(worn_lo, worn_hi, edge * mix(1.0, 0.15 + 1.7 * n1 * n1, breakup_strength)) * worn_amount;
 	float patchy = smoothstep(1.0 - broken_patch - 0.08, 1.0 - broken_patch + 0.08, n2);
-	float m_broken = smoothstep(broken_lo, broken_hi, edge + (n2 - 0.5) * breakup_strength * 0.6) * broken_amount * patchy;
+	float m_broken = smoothstep(broken_lo, broken_hi, edge * mix(1.0, 0.1 + 2.2 * n2 * n2, breakup_strength)) * broken_amount * patchy;
 	float up = n_geo.y;
 	float m_silt = max(smoothstep(silt_up_lo, silt_up_hi, up + (n3 - 0.5) * 0.5) * silt_top,
 			(1.0 - smoothstep(silt_ao_lo, silt_ao_hi, ao + (n3 - 0.5) * 0.3)) * silt_crevice);
