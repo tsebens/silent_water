@@ -24,6 +24,7 @@ static func read(out: TerrainOutput, x: float, z: float) -> Dictionary:
 		feats[name] = (out.features[name] as TerrainGrid).data[q]
 	return {
 		"inside": true,
+		"network": nearest_network(out, x, z),
 		"cell": c,
 		"depth": -g.data[q],
 		"slope_deg": slope_deg(g, c.x, c.y),
@@ -31,6 +32,40 @@ static func read(out: TerrainOutput, x: float, z: float) -> Dictionary:
 		"territory": q < out.territory.size() and out.territory[q] != 0,
 		"features": feats,
 	}
+
+
+## How close (m, in plan) the cursor must be to a line or junction for the readout to name it.
+const NETWORK_REACH_M: float = 25.0
+
+
+## The network element nearest world (x, z), in plan, within [constant NETWORK_REACH_M]: {} when there is none,
+## else `kind` (&"junction" or &"line"), `id`, `distance` (m), and for a junction `size`, for a line `gauge`,
+## `live`, `length` (m) and its endpoint junction ids `from` and `to` (-1 off the map). A junction wins over a line
+## inside its reach.
+static func nearest_network(out: TerrainOutput, x: float, z: float) -> Dictionary:
+	if out == null or out.network == null:
+		return {}
+	var p: Vector2 = Vector2(x, z)
+	var best: Dictionary = {}
+	var best_d: float = NETWORK_REACH_M
+	for j: NetworkJunction in out.network.junctions:
+		var d: float = p.distance_to(Vector2(j.position.x, j.position.z))
+		if d <= best_d:
+			best_d = d
+			best = {"kind": &"junction", "id": j.id, "distance": d, "size": j.size}
+	if not best.is_empty():
+		return best
+	for l: NetworkLine in out.network.lines:
+		var pl: PackedVector3Array = l.polyline
+		for i: int in range(pl.size() - 1):
+			var a: Vector2 = Vector2(pl[i].x, pl[i].z)
+			var b: Vector2 = Vector2(pl[i + 1].x, pl[i + 1].z)
+			var d: float = p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b))
+			if d < best_d:
+				best_d = d
+				best = {"kind": &"line", "id": l.id, "distance": d, "gauge": l.gauge, "live": l.live,
+						"length": TerrainLabLayerModel.polyline_length(pl), "from": l.from_junction, "to": l.to_junction}
+	return best
 
 
 ## Slope at cell (i, j) in degrees, from central differences (one-sided at the edges).
@@ -59,6 +94,14 @@ static func describe(r: Dictionary) -> String:
 		var d: float = feats[n] as float
 		parts.append("%s %s" % [n, "none" if is_inf(d) or d >= 1.0e17 else "%.0f m" % d])
 	lines.append("  ".join(parts))
+	var net: Dictionary = r.get("network", {}) as Dictionary
+	if not net.is_empty():
+		if net["kind"] == &"junction":
+			lines[1] += "   |   %s junction %d (%.0f m)" % [TerrainLabLayerModel.GAUGE_NAMES[clampi(net["size"] as int, 0, 2)], net["id"], net["distance"]]
+		else:
+			lines[1] += "   |   %s line %d, %s, %.0f m long, junction %d to %s (%.0f m)" % [
+					TerrainLabLayerModel.gauge_name(net["gauge"] as int), net["id"], "live" if net["live"] else "dead", net["length"],
+					net["from"], "off the map" if (net["to"] as int) < 0 else str(net["to"]), net["distance"]]
 	return "\n".join(lines)
 
 

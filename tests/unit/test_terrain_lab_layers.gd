@@ -262,3 +262,98 @@ func test_shallow_layer_marks_the_band_and_the_largest_bank() -> void:
 	expect(cols[o.height.index(4, 1)].a == 0.0, "deep cell clear")
 	expect(cols[o.height.index(5, 0)].a > 0.0, "small patch drawn")
 	expect(cols[o.height.index(1, 1)] != cols[o.height.index(5, 0)], "largest bank differs from the rest")
+
+
+## A two-junction network on the synthetic output: a live trunk line with two markers and a dead field line with a
+## break 5 m along it, plus one external source.
+func _with_network(o: TerrainOutput) -> TerrainOutput:
+	var rec: NetworkRecord = NetworkRecord.new()
+	for spec: Array in [[0, NetworkJunction.Size.TRUNK, Vector3(-20.0, -100.0, 0.0)], [1, NetworkJunction.Size.FIELD, Vector3(10.0, -60.0, 0.0)]]:
+		var j: NetworkJunction = NetworkJunction.new()
+		j.id = spec[0] as int
+		j.size = spec[1] as NetworkJunction.Size
+		j.position = spec[2] as Vector3
+		rec.junctions.append(j)
+	var a: NetworkLine = NetworkLine.new()
+	a.id = 0
+	a.gauge = 2
+	a.from_junction = 0
+	a.to_junction = 1
+	a.polyline = PackedVector3Array([Vector3(-20.0, -100.0, 0.0), Vector3(10.0, -60.0, 0.0)])
+	a.markers = PackedVector3Array([Vector3(-10.0, -90.0, 0.0), Vector3(0.0, -70.0, 0.0)])
+	var b: NetworkLine = NetworkLine.new()
+	b.id = 1
+	b.gauge = 1
+	b.from_junction = 1
+	b.live = false
+	b.break_at_m = 5.0
+	b.polyline = PackedVector3Array([Vector3(10.0, -60.0, 0.0), Vector3(10.0, -60.0, 10.0)])
+	rec.lines.append_array([a, b])
+	var s: NetworkSource = NetworkSource.new()
+	s.position = Vector3(-20.0, -100.0, -15.0)
+	s.junction_id = 0
+	s.strength = 500.0
+	rec.sources.append(s)
+	o.network = rec
+	return o
+
+
+func test_network_layers_are_line_layers_and_round_trip() -> void:
+	for l: StringName in [TerrainLabLayerModel.NETWORK, TerrainLabLayerModel.ROUTE_MARKERS]:
+		expect(TerrainLabLayerModel.ORDER.has(l), "%s in ORDER" % l)
+		expect(not TerrainLabLayerModel.TEXTURED.has(l), "%s is line geometry" % l)
+	var a: TerrainLabLayerModel = TerrainLabLayerModel.new()
+	a.set_on(TerrainLabLayerModel.NETWORK, true)
+	var b: TerrainLabLayerModel = TerrainLabLayerModel.new()
+	b.from_dict(a.to_dict())
+	expect(b.is_on(TerrainLabLayerModel.NETWORK))
+	expect(not b.is_on(TerrainLabLayerModel.ROUTE_MARKERS))
+
+
+func test_network_rows_carry_gauge_state_and_break() -> void:
+	var m: TerrainLabLayerModel = TerrainLabLayerModel.new()
+	var o: TerrainOutput = _with_network(_out())
+	var rows: Array[Dictionary] = m.network_lines(o)
+	expect_eq(rows.size(), 2)
+	expect_eq(rows[0]["gauge"], 2)
+	expect_near(rows[0]["length"] as float, 50.0, 0.001)
+	expect_eq(rows[0]["color"], TerrainLabLayerModel.line_color(2, true))
+	expect(not rows[0].has("break_pos"), "a whole line has no break")
+	expect_eq(rows[1]["color"], Palette.main().color(TerrainLabLayerModel.DEAD_SWATCH))
+	expect((rows[1]["break_pos"] as Vector3).is_equal_approx(Vector3(10.0, -60.0, 5.0)), "break 5 m along the line")
+	expect(TerrainLabLayerModel.line_color(1, true) != TerrainLabLayerModel.line_color(3, true), "gauges differ in colour")
+	expect((rows[0]["width"] as float) > (rows[1]["width"] as float), "a trunk line is drawn wider than a field line")
+	var verts: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+	TerrainLabLayerModel.add_ribbon(verts, cols, rows[1]["points"] as PackedVector3Array, 4.0, 1.0, Color.WHITE)
+	expect_eq(verts.size(), 6, "one quad per segment")
+	expect_near(verts[0].y, -59.0, 0.001, "lifted off the line")
+	expect_near(absf(verts[0].x - 10.0), 2.0, 0.001, "half the width to each side")
+	TerrainLabLayerModel.add_disc(verts, cols, Vector3.ZERO, 5.0, 0.0, Color.WHITE, 8)
+	expect_eq(verts.size(), 6 + 24)
+	expect_eq(cols.size(), verts.size())
+	var js: Array[Dictionary] = m.network_junctions(o)
+	expect_eq(js.size(), 2)
+	expect((js[0]["radius"] as float) > (js[1]["radius"] as float), "a trunk junction's footprint is the larger")
+	expect_eq(m.network_sources(o).size(), 1)
+	var marks: Array[Dictionary] = m.route_markers(o)
+	expect_eq(marks.size(), 2)
+	expect(marks[0]["live"] as bool)
+	expect(m.network_lines(_out()).is_empty() and m.route_markers(_out()).is_empty(), "no network, no rows")
+
+
+func test_readout_names_the_nearest_line_or_junction() -> void:
+	var o: TerrainOutput = _with_network(_out())
+	var at_junction: Dictionary = TerrainLabHoverModel.nearest_network(o, 12.0, 1.0)
+	expect_eq(at_junction["kind"], &"junction")
+	expect_eq(at_junction["id"], 1)
+	var far: TerrainOutput = _with_network(_out())
+	far.network.junctions.clear()
+	var on_line: Dictionary = TerrainLabHoverModel.nearest_network(far, -5.0, 3.0)
+	expect_eq(on_line["kind"], &"line")
+	expect_eq(on_line["id"], 0)
+	expect_near(on_line["distance"] as float, 3.0, 0.001)
+	expect(TerrainLabHoverModel.nearest_network(far, -5.0, 200.0).is_empty(), "nothing within reach")
+	expect(TerrainLabHoverModel.nearest_network(_out(), 0.0, 0.0).is_empty(), "no network")
+	var text: String = TerrainLabHoverModel.describe(TerrainLabHoverModel.read(far, -5.0, 3.0))
+	expect(text.contains("trunk line 0, live"), text)

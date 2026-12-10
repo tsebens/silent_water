@@ -8,6 +8,13 @@ extends SubViewportContainer
 
 const FOV_DEG: float = 60.0
 
+## Network layer: how far a line is lifted off the ground so it does not z-fight (m), half the size of a break's
+## cross (m), the post height of a field junction (a trunk is twice, a hub three times), and a route marker's post.
+const LINE_LIFT_M: float = 1.5
+const BREAK_CROSS_M: float = 8.0
+const JUNCTION_POST_M: float = 25.0
+const MARKER_POST_M: float = 6.0
+
 const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Alt+Home resets"
 const HINT_FLY: String = "Fly: WASD moves, Q/E down/up, Shift fast, hold right mouse to look, Tab orbits, Alt+Home resets"
 
@@ -19,6 +26,8 @@ var stale: bool = false
 var layers: TerrainLabLayerModel = TerrainLabLayerModel.new()
 ## Fired with the readout text as the cursor moves over the map (or "" when it leaves).
 signal hover_changed(text: String)
+## Tuning the network layer reads junction footprints from (the lab's live one; the defaults when null).
+var network_tuning: NetworkTuning = null
 ## The chosen station's candidate mask for the candidates layer (empty when none is chosen).
 var candidate_mask: PackedByteArray = PackedByteArray()
 
@@ -35,6 +44,7 @@ var _out: TerrainOutput = null
 var _overlay: MeshInstance3D
 var _overlay_mat: StandardMaterial3D
 var _lines: MeshInstance3D
+var _fills: MeshInstance3D
 var _legend: VBoxContainer
 
 
@@ -85,6 +95,15 @@ func _init() -> void:
 	lmat.no_depth_test = true
 	_lines.material_override = lmat
 	_viewport.add_child(_lines)
+	_fills = MeshInstance3D.new()
+	var fmat: StandardMaterial3D = StandardMaterial3D.new()
+	fmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fmat.vertex_color_use_as_albedo = true
+	fmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fmat.no_depth_test = true
+	fmat.render_priority = 2
+	_fills.material_override = fmat
+	_viewport.add_child(_fills)
 	_stale_label = Label.new()
 	_stale_label.text = "STALE: a newer map is on its way"
 	_stale_label.visible = false
@@ -130,6 +149,7 @@ func refresh_layers() -> void:
 	if _overlay.visible:
 		_overlay_mat.albedo_texture = ImageTexture.create_from_image(layers.compose(_out, candidate_mask))
 	_lines.mesh = _line_mesh()
+	_fills.mesh = _fill_mesh()
 	_refresh_legend()
 
 
@@ -180,6 +200,16 @@ func _line_mesh() -> ArrayMesh:
 			pts.append(p + Vector3(0.0, 120.0, 0.0))
 			cols.append(c)
 			cols.append(c)
+	if layers.is_on(TerrainLabLayerModel.NETWORK):
+		_add_network(pts, cols)
+	if layers.is_on(TerrainLabLayerModel.ROUTE_MARKERS):
+		for m: Dictionary in layers.route_markers(_out):
+			var p: Vector3 = m["pos"] as Vector3
+			var c: Color = Palette.main().color(&"light_readout" if m["live"] else TerrainLabLayerModel.BREAK_SWATCH)
+			pts.append(p)
+			pts.append(p + Vector3(0.0, MARKER_POST_M, 0.0))
+			cols.append(c)
+			cols.append(c)
 	var mesh: ArrayMesh = ArrayMesh.new()
 	if pts.is_empty():
 		return mesh
@@ -188,6 +218,68 @@ func _line_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = pts
 	arrays[Mesh.ARRAY_COLOR] = cols
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arrays)
+	return mesh
+
+
+## The network layer's line geometry: a cross and post at each break, a post per junction (taller for a bigger one)
+## with a tick along its facing, and a post at each power source. The lines and junction discs are [method _fill_mesh].
+func _add_network(pts: PackedVector3Array, cols: PackedColorArray) -> void:
+	var lift: Vector3 = Vector3(0.0, LINE_LIFT_M, 0.0)
+	var bc: Color = Palette.main().color(TerrainLabLayerModel.BREAK_SWATCH)
+	for row: Dictionary in layers.network_lines(_out):
+		if not row.has("break_pos"):
+			continue
+		var b: Vector3 = (row["break_pos"] as Vector3) + lift
+		for d: Vector3 in [Vector3(1.0, 0.0, 1.0), Vector3(1.0, 0.0, -1.0)]:
+			pts.append(b - d * BREAK_CROSS_M)
+			pts.append(b + d * BREAK_CROSS_M)
+			cols.append(bc)
+			cols.append(bc)
+		pts.append(b)
+		pts.append(b + Vector3(0.0, BREAK_CROSS_M * 3.0, 0.0))
+		cols.append(bc)
+		cols.append(bc)
+	for j: Dictionary in layers.network_junctions(_out, network_tuning):
+		var ctr: Vector3 = j["center"] as Vector3
+		var c: Color = j["color"] as Color
+		pts.append(ctr)
+		pts.append(ctr + Vector3(0.0, JUNCTION_POST_M * float((j["size"] as int) + 1), 0.0))
+		cols.append(c)
+		cols.append(c)
+		var f: float = j["facing"] as float
+		pts.append(ctr + lift)
+		pts.append(ctr + lift + Vector3(sin(f), 0.0, cos(f)) * (j["radius"] as float) * 2.5)
+		cols.append(c)
+		cols.append(c)
+	var sc: Color = Palette.main().color(&"light_ok")
+	for s: Dictionary in layers.network_sources(_out):
+		var p: Vector3 = s["pos"] as Vector3
+		pts.append(p)
+		pts.append(p + Vector3(0.0, JUNCTION_POST_M * 4.0, 0.0))
+		cols.append(sc)
+		cols.append(sc)
+
+
+## Filled geometry over the terrain: with the network layer on, a ribbon per line (width and colour by gauge, dark
+## when dead) and a disc per junction over its footprint.
+func _fill_mesh() -> ArrayMesh:
+	var verts: PackedVector3Array = PackedVector3Array()
+	var cols: PackedColorArray = PackedColorArray()
+	if layers.is_on(TerrainLabLayerModel.NETWORK):
+		for row: Dictionary in layers.network_lines(_out):
+			TerrainLabLayerModel.add_ribbon(verts, cols, row["points"] as PackedVector3Array, row["width"] as float,
+					LINE_LIFT_M, row["color"] as Color)
+		for j: Dictionary in layers.network_junctions(_out, network_tuning):
+			TerrainLabLayerModel.add_disc(verts, cols, j["center"] as Vector3, j["radius"] as float, LINE_LIFT_M + 0.5,
+					j["color"] as Color)
+	var mesh: ArrayMesh = ArrayMesh.new()
+	if verts.is_empty():
+		return mesh
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return mesh
 
 
