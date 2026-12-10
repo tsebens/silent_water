@@ -7,8 +7,10 @@ extends RefCounted
 ##   [member Result.site_junction]) and has one line up to its trunk junction.
 ## - Field junctions are gathered into trunk junctions (at least [member NetworkTuning.trunk_min_lines] lines
 ##   each where there are fields enough); trunks hang off one hub near the map centre.
+## - Power plants (#2362) stand apart from the sites, each wired to the hub by a heavy line and fed by a reactor
+##   [NetworkSource]; the hub's feed gland faces the first plant.
 ## - One or two trunk lines leave through the map edge (a line whose [member NetworkLine.to_junction] is -1,
-##   with an external [NetworkSource] at the edge).
+##   with an external [NetworkSource] at the edge), one fewer per plant.
 ## - Junction pads are searched near their target for ground inside the footprint and relief limits; if none is
 ##   clean the least-bad cell is used, so connection is never refused.
 ##
@@ -29,6 +31,7 @@ class Result:
 	## Ids of the junctions by size.
 	var field_ids: PackedInt32Array = PackedInt32Array()
 	var trunk_ids: PackedInt32Array = PackedInt32Array()
+	var plant_ids: PackedInt32Array = PackedInt32Array()
 	var hub_id: int = -1
 
 	## Ids of the junctions reachable from the hub through lines.
@@ -84,9 +87,11 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 	var clusters: Array[Array] = _cluster(field_pos, t_count, tuning.trunk_min_lines - 1, rng)
 	_cap_clusters(clusters, field_pos, max_members)
 
-	# Place junctions: hub first (centre), then trunks, then fields, so the big pads get first pick.
+	# Place junctions: hub first (centre), then plants, then trunks, then fields, so the big pads get first pick.
 	var hub: NetworkJunction = _make(res, NetworkJunction.Size.HUB, Vector2.ZERO, heights, tuning, placed)
 	res.hub_id = hub.id
+	var plant_n: int = rng.randi_range(tuning.plant_count.x, tuning.plant_count.y)
+	_plants(res, sites, hub, heights, tuning, plant_n, rng, placed)
 	var trunk_of_field: Dictionary = {}
 	var trunks: Array[NetworkJunction] = []
 	for ci: int in range(clusters.size()):
@@ -113,7 +118,8 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 		_link(res, fields[fi], trunks[trunk_of_field[fi]], 1)
 	for tj: NetworkJunction in trunks:
 		_link(res, tj, hub, 3)
-	var ext_n: int = mini(rng.randi_range(tuning.external_trunk_count.x, tuning.external_trunk_count.y), trunks.size())
+	var ext_rolled: int = rng.randi_range(tuning.external_trunk_count.x, tuning.external_trunk_count.y)
+	var ext_n: int = mini(maxi(ext_rolled - res.plant_ids.size(), 0), trunks.size())
 	_external_trunks(res, trunks, heights, tuning, ext_n, rng)
 	var hub_cap: int = mini(tuning.hub_line_count.y, GlandTable.count(NetworkJunction.Size.HUB))
 	# Top the hub up to its minimum with direct field links, nearest first.
@@ -301,8 +307,8 @@ static func _make(res: Result, size: NetworkJunction.Size, target: Vector2, heig
 ## else the least-bad cell in reach.
 static func _find_pad(target: Vector2, size: NetworkJunction.Size, heights: TerrainGrid, tuning: NetworkTuning,
 		placed: Array[Vector2]) -> Array:
-	var foot: float = tuning.footprint_m[size]
-	var relief_max: float = tuning.pad_relief_m[size]
+	var foot: float = tuning.footprint_for(size)
+	var relief_max: float = tuning.relief_for(size)
 	var margin: int = int(ceil(foot / heights.cell_m)) + 1
 	var origin: Vector2i = heights.world_to_cell(target.x, target.y)
 	var reach: int = int(ceil(SEARCH_M / heights.cell_m))
@@ -375,6 +381,50 @@ static func _link(res: Result, a: NetworkJunction, b: NetworkJunction, gauge: in
 static func _attach(j: NetworkJunction, line_id: int) -> void:
 	j.line_ids.append(line_id)
 	j.breaker_states.append(NetworkJunction.BreakerState.CLOSED)
+
+
+## Headings (from the hub) tried for a plant.
+const PLANT_HEADINGS: int = 16
+
+
+## Place [param count] plants around the hub, each at a rolled distance on the heading that keeps farthest from the
+## sites and the junctions already placed, then link each to the hub and give it a reactor source.
+static func _plants(res: Result, sites: Array[TerrainPlacement.Placed], hub: NetworkJunction, heights: TerrainGrid,
+		tuning: NetworkTuning, count: int, rng: RandomNumberGenerator, placed: Array[Vector2]) -> void:
+	var half: Vector2 = Vector2(heights.width_m(), heights.length_m()) / 2.0
+	var centre: Vector2 = Vector2(hub.position.x, hub.position.z)
+	var edge_keep: float = NetworkJunction.PLANT_FOOTPRINT_M + SEARCH_M * 0.25
+	for _k: int in range(count):
+		var dist: float = rng.randf_range(tuning.plant_distance_m.x, tuning.plant_distance_m.y)
+		var phase: float = rng.randf() * TAU / float(PLANT_HEADINGS)
+		var best: Vector2 = centre
+		var best_score: float = -INF
+		for h: int in range(PLANT_HEADINGS):
+			var a: float = phase + TAU * float(h) / float(PLANT_HEADINGS)
+			var p: Vector2 = centre + Vector2(sin(a), cos(a)) * dist
+			p.x = clampf(p.x, -half.x + edge_keep, half.x - edge_keep)
+			p.y = clampf(p.y, -half.y + edge_keep, half.y - edge_keep)
+			var near: float = INF
+			for s: TerrainPlacement.Placed in sites:
+				near = minf(near, p.distance_to(Vector2(s.x, s.z)))
+			# Junctions count as far as the site clearance would; past it, open water is all alike.
+			var score: float = minf(near, tuning.plant_site_clearance_m * 2.0)
+			for q: Vector2 in placed:
+				score = minf(score, p.distance_to(q))
+			if score > best_score:
+				best_score = score
+				best = p
+		var pj: NetworkJunction = _make(res, NetworkJunction.Size.PLANT, best, heights, tuning, placed)
+		res.plant_ids.append(pj.id)
+		_link(res, pj, hub, 3)
+		var src: NetworkSource = NetworkSource.new()
+		src.id = res.record.sources.size()
+		src.kind = &"reactor"
+		src.position = pj.position
+		src.junction_id = pj.id
+		var r: Vector2 = tuning.strength_range(&"reactor")
+		src.strength = rng.randf_range(r.x, r.y)
+		res.record.sources.append(src)
 
 
 ## One or two trunk junctions nearest the map edge each send a heavy line off it, with an external source.

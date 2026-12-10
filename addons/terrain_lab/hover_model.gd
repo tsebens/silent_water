@@ -97,7 +97,7 @@ static func describe(r: Dictionary) -> String:
 	var net: Dictionary = r.get("network", {}) as Dictionary
 	if not net.is_empty():
 		if net["kind"] == &"junction":
-			lines[1] += "   |   %s junction %d (%.0f m)" % [TerrainLabLayerModel.GAUGE_NAMES[clampi(net["size"] as int, 0, 2)], net["id"], net["distance"]]
+			lines[1] += "   |   %s junction %d (%.0f m)" % [TerrainLabLayerModel.SIZE_NAMES[clampi(net["size"] as int, 0, 3)], net["id"], net["distance"]]
 		else:
 			lines[1] += "   |   %s line %d, %s, %.0f m long, junction %d to %s (%.0f m)" % [
 					TerrainLabLayerModel.gauge_name(net["gauge"] as int), net["id"], "live" if net["live"] else "dead", net["length"],
