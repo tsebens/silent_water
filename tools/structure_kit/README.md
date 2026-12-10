@@ -16,9 +16,18 @@ hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing 
 | `kit.roofSlab(mass, opts)` | An overhanging slab with a fascia and corbels or ribs under it; returns a mass |
 | `kit.opening(face, opts)` | A door, hatch, window slot or panel in a proud frame, with hood, lamp, bolts and hazard band; records a socket |
 | `kit.lightStrip(face, opts)` | An emissive strip, level or upright, whole or dashed |
+| `kit.drum(name, centre, opts)` | A round mass: a tank, a containment drum, a tapered stack, a stepped dome (by profile) |
+| `kit.ribsAround(drum, opts)` | Flutes or fins round a drum |
+| `kit.band(drum, opts)` | A collar: a cornice, a tank strap, a bolted flange |
+| `kit.lampBand(drum, opts)` | A ring of lamps, on a dark collar or straight on the drum |
+| `kit.gland(face, opts)` | A flanged, bolted port on a wall, with a socket; returns the point a cable starts from |
+| `kit.cableRun(name, points, opts)` | A cable or pipe through points, with rounded corners, collars and concrete saddles near the ground |
+| `kit.strut(name, from, to, opts)` | A round or square brace between two points, with landing pads |
+| `kit.grille(face, opts)` | A barred intake or outfall, bars upright or level |
 | `kit.report()` | Writes triangle counts by call, ribs left out for openings and the socket list into the GLB |
 
-Each call's options are listed above it in `kit.js`. `demo_block.kiln.js` uses all of them.
+Each call's options are listed above it in `kit.js`. `demo_block.kiln.js` uses the wall calls and
+`demo_works.kiln.js` the round masses, glands, cables, struts and grilles.
 
 ## Rules the kit keeps
 
@@ -48,18 +57,19 @@ blender -b --factory-startup --python-exit-code 1 -P tools/structure_kit/render_
 ```
 
 Kiln's receipt lists triangles and warnings (faces on one plane, parts that overlap). The demo block is 2,928
-triangles with no warnings; kiln's notes about parts sharing space are expected, since dressing is sunk 5 cm into its
-wall. `review/` holds the demo's renders.
+triangles and the demo works 9,064, both with no warnings; kiln's notes about parts sharing space are expected, since dressing is sunk 5 cm into its
+wall. `review/` holds the demos' renders (`demo_views.json`, `demo_works_views.json`).
 
 ## Limits
 
-- Walls are upright and masses are boxes: no battered walls, no round masses yet.
+- Walls are upright: no battered walls. A drum takes ribs, bands and lamps, but no openings, glands or grilles.
+- A cable's saddles assume level ground at one height; it does not follow terrain.
 - A rib that would cross an opening is left out whole, not stopped above it.
 - No UVs. The baked-wear route (`tools/kiln_spike/README.md`, the plant's look trial) unwraps and bakes afterwards.
 - There are no tests: the check is the demo building without warnings, and the renders.
 
 ## Not built yet
 
-`ribsAround` and `lampBand` (drums and towers), `gland` and `cableRun`, `strut` and `legs`, `band`, `grille`,
-`straps`, coffered soffits. Existing facility parts (cable gland, marker mast, readout housing, service hatch) are to
-be placed by socket, not rebuilt here.
+`legs` (a row of stilts under a slab), `straps` (bolted steel straps over concrete), coffered soffits, and openings on
+drums. Existing facility parts (cable gland, marker mast, readout housing, service hatch) are to be placed by socket,
+not rebuilt here; `kit.gland` is the shell-side port, not a replacement for the cable gland part.

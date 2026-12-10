@@ -13,6 +13,10 @@
 //   kit.ribs(front, { pitch, width, depth, foot });  // skips the openings already on the wall
 //   const roof = kit.roofSlab(hall, { overhang, thickness, soffit: 'corbels', pitch });
 //   kit.lightStrip(kit.face(roof, 'south'), { at: [0, 0.1], length, dash });
+//   const tank = kit.drum('Tank', { x, z, r, y0, y1 });   // then kit.ribsAround, kit.band, kit.lampBand
+//   const port = kit.gland(back, { id, at: [u, v], radius });
+//   kit.cableRun('Cable', [port.tip, ...points], { radius, saddles, collars });
+//   kit.strut('Stay', from, to, { radius });  kit.grille(side, { id, at, size });
 //   kit.report();
 function structureKit(root, roles = KIT_ROLES) {
   const SIDES = { south: [0, 0, -1], north: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0] };
@@ -21,6 +25,8 @@ function structureKit(root, roles = KIT_ROLES) {
   const stats = [];
   const sockets = [];
   const skipped = [];      // ribs left out because an opening was in the way
+  const counts = {};
+  const seq = (key) => (counts[key] = (counts[key] ?? 0) + 1);
 
   const fail = (msg) => { throw new Error(`structureKit: ${msg}`); };
   const sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
@@ -47,29 +53,34 @@ function structureKit(root, roles = KIT_ROLES) {
 
   // ---- Geometry: triangles gathered by role, then one part per role.
   const gather = () => ({});
-  function tri(acc, role, p, q, r, out) {
-    const nrm = cross(sub(q, p), sub(r, p));
-    if (dot(nrm, nrm) < 1e-14) return;
-    const flip = dot(nrm, out) < 0;
-    (acc[role] ??= []).push(...p, ...(flip ? r : q), ...(flip ? q : r));
-  }
-  // A closed solid through rings of equal point count (each ring convex and planar). Faces are turned outward from
-  // the line through the rings' centres, so the rings' winding does not matter.
+  // A closed solid through rings of equal point count, in the same order round each ring. The triangles are wound
+  // consistently and the whole solid is turned outward by its signed volume, so the rings' direction does not matter
+  // and flat steps between rings are safe.
   function loft(acc, role, rings) {
-    const cs = rings.map(mean);
-    for (let i = 0; i + 1 < rings.length; i++) {
-      const A = rings[i], B = rings[i + 1], mid = mean([cs[i], cs[i + 1]]), n = A.length;
+    const ts = [], n = rings[0].length, last = rings.length - 1;
+    const tri = (p, q, r) => {
+      const nrm = cross(sub(q, p), sub(r, p));
+      if (dot(nrm, nrm) > 1e-14) ts.push([p, q, r]);
+    };
+    for (let i = 0; i < last; i++) {
+      const A = rings[i], B = rings[i + 1];
       for (let k = 0; k < n; k++) {
-        const a0 = A[k], a1 = A[(k + 1) % n], b0 = B[k], b1 = B[(k + 1) % n];
-        const out = sub(mean([a0, a1, b0, b1]), mid);
-        tri(acc, role, a0, a1, b1, out);
-        tri(acc, role, a0, b1, b0, out);
+        const k1 = (k + 1) % n;
+        tri(A[k], A[k1], B[k1]);
+        tri(A[k], B[k1], B[k]);
       }
     }
-    const last = rings.length - 1;
-    for (const [ring, c, out] of [[rings[0], cs[0], sub(cs[0], cs[1])], [rings[last], cs[last], sub(cs[last], cs[last - 1])]]) {
-      for (let k = 0; k < ring.length; k++) tri(acc, role, c, ring[k], ring[(k + 1) % ring.length], out);
+    const c0 = mean(rings[0]), c1 = mean(rings[last]);
+    for (let k = 0; k < n; k++) {
+      const k1 = (k + 1) % n;
+      tri(c0, rings[0][k1], rings[0][k]);
+      tri(c1, rings[last][k], rings[last][k1]);
     }
+    const ref = ts.length ? ts[0][0] : [0, 0, 0];
+    let vol = 0;
+    for (const [p, q, r] of ts) vol += dot(sub(p, ref), cross(sub(q, ref), sub(r, ref)));
+    const out = (acc[role] ??= []);
+    for (const [p, q, r] of ts) out.push(...p, ...(vol < 0 ? r : q), ...(vol < 0 ? q : r));
   }
   function emit(parent, name, acc, call) {
     let tris = 0;
@@ -138,6 +149,19 @@ function structureKit(root, roles = KIT_ROLES) {
     return f;
   }
 
+  // One rib on a frame at u, sunk `sink` into the surface behind it.
+  function ribSolid(acc, role, f, u, o, sink = 0.05) {
+    const { width, depth, from, to, foot, slope } = o, h = width / 2, rings = [];
+    if (foot) {
+      rings.push(rect(f, u - h - foot.flare, u + h + foot.flare, -sink, depth + foot.flare, from));
+      rings.push(rect(f, u - h, u + h, -sink, depth, from + foot.height));
+    } else rings.push(rect(f, u - h, u + h, -sink, depth, from));
+    if (slope > 0) {
+      rings.push(rect(f, u - h, u + h, -sink, depth, to - slope));
+      rings.push(rect(f, u - h, u + h, -sink, 0.02, to));
+    } else rings.push(rect(f, u - h, u + h, -sink, depth, to));
+    loft(acc, role, rings);
+  }
   function ribPositions(f, opts) {
     const { pitch, count, width = 0.6, ends = true } = opts;
     const span = f.width - width - 2 * f.mass.corner;
@@ -165,16 +189,7 @@ function structureKit(root, roles = KIT_ROLES) {
     for (const u of all) {
       const hit = f.openings.some((q) => u + width / 2 + margin > q.u0 && u - width / 2 - margin < q.u1 && to > q.v0 && from < q.v1);
       if (hit) { skipped.push({ wall: `${f.mass.name} ${f.side}`, u: +u.toFixed(2) }); continue; }
-      const h = width / 2, rings = [];
-      if (foot) {
-        rings.push(rect(f, u - h - foot.flare, u + h + foot.flare, -0.05, depth + foot.flare, from));
-        rings.push(rect(f, u - h, u + h, -0.05, depth, from + foot.height));
-      } else rings.push(rect(f, u - h, u + h, -0.05, depth, from));
-      if (slope > 0) {
-        rings.push(rect(f, u - h, u + h, -0.05, depth, to - slope));
-        rings.push(rect(f, u - h, u + h, -0.05, 0.02, to));
-      } else rings.push(rect(f, u - h, u + h, -0.05, depth, to));
-      loft(acc, role, rings);
+      ribSolid(acc, role, f, u, { width, depth, from, to, foot, slope });
       us.push(u);
     }
     emit(f.mass.group, `${f.mass.name}_${f.side}_Ribs`, acc, 'ribs');
@@ -215,6 +230,19 @@ function structureKit(root, roles = KIT_ROLES) {
     }
     emit(m.group, `${m.name}Roof_Trim`, acc, 'roofSlab');
     return slab;
+  }
+
+  // A socket: an empty node at (u, v) on a wall, +Z out of the wall and +Y up, and its record for the report.
+  function addSocket(f, kind, id, u, v, size, live) {
+    const node = new THREE.Object3D();
+    node.name = `Socket_${kind}_${id}`;
+    const p = P(f, u, v, 0);
+    node.position.set(p[0], p[1], p[2]);
+    node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...f.a), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...f.n)));
+    f.mass.group.add(node);
+    const socket = { name: node.name, id, kind, live, mass: f.mass.name, side: f.side, position: p.map((x) => +x.toFixed(4)), normal: f.n, size };
+    sockets.push(socket);
+    return socket;
   }
 
   // ---- opening: a framed opening on a wall, and its socket. The wall is not cut: the leaf sits in a proud frame.
@@ -269,15 +297,7 @@ function structureKit(root, roles = KIT_ROLES) {
     const side = fr + (opts.hood ? 0.08 : 0);
     f.openings.push({ id, u0: u0 - side, u1: u1 + side, v0: 0, v1: top });
 
-    const node = new THREE.Object3D();
-    node.name = `Socket_${kind}_${id}`;
-    const p = P(f, u, (v0 + v1) / 2, 0);
-    node.position.set(p[0], p[1], p[2]);
-    node.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...f.a), new THREE.Vector3(0, 1, 0), new THREE.Vector3(...f.n)));
-    f.mass.group.add(node);
-    const socket = { name: node.name, id, kind, live, mass: f.mass.name, side: f.side, position: p.map((x) => +x.toFixed(4)), normal: f.n, size: [w, h] };
-    sockets.push(socket);
-    return socket;
+    return addSocket(f, kind, id, u, (v0 + v1) / 2, [w, h], live);
   }
 
   // ---- lightStrip: an emissive strip on a wall, level or upright, whole or dashed.
@@ -293,8 +313,202 @@ function structureKit(root, roles = KIT_ROLES) {
       if (upright) box(acc, role, f, u - thick / 2, u + thick / 2, v + s0, v + s1, -0.03, proud);
       else box(acc, role, f, u + s0, u + s1, v - thick / 2, v + thick / 2, -0.03, proud);
     }
-    stats.strips = (stats.strips ?? 0) + 1;
-    emit(f.mass.group, `${f.mass.name}_${f.side}_Light${stats.strips}`, acc, 'lightStrip');
+    emit(f.mass.group, `${f.mass.name}_${f.side}_Light${seq(`${f.mass.name}_${f.side}_Light`)}`, acc, 'lightStrip');
+  }
+
+  // ================= Round masses =================
+  const TAU = Math.PI * 2;
+  const circle = (x, z, r, y, seg) => Array.from({ length: seg }, (_, k) => [x + r * Math.cos(k / seg * TAU), y, z + r * Math.sin(k / seg * TAU)]);
+  // The frame of a round mass at an angle (degrees, 0 toward +x, 90 toward +z), on the radius R.
+  function radial(d, deg, R = d.r) {
+    const t = deg * Math.PI / 180, n = [Math.cos(t), 0, Math.sin(t)];
+    return { o: [d.x + R * n[0], d.floor, d.z + R * n[2]], a: [n[2], 0, -n[0]], n };
+  }
+  const sag = (R, width) => R - Math.sqrt(Math.max(R * R - width * width / 4, 0));   // how far a chord sits inside the arc
+
+  // ---- drum: a round mass: a tank, a containment drum, a stack, a stepped dome.
+  // c { x, z, r, y0, y1 }. opts: segments, chamfer (top edge), role, floor,
+  // profile [[r, y], ...] from the bottom up, which replaces r, y0 and y1's straight wall (steps and tapers; a last
+  // radius of 0 closes a dome). Heights on a drum are measured from its floor, as on a wall.
+  function drum(name, c, opts = {}) {
+    const { segments = 32, chamfer = 0, role = 'concrete', parent = root } = opts;
+    const profile = opts.profile ?? (chamfer > 0 ? [[c.r, c.y0], [c.r, c.y1 - chamfer], [c.r - chamfer, c.y1]] : [[c.r, c.y0], [c.r, c.y1]]);
+    if (profile.length < 2) fail(`drum '${name}': the profile needs two points or more`);
+    const g = group(name, parent), acc = gather();
+    loft(acc, role, profile.map(([r, y]) => circle(c.x, c.z, Math.max(r, 0), y, segments)));
+    emit(g, name, acc, 'drum');
+    const y0 = profile[0][1], y1 = profile[profile.length - 1][1];
+    return { name, round: true, x: c.x, z: c.z, r: c.r ?? Math.max(...profile.map((q) => q[0])), y0, y1,
+      floor: opts.floor ?? Math.max(y0, 0), height: y1 - (opts.floor ?? Math.max(y0, 0)), segments, group: g };
+  }
+
+  // ---- ribsAround: flutes or fins round a drum, evenly spaced.
+  // opts: count, width, depth, from, to (a negative value is measured down from the top), foot { flare, height },
+  // slope, start (degrees), role.
+  function ribsAround(d, opts = {}) {
+    const { count = fail('ribsAround: give a count'), width = 0.5, depth = 0.3, foot = null, slope = 0, start = 0, role = 'concrete' } = opts;
+    const from = opts.from ?? 0, to = opts.to === undefined ? d.height : opts.to <= 0 ? d.height + opts.to : opts.to;
+    const acc = gather(), sink = sag(d.r, width + (foot ? 2 * foot.flare : 0)) + 0.05;
+    for (let i = 0; i < count; i++) ribSolid(acc, role, radial(d, start + i * 360 / count), 0, { width, depth, from, to, foot, slope }, sink);
+    emit(d.group, `${d.name}_Ribs${seq(`${d.name}_Ribs`)}`, acc, 'ribsAround');
+  }
+
+  // ---- band: a collar round a drum: a cornice, a tank strap, a bolted flange.
+  // opts: at (height of its middle), height, out, chamfer, bolts (a count), role.
+  function band(d, opts = {}) {
+    const { at, height = 0.3, out = 0.15, chamfer = 0, bolts = 0, role = 'concrete' } = opts;
+    const y = d.floor + at, R = d.r + out, acc = gather(), c = Math.min(chamfer, height / 2 - 0.01, out);
+    loft(acc, role, [[d.r - 0.05, y - height / 2], [R - c, y - height / 2], [R, y - height / 2 + c], [R, y + height / 2 - c], [R - c, y + height / 2], [d.r - 0.05, y + height / 2]]
+      .map(([r, yy]) => circle(d.x, d.z, r, yy, d.segments)));
+    for (let i = 0; i < bolts; i++) {
+      const s = Math.min(0.09, height * 0.4);
+      box(acc, 'infra_metal_light', radial(d, (i + 0.5) * 360 / bolts, R), -s / 2, s / 2, at - s / 2, at + s / 2, -0.03, 0.04);
+    }
+    emit(d.group, `${d.name}_Band${seq(`${d.name}_Band`)}`, acc, 'band');
+  }
+
+  // ---- lampBand: a ring of lamps round a drum, on a dark collar.
+  // opts: at (height of its middle), count, height, out, fill (share of the pitch each lamp takes, 0 to 1),
+  // start (degrees), role (the lamps), collar (the collar's role, or false for none).
+  function lampBand(d, opts = {}) {
+    const { at, count = fail('lampBand: give a count'), height = 0.3, out = 0.12, fill = 0.6, start = 0, role = 'infra_lamp_amber', collar = 'concrete_dark' } = opts;
+    const R = d.r + (collar ? out : 0), acc = gather();
+    if (collar) {
+      loft(acc, collar, [[d.r - 0.05, at - height * 0.8], [R, at - height * 0.8], [R, at + height * 0.8], [d.r - 0.05, at + height * 0.8]]
+        .map(([r, v]) => circle(d.x, d.z, r, d.floor + v, d.segments)));
+    }
+    const width = Math.min(2 * R * Math.sin(Math.PI / count) * fill, 2 * R * 0.6);
+    for (let i = 0; i < count; i++) {
+      box(acc, role, radial(d, start + i * 360 / count, R), -width / 2, width / 2, at - height / 2, at + height / 2, -sag(R, width) - 0.03, 0.05);
+    }
+    emit(d.group, `${d.name}_Lamps${seq(`${d.name}_Lamps`)}`, acc, 'lampBand');
+  }
+
+  // ================= Services =================
+  const norm = (p) => { const l = Math.hypot(p[0], p[1], p[2]) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  // A ring round the point p, square to the direction t: a circle (seg points) or a rectangle (half sizes hw, hd).
+  // `e1` carries the ring's start direction from one ring to the next so a swept solid does not twist.
+  function ringAt(p, t, e1, shape) {
+    let e = e1 ? sub(e1, [t[0] * dot(e1, t), t[1] * dot(e1, t), t[2] * dot(e1, t)]) : cross(t, [0, 1, 0]);
+    if (dot(e, e) < 1e-8) e = cross(t, [1, 0, 0]);
+    e = norm(e);
+    const e2 = cross(t, e), at = (x, y) => [p[0] + e[0] * x + e2[0] * y, p[1] + e[1] * x + e2[1] * y, p[2] + e[2] * x + e2[2] * y];
+    const ring = shape.r !== undefined
+      ? Array.from({ length: shape.seg }, (_, k) => at(shape.r * Math.cos(k / shape.seg * TAU), shape.r * Math.sin(k / shape.seg * TAU)))
+      : [at(-shape.hw, -shape.hd), at(shape.hw, -shape.hd), at(shape.hw, shape.hd), at(-shape.hw, shape.hd)];
+    return { ring, e };
+  }
+
+  // ---- gland: a flanged port on a wall where a cable or pipe leaves, and its socket.
+  // opts: id, at [u, v of the centre], radius, length, bolts (a count), role.
+  // Returns { socket, tip (the point a cable starts from), out (the wall's normal) }. Ribs skip it like an opening.
+  function gland(f, opts = {}) {
+    const { id = fail('gland: give an id'), at, radius = 0.4, length = 0.6, bolts = 8, segments = 16, role = 'infra_metal' } = opts;
+    const [u, v] = at, acc = gather(), R = radius * 1.45;
+    if (v - R < f.base - 0.3 || v + R > f.height || Math.abs(u) + R > f.width / 2) fail(`gland '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
+    const disc = (r, w) => Array.from({ length: segments }, (_, k) => P(f, u + r * Math.cos(k / segments * TAU), v + r * Math.sin(k / segments * TAU), w));
+    loft(acc, role, [[R, -0.05], [R, 0.12], [radius, 0.12], [radius, length - 0.14], [radius * 1.18, length - 0.14], [radius * 1.18, length]].map(([r, w]) => disc(r, w)));
+    for (let i = 0; i < bolts; i++) {
+      const t = (i + 0.5) / bolts * TAU, bu = u + radius * 1.22 * Math.cos(t), bv = v + radius * 1.22 * Math.sin(t), s = Math.min(0.08, radius * 0.2);
+      box(acc, 'infra_metal_light', f, bu - s / 2, bu + s / 2, bv - s / 2, bv + s / 2, 0.11, 0.16);
+    }
+    emit(f.mass.group, `${f.mass.name}_${f.side}_${id}`, acc, 'gland');
+    f.openings.push({ id, u0: u - R, u1: u + R, v0: Math.max(v - R, 0), v1: v + R });
+    return { socket: addSocket(f, 'gland', id, u, v, [2 * radius, 2 * radius], true), tip: P(f, u, v, length - 0.05), out: f.n };
+  }
+
+  // ---- cableRun: a cable or pipe through points, with its supports.
+  // points [[x, y, z], ...] in the site frame (start it at a gland's `tip`). opts: radius, bend (corner radius),
+  // collars (spacing of the raised rings along it, 0 for none), saddles (spacing of the concrete saddles where it
+  // runs near the ground, 0 for none), ground (the ground's height), role.
+  function cableRun(name, points, opts = {}) {
+    const { radius = 0.15, bend = 1.5, collars = 0, saddles = 0, ground = 0, segments = 8, role = 'infra_metal' } = opts;
+    if (points.length < 2) fail(`cableRun '${name}': two points or more`);
+    const path = [points[0]];
+    for (let i = 1; i + 1 < points.length; i++) {           // round each corner with a short curve
+      const p = points[i], r0 = Math.min(bend, dist(points[i - 1], p) / 2), r1 = Math.min(bend, dist(p, points[i + 1]) / 2);
+      const a = lerp(p, points[i - 1], r0 / dist(points[i - 1], p)), b = lerp(p, points[i + 1], r1 / dist(p, points[i + 1]));
+      for (let k = 0; k <= 4; k++) path.push(lerp(lerp(a, p, k / 4), lerp(p, b, k / 4), k / 4));
+    }
+    path.push(points[points.length - 1]);
+    const tan = path.map((p, i) => norm(sub(path[Math.min(i + 1, path.length - 1)], path[Math.max(i - 1, 0)])));
+    const acc = gather(), rings = [];
+    let e = null;
+    for (let i = 0; i < path.length; i++) {
+      const got = ringAt(path[i], tan[i], e, { r: radius, seg: segments });
+      rings.push(got.ring);
+      e = got.e;
+    }
+    loft(acc, role, rings);
+    // Walk the path by length to place collars and saddles.
+    const along = (spacing, place) => {
+      let next = spacing / 2, run = 0;
+      for (let i = 0; i + 1 < path.length; i++) {
+        const len = dist(path[i], path[i + 1]);
+        while (next <= run + len) {
+          place(lerp(path[i], path[i + 1], (next - run) / len), norm(sub(path[i + 1], path[i])));
+          next += spacing;
+        }
+        run += len;
+      }
+    };
+    if (collars > 0) {
+      along(collars, (p, t) => {
+        const h = 0.09, a = [p[0] - t[0] * h, p[1] - t[1] * h, p[2] - t[2] * h], b = [p[0] + t[0] * h, p[1] + t[1] * h, p[2] + t[2] * h];
+        const ra = ringAt(a, t, null, { r: radius * 1.3, seg: segments });
+        loft(acc, role, [ra.ring, ringAt(b, t, ra.e, { r: radius * 1.3, seg: segments }).ring]);
+      });
+    }
+    if (saddles > 0) {
+      along(saddles, (p, t) => {
+        const flat = Math.hypot(t[0], t[2]);
+        if (p[1] - radius - ground > 0.45 || flat < 0.5) return;
+        const n = [t[0] / flat, 0, t[2] / flat], f = { o: [p[0], ground, p[2]], a: [n[2], 0, -n[0]], n };
+        const top = p[1] - ground + radius * 0.5;
+        loft(acc, 'concrete', [rect(f, -radius * 2.4, radius * 2.4, -0.22, 0.22, -0.3), rect(f, -radius * 2.0, radius * 2.0, -0.18, 0.18, top)]);
+      });
+    }
+    emit(group(name), name, acc, 'cableRun');
+  }
+
+  // ---- strut: a straight brace between two points: a stack's stay, an A-frame's leg, a stilt.
+  // opts: section [w, d] (a box) or radius (a tube), role, pads 'a' | 'b' | 'both' with pad { size, height }: a block
+  // at that end for the strut to land on.
+  function strut(name, a, b, opts = {}) {
+    const { section = null, radius = 0.15, role = 'infra_metal', pads = null, pad = {}, segments = 8 } = opts;
+    const t = norm(sub(b, a)), acc = gather();
+    const shape = section ? { hw: section[0] / 2, hd: section[1] / 2 } : { r: radius, seg: segments };
+    const ra = ringAt(a, t, null, shape);
+    loft(acc, role, [ra.ring, ringAt(b, t, ra.e, shape).ring]);
+    const { size = (section ? Math.max(...section) : 2 * radius) * 2.2, height = 0.35, role: prole = 'concrete' } = pad;
+    for (const [key, p] of [['a', a], ['b', b]]) {
+      if (pads !== key && pads !== 'both') continue;
+      box(acc, prole, WORLD, p[0] - size / 2, p[0] + size / 2, p[1] - height / 2, p[1] + height / 2, p[2] - size / 2, p[2] + size / 2);
+    }
+    emit(group(name), name, acc, 'strut');
+  }
+
+  // ---- grille: a barred intake or outfall on a wall. Ribs skip it like an opening.
+  // opts: id, at [u of the centre, v of the sill], size [w, h], pitch (bar spacing), level (bars run level, not
+  // upright), frame, proud, role (the bars).
+  function grille(f, opts = {}) {
+    const { id = fail('grille: give an id'), at, size, pitch = 0.3, level = false, frame = 0.14, proud = 0.14, role = 'infra_metal' } = opts;
+    const [u, sill] = at, [w, h] = size, u0 = u - w / 2, u1 = u + w / 2, v0 = sill, v1 = sill + h, fr = frame, acc = gather();
+    if (u0 - fr < -f.width / 2 || u1 + fr > f.width / 2 || v1 + fr > f.height) fail(`grille '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
+    box(acc, 'concrete_dark', f, u0, u1, v0, v1, -0.05, 0.02);
+    for (const [a0, a1, b0, b1] of [[u0 - fr, u1 + fr, v1, v1 + fr], [u0 - fr, u1 + fr, v0 - fr, v0], [u0 - fr, u0, v0, v1], [u1, u1 + fr, v0, v1]]) {
+      if (b1 > f.base + 0.01) box(acc, 'concrete', f, a0, a1, Math.max(b0, f.base + 0.002), b1, -0.05, proud);
+    }
+    const span = level ? h : w, n = Math.max(1, Math.round(span / pitch) - 1), bar = Math.min(0.07, span / (n + 1) * 0.4);
+    for (let i = 1; i <= n; i++) {
+      const c = (level ? v0 : u0) + i * span / (n + 1);
+      if (level) box(acc, role, f, u0, u1, c - bar / 2, c + bar / 2, 0.02, proud * 0.8);
+      else box(acc, role, f, c - bar / 2, c + bar / 2, v0, v1, 0.02, proud * 0.8);
+    }
+    emit(f.mass.group, `${f.mass.name}_${f.side}_${id}`, acc, 'grille');
+    f.openings.push({ id, u0: u0 - fr, u1: u1 + fr, v0: Math.max(v0 - fr, 0), v1: v1 + fr });
   }
 
   // ---- report: triangle counts by call, any ribs left out for openings, and the sockets, on the root node's
@@ -306,5 +520,5 @@ function structureKit(root, roles = KIT_ROLES) {
     return { stats, sockets };
   }
 
-  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, report, mat, group };
+  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, drum, ribsAround, band, lampBand, gland, cableRun, strut, grille, report, mat, group };
 }
