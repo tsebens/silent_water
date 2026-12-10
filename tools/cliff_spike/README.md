@@ -57,5 +57,7 @@ simplifies it in the render script).
   cleared down to the tops of the slabs near the rim; further back they sink under it. No slab is laid where it would be squeezed or sheared behind a bend
   of the wall, reach past where the ground falls away on a ridge, or sit in a pit. `BANK=<slope>` sets how steeply
   the silt climbs behind the rim (0.8 with a cap).
+- After everything else a cleanup removes any block that neither reaches the seabed nor touches one that does
+  (pieces a trim or a limit cut loose). `KEEP_LOOSE=1` skips it.
 - `CAM=x,y,z,tx,ty,tz` (world metres, y up) in `render_cliff.py` adds a view from anywhere.
 - `DUMP=<prefix>` writes the along-wall profiles, the seabed cut and the rock mesh, for checking.

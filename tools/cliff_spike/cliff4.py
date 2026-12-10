@@ -889,6 +889,12 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                     blk.append({"pts": np.array([T3[a_], T3[b_], M3[b_], M3[a_]]), "bevel": True})
                     blk.append({"pts": np.array([M3[a_], M3[b_], Lo3[b_], Lo3[a_]]), "bevel": False})
             blocks.append(blk); n_slab += 1
+        for _ in range(48):                              # around the cleared slabs the silt climbs back as a bank, not a step
+            nb = np.minimum.reduce([np.roll(capH, 1, 0) + 0.8 * ds, np.roll(capH, -1, 0) + 0.8 * ds,
+                                    np.pad(capH, ((0, 0), (1, 0)), constant_values=1e9)[:, :-1] + 0.4, np.pad(capH, ((0, 0), (0, 1)), constant_values=1e9)[:, 1:] + 0.4])
+            if not closed:
+                nb[0] = np.minimum(nb[0], 1e9); nb[-1] = np.minimum(nb[-1], 1e9)
+            capH = np.minimum(capH, nb)
         cap["H"] = capH
         if os.environ.get("DEBUG"):
             print("rim cap:", n_big_c, "slabs of about", round(rim_w * SC), "m, in", n_slab, "pieces; left out:", why)
@@ -897,6 +903,31 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     cov = V > -1e8
     lost = np.where(cov, wall(us)[:, None] - tanb * (ys[None, :] - foot) - V, 0.0).sum(axis=1) / np.maximum(cov.sum(axis=1), 1)
     return blocks, Carved(), dict(udir=udir, vdir=vdir, XZ=XZ, seam=(XZ(u_lo, 0.0), nrm_[0]), drop=drop_u, closed=closed, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
+
+
+def grounded(blocks, t, pad=0.3, cell=12.0):
+    """The blocks that reach the seabed, or touch (by their boxes) a block that does. What is left hangs in the water:
+    pieces a trim or a limit cut loose. Returns the kept blocks and how many went."""
+    blocks = [b for b in blocks if len(b)]
+    if not blocks:
+        return blocks, 0
+    P = [np.concatenate([f["pts"] for f in b]) for b in blocks]
+    lo = np.array([p_.min(0) for p_ in P]) - pad; hi = np.array([p_.max(0) for p_ in P]) + pad
+    held = np.array([bool((p_[:, 1] < t.y(p_[:, 0], p_[:, 2]) + 0.1).any()) for p_ in P])
+    grid = {}
+    for i in range(len(P)):
+        for gx in range(int(lo[i, 0] // cell), int(hi[i, 0] // cell) + 1):
+            for gz in range(int(lo[i, 2] // cell), int(hi[i, 2] // cell) + 1):
+                grid.setdefault((gx, gz), []).append(i)
+    todo = list(np.flatnonzero(held))
+    while todo:
+        i = todo.pop()
+        for gx in range(int(lo[i, 0] // cell), int(hi[i, 0] // cell) + 1):
+            for gz in range(int(lo[i, 2] // cell), int(hi[i, 2] // cell) + 1):
+                for j in grid[(gx, gz)]:
+                    if not held[j] and (lo[j] <= hi[i]).all() and (hi[j] >= lo[i]).all():
+                        held[j] = True; todo.append(j)
+    return [b for b, h in zip(blocks, held) if h], int((~held).sum())
 
 
 def mesh(blocks, t, rng):
@@ -1013,6 +1044,9 @@ if __name__ == "__main__":
     carved = Carved()
     t1 = time.time()
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
+    if not os.environ.get("KEEP_LOOSE"):               # the cleanup after everything else: no rock hanging in the water
+        n0 = len(blocks); blocks, n_loose = grounded(blocks, carved)
+        print(f"cleanup: {n_loose} of {n0} blocks not joined to the seabed removed")
     v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
     m = rockgen.Mesh((v - c) * S, tris, ["floor_rock"] * len(tris))
     m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
