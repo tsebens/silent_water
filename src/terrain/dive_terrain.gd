@@ -23,9 +23,6 @@ const OBJECTIVE_STATION: StringName = &"station_b"
 
 ## Whether [method output] runs the network stage. On for a played game; tests that build many games switch it off.
 static var with_network: bool = true
-## Whether [method dive_rules] keeps the shallow banks (the default rules). Off for a played dive; the world-shot
-## tool turns it on (`--banks`) to photograph a bank. Set it before the first [method output] call.
-static var with_banks: bool = false
 ## Whether finished runs are stored in, and looked up from, [TerrainCache] on disk. The test runner turns it off.
 static var cache_enabled: bool = true
 static var _cache: Dictionary = {}  # key: see _key
@@ -39,23 +36,11 @@ static func preset() -> MapPreset:
 	return MapPreset.new()
 
 
-## The rules the dive map is built with: the defaults, with natural shallows in place of the banks and the remap
-## (#2311). A shallow terrace takes the top of the base field, a long ramp leads up to it and a grade across the
-## map gathers both against one side, like a coast. Nothing is stretched afterwards: the remap is off, and the
-## shallow gate only asks that some shallow ground exists and that it is not scattered in slivers.
+## The rules the dive map is built with: the defaults, which the Terrain Lab also starts from. Their shallows are
+## grown, not stretched or dropped in (#2311): a shallow terrace takes the top of the base field, a long ramp leads
+## up to it and a grade across the map gathers both toward one side.
 static func dive_rules(_seed_value: int = -1) -> TerrainRules:
-	var rules: TerrainRules = TerrainRules.new()
-	if with_banks:
-		return rules
-	rules.landform.bank_count = Vector2i(0, 0)
-	rules.landform.shallow_terrace_share = 0.06
-	rules.landform.shallow_ramp_share = 0.08
-	rules.landform.grade_strength = Vector2(0.3, 0.6)
-	rules.shallow.target_share = 0.0
-	rules.shallow.min_share = 0.03
-	# Two or three separate shallow areas are fine; the largest only has to hold 30% of the shallow ground.
-	rules.shallow.min_patch_share = 0.3
-	return rules
+	return TerrainRules.new()
 
 
 ## The seeds a dive tries for [param seed_value], in order: itself, then [constant SEED_TRIES] - 1 derived from it.
@@ -120,7 +105,7 @@ static func _disk_key(pre: MapPreset, st: StationList, rules: TerrainRules, seed
 
 
 static func _key(seed_value: int) -> int:
-	return (seed_value * 2 + (1 if with_network else 0)) * 2 + (1 if with_banks else 0)
+	return seed_value * 2 + (1 if with_network else 0)
 
 
 ## Log, trim and cache a finished run (on disk too when [param disk_key] is set). Null if it stopped before the

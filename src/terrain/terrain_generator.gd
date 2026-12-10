@@ -1,6 +1,6 @@
 class_name TerrainGenerator
 extends RefCounted
-## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow remap, feature fields, landform classes, biomes, start and
+## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow gate, feature fields, landform classes, biomes, start and
 ## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why;
 ## [method generate_first_viable] tries a list of seeds in turn.
@@ -35,18 +35,13 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.accumulation = eroded.accumulation
 	out.log.append_array(eroded.log)
 
-	var shallow: ShallowRemap.Result = ShallowRemap.run(eroded.height, rules.shallow)
+	var shallow: ShallowGate.Result = ShallowGate.check(eroded.height, rules.shallow)
 	t = _mark(out, &"shallow", t)
 	_report(on_stage, &"shallow")
-	out.height = shallow.height
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
 		return _stop(out, &"shallow", shallow.reasons, t0, on_stage)
-	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
-	out.log.append_array(bank.log)
-	if not bank.ok:
-		return _stop(out, &"shallow", bank.reasons, t0, on_stage)
-	var surface: TerrainGrid = shallow.height
+	var surface: TerrainGrid = eroded.height
 
 	var feat: TerrainFeatures.Result = TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)
 	t = _mark(out, &"features", t)

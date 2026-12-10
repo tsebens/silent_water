@@ -6,7 +6,7 @@ extends TestCase
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
 const GOLDEN_VERSION: int = 8
-const GOLDEN_DIGEST: String = "b2c584e995305274722d18d4b62943b5253f41e86be849f4b6f6e1364a81b33d"
+const GOLDEN_DIGEST: String = "42b254c7a72d7dd365a0890003aa667b5ebea4be59687a0ae353bc0466f15bf9"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0
@@ -120,7 +120,7 @@ func test_every_input_is_part_of_the_key() -> void:
 	(inp[2] as TerrainRules).gate.min_spread = 0.25
 	expect(_key(inp) != base, "a nested rules field")
 	inp = _inputs()
-	(inp[2] as TerrainRules).shallow.max_slope_factor += 1.0
+	(inp[2] as TerrainRules).shallow.min_patch_thickness_m += 1.0
 	expect(_key(inp) != base, "another rules field")
 	inp = _inputs()
 	(inp[1] as StationList).stations[1].footprint_m = 31.0

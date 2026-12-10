@@ -425,7 +425,7 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 - Deeper ground brings more pressure, breakdowns, danger and reward. The deeper the crew works, the longer and riskier the climb back out.
 - Stations sit on levelled pads at depths that suit them, spread across the site, with no outlier.
 - Descent and ascent are played, never cutscenes. Open water exposes the sub; walls and the bottom give cover. The ascent is where desperate escapes happen.
-- Every dive is a new site from a seed; every peer builds the same map from it.
+- Every dive is a new site from a seed; every peer builds the same map from it. A seed whose map fails the generation gates (too little shallow ground, too few stations inside the apex's territory, stations that cannot be kept apart) is followed by up to five seeds derived from it, and the first viable map is played; every peer derives the same list (#2311).
 - The dive ends when the sub surfaces and the ship recovers it.
 
 ### Objective types

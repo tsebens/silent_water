@@ -4,7 +4,6 @@
 #                      [--frames <n>] [--renderer forward_plus|mobile|gl_compatibility] [--timeout <s>]
 #                      [--lamps on|off]   force the sub's headlight on or off (default: as the pilot switches have it)
 #                      [--seed <n>]       terrain seed (default: the dive's)
-#                      [--banks]          keep the shallow banks the dive map leaves out (needs a seed with banks, e.g. --seed 11)
 #                      [--floor [<m>]]    sit the sub <m> metres (default 4) over the seabed where the ground is at each --depth
 #                                         (for deep-band shots of sponge and sea pen fields); not with bank_top / bank_edge
 #                      [--no-creatures]   place no creature spawners (the CI world-shot job uses it: fish cost software rendering time)
@@ -12,7 +11,7 @@
 #          it takes --before <shader.gdshader> to draw with an older shader, --height <m> (eye height above the floor),
 #          --tiling on|off (stochastic tiling) and --bench <n> (mean frame time over n frames), and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>,
-#          bank_top / bank_edge (world cameras on the shallowest bank: use with --banks --seed 11; they ignore --depth).
+#          bank_top / bank_edge (world cameras on the terrain's shallows; they ignore --depth).
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.
 # Env:   GODOT  Godot binary (default: godot).  SHOT_TIMEOUT  hard timeout in seconds (default 240, --timeout wins).
 # Output: the PNG at --out (default .asset_work/shots/<camera>_<depth>m.png) and the Godot log beside it as <png>.log.
