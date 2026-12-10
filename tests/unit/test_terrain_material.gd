@@ -116,7 +116,7 @@ func test_stochastic_tiling_is_deterministic_and_on_by_default() -> void:
 	var uniforms: Dictionary = {}
 	for u: Dictionary in m.shader.get_shader_uniform_list():
 		uniforms[StringName(u["name"])] = true
-	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation"]:
+	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation", &"tiling_rotation_sand"]:
 		expect(uniforms.has(n), "shader has %s" % n)
 	expect(code.contains("uniform bool stochastic_tiling = true;"), "tiling defaults on in the shader")
 	expect(code.contains("tiling_variants : hint_range(1.0, 32.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_VARIANTS), "variants default matches")

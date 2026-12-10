@@ -28,12 +28,16 @@ shader_type spatial;
 //
 // Roughness per layer (#2331): each layer has its own roughness (rough_<layer>), blended with the same weights as the colour,
 // so silt keeps a soft sheen under a lamp while gravel and rock stay matte. A soft layer also has a roughness texture
-// (roughness_mud; 0.5 is neutral, so it only varies the layer's value: smoother on fresh mounds and in settled lows, rough
-// in burrow openings). It is read like the detail texture, only where the layer has weight and within the detail distance:
-// 2 more fetches on flat ground, 6 on steep. roughness_scale multiplies the result (1 is as authored).
+// (roughness_mud, roughness_sand; 0.5 is neutral, so it only varies the layer's value: for mud, smoother on fresh mounds
+// and in settled lows, rough in burrow openings; for sand, coarser on ripple crests). It is read like the detail texture,
+// only where the layer has weight and within the detail distance: 2 more fetches a layer on flat ground, 6 on steep.
+// roughness_scale multiplies the result (1 is as authored).
 //
-// Final fetch counts: flat ground within the detail distance is 27 (the 23 below, plus 1 second-scale, 1 mid-scale and 2 mud
-// roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and 4 for the roughness, so at worst 74. With tiling off: 15 flat. Beyond the
+// Sand's own tiling (#2330): sand's ripples have a heading, which a full-turn variant rotation would scramble patch by
+// patch. Sand's fetches use a second Tiling with the same variants and offsets but a small turn (tiling_rotation_sand).
+//
+// Final fetch counts: flat ground within the detail distance is 29 (the 23 below, plus 1 second-scale, 1 mid-scale and 2 each
+// for mud and sand roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and 4 a layer for the roughness, so at worst 80. With tiling off: 15 flat. Beyond the
 // detail distance: 4. (The second scale and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
 //
 // Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
@@ -88,6 +92,8 @@ uniform bool stochastic_tiling = true;
 // Variant indices the macro noise spans (more means finer patches), and how much of a full turn the variants rotate.
 uniform float tiling_variants : hint_range(1.0, 32.0) = 8.0;
 uniform float tiling_rotation : hint_range(0.0, 1.0) = 1.0;
+// Sand is directional (current ripples): its variants turn only this much of a full turn, so the crests keep one heading.
+uniform float tiling_rotation_sand : hint_range(0.0, 1.0) = 0.07;
 // Second detail scale (#1702): ratio of its repeat to detail_scale_m (not a whole number), and how much it weighs.
 uniform float detail_second_ratio : hint_range(1.5, 8.0) = 4.3;
 uniform float detail_second_mix : hint_range(0.0, 1.0) = 0.5;
@@ -101,6 +107,7 @@ uniform float rough_gravel : hint_range(0.0, 1.0) = 0.84;
 uniform float rough_rock : hint_range(0.0, 1.0) = 0.90;
 uniform float rough_cliff : hint_range(0.0, 1.0) = 0.95;
 uniform sampler2D roughness_mud : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D roughness_sand : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float rough_detail : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
@@ -130,22 +137,22 @@ struct Tiling {
 	bool on;
 };
 
-Variant make_variant(float index) {
+Variant make_variant(float index, float rotation) {
 	vec2 h = fract(sin(vec2(127.1, 311.7) * index + vec2(index * 74.7, 269.5)) * 43758.5453);
-	float ang = h.x * 6.2831853 * tiling_rotation;
+	float ang = (h.x - 0.5) * 6.2831853 * rotation;
 	float c = cos(ang);
 	float sn = sin(ang);
 	return Variant(mat2(vec2(c, sn), vec2(-sn, c)), h.y * vec2(1.0, 0.71) * 13.0);
 }
 
-// n is a macro-noise value in 0..1 at the fragment's position.
-Tiling make_tiling(float n) {
+// n is a macro-noise value in 0..1 at the fragment's position; rotation is the share of a full turn the variants span.
+Tiling make_tiling(float n, float rotation) {
 	float l = n * tiling_variants;
 	float f = fract(l);
 	f = min(f, 1.0 - f) * 2.0;
 	Tiling t;
-	t.a = make_variant(floor(l + 0.5));
-	t.b = make_variant(floor(l));
+	t.a = make_variant(floor(l + 0.5), rotation);
+	t.b = make_variant(floor(l), rotation);
 	t.w = smoothstep(0.2, 0.8, f);
 	t.on = stochastic_tiling;
 	return t;
@@ -246,11 +253,12 @@ void fragment() {
 
 	vec3 noise = texture(macro_variation, local_pos.xz / macro_scale_m).rgb;
 	vec2 noise2 = texture(macro_variation, local_pos.zx / (macro_scale_m * 0.37) + 0.5).rg;
-	Tiling tiling = make_tiling(noise2.g);
+	Tiling tiling = make_tiling(noise2.g, tiling_rotation);
+	Tiling tiling_sand = make_tiling(noise2.g, tiling_rotation_sand);
 	float d[5] = float[5](0.5, 0.5, 0.5, 0.5, 0.5);
 	if (far < 1.0) {
 		d[0] = mix(detail(detail_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
-		d[1] = mix(detail(detail_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
+		d[1] = mix(detail(detail_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand), 0.5, far);
 		d[2] = mix(detail(detail_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
 		d[3] = mix(detail(detail_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
 		d[4] = mix(detail(detail_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
@@ -296,12 +304,16 @@ void fragment() {
 		mid = mix(mid, texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / mid_scale_m + 0.31).r, steep);
 	}
 	ALBEDO = albedo * biome_tint * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
-	// Each layer's own roughness, blended like its colour. Mud's texture varies its value around the layer's.
+	// Each layer's own roughness, blended like its colour. The soft layers' textures vary their value around the layer's.
 	float r_mud = rough_mud;
 	if (far < 1.0 && b[0] > 0.0) {
 		r_mud += (detail(roughness_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) - 0.5) * rough_detail * (1.0 - far);
 	}
-	float rough = (r_mud * b[0] + rough_sand * b[1] + rough_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
+	float r_sand = rough_sand;
+	if (far < 1.0 && b[1] > 0.0) {
+		r_sand += (detail(roughness_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) - 0.5) * rough_detail * (1.0 - far);
+	}
+	float rough = (r_mud * b[0] + r_sand * b[1] + rough_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
 	// Lighter scoured patches are a little smoother, darker silt a little rougher.
 	ROUGHNESS = clamp(rough * roughness_scale - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
 	SPECULAR = 0.3;
@@ -311,7 +323,7 @@ void fragment() {
 	if (far < 1.0) {
 		vec3 t = vec3(0.0);
 		if (b[0] > 0.0) { t += tilt(normal_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[0]; }
-		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[1]; }
+		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) * b[1]; }
 		if (b[2] > 0.0) { t += tilt(normal_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[2]; }
 		if (b[3] > 0.0) { t += tilt(normal_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[3]; }
 		if (b[4] > 0.0) { t += tilt(normal_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[4]; }

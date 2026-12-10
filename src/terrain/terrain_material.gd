@@ -16,7 +16,7 @@ const SWATCHES: Array[StringName] = [&"floor_mud", &"floor_sand", &"floor_gravel
 ## Each layer's roughness, in [TerrainLayerWeights] order: silt keeps a soft sheen under a lamp, gravel and rock are matte.
 const DEFAULT_LAYER_ROUGHNESS: PackedFloat32Array = [0.78, 0.88, 0.84, 0.9, 0.95]
 ## Layers with a roughness texture (0.5 is neutral: it varies the layer's value).
-const ROUGHNESS_TEXTURED: Array[String] = ["mud"]
+const ROUGHNESS_TEXTURED: Array[String] = ["mud", "sand"]
 
 ## Defaults of the steep-projection, macro and detail-distance parameters (#1175); see terrain.gdshader.
 ## Surface-normal up component below which side projection takes over from top-down, and the width of the blend.

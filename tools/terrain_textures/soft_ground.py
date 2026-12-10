@@ -1,4 +1,4 @@
-"""Soft-ground height fields for the terrain layers (M33.3, #2330): mud first.
+"""Soft-ground height fields for the terrain layers (M33.3, #2330): mud and sand.
 
 A soft layer is built in metres, as a diver sees it: a calm surface that carries a few distinct, soft forms at 5 to 50 cm
 (animal mounds with their burrow openings, pits, small holes in clusters, wandering trails), never an even grain.
@@ -253,6 +253,69 @@ def mud(rng: np.random.Generator, size: int) -> SoftMaps:
     # pooled in the lows, rough in the openings. Slow and masked; never fine noise.
     low = np.clip(-(h - blur(h, 0.08 * px)) / 0.01, 0.0, 1.0)
     rough = 0.5 + 0.07 * soft_noise(rng, size, 5, 2) - 0.10 * fresh - 0.08 * low + 0.3 * holes
+    return SoftMaps(h, np.clip(detail, 0.0, 1.0), np.clip(rough, 0.0, 1.0))
+
+
+def _ripples(phase: np.ndarray, skew: float) -> np.ndarray:
+    """A ripple profile, 0..1, from a phase in cycles: a gentle upstream face, a steeper lee, narrow crests, wide troughs."""
+    theta = 2.0 * np.pi * phase
+    v = 0.5 + 0.5 * np.sin(theta + skew * np.sin(theta))
+    return v ** 1.2
+
+
+def sand(rng: np.random.Generator, size: int) -> SoftMaps:
+    """Fine sand: low current ripples, about 13 cm from crest to crest and a centimetre high, running across the tile.
+
+    Unlike mud, sand is ordered and directional. The ripples wander (their phase is warped), fork where two fields of
+    slightly different spacing meet, and fade in and out in patches, so they never read as a regular stripe. Animals
+    mark it far less than mud: a few holes, a mound or two and one trail.
+    """
+    px = size / TILE_M
+    ys, xs = np.mgrid[0:size, 0:size] / size
+    w1 = soft_noise(rng, size, 3, 3)
+    w2 = soft_noise(rng, size, 2, 2)
+    w3 = soft_noise(rng, size, 4, 2)
+    # Whole numbers of cycles across the tile keep it periodic: 30 and 34 crests over 4 m (13 and 12 cm apart).
+    field_a = _ripples(30.0 * xs + 3.0 * ys + 2.6 * w1 + 0.9 * w2, 0.35)
+    field_b = _ripples(34.0 * xs + 2.0 * ys + 2.6 * w1 - 1.0 * w3, 0.35)
+    # Where one field hands over to the other, crests fork and merge.
+    mix = np.clip(soft_noise(rng, size, 2, 2) * 3.0 + 0.5, 0.0, 1.0)
+    ripple = field_a * (1.0 - mix) + field_b * mix
+    # Patches of stronger and fainter ripples.
+    patch = np.clip(soft_noise(rng, size, 3, 2) * 2.2 + 0.5, 0.0, 1.0)
+    amp = 0.008 * (0.12 + 0.88 * patch ** 1.5)
+    h = 0.008 * soft_noise(rng, size, 2, 2) + amp * (ripple - 0.4)
+    holes = np.zeros((size, size))
+
+    # A little animal work: two low mounds, a dozen small holes and one trail.
+    for mx, my in scatter(rng, 2, 0.3):
+        radius = (0.05 + 0.04 * rng.random()) * px
+        height = 0.012 + 0.01 * rng.random()
+        stamp_add(h, mx * size, my * size, radius * 1.2,
+                  lambda dx, dy, radius=radius, height=height: height * _bump(np.hypot(dx, dy) / radius, 1.2))
+    for _ in range(12):
+        sx, sy = rng.random(2)
+        hole_r = (0.004 + 0.005 * rng.random()) * px
+        depth = 0.004 + 0.005 * rng.random()
+        stamp_add(h, sx * size, sy * size, hole_r * 3.5,
+                  lambda dx, dy, hole_r=hole_r, depth=depth: -depth * np.exp(-(np.hypot(dx, dy) / hole_r) ** 2)
+                  + 0.3 * depth * np.exp(-((np.hypot(dx, dy) / hole_r - 1.7) / 0.7) ** 2))
+        stamp_max(holes, sx * size, sy * size, hole_r * 2.0,
+                  lambda dx, dy, hole_r=hole_r: np.exp(-(np.hypot(dx, dy) / (hole_r * 0.8)) ** 2))
+    trail = np.zeros((size, size))
+    width = 0.012 * px
+    for x, y in _trail(rng, size, 3.0 * px, width * 0.5, 0.02):
+        stamp_max(trail, x, y, width * 2.5, lambda dx, dy: np.exp(-(np.hypot(dx, dy) / width) ** 2))
+    h += -0.003 * trail
+
+    h = blur(h, 0.005 * px)
+    # Grain: sand is granular where silt is smooth, but only just.
+    h += 0.00025 * (rng.random((size, size)) - 0.5)
+
+    # Tone: slow blotches, with darker fines settled in the troughs. Roughness: coarse grains on the crests, fines below.
+    crest = np.clip((h - blur(h, 0.04 * px)) / 0.005, -1.0, 1.0)
+    detail = 0.5 + 0.2 * soft_noise(rng, size, 3, 3) + 0.07 * crest - 0.2 * holes
+    rough = 0.5 + 0.05 * soft_noise(rng, size, 5, 2) + 0.06 * crest + 0.2 * holes
     return SoftMaps(h, np.clip(detail, 0.0, 1.0), np.clip(rough, 0.0, 1.0))
 
 

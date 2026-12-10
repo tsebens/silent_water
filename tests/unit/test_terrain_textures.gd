@@ -6,7 +6,7 @@ const DIR: String = "res://assets/palette/textures/"
 const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
 const SIZE: int = 256
 ## Soft layers (built in metres by tools/terrain_textures/soft_ground.py) are finer and carry a roughness map.
-const SOFT_LAYERS: Array[String] = ["mud"]
+const SOFT_LAYERS: Array[String] = ["mud", "sand"]
 const SOFT_SIZE: int = 1024
 const MACRO_SIZE: int = 512
 
