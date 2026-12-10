@@ -107,19 +107,27 @@ Assembled at load from the wall, floor and door panels in `facility_parts`, on t
 
 An editor plugin like the Terrain Lab. It takes a seed and a brief and runs recipe, terrain and station together, because the recipe feeds the terrain. It shows the site, the structures, the tunnels and which ladder rung was used, and lays many seeds side by side. Saved terrain slices serve as fixed test sites for the siting step.
 
+Built in M32.3 (`addons/station_lab/`, usage in its README):
+
+- **`StationTrial`** (`src/station_gen/station_trial.gd`) runs one seed through steps 1 to 4. The station's site entry takes the place of the placeholder site with its id, or of `station_d` (the deep band the default brief uses), so the map keeps the game's number of sites. A trial ends sited (with its rung), terrain failed (where and why), site not placed, or recipe invalid. `StationTrial.Tally` counts many trials: outcomes, where terrain stopped, rungs, rejections by reason, and times.
+- **The tab** shows up to twelve seeds in a grid, one top-down view each. Terrain is cached per seed under a key made from the site entry alone, so editing the siting rules (or pressing Re-site) re-sites every seed in under a second each, with no new terrain.
+- **Headless seed runs:** `godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40` prints a line per seed and the tally (`--out=` writes it to a file). Terrain takes about 6 s a seed; four threads by default.
+- **Fixed test sites** are synthetic shelves in the unit tests for now; slices saved from real seeds are M32.10 (#2346).
+
 ## Arcs
 
 | Arc | What |
 | --- | --- |
 | M32.1 (#2316) | The four definitions and the research station recipe (built) |
 | M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder (built) |
-| M32.3 (#2318) | Station Lab: 2D view and seed runs |
+| M32.3 (#2318) | Station Lab: 2D view and seed runs (built) |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads |
 | M32.5 (#2320) | Tunnel routing and the segment kit |
 | M32.6 (#2321) | Layout templates, play gates and the fit table |
 | M32.7 (#2324) | Structure shell library |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
+| M32.10 (#2346) | Saved terrain slices as fixed siting test sites |
 
 ## Order of work
 
