@@ -24,6 +24,19 @@
    "notes": "The reactor and turbine hall, half-sunk: 8.5 m stands proud. Unmanned; the personnel hatch is on its front."
   },
   {
+   "id": "roof",
+   "role": "node",
+   "box": [
+    -12.5,
+    12.5,
+    -8.5,
+    8.5
+   ],
+   "base_y": 7.8,
+   "height": 0.7,
+   "notes": "The hall's roof slab, 1.5 m proud of its walls all round: a deep overhang with fins under it."
+  },
+  {
    "id": "containment",
    "role": "node",
    "cylinder": {
@@ -31,11 +44,11 @@
      -4,
      0
     ],
-    "radius": 5.5
+    "radius": 6.0
    },
    "base_y": 8.5,
-   "height": 3.5,
-   "notes": "The containment drum on the hall's roof; the build adds its shallow dome."
+   "height": 6.5,
+   "notes": "The containment drum standing tall on the hall's roof, the plant's landmark; the build adds its dome."
   },
   {
    "id": "vent_stack",
@@ -48,7 +61,7 @@
     "radius": 1.0
    },
    "base_y": 8.5,
-   "height": 9.0
+   "height": 12.0
   },
   {
    "id": "stack_lamp",
@@ -60,7 +73,7 @@
     ],
     "radius": 1.1
    },
-   "base_y": 17.1,
+   "base_y": 20.1,
    "height": 0.3
   },
   {
@@ -155,8 +168,8 @@
    "box": [
     -2.6,
     3.9,
-    -14.2,
-    -10.0
+    -15.1,
+    -10.9
    ],
    "height": 0.5,
    "base_y": 0.0
@@ -167,8 +180,8 @@
    "box": [
     -2,
     2,
-    -13.6,
-    -10.6
+    -14.5,
+    -11.5
    ],
    "base_y": 0.5,
    "height": 3.0,
@@ -187,8 +200,8 @@
    "box": [
     2,
     3.5,
-    -13.1,
-    -11.1
+    -14.0,
+    -12.0
    ],
    "base_y": 0.5,
    "height": 2.5,
@@ -200,8 +213,8 @@
    "box": [
     -1.6,
     1.6,
-    -13.3,
-    -10.9
+    -14.2,
+    -11.8
    ],
    "base_y": 3.5,
    "height": 0.35,
@@ -213,7 +226,7 @@
    "cylinder": {
     "at": [
      3.6,
-     -13.9
+     -14.8
     ],
     "radius": 0.08
    },
@@ -234,7 +247,7 @@
     ],
     [
      1.4,
-     -10.6
+     -11.5
     ]
    ],
    "notes": "Power and data between the hall and the access cube."
@@ -328,7 +341,7 @@
    "element": "cube_lock",
    "at": [
     3.5,
-    -12.1
+    -13.0
    ],
    "y": 1.7,
    "stand_y": 0.5,
@@ -342,7 +355,7 @@
  "sub_hover": {
   "at": [
    0,
-   -12.1
+   -13.0
   ],
   "heading": "x",
   "dock": {
@@ -350,7 +363,7 @@
    "from": "below",
    "port_at": [
     0,
-    -12.1
+    -13.0
    ]
   },
   "keel_y": 3.85

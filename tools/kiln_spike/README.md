@@ -112,3 +112,57 @@ In the cloud container kiln's GPU renderer refuses the software adapter, so kiln
 `blender_glb.py` renders shaded views of the GLB.
 
 `hard_suit_v1.kiln.js` and `hard_suit_v3.kiln.js` are the first hand-placed passes, kept for comparison.
+
+## Second subject: the power plant (#2364)
+
+`power_plant.kiln.js` builds the power plant against its locked concept
+(`assets/models/concepts/infrastructure/power_plant/concept/power_plant_three_quarter.png`, v6), hand-placed from the
+greybox program (`assets/models/facilities/power_plant/program.yaml`, draft 2): the hall and its pilasters, the roof
+slab and corbels, the fluted containment drum and stepped dome, the braced stack, the intake and outfall, the annex with
+its glands and hub cables, the front hatches, readout and mast, and the access cube with the docked sub for context.
+About 7,200 triangles, two passes, no fitting. Site (x, y, z) sits at kiln (x, y, -z); the seabed patch is for the
+comparison shot only.
+
+```
+node kiln.mjs render tools/kiln_spike/power_plant.kiln.js --out out/power_plant.glb --json
+blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant_views.py -- out/power_plant.glb out/shaded
+```
+
+`plant_views.py` renders the GLB from the program's `three_quarter`, `approach` and `back` cameras (Blender's frame is
+the blockout's), so the three-quarter view compares directly with v6.
+
+### The plant's model (#2364, #2373)
+
+The hall alone, baked and dressed in generated concrete, in `assets/models/facilities/power_plant/hall/` (scene
+`power_plant_hall.tscn`, renders in `review/`). Tristan locked it in as the game's power plant (2026-12-10): the
+generated `power_plant.tscn` (`tools/cadkit/scenes/power_plant.py`) instances it as `Exterior/Building`, beside the
+game parts it places itself (the stack's `Lamp` band, the hub glands, the marker mast, the readout housing, the
+dry cube and its plinth, work light and `cube_link` conduit), so the kiln program leaves those out. cadkit checks that
+the baked building's bounds match the program's massing solids (`HALL_FIT`, 0.4 m); those solids also give the
+collision boxes. After changing the kiln program, run every step below again, then `cadkit build power_plant`. The route:
+
+1. **Concrete sets.** `plant/concrete_gen.py` writes tileable sets to `assets/materials/library/Concrete_*`: steel-panel
+   formed (4.8 m tile: 2.4 x 1.2 m panels, joint fins, plugged tie cones), cast, board-marked, pitted (weathered face),
+   worn aggregate, spalled (lighter fracture) and a silt overlay; each has basecolor, normal (OpenGL), roughness and
+   height, from periodic spectral noise and toroidal Worley cells. `python3 tools/kiln_spike/plant/concrete_gen.py`.
+2. **Prep.** `plant/prep_bake_bpy.py` joins the kiln parts into one mesh, culls faces buried in other parts or under the
+   seabed (about a fifth of them), and writes a high-poly with every part's edges bevelled (6 cm):
+   `blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/prep_bake_bpy.py -- out/hall.glb <work> power_plant_hall 0.06`
+3. **Bake.** cadkit's baker gives UVs, normal, AO and a 6 cm edge mask:
+   `blender -b --factory-startup --python-exit-code 1 -P tools/cadkit/cadkit/blender_bake_bpy.py -- <work>/power_plant_hall_hi.glb <maps> --low <work>/power_plant_hall.glb --size 4096 --edge-radius 0.06 --cage 0.03 --ray 0.15 --smooth-angle 30 --hi-smooth-angle 30`
+   (`--hi-smooth-angle 30` keeps the high-poly's faces flat; smoothing it whole bent every big face's normal.)
+   Then `plant/bake_edges_bpy.py` bakes the edge mask again at a building's radius (30 cm, low gain) onto the same
+   UVs; that wide mask is the scene's `edges` map.
+4. **Shader.** `assets/materials/shaders/concrete_wear.gdshader` layers base (steel panel or cast), weathered (pitted,
+   in broad patches over the faces), broken (spalled, on the arrises) and silt (up-facing and low-AO places): faces
+   pit and roughen, edges crack, spall and turn lighter (Tristan's review).
+   The layers are broken up by object-space noise and blended by each set's
+   height; the sets are object-space triplanar so board marks run level. `SurfaceMaterialMap`
+   (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name.
+5. **Renders.** `xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn <out> assets/models/facilities/power_plant/hall/cameras.json --seabed`
+
+**Frame:** the kiln program builds in the game's site frame (x east, y up, front toward -z), point for point. The
+blockout the concept art was painted over was in (x, y, -z), a mirror of it, so from the same camera the model is the
+mirror image of concept v6 (from the three-quarter view the cube is on the left and the intake on the right, the other
+way round from the painting). The trial built the mirrored frame;
+the locked model follows the program.

@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bepgnyrlfe5df"
-path="res://.godot/imported/power_plant_exterior.glb-9cfa3122a2f68f41aa5c3510918d9fbd.scn"
+uid="uid://dc108co6c73ah"
+path="res://.godot/imported/power_plant_hall.glb-d3e7d3fab0cd6b75e7d448923f73d135.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/power_plant/power_plant_exterior.glb"
-dest_files=["res://.godot/imported/power_plant_exterior.glb-9cfa3122a2f68f41aa5c3510918d9fbd.scn"]
+source_file="res://assets/models/facilities/power_plant/hall/power_plant_hall.glb"
+dest_files=["res://.godot/imported/power_plant_hall.glb-d3e7d3fab0cd6b75e7d448923f73d135.scn"]
 
 [params]
 
@@ -35,11 +35,11 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://assets/import/vertex_color_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1

@@ -1,4 +1,5 @@
-# Power plant, greybox draft 1 (M34.1, #2361): a standalone reactor plant on the seabed network (Tristan, 2026-12-10,
+# Power plant, greybox draft 2 (M34.1, #2361; draft 2 after concept round one, #2364: a deep roof overhang and a taller
+# containment drum, Tristan 2026-12-10): a standalone reactor plant on the seabed network (Tristan, 2026-12-10,
 # #2360). Unmanned and automated. A reactor hall half-sunk in the seabed with its containment drum and vent stack on the
 # roof, a cooling-water intake on one side and the warm outfall on the other, and a low switchyard annex at the back
 # where the plant's hub cables leave through heavy glands. On the hall's front, a personnel hatch at a diver's working
@@ -23,16 +24,18 @@ clearances:
   max_cable_m: 100.0
 
 include:
-  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, -12.1],
+  - {id: cube, program: assets/models/facilities/access_cube/program.yaml, at: [0, -13.0],
      notes: "The hard dock: the shared access cube in front of the hall. The sub settles onto its roof for power and data; the crew climbs down into it and out of its side lock."}
 
 elements:
   - {id: hall, role: node, box: [-11, 11, -7, 7], base_y: -1.5, height: 10.0,
      notes: "The reactor and turbine hall, half-sunk: 8.5 m stands proud. Unmanned; the personnel hatch is on its front."}
-  - {id: containment, role: node, cylinder: {at: [-4, 0], radius: 5.5}, base_y: 8.5, height: 3.5,
-     notes: "The containment drum on the hall's roof; the build adds its shallow dome."}
-  - {id: vent_stack, role: mast, cylinder: {at: [7, 3], radius: 1.0}, base_y: 8.5, height: 9.0}
-  - {id: stack_lamp, role: light, cylinder: {at: [7, 3], radius: 1.1}, base_y: 17.1, height: 0.3}
+  - {id: roof, role: node, box: [-12.5, 12.5, -8.5, 8.5], base_y: 7.8, height: 0.7,
+     notes: "The hall's roof slab, 1.5 m proud of its walls all round: a deep overhang with fins under it."}
+  - {id: containment, role: node, cylinder: {at: [-4, 0], radius: 6.0}, base_y: 8.5, height: 6.5,
+     notes: "The containment drum standing tall on the hall's roof, the plant's landmark; the build adds its dome."}
+  - {id: vent_stack, role: mast, cylinder: {at: [7, 3], radius: 1.0}, base_y: 8.5, height: 12.0}
+  - {id: stack_lamp, role: light, cylinder: {at: [7, 3], radius: 1.1}, base_y: 20.1, height: 0.3}
   - {id: intake, role: node, box: [11, 13.5, -3, 3], height: 3.0,
      notes: "The cooling-water intake on the east side: screened mouths drawing seawater in."}
   - {id: outfall, role: node, box: [-13.5, -11, 1, 5], height: 2.0,
@@ -45,7 +48,7 @@ elements:
   - {id: strobe, role: light, cylinder: {at: [9.6, -6.0], radius: 0.3}, base_y: 9.0, height: 0.4}
 
 cables:
-  - {id: cube_link, from: hall, to: cube_chamber, gauge_m: 0.2, path: [[1.4, -7], [1.4, -10.6]],
+  - {id: cube_link, from: hall, to: cube_chamber, gauge_m: 0.2, path: [[1.4, -7], [1.4, -11.5]],
      notes: Power and data between the hall and the access cube.}
   - {id: out_1, from: gland_out_1, to: offsite, gauge_m: 0.32, path: [[-2, 10.5], [-30, 90]]}
   - {id: out_2, from: gland_out_2, to: offsite, gauge_m: 0.32, path: [[2, 10.5], [30, 90]]}
@@ -60,8 +63,8 @@ service_points:
   - {id: readout, element: hall, at: [-8, -7], y: 1.1, stand_y: 0.0, faces: south, size: [0.5, 0.35],
      tags: [objective_read_network], notes: "The readout: the plant's output and the network's load."}
 
-sub_hover: {at: [0, -12.1], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, -12.1]}}
-approach: {from: [0, -90], to: [0, -12.1]}
+sub_hover: {at: [0, -13.0], heading: x, dock: {element: cube_dock_saddle, from: below, port_at: [0, -13.0]}}
+approach: {from: [0, -90], to: [0, -13.0]}
 
 cameras:
   - {id: approach, pos: [14, 6, -55], look: [0, 4, 0], lens: 28}
