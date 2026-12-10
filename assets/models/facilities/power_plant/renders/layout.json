@@ -289,6 +289,22 @@
    "notes": "The personnel hatch into the hall: a heavy door at a diver's working height."
   },
   {
+   "id": "breaker_bay",
+   "element": "hall",
+   "at": [
+    5,
+    -7
+   ],
+   "y": 0.9,
+   "stand_y": 0.0,
+   "faces": "south",
+   "tags": [
+    "objective_reset",
+    "objective_replace_breaker"
+   ],
+   "notes": "The heavy hatch over the plant's breaker bay: a big breaker and status lamp per outgoing line, as at a junction."
+  },
+  {
    "id": "readout",
    "element": "hall",
    "at": [

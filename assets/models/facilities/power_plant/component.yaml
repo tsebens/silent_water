@@ -21,11 +21,13 @@ behaviour:
   script: null
 anchors:
 - beacon
+- breaker_bay
 - hall
 - plant_hatch
 - readout
 - sub_dock
 - sub_hover
+- vault
 footprint_mm:
 - 37000
 - 35218
@@ -36,7 +38,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 1934
+triangles: 1994
 built_by: tools/cadkit/scenes/power_plant.py
 files:
 - component.yaml

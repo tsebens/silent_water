@@ -3,6 +3,10 @@ ok   service point plant_hatch sits on hall
 ok   service point plant_hatch: 1.0 m above where the diver hangs (band 0.6-1.8)
 ok   service point plant_hatch is within hall's height
 ok   service point plant_hatch: 1.5 m of clear water in front
+ok   service point breaker_bay sits on hall
+ok   service point breaker_bay: 0.9 m above where the diver hangs (band 0.6-1.8)
+ok   service point breaker_bay is within hall's height
+ok   service point breaker_bay: 1.5 m of clear water in front
 ok   service point readout sits on hall
 ok   service point readout: 1.1 m above where the diver hangs (band 0.6-1.8)
 ok   service point readout is within hall's height
@@ -23,6 +27,7 @@ ok   approach from (0, -90) to (0, -12.1), 8 m wide at the sub's height, is clea
 
 # swims
 plant_hatch (enter_plant): 8 m swim from the sub's lock-out
+breaker_bay (reset, replace_breaker): 8 m swim from the sub's lock-out
 readout (read_network): 10 m swim from the sub's lock-out
 cube_diver_lock (enter_dry): 4 m swim from the sub's lock-out
 

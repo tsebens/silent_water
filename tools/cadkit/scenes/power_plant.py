@@ -4,15 +4,16 @@ program `program.yaml`). Greybox: the massing and the parts the network uses; co
 A ribbed concrete reactor hall half-sunk in the seabed, its containment drum and shallow dome and a vent stack (an amber
 lamp band near its top) on the roof, a screened cooling-water intake on the east side and the warm outfall's mouth on the
 west, and a low switchyard annex at the back, where two hub `cable_gland` instances take the plant's cables out. On the
-hall's front, a heavy personnel hatch and a `readout_housing`; in front of it, the `cube_link` conduit and the shared
+hall's front, a heavy personnel hatch, the breaker hatch (an amber lamp per outgoing line) and a `readout_housing`; in front of it, the `cube_link` conduit and the shared
 `dry_cube` on its plinth, where the sub docks on the roof saddle. A `marker_mast` (its strobe is the part's own node).
 No cable runs or route markers: the network draws those. The layout is the program's (`cadkit.site.load`). Static; no
 script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z, the
 cables leaving toward +z. The exterior is one GLB (hall, dome, stack, intake, outfall, annex, hatch, cube plinth, link).
-Anchors: every service point by id, `hall` (the roof's centre), `sub_hover` (the docked keel), `sub_dock` (the cube's
-saddle top) and `beacon`.
+Anchors: every service point by id (`plant_hatch`, `breaker_bay`, `readout`), `hall` (the roof's centre), `vault` (the
+annex roof, where the network's hum sits, as on a junction), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle
+top) and `beacon`. The breaker hatch, readout and dock make it a node the runtime network treats like a junction.
 """
 import json
 import math
@@ -37,6 +38,8 @@ DOME_RISE = 1800.0                          # the containment dome above its dru
 DOME_RINGS = 4                              # frustums the dome is stacked from
 STACK_BAND = 300.0                          # the amber lamp band on the stack, below its top lip
 HATCH_W, HATCH_H = 1100.0, 1500.0           # the personnel hatch leaf
+BAY_W, BAY_H = 1200.0, 900.0                # the breaker hatch leaf, as a junction's
+LINE_LAMPS = 2                              # one lamp per outgoing line over the breaker hatch
 FRAME = 120.0                               # the hatch's dark frame beyond the leaf
 LEAF_OUT = 50.0                             # the leaf stands this far proud of the hall front
 READOUT_DEPTH = 70.0                        # readout_housing's bezel depth: its outer plane stands this far out of the wall
@@ -86,7 +89,8 @@ def hall_ribs(s) -> bd.Shape:
     """Buttress ribs up the hall's two long walls (front and back), clear of the hatch and the readout."""
     x0, x1, _, y1, z0, z1 = box_of(s, "hall")
     top = y1 - CAP_T
-    keep = [(p["at"][0] * M, (HATCH_W if p["id"] == "plant_hatch" else p.get("size", [0.5])[0] * M) / 2 + FRAME + 300.0)
+    widths = {"plant_hatch": HATCH_W, "breaker_bay": BAY_W}
+    keep = [(p["at"][0] * M, (widths.get(p["id"]) or p.get("size", [0.5])[0] * M) / 2 + FRAME + 300.0)
             for p in s.p["service_points"] if p["element"] == "hall"]
     ribs = []
     n = int((x1 - x0) // RIB_PITCH)
@@ -159,6 +163,20 @@ def hatch_parts(s) -> dict[str, bd.Shape]:
     return {"frame": frame, "leaf": leaf, "bar": bar, "lamp": lamp, "y": y}
 
 
+def breaker_hatch(s) -> dict[str, bd.Shape]:
+    """The breaker hatch on the hall front, as a junction's: a dark frame, the leaf, its handle and an amber lamp per line."""
+    sp = next(p for p in s.p["service_points"] if p["id"] == "breaker_bay")
+    x, y, z0 = sp["at"][0] * M, sp["y"] * M, box_of(s, "hall")[4]
+    frame = bx(x - BAY_W / 2 - FRAME, x + BAY_W / 2 + FRAME, y - BAY_H / 2 - FRAME, y + BAY_H / 2 + FRAME, z0 - 15.0, z0)
+    leaf = bx(x - BAY_W / 2, x + BAY_W / 2, y - BAY_H / 2, y + BAY_H / 2, z0 - LEAF_OUT, z0 - 15.0)
+    handle = bx(x + BAY_W / 2 - 280.0, x + BAY_W / 2 - 180.0, y - 250.0, y + 250.0, z0 - LEAF_OUT - 40.0, z0 - LEAF_OUT)
+    lamps = []
+    for k in range(LINE_LAMPS):
+        lx = x + (k - (LINE_LAMPS - 1) / 2) * 300.0
+        lamps.append(bx(lx - 80.0, lx + 80.0, y + BAY_H / 2 + FRAME + 70.0, y + BAY_H / 2 + FRAME + 190.0, z0 - 30.0, z0))
+    return {"frame": frame, "leaf": leaf, "handle": handle, "lamps": union(lamps)}
+
+
 def cube_plinth(s) -> bd.Shape:
     p = prog_box(s, "cube_plinth")
     return bd.chamfer(p.faces().sort_by(bd.Axis.Y)[-1].edges(), 80.0)
@@ -213,6 +231,7 @@ def build() -> dict:
     intake_block, intake_mouths = intake(s)
     outfall_block, outfall_mouth = outfall(s)
     hatch = hatch_parts(s)
+    bay = breaker_hatch(s)
     plinth = cube_plinth(s)
     pole, head, face = work_light(s)
     conduit = link_conduit(s, next(c for c in s.p["cables"] if c["id"] == "cube_link"))
@@ -262,7 +281,7 @@ def build() -> dict:
             continue
         above = (sp["y"] - sp["stand_y"]) * M
         expect(lo_m <= above <= hi_m, f"{sp['id']}: centre is {above:.0f} mm above the diver's footing; a diver works {lo_m:.0f}-{hi_m:.0f}")
-        w, h = (sp["size"][0] * M, sp["size"][1] * M) if "size" in sp else (HATCH_W, HATCH_H)
+        w, h = (sp["size"][0] * M, sp["size"][1] * M) if "size" in sp else (BAY_W, BAY_H) if sp["id"] == "breaker_bay" else (HATCH_W, HATCH_H)
         cy = hatch["y"] if sp["id"] == "plant_hatch" else sp["y"] * M
         expect(0.0 <= cy - h / 2 and cy + h / 2 <= hy1 - CAP_T, f"{sp['id']}: fits within the hall wall above the seabed")
         cx, cz = sp["at"][0] * M, sp["at"][1] * M
@@ -315,6 +334,8 @@ def build() -> dict:
                   Solid(outfall_block, "concrete_dark"), Solid(outfall_mouth, "trim_black"),
                   Solid(hatch["frame"], "trim_black"), Solid(hatch["leaf"], "infra_metal"),
                   Solid(hatch["bar"], "infra_metal_light"), Solid(hatch["lamp"], "infra_lamp_amber"),
+                  Solid(bay["frame"], "trim_black"), Solid(bay["leaf"], "infra_metal"),
+                  Solid(bay["handle"], "infra_metal_light"), Solid(bay["lamps"], "infra_lamp_amber"),
                   Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
     ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "PowerPlantExterior")
@@ -338,6 +359,8 @@ def build() -> dict:
     anchors["sub_hover"] = (sx, keel, sz)
     anchors["sub_dock"] = (saddle.centre()[0], saddle.top, saddle.centre()[1])
     anchors["hall"] = ((hx0 + hx1) / 2 / M, hy1 / M, (hz0 + hz1) / 2 / M)
+    ax0, ax1, _, ay1, az0, az1 = box_of(s, "switch_vault")
+    anchors["vault"] = ((ax0 + ax1) / 2 / M, ay1 / M, (az0 + az1) / 2 / M)     # where the network hums, as a junction's vault
     anchors["beacon"] = (mx, s.els["strobe"].top, mz)
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
