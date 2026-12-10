@@ -64,6 +64,11 @@ func test_light_switches_lamp_and_sun() -> void:
 	lab.set_light(TerrainMaterialLab.SUN)
 	expect(lab.sun.visible and not lab.lamp.visible, "sun on, lamp off")
 	expect(lab.legend.text.contains("sun at 15 m"), "legend names the light and depth")
+	lab.set_light(TerrainMaterialLab.SIDE)
+	expect(lab.side_lamp.visible and not lab.lamp.visible and not lab.sun.visible, "side lamp alone")
+	lab.set_lane(2)
+	expect(lab.side_lamp.position.x < lab.camera.position.x - 5.0, "the side lamp stands off to the left of the camera")
+	expect(int(TerrainMaterialLab.parse_args(PackedStringArray(["--sheet", "a.png", "--light", "side"]))["light"]) == TerrainMaterialLab.SIDE, "side sheet")
 	lab.free()
 
 

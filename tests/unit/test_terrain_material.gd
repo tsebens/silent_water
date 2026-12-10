@@ -144,3 +144,26 @@ func test_the_terrain_shot_height_tiling_and_bench_arguments() -> void:
 	expect_eq(d["height"], 0.0)
 	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--tiling", "maybe"]))["errors"].size() > 0, "bad tiling")
 	expect(TerrainShot.parse_args(PackedStringArray(["terrain_mud", "--height", "-3"]))["errors"].size() > 0, "bad height")
+
+
+func test_each_layer_has_its_own_roughness() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	var code: String = TerrainMaterial.SHADER.code
+	for i: int in TerrainMaterial.LAYERS.size():
+		var layer: String = TerrainMaterial.LAYERS[i]
+		expect_near(float(m.get_shader_parameter(StringName("rough_" + layer))), TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i], 0.0001, "rough_%s default" % layer)
+		expect(code.contains("uniform float rough_%s : hint_range(0.0, 1.0) = %.2f;" % [layer, TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i]]), "shader default for %s matches the constant" % layer)
+	expect(TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.MUD] < TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.SAND], "silt is smoother than sand")
+	expect(m.get_shader_parameter(&"roughness_mud") is Texture2D, "mud roughness texture is bound")
+	expect_eq(m.get_shader_parameter(&"roughness_scale"), 1.0)
+	expect(not code.contains("uniform float roughness :"), "the single roughness value is gone")
+
+
+func test_layer_roughness_and_scale_are_settable() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make(0.8)
+	expect_near(float(m.get_shader_parameter(&"roughness_scale")), 0.8, 0.0001, "make() sets the scale")
+	m.layer_roughness = PackedFloat32Array([0.5, 0.6, 0.7, 0.8, 0.9])
+	expect_near(float(m.get_shader_parameter(&"rough_mud")), 0.5, 0.0001, "mud follows")
+	expect_near(float(m.get_shader_parameter(&"rough_cliff")), 0.9, 0.0001, "cliff follows")
+	m.apply()
+	expect_near(float(m.get_shader_parameter(&"rough_gravel")), 0.7, 0.0001, "a palette re-apply keeps the layer values")

@@ -90,4 +90,5 @@ def test_soft_layers_are_calm_with_sparse_features():
         assert (tilt < 0.08).mean() > 0.85, layer
         assert 0.002 < (tilt > 0.25).mean() < 0.06, layer
         rough = np.asarray(imgs[f"{layer}_roughness"]).astype(float) / 255.0
-        assert 0.55 < rough.mean() < 0.9 and rough.std() < 0.08, layer
+        # A variation about 0.5: the material holds the level.
+        assert 0.42 < rough.mean() < 0.58 and rough.std() < 0.08, layer

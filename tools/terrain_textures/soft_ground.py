@@ -5,7 +5,8 @@ A soft layer is built in metres, as a diver sees it: a calm surface that carries
 Everything is periodic on the tile, and uses plain float arithmetic on numpy's PCG64 stream (no FFT, no threads), so the
 same seed gives the same bytes.
 
-`mud(rng, size)` returns a `SoftMaps`: the height in metres, and the 0..1 detail (tone) and roughness maps.
+`mud(rng, size)` returns a `SoftMaps`: the height in metres, the 0..1 detail (tone) map, and the roughness map as a
+variation about 0.5 (the terrain material holds each layer's roughness level).
 """
 from __future__ import annotations
 
@@ -248,9 +249,10 @@ def mud(rng: np.random.Generator, size: int) -> SoftMaps:
     blotch = soft_noise(rng, size, 3, 3)
     relief = np.clip((h - blur(h, 0.03 * px)) / 0.008, -1.0, 1.0)
     detail = 0.5 + 0.22 * blotch + 0.05 * relief + 0.03 * fresh - 0.22 * holes
-    # Roughness: matte silt, smoother where freshly worked or pooled in the lows, rough in the openings.
+    # Roughness, as a variation about 0.5 (the material holds the layer's level): smoother where freshly worked or
+    # pooled in the lows, rough in the openings. Slow and masked; never fine noise.
     low = np.clip(-(h - blur(h, 0.08 * px)) / 0.01, 0.0, 1.0)
-    rough = 0.74 + 0.07 * soft_noise(rng, size, 5, 2) - 0.10 * fresh - 0.08 * low + 0.3 * holes
+    rough = 0.5 + 0.07 * soft_noise(rng, size, 5, 2) - 0.10 * fresh - 0.08 * low + 0.3 * holes
     return SoftMaps(h, np.clip(detail, 0.0, 1.0), np.clip(rough, 0.0, 1.0))
 
 
