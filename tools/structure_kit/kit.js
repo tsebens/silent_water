@@ -14,8 +14,9 @@
 //   const roof = kit.roofSlab(hall, { overhang, thickness, soffit: 'corbels', pitch });
 //   kit.lightStrip(kit.face(roof, 'south'), { at: [0, 0.1], length, dash });
 //   const tank = kit.drum('Tank', { x, z, r, y0, y1 });   // then kit.ribsAround, kit.band, kit.lampBand
-//   const port = kit.gland(back, { id, at: [u, v], radius });
-//   kit.cableRun('Cable', [port.tip, ...points], { radius, saddles, collars });
+//   kit.gland(back, { id, at: [u, v], gauge: 'hub' });   // a seat and a socket: the network lays the cable
+//   const port = kit.pipePort(side, { id, at: [u, v], radius });
+//   kit.pipeRun('Pipe', [port.tip, ...points], { radius, saddles, collars });
 //   kit.strut('Stay', from, to, { radius });  kit.grille(side, { id, at, size });
 //   kit.report();
 function structureKit(root, roles = KIT_ROLES) {
@@ -164,6 +165,7 @@ function structureKit(root, roles = KIT_ROLES) {
   }
   function ribPositions(f, opts) {
     const { pitch, count, width = 0.6, ends = true } = opts;
+    if (opts.at) return [...opts.at].sort((p, q) => p - q);
     const span = f.width - width - 2 * f.mass.corner;
     const n = count ?? Math.max(2, Math.round(span / (pitch ?? fail('ribs: give pitch or count'))) + 1);
     const us = [];
@@ -177,7 +179,7 @@ function structureKit(root, roles = KIT_ROLES) {
     return us.slice(1).map((u, i) => ({ u: (u + us[i]) / 2, width: u - us[i] - width }));
   }
 
-  // ---- ribs: pilasters or fins along a wall. Give `pitch` (a target spacing, m) or `count`.
+  // ---- ribs: pilasters or fins along a wall. Give `pitch` (a target spacing, m), `count`, or `at` (their u positions).
   // opts: width, depth, from (default the plinth's top), to (default the wall's top; a negative value is measured
   // down from it), ends (a rib at each corner, default true), foot { flare, height }, slope (the top's fall, m),
   // margin (clearance kept round openings), role. Returns the u positions of the ribs it built.
@@ -401,31 +403,55 @@ function structureKit(root, roles = KIT_ROLES) {
     return { ring, e };
   }
 
-  // ---- gland: a flanged port on a wall where a cable or pipe leaves, and its socket.
+  // ---- pipePort: a flanged, bolted port on a wall where one of the structure's own pipes leaves it.
   // opts: id, at [u, v of the centre], radius, length, bolts (a count), role.
-  // Returns { socket, tip (the point a cable starts from), out (the wall's normal) }. Ribs skip it like an opening.
-  function gland(f, opts = {}) {
-    const { id = fail('gland: give an id'), at, radius = 0.4, length = 0.6, bolts = 8, segments = 16, role = 'infra_metal' } = opts;
+  // Returns { tip (the point a pipe starts from), out (the wall's normal) }. Ribs skip it like an opening.
+  function pipePort(f, opts = {}) {
+    const { id = fail('pipePort: give an id'), at, radius = 0.4, length = 0.6, bolts = 8, segments = 16, role = 'infra_metal' } = opts;
     const [u, v] = at, acc = gather(), R = radius * 1.45;
-    if (v - R < f.base - 0.3 || v + R > f.height || Math.abs(u) + R > f.width / 2) fail(`gland '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
+    if (v - R < f.base - 0.3 || v + R > f.height || Math.abs(u) + R > f.width / 2) fail(`pipePort '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
     const disc = (r, w) => Array.from({ length: segments }, (_, k) => P(f, u + r * Math.cos(k / segments * TAU), v + r * Math.sin(k / segments * TAU), w));
     loft(acc, role, [[R, -0.05], [R, 0.12], [radius, 0.12], [radius, length - 0.14], [radius * 1.18, length - 0.14], [radius * 1.18, length]].map(([r, w]) => disc(r, w)));
     for (let i = 0; i < bolts; i++) {
       const t = (i + 0.5) / bolts * TAU, bu = u + radius * 1.22 * Math.cos(t), bv = v + radius * 1.22 * Math.sin(t), s = Math.min(0.08, radius * 0.2);
       box(acc, 'infra_metal_light', f, bu - s / 2, bu + s / 2, bv - s / 2, bv + s / 2, 0.11, 0.16);
     }
-    emit(f.mass.group, `${f.mass.name}_${f.side}_${id}`, acc, 'gland');
+    emit(f.mass.group, `${f.mass.name}_${f.side}_${id}`, acc, 'pipePort');
     f.openings.push({ id, u0: u - R, u1: u + R, v0: Math.max(v - R, 0), v1: v + R });
-    return { socket: addSocket(f, 'gland', id, u, v, [2 * radius, 2 * radius], true), tip: P(f, u, v, length - 0.05), out: f.n };
+    return { tip: P(f, u, v, length - 0.05), out: f.n };
   }
 
-  // ---- cableRun: a cable or pipe through points, with its supports.
-  // points [[x, y, z], ...] in the site frame (start it at a gland's `tip`). opts: radius, bend (corner radius),
+  // ---- gland: where a network cable joins the structure. The network's construction routine lays the cable at
+  // runtime, and the cable gland is an existing part (assets/models/facility_parts/cable_gland), so this builds only
+  // a low concrete seat for it and records the socket: `Socket_gland_<id>`, on the wall, +Z out along the cable.
+  // opts: id, at [u, v of the centre], gauge 'field' | 'trunk' | 'hub' (the gland part's size), seat (false for none).
+  // Ribs skip it like an opening.
+  const GLAND_RADIUS = { field: 0.1944, trunk: 0.324, hub: 0.518 };     // the cable_gland part's brim radius, m
+  function gland(f, opts = {}) {
+    const { id = fail('gland: give an id'), at, gauge = 'trunk', seat = true, segments = 16 } = opts;
+    const radius = GLAND_RADIUS[gauge] ?? fail(`gland '${id}': gauge '${gauge}' is not field, trunk or hub`);
+    const [u, v] = at, R = radius * 1.3;
+    if (v + R > f.height || Math.abs(u) + R > f.width / 2) fail(`gland '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
+    if (seat) {
+      const acc = gather();
+      const disc = (r, w) => Array.from({ length: segments }, (_, k) => P(f, u + r * Math.cos(k / segments * TAU), v + r * Math.sin(k / segments * TAU), w));
+      loft(acc, 'concrete_dark', [disc(R, -0.05), disc(R, 0.05), disc(R - 0.04, 0.09)]);
+      emit(f.mass.group, `${f.mass.name}_${f.side}_${id}`, acc, 'gland');
+    }
+    f.openings.push({ id, u0: u - R, u1: u + R, v0: Math.max(v - R, 0), v1: v + R });
+    const socket = addSocket(f, 'gland', id, u, v, [2 * radius, 2 * radius], true);
+    socket.gauge = gauge;
+    return socket;
+  }
+
+  // ---- pipeRun: one of the structure's own pipes through points, with its supports: fixed plumbing between its
+  // parts. Never a network cable: those are laid at runtime from a gland's socket.
+  // points [[x, y, z], ...] in the site frame (start it at a pipePort's `tip`). opts: radius, bend (corner radius),
   // collars (spacing of the raised rings along it, 0 for none), saddles (spacing of the concrete saddles where it
   // runs near the ground, 0 for none), ground (the ground's height), role.
-  function cableRun(name, points, opts = {}) {
+  function pipeRun(name, points, opts = {}) {
     const { radius = 0.15, bend = 1.5, collars = 0, saddles = 0, ground = 0, segments = 8, role = 'infra_metal' } = opts;
-    if (points.length < 2) fail(`cableRun '${name}': two points or more`);
+    if (points.length < 2) fail(`pipeRun '${name}': two points or more`);
     const path = [points[0]];
     for (let i = 1; i + 1 < points.length; i++) {           // round each corner with a short curve
       const p = points[i], r0 = Math.min(bend, dist(points[i - 1], p) / 2), r1 = Math.min(bend, dist(p, points[i + 1]) / 2);
@@ -470,7 +496,7 @@ function structureKit(root, roles = KIT_ROLES) {
         loft(acc, 'concrete', [rect(f, -radius * 2.4, radius * 2.4, -0.22, 0.22, -0.3), rect(f, -radius * 2.0, radius * 2.0, -0.18, 0.18, top)]);
       });
     }
-    emit(group(name), name, acc, 'cableRun');
+    emit(group(name), name, acc, 'pipeRun');
   }
 
   // ---- strut: a straight brace between two points: a stack's stay, an A-frame's leg, a stilt.
@@ -511,6 +537,14 @@ function structureKit(root, roles = KIT_ROLES) {
     f.openings.push({ id, u0: u0 - fr, u1: u1 + fr, v0: Math.max(v0 - fr, 0), v1: v1 + fr });
   }
 
+  // ---- anchor: a socket that is not on a wall: where an existing part stands (a marker mast on a roof, a lamp post).
+  // `Socket_<kind>_<id>` at the point, +Y up and +Z toward `facing` (a side name, default south).
+  function anchor(kind, id, at, opts = {}) {
+    const n = SIDES[opts.facing ?? 'south'] ?? fail(`anchor: facing '${opts.facing}' is not a side`);
+    const f = { o: [at[0], at[1], at[2]], a: [n[2], 0, -n[0]], n, side: 'free', mass: { name: opts.on ?? 'site', group: opts.parent ?? root } };
+    return addSocket(f, kind, id, 0, 0, opts.size ?? null, true);
+  }
+
   // ---- report: triangle counts by call, any ribs left out for openings, and the sockets, on the root node's
   // `userData.kit`, which the GLB carries as `extras` (`sockets.mjs` prints it).
   function report() {
@@ -520,5 +554,5 @@ function structureKit(root, roles = KIT_ROLES) {
     return { stats, sockets };
   }
 
-  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, drum, ribsAround, band, lampBand, gland, cableRun, strut, grille, report, mat, group };
+  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, drum, ribsAround, band, lampBand, gland, pipePort, pipeRun, strut, grille, anchor, report, mat, group };
 }

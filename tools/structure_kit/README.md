@@ -20,14 +20,17 @@ hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing 
 | `kit.ribsAround(drum, opts)` | Flutes or fins round a drum |
 | `kit.band(drum, opts)` | A collar: a cornice, a tank strap, a bolted flange |
 | `kit.lampBand(drum, opts)` | A ring of lamps, on a dark collar or straight on the drum |
-| `kit.gland(face, opts)` | A flanged, bolted port on a wall, with a socket; returns the point a cable starts from |
-| `kit.cableRun(name, points, opts)` | A cable or pipe through points, with rounded corners, collars and concrete saddles near the ground |
+| `kit.gland(face, opts)` | Where a network cable joins: a low seat for the cable gland part and a socket. No cable |
+| `kit.pipePort(face, opts)` | A flanged, bolted port where one of the structure's own pipes leaves a wall |
+| `kit.pipeRun(name, points, opts)` | One of the structure's own pipes through points, with rounded corners, collars and saddles |
+| `kit.anchor(kind, id, at, opts)` | A socket that is not on a wall: where a mast or other existing part stands |
 | `kit.strut(name, from, to, opts)` | A round or square brace between two points, with landing pads |
 | `kit.grille(face, opts)` | A barred intake or outfall, bars upright or level |
 | `kit.report()` | Writes triangle counts by call, ribs left out for openings and the socket list into the GLB |
 
 Each call's options are listed above it in `kit.js`. `demo_block.kiln.js` uses the wall calls and
-`demo_works.kiln.js` the round masses, glands, cables, struts and grilles.
+`demo_works.kiln.js` the round masses, glands, pipes, struts and grilles. `power_plant.kiln.js` is the power plant's
+hall (#2364's concept and program) rebuilt with the kit: 69 lines against the hand-placed trial's 156.
 
 ## Rules the kit keeps
 
@@ -39,6 +42,9 @@ Each call's options are listed above it in `kit.js`. `demo_block.kiln.js` uses t
   `hazard_stripe`, `infra_lamp_amber`, ...). Each material is named after its role, so the game's import gives it the
   shared role material. The preview colours are read from `assets/palette` when the program is assembled.
 - **Parts:** one mesh per call and role, named `<mass>_<side>_<what>_<role>`, built in place.
+- **Network cables are not modelled.** The network's construction routine lays them at runtime. A structure offers
+  a gland socket (`Socket_gland_<id>`, +Z out along the cable, with the gland part's gauge recorded) and nothing more.
+  `pipeRun` is for the structure's own fixed plumbing.
 - **Walls are never cut.** An opening is a leaf in a proud frame. `live: false` blanks it with a plate.
 - **Sockets:** every opening adds an empty node `Socket_<kind>_<id>` at its centre on the wall, +Z out of the wall and
   +Y up. `kit.report()` also stores each socket's size, wall and state in the GLB root's `extras`; `sockets.mjs` prints
@@ -57,13 +63,13 @@ blender -b --factory-startup --python-exit-code 1 -P tools/structure_kit/render_
 ```
 
 Kiln's receipt lists triangles and warnings (faces on one plane, parts that overlap). The demo block is 2,928
-triangles and the demo works 9,064, both with no warnings; kiln's notes about parts sharing space are expected, since dressing is sunk 5 cm into its
-wall. `review/` holds the demos' renders (`demo_views.json`, `demo_works_views.json`).
+triangles, the demo works 7,448 and the power plant hall 6,792, all with no warnings; kiln's notes about parts sharing space are expected, since dressing is sunk 5 cm into its
+wall. `review/` holds the renders (`demo_views.json`, `demo_works_views.json`, `power_plant_views.json`).
 
 ## Limits
 
 - Walls are upright: no battered walls. A drum takes ribs, bands and lamps, but no openings, glands or grilles.
-- A cable's saddles assume level ground at one height; it does not follow terrain.
+- A pipe's saddles assume level ground at one height; it does not follow terrain.
 - A rib that would cross an opening is left out whole, not stopped above it.
 - No UVs. The baked-wear route (`tools/kiln_spike/README.md`, the plant's look trial) unwraps and bakes afterwards.
 - There are no tests: the check is the demo building without warnings, and the renders.
@@ -72,4 +78,4 @@ wall. `review/` holds the demos' renders (`demo_views.json`, `demo_works_views.j
 
 `legs` (a row of stilts under a slab), `straps` (bolted steel straps over concrete), coffered soffits, and openings on
 drums. Existing facility parts (cable gland, marker mast, readout housing, service hatch) are to be placed by socket,
-not rebuilt here; `kit.gland` is the shell-side port, not a replacement for the cable gland part.
+not rebuilt here.

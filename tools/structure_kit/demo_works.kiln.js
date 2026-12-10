@@ -1,5 +1,5 @@
 // Structure kit demo (#2377): a small works that uses the second batch of calls: round masses and their dressing,
-// glands and cable runs, struts and grilles. Not a game asset.
+// cable glands, the structure's own pipes, struts and grilles. Not a game asset.
 const meta = { name: 'Structure kit demo works' };
 
 // @structure-kit
@@ -21,18 +21,15 @@ async function build() {
   const east = kit.face(hall, 'east'), west = kit.face(hall, 'west');
   kit.grille(east, { id: 'intake', at: [0, 0.6], size: [5.0, 2.6], pitch: 0.45 });
   kit.ribs(east, pil);
-  kit.grille(west, { id: 'outfall', at: [1.5, 0.5], size: [3.0, 1.4], pitch: 0.3, level: true });
+  kit.grille(west, { id: 'outfall', at: [2.2, 0.5], size: [2.6, 1.4], pitch: 0.3, level: true });
+  const feed = kit.pipePort(west, { id: 'feed', at: [-3.4, 1.4], radius: 0.3, length: 0.6 });
   kit.ribs(west, pil);
 
-  // Back: two glands and the cables that leave them along the seabed.
+  // Back: two cable glands. Only the seat and the socket: the network lays the cables at runtime.
   const back = kit.face(hall, 'north');
   const bbay = kit.bays(back, pil);
-  for (const [i, k, far] of [[1, 1, [-26, 30]], [2, 3, [24, 34]]]) {
-    const port = kit.gland(back, { id: `hub${i}`, at: [bbay[k].u, 1.1], radius: 0.5, length: 0.8 });
-    const [x, y, z] = port.tip;
-    kit.cableRun(`Cable${i}`, [port.tip, [x, y, z + 2.5], [x + far[0] * 0.15, 0.25, z + 7], [far[0], 0.25, far[1]]],
-      { radius: 0.2, bend: 2.5, collars: 1.6, saddles: 5 });
-  }
+  kit.gland(back, { id: 'hub1', at: [bbay[1].u, 1.1], gauge: 'hub' });
+  kit.gland(back, { id: 'hub2', at: [bbay[3].u, 1.1], gauge: 'hub' });
   kit.ribs(back, pil);
 
   const roof = kit.roofSlab(hall, { overhang: 1.3, thickness: 0.7, soffit: 'corbels', pitch: 1.4 });
@@ -63,6 +60,10 @@ async function build() {
       profile: [[1.6, -0.3], [1.6, 3.2], [1.2, 3.9], [0.5, 4.1], [0.5, 4.5], [0, 4.5]] });
     kit.band(tank, { at: 1.8, height: 0.6, out: 0.14, role: 'concrete', bolts: 10 });
   }
+  // The structure's own plumbing: the tanks' feed pipe into the hall.
+  kit.pipeRun('FeedPipe', [feed.tip, [-11.2, 1.4, 3.4], [-11.2, 0.3, 1.5], [-12.6, 0.3, 1.5]], { radius: 0.18, bend: 0.8, collars: 1.2, saddles: 2 });
+  kit.anchor('mast', 'marker', [7.5, top, -6.0], { on: 'HallRoof' });
+
   kit.strut('RoofBrace', [-10.2, top + 0.1, -7.2], [-12.4, 0.2, -9.6], { section: [0.5, 0.7], role: 'concrete', pads: 'b', pad: { size: 1.6, height: 0.5 } });
 
   kit.report();
