@@ -52,8 +52,9 @@ simplifies it in the render script).
   `ONLY=k` builds just one. Each point of seabed takes the cut of the wall it is nearest to.
 - Blocks that run back through a thin spur, or round a sharp nose, are trimmed at the face of the opposing stretch
   of the same wall, so the nose comes out as a rock prow.
-- `RIM=<share>` caps the rim with very large plates (their size that share of the wall height, 0.5 say) that follow
-  the ground, stand a little proud at the rim and sink under the silt further back. `BANK=<slope>` sets how steeply
+- `RIM=<share>` caps the rim with very large horizontal slabs (their size that share of the wall height, 0.5 say):
+  the same jointing, cracks, bevels and chipped corners as the face, laid flat on bedding planes. The silt is
+  cleared down to the tops of the slabs near the rim; further back they sink under it. `BANK=<slope>` sets how steeply
   the silt climbs behind the rim (0.8 with a cap).
 - `CAM=x,y,z,tx,ty,tz` (world metres, y up) in `render_cliff.py` adds a view from anywhere.
 - `DUMP=<prefix>` writes the along-wall profiles, the seabed cut and the rock mesh, for checking.

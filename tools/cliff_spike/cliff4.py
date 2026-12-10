@@ -712,6 +712,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                 i_ = (a_ + b_) // 2; jb = np.flatnonzero(bad[i_]); j_ = jb[len(jb) // 2] if len(jb) else 0
                 col = V[i_]; k0 = int(np.searchsorted(ys, Bu[i_] + 0.3)); print("  Bu", round(Bu[i_], 1), "ys0", round(ys[0], 1), "v_lo", round(v_lo, 1), "V up the column:", [(round(ys[k_], 1), round(col[k_], 1)) for k_ in range(max(k0 - 2, 0), len(ys), 12)][:14])
                 print("deep cut behind rim: u", round(us[a_], 1), round(us[b_ - 1], 1), "at v", vs[j_], "Vts", round(Vts[i_], 1), "Vtop", round(Vtop[i_], 1), "H", round(H[i_, j_], 1), "ft", round(ft_u[i_], 1), "Tu", round(Tu[i_], 1), "nat", round(nn_[i_, j_], 1), "carved", round(cc_[i_, j_], 1))
+    cap = {"H": None}
     class Carved:
         def at(self, u, v, n_):
             e_ = ip(u, end_u)
@@ -719,7 +720,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             if not closed:                                                                        # its reach: no step in the open floor
                 k_ = k_ * np.clip((u - u_lo) / 8.0, 0, 1) * np.clip((u_hi - u) / 8.0, 0, 1)
             k_ = k_ * k_ * (3 - 2 * k_)
-            return np.where(k_ > 0, n_ + k_ * (carved(u, v, n_ - base(u)) + base(u) - n_), n_)
+            out_ = np.where(k_ > 0, n_ + k_ * (carved(u, v, n_ - base(u)) + base(u) - n_), n_)
+            if cap["H"] is not None:                   # the silt lies no higher than the tops of the rim's slabs
+                w_ = ip(u, Vts) - v
+                iu_ = np.clip(np.rint((u - us[0]) / ds).astype(int), 0, n_l - 1); iw_ = np.rint(w_ / 0.5).astype(int)
+                okc = (iw_ >= 0) & (iw_ < cap["H"].shape[1])
+                out_ = np.where(okc, np.minimum(out_, cap["H"][iu_, np.clip(iw_, 0, cap["H"].shape[1] - 1)]), out_)
+            return out_
 
         def y(self, x, z):
             sh = np.shape(x); x = np.asarray(x, float).ravel(); z = np.asarray(z, float).ravel()
@@ -742,70 +749,121 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             u, v = UV(x, z)
             return np.where((u > u_lo) & (u < u_hi), np.abs(v), 1e9)
 
-    # the rim: behind the top of the wall the rock runs back as a cap of very large plates lying in the ground (RIM = the
-    # size of a plate as a share of the wall's height; 0 for none). The cap follows the ground, stands a little proud of
-    # it at the rim and sinks under the silt further back, along an uneven line; the joints between plates show as steps.
+    # the rim: behind the top of the wall the same rock runs back as a cap of very large slabs, seen from above (RIM = the
+    # size of a slab as a share of the wall's height; 0 for none). It is the face laid flat: the tops are bedding planes,
+    # level, stepping by whole beds; the joints run on back from the face and along it; edges are bevelled, corners
+    # chipped, cracks cross the slabs. It stands a little proud at the rim and goes under the silt further back.
     rim_f = float(os.environ.get("RIM", Q.get("rim", 0)))
     if rim_f > 0:
         rim_w = rim_f * float(np.median(drop_u))
         rr = np.random.default_rng([seed, 77]); n_slab = 0; why = {}
-        wig = [(rr.uniform(0, 6.28), rr.uniform(0.04, 0.12), rr.uniform(0.6, 1.6)) for _ in range(4)]
-        wavy = lambda u_, k_: sum(a_ * np.sin(u_ * f_ + p_ + 1.7 * k_) for p_, f_, a_ in wig) * 0.5
         nz = [(rr.uniform(0, 6.28), rr.uniform(0, 6.28), rr.uniform(0.05, 0.16), rr.uniform(0.05, 0.16)) for _ in range(5)]
         noise = lambda u_, w_: sum(np.sin(u_ * a_ + p_) * np.sin(w_ * b_ + q_) for p_, q_, a_, b_ in nz) / 2.2
         wcap = smooth(np.clip(1.7 * rim_w * (0.8 + 0.3 * np.sin(us * 0.03 + rr.uniform(0, 6.28))), 4.0, None) * w_end(us), 6.0 / s)
         wcap = np.minimum(wcap, np.where(np.isfinite(room_b), np.maximum(0.45 * (room_b + 2 * Vts), 0.0), 1e9))   # a thin spur: each side takes its half
-        top_abs = Tu + base_u
+        top_abs = Tu + base_u; wmax = float(wcap.max()) + 2.0
+        bed_h = float(os.environ.get("RIM_BED", 1.4))    # the beds the tops step by
         rows = [0.4]
-        while rows[-1] < rim_w * 2.2:
+        while rows[-1] < wmax:
             rows.append(rows[-1] + rr.uniform(0.6, 1.0) * rim_w)
-        for k_ in range(len(rows) - 1):
-            wa, wb = rows[k_], rows[k_ + 1]
-            u = u_lo + rr.uniform(0, 8)
-            while u < u_hi - 4:
-                du = rr.uniform(0.7, 1.4) * rim_w; ua, ub = u, min(u + du, u_hi - 1); u = ub
-                um = 0.5 * (ua + ub); cw = float(ip(um, wcap))
-                if ub - ua < 0.3 * rim_w or wa > cw:
-                    why["small"] = why.get("small", 0) + 1; continue
-                gap = rr.uniform(0.15, 0.45); lean = rr.normal(0, 0.1); wm = 0.5 * (wa + wb)
-                nu_ = max(2, int((ub - ua) / 4.0)); nw_ = max(2, int((wb - wa) / 4.0))
-                eu = np.linspace(ua + gap, ub - gap, nu_ + 1); fr = np.linspace(0, 1, nw_ + 1)
-                w0 = np.clip(wa + wavy(eu, k_) + gap, 0.3, None); w1 = wb + wavy(eu, k_ + 1) - gap
-                Wg = w0[:, None] + (w1 - w0)[:, None] * fr[None, :]; Ug = eu[:, None] + lean * (Wg - wm)
-                xz = XZ(Ug, ip(Ug, Vts) - Wg); cx = xz.reshape(-1, 2).mean(0)
-                if not (rect[0] + 4 < cx[0] < rect[2] - 4 and rect[1] + 4 < cx[1] < rect[3] - 4):
-                    why["edge"] = why.get("edge", 0) + 1; continue
-                uc, vc = UV(np.array([cx[0]]), np.array([cx[1]]))
-                du_c = abs(float(uc[0]) - um); du_c = min(du_c, Lr - du_c) if closed else du_c
-                if du_c > 6.0:                         # nearer another stretch of the guide: that stretch's ground
-                    why["other"] = why.get("other", 0) + 1; continue
-                g = t.y(xz[..., 0], xz[..., 1])
-                f_ = np.clip(Wg / 5.0, 0, 1)           # at the rim the cap sits on the top of the wall, then in the ground
-                h = (1 - f_) * (ip(Ug, top_abs) + 0.25) + f_ * g
-                cwu = np.maximum(ip(Ug, wcap), 1e-6)
-                lift = 1.3 * (1.0 - 1.35 * Wg / cwu) + 0.7 * noise(Ug, Wg) + rr.uniform(-0.35, 0.35) \
-                    + rr.normal(0, 0.03) * (Ug - um) + rr.normal(0, 0.03) * (Wg - wm)   # each plate a little off its neighbours
-                lift = np.where(g < ip(Ug, top_abs) - 5.0, -3.0, lift)   # where the ground falls away behind (a wall on a ridge)
-                if lift.max() < -0.2:
-                    why["sunk"] = why.get("sunk", 0) + 1; continue
-                P3 = np.stack([xz[..., 0], h + lift, xz[..., 1]], -1)
-                blk = []
-                for a_ in range(nu_):
-                    for b_ in range(nw_):
-                        blk.append({"pts": np.array([P3[a_, b_], P3[a_, b_ + 1], P3[a_ + 1, b_ + 1], P3[a_ + 1, b_]]), "bevel": False})
-                ring = [P3[a_, 0] for a_ in range(nu_ + 1)] + [P3[nu_, b_] for b_ in range(1, nw_ + 1)] \
-                    + [P3[a_, nw_] for a_ in range(nu_ - 1, -1, -1)] + [P3[0, b_] for b_ in range(nw_ - 1, 0, -1)]
-                ring = np.array(ring); c3 = ring.mean(0)
-                out_ = ring - c3; out_[:, 1] = 0; out_ /= np.linalg.norm(out_, axis=1, keepdims=True) + 1e-9
-                bv = rr.uniform(0.3, 0.6)
-                mid = ring + out_ * bv * 0.7 - np.array([0, bv, 0]); low_ = mid - np.array([0, 6.0, 0])
-                for a_ in range(len(ring)):
-                    b_ = (a_ + 1) % len(ring)
-                    blk.append({"pts": np.array([ring[a_], ring[b_], mid[b_], mid[a_]]), "bevel": True})
-                    blk.append({"pts": np.array([mid[a_], mid[b_], low_[b_], low_[a_]]), "bevel": False})
-                blocks.append(blk); n_slab += 1
+        cc = [{"p": np.array([[u_lo, rows[0]], [u_hi, rows[0]], [u_hi, rows[-1]], [u_lo, rows[-1]]]), "d": 0.0, "bev": 0.0, "row": 0}]
+        allc = lambda c: True
+        for k_, wk in enumerate(rows[1:-1]):             # the joints along the face
+            sl = rr.normal(0, 0.02); cc = cut(cc, (-sl, 1.0), wk - sl * 0.5 * (u_lo + u_hi), allc)
+        for c in cc:
+            c["row"] = int(np.searchsorted(rows, c["p"][:, 1].mean())) - 1
+        for k_ in range(len(rows) - 1):                  # the joints running back from the face, each row its own
+            u = u_lo + rr.uniform(0.2, 1.0) * rim_w; wm = 0.5 * (rows[k_] + rows[k_ + 1])
+            while u < u_hi - 0.3 * rim_w:
+                sl = rr.normal(0, 0.1); cc = cut(cc, (1.0, -sl), u - sl * wm, lambda c, k_=k_: c["row"] == k_)
+                u += rr.uniform(0.7, 1.4) * rim_w
+        for c in cc:
+            c["d"] = rr.uniform(0, 0.25); c["big"] = id(c)
+        n_big_c = len(cc)
+        for _ in range(int(3.0 * n_big_c)):              # cracks: kinked lines through a few slabs, the sides a little out of step
+            if rr.random() < 0.5:
+                u0 = rr.uniform(u_lo, u_hi); w0 = rr.uniform(rows[0], rows[-1] * 0.7)
+                cc = wander(cc, rr, "y", w0, w0 + rr.uniform(0.5, 1.6) * rim_w, u0, rr.normal(0, 0.25), 0.2, (4.0, 10.0), u0 - 8, u0 + 8, None, rr, 0.35, 0.12)
+            else:
+                u0 = rr.uniform(u_lo, u_hi); w0 = rr.uniform(rows[0], rows[-1] * 0.8)
+                cc = wander(cc, rr, "u", u0, u0 + rr.uniform(0.5, 1.8) * rim_w, w0, rr.normal(0, 0.08), 0.1, (5.0, 12.0), w0 - 6, w0 + 6, None, rr, 0.35, 0.12)
+        dip = rr.normal(0, 0.012, 2)                     # one gentle dip for all the beds
+        capH = np.full((n_l, int(rows[-1] / 0.5) + 2), 1e9); wgrid = np.arange(capH.shape[1]) * 0.5
+        for c in cc:
+            q = c["p"]; m_ = q.mean(0); um, wm = float(m_[0]), float(m_[1]); cw = float(ip(um, wcap))
+            if wm > cw or area(q) < 3.0:
+                why["small"] = why.get("small", 0) + 1; continue
+            if np.dot(q[:, 0], np.roll(q[:, 1], -1)) - np.dot(q[:, 1], np.roll(q[:, 0], -1)) < 0:
+                q = q[::-1]
+            qs = []                                      # more points along the long edges, so the slab follows a bend of the wall
+            for a_ in range(len(q)):
+                b_ = q[(a_ + 1) % len(q)]; n_e = max(1, int(np.linalg.norm(b_ - q[a_]) / 6.0))
+                qs += [q[a_] + (b_ - q[a_]) * t_ / n_e for t_ in range(n_e)]
+            q = np.array(qs); q[:, 1] = np.clip(q[:, 1], 0.3, None)
+            xz = XZ(q[:, 0], ip(q[:, 0], Vts) - q[:, 1]); cx = xz.mean(0)
+            if not (rect[0] + 4 < cx[0] < rect[2] - 4 and rect[1] + 4 < cx[1] < rect[3] - 4):
+                why["edge"] = why.get("edge", 0) + 1; continue
+            uc, vc = UV(np.array([cx[0]]), np.array([cx[1]]))
+            du_c = abs(float(uc[0]) - um); du_c = min(du_c, Lr - du_c) if closed else du_c
+            if du_c > 6.0:                               # nearer another stretch of the guide: that stretch's ground
+                why["other"] = why.get("other", 0) + 1; continue
+            g = np.append(t.y(xz[:, 0], xz[:, 1]), float(t.y(cx[0], cx[1])))
+            f_ = float(np.clip(wm / 6.0, 0, 1))          # at the rim the cap sits on the top of the wall, then in the ground
+            lift = 1.4 * (1.0 - 1.3 * wm / max(cw, 1e-6)) + 0.6 * float(noise(um, wm))
+            want = (1 - f_) * (float(ip(um, top_abs)) + 0.3) + f_ * (float(np.median(g)) + lift)
+            top = np.floor(want / bed_h + 0.5) * bed_h - c["d"]   # a bedding plane
+            top = min(top, float(g.min()) + 3.5)         # never standing far clear of the ground
+            if top < float(g.max()) - 8.0 or float(g.min()) < float(ip(um, top_abs)) - 6.0 or lift < -1.0:
+                why["sunk"] = why.get("sunk", 0) + 1; continue
+            if lift > -0.3:                              # this far forward the slab shows: the silt is cleared down to its top
+                q0 = c["p"]; b0 = box_of(c)
+                iu_ = np.flatnonzero((us >= b0[0]) & (us <= b0[1])); iw_ = np.flatnonzero((wgrid >= b0[2]) & (wgrid <= b0[3]))
+                if len(iu_) and len(iw_):
+                    UU, WW = np.meshgrid(us[iu_], wgrid[iw_], indexing="ij"); ins = np.ones(UU.shape, bool)
+                    sg = 1.0 if (np.dot(q0[:, 0], np.roll(q0[:, 1], -1)) - np.dot(q0[:, 1], np.roll(q0[:, 0], -1))) > 0 else -1.0
+                    for a_ in range(len(q0)):
+                        e = q0[(a_ + 1) % len(q0)] - q0[a_]
+                        ins &= sg * (e[0] * (WW - q0[a_, 1]) - e[1] * (UU - q0[a_, 0])) >= -0.3
+                    sub = capH[np.ix_(iu_, iw_)]; sub[ins] = np.minimum(sub[ins], top - 0.3); capH[np.ix_(iu_, iw_)] = sub
+            hy = lambda P_: top + (P_ - cx) @ dip
+            cen2 = cx; r_mean = float(np.linalg.norm(xz - cen2, axis=1).mean())
+            bw = min(max(c["bev"], rr.uniform(*Q["bevel"])) * 2.0, 0.08 * r_mean)
+            n_ = len(xz); chip = np.zeros(n_)
+            cr2 = lambda e0, e1: abs(e0[0] * e1[1] - e0[1] * e1[0]) / (np.linalg.norm(e0) * np.linalg.norm(e1) + 1e-9)
+            real = [a_ for a_ in range(n_) if cr2(xz[a_] - xz[a_ - 1], xz[(a_ + 1) % n_] - xz[a_]) > 0.25]
+            for a_ in real:                              # chipped corners, as on the face
+                if rr.random() < Q["chip"]:
+                    chip[a_] = rr.uniform(*Q["chip_size"]) * 1.5
+            topo, ringo = [], []                         # the top's outline (inset by the bevel, corners cut) and the edge below it
+            for a_ in range(n_):
+                P_ = xz[a_]; inw = (cen2 - P_) / (np.linalg.norm(cen2 - P_) + 1e-9)
+                if chip[a_] > 0:
+                    e0 = xz[a_ - 1] - P_; e1 = xz[(a_ + 1) % n_] - P_
+                    s0 = min(chip[a_], 0.4 * np.linalg.norm(e0)); s1 = min(chip[a_], 0.4 * np.linalg.norm(e1))
+                    A0 = P_ + e0 / (np.linalg.norm(e0) + 1e-9) * s0; A1 = P_ + e1 / (np.linalg.norm(e1) + 1e-9) * s1
+                    topo += [A0 + inw * bw, A1 + inw * bw]; ringo += [(A0, True), (A1, False)]
+                else:
+                    topo.append(P_ + inw * bw); ringo.append((P_, False))
+            topo = np.array(topo); T3 = np.column_stack([topo[:, 0], hy(topo), topo[:, 1]])
+            R2 = np.array([r_[0] for r_ in ringo]); M3 = np.column_stack([R2[:, 0], hy(R2) - bw, R2[:, 1]])
+            Lo3 = M3 - np.array([0, 7.0, 0])
+            blk = [{"pts": T3[::-1], "bevel": False}]
+            for a_ in range(len(T3)):
+                b_ = (a_ + 1) % len(T3)
+                if ringo[a_][1]:                         # a chip: a slanting face down from the cut corner
+                    low_a = M3[a_] - np.array([0, chip_h := float(np.linalg.norm(R2[b_] - R2[a_])) * 0.7, 0]); low_b = M3[b_] - np.array([0, chip_h, 0])
+                    mid_ = 0.5 * (low_a + low_b); mid_[[0, 2]] += (np.array([mid_[0], mid_[2]]) - cen2) / (np.linalg.norm(np.array([mid_[0], mid_[2]]) - cen2) + 1e-9) * chip_h * 0.6
+                    blk.append({"pts": np.array([T3[a_], T3[b_], M3[b_], M3[a_]]), "bevel": True})
+                    blk.append({"pts": np.array([M3[a_], M3[b_], mid_]), "bevel": True})
+                    blk.append({"pts": np.array([M3[a_], mid_, Lo3[a_]]), "bevel": False}); blk.append({"pts": np.array([mid_, M3[b_], Lo3[b_]]), "bevel": False})
+                    blk.append({"pts": np.array([mid_, Lo3[b_], Lo3[a_]]), "bevel": False})
+                else:
+                    blk.append({"pts": np.array([T3[a_], T3[b_], M3[b_], M3[a_]]), "bevel": True})
+                    blk.append({"pts": np.array([M3[a_], M3[b_], Lo3[b_], Lo3[a_]]), "bevel": False})
+            blocks.append(blk); n_slab += 1
+        cap["H"] = capH
         if os.environ.get("DEBUG"):
-            print("rim cap:", n_slab, "plates of about", round(rim_w * SC), "m; left out:", why)
+            print("rim cap:", n_big_c, "slabs of about", round(rim_w * SC), "m, in", n_slab, "pieces; left out:", why)
     low = (ys[None, :] < ft_u[:, None] + 4.0) & (V > -1e8)   # for the rockfall: the wall's front near its foot, and how much broke away above
     vfront = np.where(low.any(axis=1), np.where(low, V, -1e9).max(axis=1), np.nan)
     cov = V > -1e8
