@@ -103,6 +103,9 @@ static func build(preset: MapPreset, rules: TerrainRules, stations: StationList,
 		res.forms.append(_form(&"scarp", pts, lr.scarp_blend_m, step * span))
 	marks.append("scarps %d" % (Time.get_ticks_msec() - t0))
 	var h: PackedFloat32Array = _base_field(preset, lr, res.bands, seed_value, u_off, rng)
+	# With a shallow terrace, the base field may rise past the preset's shallow limit; the forms pressed up on
+	# top of it (seamounts) still stop at that limit.
+	var base: PackedFloat32Array = h.duplicate() if lr.shallow_terrace_share > 0.0 else PackedFloat32Array()
 
 	marks.append("base %d" % (Time.get_ticks_msec() - t0))
 	# Seamounts.
@@ -172,7 +175,10 @@ static func build(preset: MapPreset, rules: TerrainRules, stations: StationList,
 	for idx: int in range(h.size()):
 		var v: float = _smax(h[idx], preset.depth_deep, kb)
 		if mask[idx] == 0:
-			v = _smin(v, preset.depth_shallow, kb)
+			var cap: float = preset.depth_shallow
+			if not base.is_empty():
+				cap = clampf(base[idx] + kb, preset.depth_shallow, -lr.shallow_ceiling_m)
+			v = _smin(v, cap, kb)
 		h[idx] = v
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
@@ -448,6 +454,41 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 			wxs[idx] = w.x
 			wzs[idx] = w.y
 			u[idx] = clampf(field.fbm(w.x, w.y) * 0.5 + 0.5 + u_off[idx], 0.0, 1.0)
+	# Natural shallows (prototype): bias the field with a grade and a headland, from their own random stream so
+	# that leaving them off changes nothing.
+	var srng: RandomNumberGenerator = RandomNumberGenerator.new()
+	srng.seed = seed_value * 7919 + 5171
+	var grade_dir: float = srng.randf_range(0.0, TAU)
+	var grade: float = srng.randf_range(lr.grade_strength.x, lr.grade_strength.y)
+	var head_edge: int = srng.randi_range(0, 3)
+	var head_along: float = srng.randf_range(0.25, 0.75)
+	var head_len: float = srng.randf_range(lr.headland_length_frac.x, lr.headland_length_frac.y) * minf(preset.width_m, preset.length_m)
+	var head_hw: float = srng.randf_range(lr.headland_half_width_m.x, lr.headland_half_width_m.y)
+	var head_turn: float = srng.randf_range(-0.5, 0.5)
+	var shallow_y: float = -srng.randf_range(lr.shallow_terrace_depth_m.x, lr.shallow_terrace_depth_m.y)
+	if grade > 0.0 or lr.headland_strength > 0.0:
+		var reach: float = hw * absf(cos(grade_dir)) + hl * absf(sin(grade_dir))
+		var root: Vector2 = Vector2(-hw + head_along * preset.width_m, -hl if head_edge == 0 else hl)
+		if head_edge >= 2:
+			root = Vector2(-hw if head_edge == 2 else hw, -hl + head_along * preset.length_m)
+		var inward: Vector2 = (-root).normalized().rotated(head_turn)
+		var tip: Vector2 = root + inward * head_len
+		for j: int in range(nz):
+			var z: float = -hl + j * preset.cell_m
+			for i: int in range(nx):
+				var idx: int = j * nx + i
+				var x: float = -hw + i * preset.cell_m
+				var b: float = 0.0
+				if grade > 0.0:
+					b += grade * 0.5 * (x * cos(grade_dir) + z * sin(grade_dir)) / reach
+				if lr.headland_strength > 0.0:
+					var p: Vector2 = Vector2(wxs[idx], wzs[idx])
+					var along: float = clampf((p - root).dot(inward) / head_len, 0.0, 1.0)
+					var d: float = p.distance_to(root.lerp(tip, along))
+					# Wide at the root, narrowing toward the tip; a smooth shoulder either side.
+					var half: float = head_hw * (1.0 - 0.55 * along)
+					b += lr.headland_strength * (1.0 - _smoothstep(0.4 * half, 1.8 * half, d))
+				u[idx] = clampf(u[idx] + b, 0.0, 1.0)
 
 	# Levels: one per band, each drawn inside its band; shares set the step positions as quantiles of the field.
 	var levels: Array[float] = []
@@ -459,10 +500,19 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 	sorted_u.sort()
 	var steps: Array[float] = []
 	var cum: float = 0.0
+	var terrace: float = lr.shallow_terrace_share
 	for k: int in range(levels.size() - 1):
-		cum += shares[k]
+		cum += shares[k] * (1.0 - terrace)
 		steps.append(_quantile(sorted_u, cum))
+	var top_t: float = 1.0
+	if terrace > 0.0:
+		# The shallow terrace: one more step above the others, holding exactly its share of the field.
+		steps.append(_quantile(sorted_u, 1.0 - terrace))
+		levels.append((shallow_y - preset.depth_deep) / span)
+		top_t = (-lr.shallow_ceiling_m - preset.depth_deep) / span
 	var tilt_dir: float = rng.randf_range(0.0, TAU)
+	if grade > 0.0:
+		tilt_dir = grade_dir
 	var tilt_amount: float = rng.randf_range(lr.tilt_range.x, lr.tilt_range.y)
 	var tilt_scale: float = maxf(preset.width_m, preset.length_m)
 
@@ -486,12 +536,15 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 			var t: float = levels[0]
 			for k: int in range(steps.size()):
 				var sk: float = steps[k] + rim_noises[k].fbm(x, z) * 0.05
-				t += (levels[k + 1] - levels[k]) * _smoothstep(0.0, 1.0, (ui - sk + width) / (2.0 * width))
+				var wk: float = width
+				if terrace > 0.0 and k == steps.size() - 1 and lr.shallow_ramp_width > 0.0:
+					wk = lr.shallow_ramp_width
+				t += (levels[k + 1] - levels[k]) * _smoothstep(0.0, 1.0, (ui - sk + wk) / (2.0 * wk))
 			var swale: float = swale_noise.fbm(wxs[idx], wzs[idx])
 			var rough: float = rough_noise.ridged(wxs[idx], wzs[idx]) * 0.5 + 0.5 - 0.35
 			t = t + swale * (0.025 + 0.03 * t) + rough * 0.03 * t * t
 			var tilt: float = (x * cos(tilt_dir) + z * sin(tilt_dir)) / tilt_scale
-			t = clampf(t + tilt * tilt_amount, 0.0, 1.0)
+			t = clampf(t + tilt * tilt_amount, 0.0, top_t)
 			h[idx] = preset.depth_deep + t * span
 	return h
 

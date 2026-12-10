@@ -11,6 +11,26 @@ extends Resource
 @export var tilt_range: Vector2 = Vector2(0.04, 0.12)
 ## Soft clamp radius at the preset's shallow and deep limits (m).
 @export var clamp_blend_m: float = 15.0
+@export_group("Natural shallows (prototype, #2311)")
+## Share of the map given to a shallow terrace, the top step of the base field's staircase. 0 turns it off and
+## leaves the map bit-identical.
+@export_range(0.0, 0.3) var shallow_terrace_share: float = 0.0
+## Depth of the shallow terrace below the surface (m).
+@export var shallow_terrace_depth_m: Vector2 = Vector2(15.0, 40.0)
+## Half-width of the rise into the shallow terrace, in field units. 0 uses the same narrow rim as the other steps
+## (a scarp); a wide one (0.1 or so) makes the shallows a long ramp out of the terrace below.
+@export_range(0.0, 0.4) var shallow_ramp_width: float = 0.0
+## No ground of the base field rises above this depth (m) when a shallow terrace is on.
+@export var shallow_ceiling_m: float = 5.0
+## A grade across the map: the base field is biased along one direction before it is cut into terraces, so one
+## side holds the high steps and the other the deep ones. Strength range in field units (the field spans 0 to 1);
+## (0, 0) turns it off.
+@export var grade_strength: Vector2 = Vector2.ZERO
+## A headland: a tongue of high ground entering from one edge. Strength in field units; 0 turns it off.
+@export var headland_strength: float = 0.0
+## Its length as a share of the map's shorter side, and its half-width (m).
+@export var headland_length_frac: Vector2 = Vector2(0.5, 0.9)
+@export var headland_half_width_m: Vector2 = Vector2(220.0, 380.0)
 @export_group("Scarps")
 @export var scarp_count: Vector2i = Vector2i(1, 2)
 @export var scarp_step_range: Vector2 = Vector2(0.2, 0.4)
