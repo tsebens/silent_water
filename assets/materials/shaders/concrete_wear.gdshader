@@ -55,8 +55,11 @@ uniform float triplanar_sharpness : hint_range(1.0, 16.0) = 6.0;
 uniform float weather_cover : hint_range(0.0, 1.0) = 0.45;     // share of the faces that have weathered
 uniform float weather_amount : hint_range(0.0, 1.0) = 0.9;
 uniform float weather_m = 2.5;                                 // size of the weathered patches, metres
-uniform float broken_lo : hint_range(0.0, 1.0) = 0.08;         // edge-map value where an arris starts to break
-uniform float broken_hi : hint_range(0.0, 1.0) = 0.45;
+uniform float broken_lo : hint_range(0.0, 1.0) = 0.015;        // edge-map value where an arris starts to break (the
+uniform float broken_hi : hint_range(0.0, 1.0) = 0.1;          // wide mask is ~0.6 at the arris, 0.1 at 20 cm, 0.03 at 30 cm)
+uniform float broken_jag : hint_range(0.0, 1.0) = 0.7;         // fine noise on the broken band's boundary: ragged, not ruled
+uniform float broken_jag_m = 0.07;                             // size of that noise, metres
+uniform float broken_chunk : hint_range(0.0, 1.0) = 0.5;       // how much the spall's own height shapes the boundary
 uniform float broken_amount : hint_range(0.0, 1.0) = 1.0;
 uniform float broken_patch : hint_range(0.0, 1.0) = 0.8;       // share of the edges that are broken at all
 uniform float breakup_m = 1.4;                                 // size of the noise that breaks the wear up, metres
@@ -168,10 +171,15 @@ void fragment() {
 	// Masks. Arrises break: the noise scales the edge mask, so the broken band widens, narrows and stops along an edge
 	// rather than framing it. Faces weather in broad noise patches, held off the arrises (which break instead).
 	float patchy = smoothstep(1.0 - broken_patch - 0.08, 1.0 - broken_patch + 0.08, n1);
-	float m_broken = smoothstep(broken_lo, broken_hi, edge * mix(1.0, 0.15 + 1.9 * n2 * n2, breakup_strength)) * broken_amount * patchy;
+	float e_b = edge * mix(1.0, 0.15 + 1.9 * n2 * n2, breakup_strength);
+	// A ragged boundary: fine noise (two octaves) and the spall's own height push it in and out, only near an arris.
+	float nf = vnoise(obj_pos / broken_jag_m + 2.9) * 0.65 + vnoise(obj_pos / (broken_jag_m * 0.37) + 8.1) * 0.35;
+	float near = smoothstep(0.002, broken_lo, edge);
+	e_b += ((nf - 0.5) * broken_jag + (tri4(broken_height, t).r - 0.5) * broken_chunk) * broken_hi * 1.6 * near;
+	float m_broken = smoothstep(broken_lo, broken_hi, e_b) * broken_amount * patchy;
 	float n_w = fbm(obj_pos / weather_m + 7.3);
 	float m_weathered = smoothstep(1.0 - weather_cover - 0.12, 1.0 - weather_cover + 0.12, n_w) * weather_amount;
-	m_weathered *= 1.0 - smoothstep(0.05, 0.3, edge);
+	m_weathered *= 1.0 - smoothstep(broken_lo * 0.5, broken_hi, edge);
 	float up = n_geo.y;
 	float m_silt = max(smoothstep(silt_up_lo, silt_up_hi, up + (n3 - 0.5) * 0.5) * silt_top,
 			(1.0 - smoothstep(silt_ao_lo, silt_ao_hi, ao + (n3 - 0.5) * 0.3)) * silt_crevice);
