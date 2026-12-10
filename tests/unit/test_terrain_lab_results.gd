@@ -121,7 +121,7 @@ func test_network_section_counts_junctions_lines_and_dead_spots() -> void:
 	rec.sources.append(s)
 	o.network = rec
 	var st: Dictionary = TerrainLabResultsModel.network_stats(o)
-	expect_eq(st["junctions"], PackedInt32Array([0, 0, 1]))
+	expect_eq(st["junctions"], PackedInt32Array([0, 0, 1, 0]))
 	expect_eq(st["lines"], PackedInt32Array([1, 0, 1]))
 	expect_near((st["length_m"] as PackedFloat32Array)[0], 10.0, 0.001)
 	expect_eq(st["dead"], 1)

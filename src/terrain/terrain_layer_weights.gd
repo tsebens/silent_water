@@ -38,8 +38,9 @@ class Bias:
 
 
 ## Five normalised weights from the material fields (each 0..1, [param sed_m] in metres).
+## [param scale], when given, is five more multipliers (the biomes' blended bias at this point; [BiomeGround]).
 static func from_fields(rock: float, scree: float, flat_sed: float, cliff: float, sed_m: float,
-		bias: Bias = null) -> PackedFloat32Array:
+		bias: Bias = null, scale: PackedFloat32Array = PackedFloat32Array()) -> PackedFloat32Array:
 	var w: PackedFloat32Array = PackedFloat32Array()
 	w.resize(COUNT)
 	var muddy: float = smoothstep(MUD_SED_LO, MUD_SED_HI, sed_m)
@@ -52,6 +53,9 @@ static func from_fields(rock: float, scree: float, flat_sed: float, cliff: float
 		var b: PackedFloat32Array = bias.as_array()
 		for i: int in range(COUNT):
 			w[i] *= b[i]
+	if scale.size() >= COUNT:
+		for i: int in range(COUNT):
+			w[i] *= scale[i]
 	return normalise(w)
 
 

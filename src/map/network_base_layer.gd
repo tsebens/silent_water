@@ -11,7 +11,7 @@ extends Node3D
 const SITE_TYPES: Array[StringName] = [&"sensor_array", &"deterrent_pylon", &"pylon", &"air_depot", &"drone_bay", &"research_station", &"lab"]
 const GLYPH_GENERIC: StringName = &"generic"
 ## Cube edge (display metres) per [enum NetworkJunction.Size].
-const CUBE_EDGE: Array[float] = [0.008, 0.012, 0.018]
+const CUBE_EDGE: Array[float] = [0.008, 0.012, 0.018, 0.022]
 ## Glyph size (display metres).
 const GLYPH_SIZE: float = 0.02
 ## Display-metre lift of the cubes and glyphs above the relief, so they sit on it.

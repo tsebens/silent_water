@@ -9,7 +9,7 @@ One build script per scene, `tools/cadkit/scenes/<slug>.py`, each declaring:
 
 There is no list of scenes anywhere: adding a scene adds files and edits none. The build order comes from USES.
 
-A build is all or nothing. The whole tree is always built, into a staging folder; a scene's checks against the scenes
+A build is all or nothing. The whole tree is built (or, given slugs, the closure `scope()` computes: the named scenes, everything that uses them, and everything any of those use), into a staging folder; a scene's checks against the scenes
 it uses read their entries as just rebuilt. Files reach the repository only if every scene passes, so a change to a
 shared part that breaks one of its users is never written. It takes a few seconds, and unchanged scenes come out
 the same; `verify` and the promotion step compare GLBs and `component.yaml` within the drift tolerances of `cadkit.drift`.
@@ -79,8 +79,39 @@ def order(modules: dict) -> list[str]:
     return out
 
 
-def stage(staging: Path, scenes_dir: Path = SCENES_DIR) -> dict:
-    """Build the whole tree under `staging`. Returns {slug: {"result": build()'s dict, "files": [Path, ...]}}."""
+def scope(modules: dict, names: list[str]) -> dict[str, str]:
+    """{slug: reason} for a scoped run, in build order. Closed under USES.
+
+    Reasons, in this order of precedence: "named" (asked for), "user" (uses a scoped scene, transitively, so a change
+    to a part is checked against everything that uses it), "dependency" (used, transitively, by any of those; its
+    entry is read from the staging root). Unknown names raise BuildFailed."""
+    for name in names:
+        if name not in modules:
+            raise BuildFailed(name, f"unknown scene {name!r}; there is no tools/cadkit/scenes/{name}.py")
+    reasons: dict[str, str] = {n: "named" for n in names}
+    users = {s: [] for s in modules}
+    for s, m in modules.items():
+        for dep in m.USES:
+            if dep in users:
+                users[dep].append(s)
+    todo = list(names)
+    while todo:
+        for u in users[todo.pop()]:
+            if u not in reasons:
+                reasons[u] = "user"
+                todo.append(u)
+    todo = list(reasons)
+    while todo:
+        for dep in modules[todo.pop()].USES:
+            if dep in modules and dep not in reasons:
+                reasons[dep] = "dependency"
+                todo.append(dep)
+    return {s: reasons[s] for s in order(modules) if s in reasons}
+
+
+def stage(staging: Path, scenes_dir: Path = SCENES_DIR, only: dict | None = None) -> dict:
+    """Build the whole tree (or only the scenes of `only`, a `scope()` result) under `staging`.
+    Returns {slug: {"result": build()'s dict, "files": [Path, ...]}}."""
     modules = discover(scenes_dir)
     library.set_root(staging)
     library.register(modules)
@@ -89,6 +120,8 @@ def stage(staging: Path, scenes_dir: Path = SCENES_DIR) -> dict:
     built = {}
     try:
         for slug in order(modules):
+            if only is not None and slug not in only:
+                continue
             try:
                 result = modules[slug].build()
             except GeometryError as e:
@@ -173,7 +206,7 @@ def promote(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
     return sorted(set(changed))
 
 
-def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[str]:
+def compare(built: dict, staging: Path, models: Path = library.MODELS, known: set | None = None) -> list[str]:
     """What differs between a staged build and the repository: the generated files are stale or were edited by hand."""
     problems = []
     for slug, files in _rel(built, staging).items():
@@ -194,7 +227,7 @@ def compare(built: dict, staging: Path, models: Path = library.MODELS) -> list[s
         for stale in sorted(_previous_files(models, group, slug) - set(files)):
             problems.append(f"{stale}: no longer generated; run `cadkit build`")
     for entry in sorted(models.glob("*/*/component.yaml")):
-        if entry.parent.name not in built:
+        if entry.parent.name not in (built if known is None else known):
             problems.append(f"{entry.relative_to(models).as_posix()}: no build script for this scene in tools/cadkit/scenes/")
     return problems
 
@@ -209,21 +242,32 @@ def warnings(built: dict, staging: Path, models: Path = library.MODELS) -> list[
     return out
 
 
-def run(mode: str, scenes_dir: Path = SCENES_DIR, models: Path = library.MODELS) -> dict:
-    """mode: check (build in staging, write nothing), build (and promote), verify (and compare with the repository)."""
+def run(mode: str, scenes_dir: Path = SCENES_DIR, models: Path = library.MODELS, slugs: list[str] | None = None) -> dict:
+    """mode: check (build in staging, write nothing), build (and promote), verify (and compare with the repository).
+    slugs: build only these scenes, their users and their dependencies (`scope`); nothing else is built, written or compared."""
+    only, known = None, None
+    if slugs:
+        try:
+            modules = discover(scenes_dir)
+            only, known = scope(modules, list(slugs)), set(modules)
+        except BuildFailed as e:
+            return {"ok": False, "failed": e.slug, "error": e.message,
+                    "note": "nothing was written" if mode == "build" else ""}
     with tempfile.TemporaryDirectory(prefix="cadkit-") as tmp:
         staging = Path(tmp) / "models"
         staging.mkdir()
         try:
-            built = stage(staging, scenes_dir)
+            built = stage(staging, scenes_dir, only)
         except BuildFailed as e:
             return {"ok": False, "failed": e.slug, "error": e.message,
                     "note": "nothing was written" if mode == "build" else ""}
         out = {"ok": True, "scenes": {slug: b["result"] for slug, b in built.items()}}
+        if only is not None:
+            out["reasons"] = dict(only)
         if mode == "build":
             out["changed"] = promote(built, staging, models)
         elif mode == "verify":
-            out["problems"] = compare(built, staging, models)
+            out["problems"] = compare(built, staging, models, known)
             out["ok"] = not out["problems"]
             out["warnings"] = warnings(built, staging, models)
         return out

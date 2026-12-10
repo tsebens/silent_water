@@ -22,7 +22,7 @@ TILE_M = 4.0
 class SoftMaps:
     height_m: np.ndarray
     detail: np.ndarray
-    roughness: np.ndarray
+    roughness: np.ndarray | None
 
 
 def blur(a: np.ndarray, sigma_px: float) -> np.ndarray:

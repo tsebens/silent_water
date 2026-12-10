@@ -1,9 +1,9 @@
 """cadkit: one JSON object on stdout per command (catalogue prints a table unless --json).
 
     cadkit catalogue [word ...] [--json]   the asset library, read fresh: generated scenes, hand-built ones, behaviours
-    cadkit check                           build everything in a staging folder; write nothing
-    cadkit build                           the same, then write the result if every scene passed (all or nothing)
-    cadkit verify                          the same, then report generated files that are stale or hand-edited
+    cadkit check [slug...]                 build everything in a staging folder; write nothing
+    cadkit build [slug...]                 the same, then write the result if every scene passed (all or nothing)
+    cadkit verify [slug...]                the same, then report generated files that are stale or hand-edited
     cadkit render <slug> [--out DIR] [--cameras FILE] [--pose BONE=RX,RY,RZ[,SCALE] ...]
                                            PNGs of a scene (default out: build/renders/<slug>/); --pose renders the
                                            scene's skinned mesh alone with those bones rotated (degrees)
@@ -33,7 +33,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("words", nargs="*")
     c.add_argument("--json", action="store_true")
     for name in ("check", "build", "verify"):
-        sub.add_parser(name)
+        sub.add_parser(name).add_argument("slugs", nargs="*")
     r = sub.add_parser("render")
     r.add_argument("slug")
     r.add_argument("--out", type=Path)
@@ -88,7 +88,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd in ("check", "build", "verify"):
         from cadkit import build
-        out = build.run(args.cmd)
+        out = build.run(args.cmd, slugs=args.slugs)
         print(json.dumps(out, indent=1))
         return 0 if out["ok"] else 1
     from cadkit import render

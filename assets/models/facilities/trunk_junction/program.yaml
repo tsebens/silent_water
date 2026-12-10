@@ -28,11 +28,11 @@ elements:
      notes: Half-sunk in the seabed; 1.6 m stands proud. The breaker bay is behind the front hatch.}
   - {id: marker_mast, role: mast, cylinder: {at: [3.4, 3.2], radius: 0.18}, height: 6.1}
   - {id: strobe, role: light, cylinder: {at: [3.4, 3.2], radius: 0.3}, base_y: 6.1, height: 0.4}
-  - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-1.5, 2], radius: 0.78}, height: 1}
-  - {id: gland_out_1, role: cable_bay, cylinder: {at: [-3, 0.68], radius: 0.78}, height: 1}
-  - {id: gland_out_2, role: cable_bay, cylinder: {at: [-1.27, 2], radius: 0.78}, height: 1}
-  - {id: gland_out_3, role: cable_bay, cylinder: {at: [1.27, 2], radius: 0.78}, height: 1}
-  - {id: gland_out_4, role: cable_bay, cylinder: {at: [3, 0.68], radius: 0.78}, height: 1}
+  - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-1.5, 2], radius: 0.324}, height: 0.69}
+  - {id: gland_out_1, role: cable_bay, cylinder: {at: [-3, 0.68], radius: 0.324}, height: 0.69}
+  - {id: gland_out_2, role: cable_bay, cylinder: {at: [-1.27, 2], radius: 0.324}, height: 0.69}
+  - {id: gland_out_3, role: cable_bay, cylinder: {at: [1.27, 2], radius: 0.324}, height: 0.69}
+  - {id: gland_out_4, role: cable_bay, cylinder: {at: [3, 0.68], radius: 0.324}, height: 0.69}
   - {id: marker_feed_in_1, role: marker, cylinder: {at: [-6.4, 26.54], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_feed_in_2, role: marker, cylinder: {at: [-12.46, 50.8], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_feed_in_3, role: marker, cylinder: {at: [-18.53, 75.05], radius: 0.25}, height: 1.3, tags: [live]}

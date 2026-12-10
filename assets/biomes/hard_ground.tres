@@ -14,4 +14,6 @@ slope_max = 90.0
 sediment_min = 0.0
 sediment_max = 1.0
 vent_distance_max = 1000000000.0
+layer_bias = PackedFloat32Array(0.5, 0.8, 1.4, 1.2, 1.0)
+ripple_strength = 0.5
 priority = 3
