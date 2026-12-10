@@ -199,6 +199,12 @@ func _on_start_ready() -> void:
 		_spawn_crew()
 
 
+## The hull pose is static state: a game that leaves the tree (a rebuilt dive, a test) must not leave creatures
+## steering round a sub that is gone.
+func _exit_tree() -> void:
+	GroundCreatureGuard.clear()
+
+
 func _process(_delta: float) -> void:
 	if async_start and (_job != null or not _placeable):
 		_poll_load()
