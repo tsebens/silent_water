@@ -103,7 +103,7 @@ def over(lo, hi, a, b):
     return max(0.0, min(hi, b) - max(lo, a)) / max(hi - lo, 1e-6)
 
 
-def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
+def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     Q = {**BASE, **STYLES[style]}
     rng = np.random.default_rng(seed); r = np.random.default_rng([seed, sorted(STYLES).index(style)])
     x0, z0, x1, z1 = rect
@@ -117,7 +117,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     from contourpy import contour_generator
     hh = t.y(xs, zs); level = float(os.environ["LEVEL"]) / SC if os.environ.get("LEVEL") else float(np.median(hh[steep]))
     lines = contour_generator(x=xs, y=zs, z=hh).lines(level)
-    line = max(lines, key=lambda l: np.linalg.norm(np.diff(l, axis=0), axis=1).sum())
+    lines = sorted(lines, key=lambda l: -np.linalg.norm(np.diff(l, axis=0), axis=1).sum())
+    if which >= len(lines) or np.linalg.norm(np.diff(lines[which], axis=0), axis=1).sum() < 60.0:
+        return None                                    # no such line, or too short to dress
+    line = lines[which]
     closed = bool(np.allclose(line[0], line[-1]))
     def smooth(a, sigma):
         n = max(1, int(3 * sigma)); k_ = np.exp(-0.5 * (np.arange(-n, n + 1) / sigma) ** 2); k_ /= k_.sum()
@@ -141,6 +144,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     if out_ > 0:
         line = line[::-1]; tan_, nrm_ = frame(line)
     n_l = len(line)
+    if os.environ.get("GUIDE"):                            # the guide in plan, for checking where it runs
+        np.save(os.environ["GUIDE"], np.column_stack([line * SC, nrm_]))
     dn_ = (np.roll(nrm_, -1, 0) - np.roll(nrm_, 1, 0)) if closed else np.gradient(nrm_, axis=0) * 2
     curv = (dn_ * tan_).sum(1) / (2 * float(np.linalg.norm(line[1] - line[0])))   # > 0: lines going back from the guide converge, meeting 1/curv behind it
     if os.environ.get("DEBUG"):
@@ -148,6 +153,17 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
     ds = float(np.linalg.norm(line[1] - line[0]))
     us = np.arange(n_l) * ds if closed else (np.arange(n_l) - n_l // 2) * ds
     u_lo, u_hi = float(us[0]), float(us[-1]) + (ds if closed else 0.0)
+    # the room behind each point of the guide, up to where the guide comes round again (the far side of a thin spur):
+    # the blocks of the two sides must not run back through each other
+    room_b = np.full(n_l, np.inf)
+    for i_ in range(n_l):
+        w_ = line - line[i_]; far_ = np.abs(us - us[i_]); far_ = np.minimum(far_, (u_hi - u_lo) - far_) if closed else far_
+        back_ = -(w_ @ nrm_[i_]); side_ = np.abs(w_ @ tan_[i_])
+        ok_ = (far_ > 30.0) & (back_ > 0) & (side_ < 4.0)
+        if ok_.any():
+            room_b[i_] = back_[ok_].min()
+    if os.environ.get("DEBUG"):
+        print("room behind the guide: narrowest", round(float(room_b.min()), 1), ";", int((room_b < 2 * Q["deep"]).sum()), "samples with less than twice the full depth")
     Lr = u_hi - u_lo
     udir, vdir, org = tan_[n_l // 2], nrm_[n_l // 2], line[n_l // 2]
     ip = lambda u, arr: np.interp(np.asarray(u, float), us, arr, period=Lr if closed else None)
@@ -477,9 +493,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
         i0_, i1_ = (int(np.clip(np.rint((x_ - us[0]) / ds), 0, n_l - 1)) for x_ in (P[:, 0].min(), P[:, 0].max()))
         cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
         short = False
+        rb_ = float(room_b[i0_:i1_ + 1].min()) if i1_ >= i0_ else float(room_b[i0_])
+        if np.isfinite(rb_):                           # half the room behind, less a margin, so the far side's blocks fit too
+            Lr_ = max(2.0, 0.45 * rb_ + float(wall(m[0])) + z0)
+            short = Lr_ < L; L = min(L, Lr_)
         if cmax > 1e-4:                                # round a bend the lines going back close on each other and would cross:
             Lb = max(2.0, 0.7 * (float(wall(m[0])) + z0 + 1.0 / cmax))           # stop well short of where they meet,
-            short = Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
+            short = short or Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
         allq = np.column_stack([P - m, zc(P) - z0])
         chips = []                                     # chips come off what stands proud: corners first, then edges
         cs = [P[i] for i in range(n) if corner[i] and proud[(ci, of[i])] > 0.25 and proud[(ci, of[i - 1])] > 0.25]
@@ -707,7 +727,19 @@ if __name__ == "__main__":
     RS = S
     out = Path(sys.argv[6]); out.mkdir(parents=True, exist_ok=True)
     seed = int(sys.argv[7]) if len(sys.argv) > 7 else 0; style = sys.argv[8] if len(sys.argv) > 8 else "bedded"
-    blocks, carved, info = build(t, rect, seed, style, SC=S)
+    # LINES=n dresses the n longest contour lines at the level (both walls of a chasm, say), each its own formation
+    built = []
+    for k_ in range(int(os.environ.get("LINES", "1"))):
+        b_ = build(t, rect, seed + 101 * k_, style, SC=S, which=k_)
+        if b_ is None:
+            break
+        built.append(b_)
+    blocks = [bl for b_ in built for bl in b_[0]]; info = built[0][2]
+
+    class Carved:                                      # each formation only ever lowers the ground, so the lowest wins
+        def y(self, x, z):
+            return np.min([b_[1].y(x, z) for b_ in built], axis=0)
+    carved = Carved()
     t1 = time.time()
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
     v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
@@ -717,7 +749,14 @@ if __name__ == "__main__":
     (out / "cliff_hi.glb").unlink(missing_ok=True)
     for k_ in ("normal", "ao", "edges"):
         (out / f"cliff_{k_}.png").unlink(missing_ok=True)   # maps of an older mesh no longer fit
-    places, lib = rockfall(info, carved, seed, S)
+    places, lib = [], []
+    for k_, b_ in enumerate(built):
+        p_, l_ = rockfall(b_[2], carved, seed + 101 * k_, S)
+        for rock in l_:
+            rock.name = f"{rock.name}_{k_}" if k_ else rock.name
+        for pl in p_:
+            pl["rock"] = f"{pl['rock']}_{k_}" if k_ else pl["rock"]
+        places += p_; lib += l_
     (out / "rocks").mkdir(exist_ok=True)
     for rock in lib:
         rock.convcol = None
@@ -735,4 +774,4 @@ if __name__ == "__main__":
         "c": [float((v[:, 0].mean() - c[0]) * S), float((v[:, 2].mean() - c[2]) * S)],
         "seam": [float((info["seam"][0][0] - c[0]) * S), float((info["seam"][0][1] - c[2]) * S), float(info["seam"][1][0]), float(info["seam"][1][1])]}))
     print(f"face {(info['us'][-1] - info['us'][0]) * S:.0f} m long, {(v[:, 1].max() - v[:, 1].min()) * S:.0f} m tall")
-    print(f"{style}: {info['big']} big cells, {info['cells']} cells, {len(tris)} triangles; carve {t1 - t0:.1f}s, mesh {time.time() - t1:.1f}s")
+    print(f"{style}: {len(built)} formation(s), {sum(b_[2]['big'] for b_ in built)} big cells, {sum(b_[2]['cells'] for b_ in built)} cells, {len(tris)} triangles; carve {t1 - t0:.1f}s, mesh {time.time() - t1:.1f}s")
