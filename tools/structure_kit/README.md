@@ -23,6 +23,15 @@ hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing 
 | `kit.gland(face, opts)` | Where a network cable joins: a low seat for the cable gland part and a socket. No cable |
 | `kit.pipePort(face, opts)` | A flanged, bolted port where one of the structure's own pipes leaves a wall |
 | `kit.pipeRun(name, points, opts)` | One of the structure's own pipes through points, with rounded corners, collars and saddles |
+| `kit.legs(mass, opts)` | Stilts under a mass, posts or A-frames, splayed, each on a pad; returns the feet |
+| `kit.foundation(mass, opts)` | The ground slab a mass or its legs stand on; returns a mass |
+| `kit.cantilever(face, opts)` | A tier reaching out from a wall, haunched and ribbed underneath, with optional splayed struts; returns a mass |
+| `kit.latticeMast(name, at, opts)` | A tapered steel lattice mast on a pad |
+| `kit.gantry(name, a, b, opts)` | A steel truss beam on a splayed trestle at each end |
+| `kit.tunnelPort(face, opts)` | A heavy concrete portal, blank until a tunnel is fitted, and its socket |
+| `kit.mount(face, opts)` | A socket on a wall and nothing else: the place for an existing part or scene |
+| `kit.ladder(face, opts)` | The place for the shared ladder asset: a socket with its rise recorded; nothing built |
+| `kit.envelope(mass, opts)` | The room inside a mass, one box per level; recorded for layouts, not built |
 | `kit.anchor(kind, id, at, opts)` | A socket that is not on a wall: where a mast or other existing part stands |
 | `kit.strut(name, from, to, opts)` | A round or square brace between two points, with landing pads |
 | `kit.grille(face, opts)` | A barred intake or outfall, bars upright or level |
@@ -31,6 +40,7 @@ hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing 
 Each call's options are listed above it in `kit.js`. `demo_block.kiln.js` uses the wall calls and
 `demo_works.kiln.js` the round masses, glands, pipes, struts and grilles. `power_plant.kiln.js` is the power plant's
 hall (#2364's concept and program) rebuilt with the kit: 69 lines against the hand-placed trial's 156.
+`shell_lab.kiln.js` uses the support, reach and placement calls.
 
 ## Rules the kit keeps
 
@@ -45,6 +55,10 @@ hall (#2364's concept and program) rebuilt with the kit: 69 lines against the ha
 - **Network cables are not modelled.** The network's construction routine lays them at runtime. A structure offers
   a gland socket (`Socket_gland_<id>`, +Z out along the cable, with the gland part's gauge recorded) and nothing more.
   `pipeRun` is for the structure's own fixed plumbing.
+- **Where the kit stops.** Anything with behaviour, or that many structures share, is its own scene and the kit only
+  marks its place: tunnel segments (`tunnelPort`), the docking collar (`mount` or `anchor`, kind `collar`), ladders
+  (`ladder`: rung spacing, collision and the climb animation belong to one shared asset), the cable gland, the marker
+  mast, the readout housing and the service hatch. The scene that uses the model fits them on the sockets.
 - **Walls are never cut.** An opening is a leaf in a proud frame. `live: false` blanks it with a plate.
 - **Sockets:** every opening adds an empty node `Socket_<kind>_<id>` at its centre on the wall, +Z out of the wall and
   +Y up. `kit.report()` also stores each socket's size, wall and state in the GLB root's `extras`; `sockets.mjs` prints
@@ -66,6 +80,20 @@ Kiln's receipt lists triangles and warnings (faces on one plane, parts that over
 triangles, the demo works 7,448 and the power plant hall 6,792, all with no warnings; kiln's notes about parts sharing space are expected, since dressing is sunk 5 cm into its
 wall. `review/` holds the renders (`demo_views.json`, `demo_works_views.json`, `power_plant_views.json`).
 
+## One script, a range of shells
+
+A program can declare its dimensions with kiln's `defineParams` (top of the file, before the kit's line).
+`shell_lab.kiln.js` is a lab shell for the ledge's edge with ten of them: width, depth, height, levels, rib pitch,
+overhang, the front tier's reach, stilt height, soffit kind and the mast. `sweep.mjs` builds a list of variants,
+renders each from one camera and lays them out on a labelled sheet, with a `sweep.json` of triangles, sockets and
+warnings:
+
+```bash
+node tools/structure_kit/sweep.mjs tools/structure_kit/shell_lab.kiln.js tools/structure_kit/shell_lab_variants.json $WS <out dir>
+```
+
+`review/shell_lab_sheet.jpg` is that sheet. It needs python3 with Pillow.
+
 ## Limits
 
 - Walls are upright: no battered walls. A drum takes ribs, bands and lamps, but no openings, glands or grilles.
@@ -76,6 +104,4 @@ wall. `review/` holds the renders (`demo_views.json`, `demo_works_views.json`, `
 
 ## Not built yet
 
-`legs` (a row of stilts under a slab), `straps` (bolted steel straps over concrete), coffered soffits, and openings on
-drums. Existing facility parts (cable gland, marker mast, readout housing, service hatch) are to be placed by socket,
-not rebuilt here.
+Coffered soffits, bolted steel straps, openings on drums, and collision shapes.

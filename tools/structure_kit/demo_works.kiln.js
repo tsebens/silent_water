@@ -60,6 +60,9 @@ async function build() {
       profile: [[1.6, -0.3], [1.6, 3.2], [1.2, 3.9], [0.5, 4.1], [0.5, 4.5], [0, 4.5]] });
     kit.band(tank, { at: 1.8, height: 0.6, out: 0.14, role: 'concrete', bolts: 10 });
   }
+  // A steel gantry over the tanks.
+  kit.gantry('TankGantry', [-14, 0, -7.5], [-14, 0, 6], { height: 6.5, stance: 4.6, bays: 6 });
+
   // The structure's own plumbing: the tanks' feed pipe into the hall.
   kit.pipeRun('FeedPipe', [feed.tip, [-11.2, 1.4, 3.4], [-11.2, 0.3, 1.5], [-12.6, 0.3, 1.5]], { radius: 0.18, bend: 0.8, collars: 1.2, saddles: 2 });
   kit.anchor('mast', 'marker', [7.5, top, -6.0], { on: 'HallRoof' });

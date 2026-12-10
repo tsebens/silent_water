@@ -27,7 +27,8 @@ for (const node of nodes) {
   const normal = [2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)].map(round);
   const r = recorded.get(node.name) ?? {};
   sockets.push({ name: node.name, kind: m[1], id: m[2], position: (node.translation ?? [0, 0, 0]).map(round), normal,
-    size: r.size ?? null, live: r.live ?? null, mass: r.mass ?? null, side: r.side ?? null });
+    size: r.size ?? null, live: r.live ?? null, mass: r.mass ?? null, side: r.side ?? null,
+    ...(r.gauge ? { gauge: r.gauge } : {}), ...(r.rise ? { rise: r.rise } : {}) });
 }
 for (const s of sockets) {
   const size = s.size ? `${s.size[0]} x ${s.size[1]} m` : 'size not recorded';
@@ -35,5 +36,6 @@ for (const s of sockets) {
 }
 console.log(`${sockets.length} sockets`);
 if (kit.tris) console.log(`triangles: ${Object.entries(kit.tris).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+for (const e of kit.envelopes ?? []) console.log(`envelope ${e.mass} level ${e.level}: x ${e.x0}..${e.x1}, z ${e.z0}..${e.z1}, y ${e.y0}..${e.y1}`);
 for (const r of kit.ribsLeftOut ?? []) console.log(`rib left out for an opening: ${r.wall} wall at u = ${r.u}`);
 if (out) writeFileSync(out, `${JSON.stringify(sockets, null, 2)}\n`);

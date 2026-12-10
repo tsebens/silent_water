@@ -18,6 +18,10 @@
 //   const port = kit.pipePort(side, { id, at: [u, v], radius });
 //   kit.pipeRun('Pipe', [port.tip, ...points], { radius, saddles, collars });
 //   kit.strut('Stay', from, to, { radius });  kit.grille(side, { id, at, size });
+//   kit.legs(hall, { ground, count });  kit.foundation(hall);  const tier = kit.cantilever(front, { reach });
+//   kit.latticeMast('Mast', [x, y, z], { height });  kit.gantry('Gantry', a, b, { height });
+//   kit.tunnelPort(side, { id, at });  kit.mount(front, { kind, id, at });  kit.ladder(side, { id, at });
+//   kit.envelope(hall, { levels });     // recorded for layouts, not built
 //   kit.report();
 function structureKit(root, roles = KIT_ROLES) {
   const SIDES = { south: [0, 0, -1], north: [0, 0, 1], east: [1, 0, 0], west: [-1, 0, 0] };
@@ -26,6 +30,7 @@ function structureKit(root, roles = KIT_ROLES) {
   const stats = [];
   const sockets = [];
   const skipped = [];      // ribs left out because an opening was in the way
+  const envelopes = [];
   const counts = {};
   const seq = (key) => (counts[key] = (counts[key] ?? 0) + 1);
 
@@ -248,7 +253,7 @@ function structureKit(root, roles = KIT_ROLES) {
   }
 
   // ---- opening: a framed opening on a wall, and its socket. The wall is not cut: the leaf sits in a proud frame.
-  // opts: id, kind 'hatch' | 'door' | 'window' | 'panel', at [u of the centre, v of the sill], size [w, h],
+  // opts: id, kind 'hatch' | 'door' | 'window' | 'panel' (or 'tunnel', through tunnelPort), at [u of the centre, v of the sill], size [w, h],
   // frame (border width), proud (frame depth), bolts (default true for a hatch or panel),
   // hood true | { out, height } , lamp true | role, hazard (a striped sill), live (false blanks it with a concrete plate).
   // Adds a node `Socket_<kind>_<id>` at the opening's centre on the wall: +Z out of the wall, +Y up.
@@ -258,7 +263,7 @@ function structureKit(root, roles = KIT_ROLES) {
     const [u, sill] = at, [w, h] = size, name = `${f.mass.name}_${f.side}_${id}`, acc = gather();
     const u0 = u - w / 2, u1 = u + w / 2, v0 = sill, v1 = sill + h, fr = frame;
     if (u0 - fr < -f.width / 2 || u1 + fr > f.width / 2 || v1 + fr > f.height) fail(`opening '${id}' runs off the ${f.side} wall of ${f.mass.name}`);
-    const leaf = !live ? 'concrete_dark' : kind === 'window' ? 'glass' : 'infra_metal';
+    const leaf = !live || kind === 'tunnel' ? 'concrete_dark' : kind === 'window' ? 'glass' : 'infra_metal';
     box(acc, leaf, f, u0, u1, v0, v1, -0.05, live ? proud * 0.35 : proud * 0.6);
     for (const [a0, a1, b0, b1] of [[u0 - fr, u1 + fr, v1, v1 + fr], [u0 - fr, u1 + fr, v0 - fr, v0], [u0 - fr, u0, v0, v1], [u1, u1 + fr, v0, v1]]) {
       if (b1 > f.base + 0.01) box(acc, 'concrete_dark', f, a0, a1, Math.max(b0, f.base + 0.002), b1, -0.05, proud);
@@ -537,6 +542,175 @@ function structureKit(root, roles = KIT_ROLES) {
     f.openings.push({ id, u0: u0 - fr, u1: u1 + fr, v0: Math.max(v0 - fr, 0), v1: v1 + fr });
   }
 
+  // ================= Support and reach =================
+  // A square bar between two points (a truss member).
+  function bar(acc, role, a, b, size) {
+    const t = norm(sub(b, a)), ra = ringAt(a, t, null, { hw: size / 2, hd: size / 2 });
+    loft(acc, role, [ra.ring, ringAt(b, t, ra.e, { hw: size / 2, hd: size / 2 }).ring]);
+  }
+  const span = (lo, hi, n) => Array.from({ length: n }, (_, i) => (n === 1 ? (lo + hi) / 2 : lo + (hi - lo) * i / (n - 1)));
+
+  // ---- legs: stilts under a mass, down to the ground, each on a pad.
+  // opts: ground (its height), count [along x, along z], inset (from the mass's edge), section [w, d],
+  // splay (how far the outer legs' feet stand out, m), kind 'post' | 'aframe' (two legs from one head, spread along x),
+  // spread (an A-frame's half width at the ground), pad { size, height, role } or false,
+  // region { x0, x1, z0, z1 } (the part of the mass that is supported: a cantilevered shell's back), role.
+  // Returns the feet [[x, ground, z], ...], for the late pads the terrain stamps.
+  function legs(m, opts = {}) {
+    const { ground = 0, count = [4, 2], inset = 0.6, section = [0.8, 0.8], splay = 0, kind = 'post', pad = {}, region = m.box, role = 'concrete' } = opts;
+    const top = m.box.y0 + 0.05, [w, d] = section, acc = gather(), feet = [];
+    if (top - ground < 0.3) fail(`legs: ${m.name} is not above the ground at ${ground}`);
+    const spread = opts.spread ?? (top - ground) * 0.35;
+    const xs = span(region.x0 + inset, region.x1 - inset, count[0]), zs = span(region.z0 + inset, region.z1 - inset, count[1]);
+    const leg = (x, z, fx, fz) => {
+      loft(acc, role, [rect(WORLD, fx - w / 2, fx + w / 2, fz - d / 2, fz + d / 2, ground - 0.3), rect(WORLD, fx - w / 2, fx + w / 2, fz - d / 2, fz + d / 2, ground),
+        rect(WORLD, x - w / 2, x + w / 2, z - d / 2, z + d / 2, top)]);
+      if (pad) {
+        const { size = Math.max(w, d) * 2.2, height = 0.4, role: prole = role } = pad;
+        loft(acc, prole, [rect(WORLD, fx - size / 2, fx + size / 2, fz - size / 2, fz + size / 2, ground - 0.4),
+          rect(WORLD, fx - size / 2, fx + size / 2, fz - size / 2, fz + size / 2, ground + height - 0.08),
+          rect(WORLD, fx - size / 2 + 0.08, fx + size / 2 - 0.08, fz - size / 2 + 0.08, fz + size / 2 - 0.08, ground + height)]);
+      }
+      feet.push([+fx.toFixed(3), ground, +fz.toFixed(3)]);
+    };
+    xs.forEach((x, i) => zs.forEach((z, j) => {
+      const sx = xs.length > 1 ? (i === 0 ? -1 : i === xs.length - 1 ? 1 : 0) : 0, sz = zs.length > 1 ? (j === 0 ? -1 : j === zs.length - 1 ? 1 : 0) : 0;
+      if (kind === 'aframe') { leg(x, z, x - spread, z + sz * splay); leg(x, z, x + spread, z + sz * splay); }
+      else leg(x, z, x + sx * splay, z + sz * splay);
+    }));
+    emit(m.group, `${m.name}_Legs`, acc, 'legs');
+    return feet;
+  }
+
+  // ---- foundation: the ground slab a mass (or its legs) stands on.
+  // opts: out (how far it runs past the mass's footprint), ground, thickness (above the ground), chamfer, role,
+  // region (as for legs). Returns the slab as a mass.
+  function foundation(m, opts = {}) {
+    const { out = 1.0, ground = 0, thickness = 0.35, chamfer = 0.1, role = 'concrete_dark', region = m.box } = opts;
+    return mass(`${m.name}Foundation`, { x0: region.x0 - out, x1: region.x1 + out, z0: region.z0 - out, z1: region.z1 + out, y0: ground - 0.6, y1: ground + thickness },
+      { chamfer, corner: m.corner, role, floor: ground, parent: m.group });
+  }
+
+  // ---- cantilever: a tier reaching out from a wall past the mass's base, with a haunched, ribbed underside.
+  // opts: reach, from and to (its bottom and top on the wall; default the upper third), at and width (along the wall;
+  // default the whole wall), haunch (how much deeper it is at the wall than at its edge),
+  // soffit 'ribs' | 'none', pitch, rib { width, drop }, struts (a count of splayed struts from the wall's foot up to
+  // its front edge) with strut { section }, role. Returns the tier as a mass: it takes faces, openings and light strips.
+  function cantilever(f, opts = {}) {
+    const { reach = 3, haunch = 0.8, soffit = 'ribs', pitch = 1.6, rib = {}, struts = 0, strut: so = {}, role = 'concrete' } = opts;
+    const to = opts.to ?? f.height, from = opts.from ?? f.height * 0.66, width = opts.width ?? f.width, u = opts.at ?? 0;
+    const u0 = u - width / 2, u1 = u + width / 2, name = `${f.mass.name}_${f.side}_Tier${seq(`${f.mass.name}_${f.side}_Tier`)}`, acc = gather();
+    if (u0 < -f.width / 2 - 1e-6 || u1 > f.width / 2 + 1e-6 || to > f.height + 1e-6 || from - haunch < 0) fail(`cantilever runs off the ${f.side} wall of ${f.mass.name}`);
+    prism(acc, role, f, u0, u1, [[-0.05, from - haunch], [reach, from], [reach, to], [-0.05, to]]);
+    if (soffit === 'ribs') {
+      const { width: rw = 0.35, drop = 0.5 } = rib, n = Math.max(2, Math.round((width - rw) / pitch) + 1);
+      for (const ru of span(u0 + rw / 2, u1 - rw / 2, n)) {
+        prism(acc, role, f, ru - rw / 2, ru + rw / 2, [[-0.05, from - haunch - drop], [reach - 0.1, from - 0.12], [reach - 0.1, from + 0.05], [-0.05, from + 0.05]]);
+      }
+    }
+    if (struts > 0) {
+      const { section = 0.5 } = so;
+      for (const su of span(u0 + section, u1 - section, struts)) bar(acc, role, P(f, su, f.base + 0.1, 0.1), P(f, su, from - 0.05, reach * 0.85), section);
+    }
+    const g = group(name, f.mass.group);
+    emit(g, name, acc, 'cantilever');
+    const c = [P(f, u0, from, 0), P(f, u1, to, reach)];
+    const b = { x0: Math.min(c[0][0], c[1][0]), x1: Math.max(c[0][0], c[1][0]), z0: Math.min(c[0][2], c[1][2]), z1: Math.max(c[0][2], c[1][2]), y0: c[0][1], y1: c[1][1] };
+    return { name, box: b, floor: b.y0, base: 0, plinthOut: 0, corner: 0, group: g, faces: {} };
+  }
+
+  // ---- latticeMast: a tapered steel lattice mast on a pad.
+  // at [x, y, z] (its foot's centre). opts: height, base and top (its widths), bays, chord and brace (member sizes),
+  // pad { size, height } or false, role. Returns the point at its head.
+  function latticeMast(name, at, opts = {}) {
+    const { height = 12, base = 1.6, top = 0.5, bays = 8, chord = 0.12, brace = 0.07, pad = {}, role = 'infra_metal' } = opts;
+    const acc = gather(), [x, y, z] = at;
+    const corner = (k, lvl) => { const hw = (base + (top - base) * lvl / bays) / 2, yy = y + height * lvl / bays; return [x + (k === 0 || k === 3 ? -hw : hw), yy, z + (k < 2 ? -hw : hw)]; };
+    for (let k = 0; k < 4; k++) bar(acc, role, corner(k, 0), corner(k, bays), chord);
+    for (let lvl = 0; lvl < bays; lvl++) {
+      for (let k = 0; k < 4; k++) {
+        const k1 = (k + 1) % 4;
+        bar(acc, role, corner(k, lvl + 1), corner(k1, lvl + 1), brace);
+        bar(acc, role, (lvl + k) % 2 ? corner(k, lvl) : corner(k1, lvl), (lvl + k) % 2 ? corner(k1, lvl + 1) : corner(k, lvl + 1), brace);
+      }
+    }
+    if (pad) {
+      const { size = base * 1.5, height: ph = 0.4, role: prole = 'concrete' } = pad;
+      box(acc, prole, WORLD, x - size / 2, x + size / 2, y - 0.3, y + ph, z - size / 2, z + size / 2);
+    }
+    emit(group(name), name, acc, 'latticeMast');
+    return [x, y + height, z];
+  }
+
+  // ---- gantry: a steel truss beam on a splayed trestle at each end.
+  // a and b: the ground points under its ends. opts: height (to the beam's top), depth (the truss's),
+  // stance (a trestle's width at the ground, across the beam), bays, chord and brace (member sizes), pads, role.
+  function gantry(name, a, b, opts = {}) {
+    const { height = 6, depth = 1.0, stance = 3.0, bays = 6, chord = 0.16, brace = 0.09, pads = true, role = 'infra_metal' } = opts;
+    const acc = gather(), t = norm([b[0] - a[0], 0, b[2] - a[2]]), side = [t[2], 0, -t[0]];
+    const up = (p, h) => [p[0], p[1] + h, p[2]], off = (p, s) => [p[0] + side[0] * s, p[1], p[2] + side[2] * s];
+    for (const end of [a, b]) {
+      for (const s of [-stance / 2, stance / 2]) {
+        const foot = off(end, s);
+        bar(acc, role, foot, up(end, height - depth / 2), chord);
+        if (pads) box(acc, 'concrete', WORLD, foot[0] - 0.4, foot[0] + 0.4, foot[1] - 0.3, foot[1] + 0.3, foot[2] - 0.4, foot[2] + 0.4);
+      }
+      bar(acc, role, off(up(end, height * 0.45), -stance * 0.275), off(up(end, height * 0.45), stance * 0.275), brace);
+    }
+    bar(acc, role, up(a, height), up(b, height), chord);
+    bar(acc, role, up(a, height - depth), up(b, height - depth), chord);
+    for (let i = 0; i <= bays; i++) {
+      const p = lerp(a, b, i / bays);
+      bar(acc, role, up(p, height - depth), up(p, height), brace);
+      if (i < bays) bar(acc, role, up(p, i % 2 ? height : height - depth), up(lerp(a, b, (i + 1) / bays), i % 2 ? height - depth : height), brace);
+    }
+    emit(group(name), name, acc, 'gantry');
+  }
+
+  // ================= Places for other assets =================
+  // ---- tunnelPort: where a tunnel joins a wall: a heavy concrete portal, blanked until a tunnel is fitted, and the
+  // socket `Socket_tunnel_<id>`. Tunnel segments are their own scenes. opts: id, at [u, sill], size [w, h], live.
+  function tunnelPort(f, opts = {}) {
+    return opening(f, { kind: 'tunnel', size: [2.4, 2.4], frame: 0.3, proud: 0.35, bolts: false, ...opts });
+  }
+
+  // ---- mount: a socket on a wall and nothing else: the place for an existing part or scene (a readout housing, a
+  // service hatch, a docking collar). opts: kind, id, at [u, v of the centre], size [w, h], clear (keep ribs off it,
+  // default true). `Socket_<kind>_<id>`.
+  function mount(f, opts = {}) {
+    const { kind = fail('mount: give a kind'), id = fail('mount: give an id'), at, size = [0.6, 0.6], clear = true } = opts;
+    if (clear) f.openings.push({ id, u0: at[0] - size[0] / 2, u1: at[0] + size[0] / 2, v0: at[1] - size[1] / 2, v1: at[1] + size[1] / 2 });
+    return addSocket(f, kind, id, at[0], at[1], size, true);
+  }
+
+  // ---- ladder: the place for a ladder on a wall, without building it. The ladder is one shared asset (its rung
+  // spacing, collision and the climb animation belong together); the scene that uses this model fits it here.
+  // opts: id, at [u, v of its foot], to (v of its head; default the wall's top), width. Ribs keep clear of it.
+  // `Socket_ladder_<id>` at its foot on the wall, +Z out of the wall, with its rise recorded.
+  function ladder(f, opts = {}) {
+    const { id = fail('ladder: give an id'), at, width = 0.5 } = opts, to = opts.to ?? f.height;
+    if (to <= at[1]) fail(`ladder '${id}': its head is not above its foot`);
+    f.openings.push({ id, u0: at[0] - width / 2 - 0.1, u1: at[0] + width / 2 + 0.1, v0: at[1], v1: to });
+    const socket = addSocket(f, 'ladder', id, at[0], at[1], [width, +(to - at[1]).toFixed(3)], true);
+    socket.rise = socket.size[1];
+    return socket;
+  }
+
+  // ---- envelope: the room a mass has inside, one box per level, for fitting layouts. Recorded, not built.
+  // opts: levels (a count), wall and slab (thicknesses kept clear of the outside), from (the lowest floor's height;
+  // default the mass's floor). Returns the boxes.
+  function envelope(m, opts = {}) {
+    const { levels = 1, wall = 0.5, slab = 0.35 } = opts, b = m.box, from = opts.from ?? m.floor, h = (b.y1 - from) / levels;
+    const out = [];
+    for (let k = 0; k < levels; k++) {
+      const e = { mass: m.name, level: k, x0: b.x0 + wall, x1: b.x1 - wall, z0: b.z0 + wall, z1: b.z1 - wall, y0: +(from + k * h + slab).toFixed(3), y1: +(from + (k + 1) * h - (k === levels - 1 ? slab : 0)).toFixed(3) };
+      if (e.x1 <= e.x0 || e.z1 <= e.z0 || e.y1 <= e.y0) fail(`envelope: ${m.name} has no room inside at level ${k}`);
+      envelopes.push(e);
+      out.push(e);
+    }
+    return out;
+  }
+
   // ---- anchor: a socket that is not on a wall: where an existing part stands (a marker mast on a roof, a lamp post).
   // `Socket_<kind>_<id>` at the point, +Y up and +Z toward `facing` (a side name, default south).
   function anchor(kind, id, at, opts = {}) {
@@ -550,9 +724,9 @@ function structureKit(root, roles = KIT_ROLES) {
   function report() {
     const by = {};
     for (const s of stats) by[s.call] = (by[s.call] ?? 0) + s.tris;
-    root.userData.kit = { tris: { total: stats.reduce((t, x) => t + x.tris, 0), ...by }, ribsLeftOut: skipped, sockets };
+    root.userData.kit = { tris: { total: stats.reduce((t, x) => t + x.tris, 0), ...by }, ribsLeftOut: skipped, sockets, envelopes };
     return { stats, sockets };
   }
 
-  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, drum, ribsAround, band, lampBand, gland, pipePort, pipeRun, strut, grille, anchor, report, mat, group };
+  return { mass, face, bays, ribs, roofSlab, opening, lightStrip, drum, ribsAround, band, lampBand, gland, pipePort, pipeRun, strut, grille, legs, foundation, cantilever, latticeMast, gantry, tunnelPort, mount, ladder, envelope, anchor, report, mat, group };
 }

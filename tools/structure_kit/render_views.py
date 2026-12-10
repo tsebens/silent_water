@@ -4,11 +4,12 @@
 
 views.json is a list of {"name", "eye": [x, y, z], "target": [x, y, z], "fov": degrees}, in the site frame (x east,
 y up, front toward -z). Writes <out dir>/<name>.jpg. A grey ground at y = 0, a dim key light and the model's own
-emissive materials: enough to judge shape and lamp placement, not the game's water.
+emissive materials: enough to judge shape and lamp placement, not the game's water. `KIT_RES=800x450` sets the size.
 """
 
 import json
 import math
+import os
 import sys
 
 import bpy
@@ -26,7 +27,8 @@ def main() -> None:
     bpy.ops.import_scene.gltf(filepath=glb)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE_NEXT"
-    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
+    width, height = (int(n) for n in os.environ.get("KIT_RES", "1600x900").split("x"))
+    scene.render.resolution_x, scene.render.resolution_y = width, height
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 90
     scene.view_settings.view_transform = "Standard"
