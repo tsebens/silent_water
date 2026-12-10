@@ -16,10 +16,11 @@ extends Resource
 ## leaves the map bit-identical.
 @export_range(0.0, 0.3) var shallow_terrace_share: float = 0.0
 ## Depth of the shallow terrace below the surface (m).
-@export var shallow_terrace_depth_m: Vector2 = Vector2(15.0, 40.0)
-## Half-width of the rise into the shallow terrace, in field units. 0 uses the same narrow rim as the other steps
-## (a scarp); a wide one (0.1 or so) makes the shallows a long ramp out of the terrace below.
-@export_range(0.0, 0.4) var shallow_ramp_width: float = 0.0
+@export var shallow_terrace_depth_m: Vector2 = Vector2(12.0, 30.0)
+## Share of the map the rise into the shallow terrace takes, just below the terrace's own share. 0 uses the same
+## narrow rim as the other steps (a scarp); 0.08 or so makes the shallows a long ramp out of the terrace below.
+## About a third of the ramp ends up shallow too.
+@export_range(0.0, 0.4) var shallow_ramp_share: float = 0.0
 ## No ground of the base field rises above this depth (m) when a shallow terrace is on.
 @export var shallow_ceiling_m: float = 5.0
 ## A grade across the map: the base field is biased along one direction before it is cut into terraces, so one

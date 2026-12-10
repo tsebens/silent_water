@@ -488,7 +488,9 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 					# Wide at the root, narrowing toward the tip; a smooth shoulder either side.
 					var half: float = head_hw * (1.0 - 0.55 * along)
 					b += lr.headland_strength * (1.0 - _smoothstep(0.4 * half, 1.8 * half, d))
-				u[idx] = clampf(u[idx] + b, 0.0, 1.0)
+				# Not clamped: a strong grade would pile cells up at 1, the top step would sit on the pile and the
+				# terrace would only half form. The steps are quantiles, so the field's range does not matter.
+				u[idx] += b
 
 	# Levels: one per band, each drawn inside its band; shares set the step positions as quantiles of the field.
 	var levels: Array[float] = []
@@ -505,11 +507,16 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 		cum += shares[k] * (1.0 - terrace)
 		steps.append(_quantile(sorted_u, cum))
 	var top_t: float = 1.0
+	var ramp_k: int = -1
+	var ramp_lo: float = 0.0
 	if terrace > 0.0:
 		# The shallow terrace: one more step above the others, holding exactly its share of the field.
 		steps.append(_quantile(sorted_u, 1.0 - terrace))
 		levels.append((shallow_y - preset.depth_deep) / span)
 		top_t = (-lr.shallow_ceiling_m - preset.depth_deep) / span
+		if lr.shallow_ramp_share > 0.0:
+			ramp_k = steps.size() - 1
+			ramp_lo = _quantile(sorted_u, 1.0 - terrace - lr.shallow_ramp_share)
 	var tilt_dir: float = rng.randf_range(0.0, TAU)
 	if grade > 0.0:
 		tilt_dir = grade_dir
@@ -536,10 +543,11 @@ static func _base_field(preset: MapPreset, lr: LandformRules, bands: Array[Vecto
 			var t: float = levels[0]
 			for k: int in range(steps.size()):
 				var sk: float = steps[k] + rim_noises[k].fbm(x, z) * 0.05
-				var wk: float = width
-				if terrace > 0.0 and k == steps.size() - 1 and lr.shallow_ramp_width > 0.0:
-					wk = lr.shallow_ramp_width
-				t += (levels[k + 1] - levels[k]) * _smoothstep(0.0, 1.0, (ui - sk + wk) / (2.0 * wk))
+				if k == ramp_k:
+					# The ramp ends at the step, so the terrace's whole share reaches its level.
+					t += (levels[k + 1] - levels[k]) * _smoothstep(ramp_lo, steps[k], ui + steps[k] - sk)
+				else:
+					t += (levels[k + 1] - levels[k]) * _smoothstep(0.0, 1.0, (ui - sk + width) / (2.0 * width))
 			var swale: float = swale_noise.fbm(wxs[idx], wzs[idx])
 			var rough: float = rough_noise.ridged(wxs[idx], wzs[idx]) * 0.5 + 0.5 - 0.35
 			t = t + swale * (0.025 + 0.03 * t) + rough * 0.03 * t * t
