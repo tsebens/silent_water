@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c74lwk6yqyuap"
-path="res://.godot/imported/power_plant_hall_edges.png-c5b933bafe9939c96593d08c0696630d.ctex"
+uid="uid://42mowr74pe2o"
+path="res://.godot/imported/power_plant_hall_ao.png-0f0583bbc5b4fa84c8826700a7c1c81d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_edges.png"
-dest_files=["res://.godot/imported/power_plant_hall_edges.png-c5b933bafe9939c96593d08c0696630d.ctex"]
+source_file="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_ao.png"
+dest_files=["res://.godot/imported/power_plant_hall_ao.png-0f0583bbc5b4fa84c8826700a7c1c81d.ctex"]
 
 [params]
 

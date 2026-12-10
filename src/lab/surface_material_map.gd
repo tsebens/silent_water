@@ -3,7 +3,8 @@ class_name SurfaceMaterialMap
 extends Node3D
 ## Gives an imported model's surfaces materials by the names its GLB gave them (#2373): every MeshInstance3D below
 ## this node whose surface material is named a key of `materials` gets that value as its surface override. For
-## trial models (the kiln power plant) that come with placeholder materials; production assets get theirs on import.
+## models from the kiln route (the power plant's building), whose GLB carries placeholder materials; cadkit's assets
+## get theirs on import.
 
 @export var materials: Dictionary[StringName, Material] = {}:
 	set(value):

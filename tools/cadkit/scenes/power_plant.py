@@ -1,5 +1,7 @@
 """power_plant: a standalone power plant on the seabed network, an unmanned exterior site (M34.1 #2361, decision #2360,
-program `program.yaml`). Greybox: the massing and the parts the network uses; concept art and the final model follow (#2364).
+program `program.yaml`). The building is the final model (concept v6, #2364; look #2373), modelled in kiln and baked
+(`hall/`, built by `tools/kiln_spike/`: see its README); this script places it with the parts the network uses, and
+checks the program against its own massing solids, which also give the collision boxes.
 
 A ribbed concrete reactor hall half-sunk in the seabed, its containment drum and shallow dome and a vent stack (an amber
 lamp band near its top) on the roof, a screened cooling-water intake on the east side and the warm outfall's mouth on the
@@ -10,7 +12,10 @@ No cable runs or route markers: the network draws those. The layout is the progr
 script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z, the
-cables leaving toward +z. The exterior is one GLB (hall, dome, stack, intake, outfall, annex, hatch, cube plinth, link).
+cables leaving toward +z. The exterior is the baked building (`hall/power_plant_hall.tscn`: hall, dome, stack, intake,
+outfall, annex and both hatches, in concrete_wear materials) and one generated GLB beside it (the cube plinth, its work
+light and the cube_link conduit). The massing solids below are not exported: they are the program's checks and the
+collision boxes, and the building must stay within them (`HALL_FIT`).
 Anchors: every service point by id (`plant_hatch`, `breaker_bay`, `readout`), `hall` (the roof's centre), `vault` (the
 annex roof, where the network's hum sits, as on a junction), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle
 top) and `beacon`. The breaker hatch, readout and dock make it a node the runtime network treats like a junction.
@@ -23,7 +28,7 @@ import build123d as bd
 from cadkit import library, site as cadsite
 from cadkit.facility_checks import _hits, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "power_plant", "facilities"
@@ -49,6 +54,9 @@ FRONT_DEPTH = 1500.0                        # clear water in front of a service 
 SCREEN_SLOTS = 4                            # screened mouths on the intake's outer face
 DIVER_W, DIVER_H = 1000.0, 1900.0           # the column a diver needs between hall and cube
 BUDGET = 60000
+HALL_SCENE = "res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn"
+HALL_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "hall" / "power_plant_hall.glb"
+HALL_FIT = 400.0                            # how far (mm) the baked building's bounds may differ from the massing solids'
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -361,26 +369,31 @@ def build() -> dict:
     ap = s.p["approach"]
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (sx * M, top, sz * M), under, what="power plant", heading=heading)
 
+    # the baked building stands where the massing does: its bounds are the massing's, within HALL_FIT
+    built = read_glb(HALL_GLB)
+    mass = bd.Compound([hall, annex, dome, shaft, intake_block, outfall_block])
+    mlo, mhi = bbox_mm(mass)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    for ax, name in enumerate("xyz"):
+        expect(abs(blo[ax] - mlo[ax]) <= HALL_FIT and abs(bhi[ax] - mhi[ax]) <= HALL_FIT,
+               f"the baked building spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_spike/power_plant.kiln.js)")
+    hall_tris = sum(built["surfaces"].values())
+
     # ---- files ----
-    ext_solids = [Solid(hall, "concrete"), Solid(annex, "concrete"), Solid(dome, "concrete_dark"),
-                  Solid(shaft, "concrete_dark"),
-                  Solid(intake_block, "concrete_dark"), Solid(intake_mouths, "trim_black"),
-                  Solid(outfall_block, "concrete_dark"), Solid(outfall_mouth, "trim_black"),
-                  Solid(hatch["frame"], "trim_black"), Solid(hatch["leaf"], "infra_metal"),
-                  Solid(hatch["bar"], "infra_metal_light"), Solid(hatch["lamp"], "infra_lamp_amber"),
-                  Solid(bay["frame"], "trim_black"), Solid(bay["leaf"], "infra_metal"),
-                  Solid(bay["handle"], "infra_metal_light"), Solid(bay["lamps"], "infra_lamp_amber"),
-                  Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
-                  Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "PowerPlantExterior")
+    site_solids = [Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
+                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
+    site_glb = export_solids_glb(site_solids, d / f"{SLUG}_site.glb", "PowerPlantSite")
     # The stack's lamp band is its own mesh, so the dive can darken it when the plant has no power (JunctionLamp).
     lamp = export_solids_glb([Solid(band, "infra_lamp_amber")], d / f"{SLUG}_lamp.glb", "PowerPlantLamp")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + lamp["triangles"] + parts
+    triangles = hall_tris + site_glb["triangles"] + lamp["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("PowerPlant", script=None)
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=HALL_SCENE)
+    sc.node("Site", parent="Exterior", instance=site_glb["glb"])
     sc.node("Lamp", instance=lamp["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in glands:
@@ -420,7 +433,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Power plant site (greybox): a ribbed concrete reactor hall half-sunk in the seabed with a containment drum and dome "
+        "summary": "Power plant site: a baked concrete reactor hall (pilastered, corbelled roof, kiln-modelled after concept v6) half-sunk in the seabed with a containment drum and dome "
                    "and a vent stack on its roof, a cooling-water intake and an outfall on its sides, a switchyard annex at the back "
                    "with two hub cable_gland instances, a personnel hatch and a readout_housing on its front, a marker mast with its "
                    "strobe, the cube_link conduit and the shared dry_cube on its plinth in front, where the sub docks on the roof "

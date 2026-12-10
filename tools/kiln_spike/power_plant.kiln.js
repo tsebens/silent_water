@@ -1,10 +1,12 @@
-// Kiln trial (#2364, #2373): the power plant's reactor hall against concept v6. The access cube is its own asset
-// (assets/models/facilities/access_cube), included by the site, so it is not built here.
-// Dimensions from assets/models/facilities/power_plant/program.yaml (draft 2). Site frame is x east, y up, z with the
-// front toward -z; kiln is +X forward, +Y up, +Z right, so a site point (x, y, z) sits at kiln (x, y, -z).
+// The power plant's reactor hall (#2364, #2373), modelled after concept v6 and locked in as the game's model: the
+// baked mesh is the Exterior of tools/cadkit/scenes/power_plant.py's scene. The access cube is its own asset, and the
+// parts that scene places as game parts (the stack's Lamp band, the marker mast and strobe, the hub glands and the
+// readout housing) are not built here. Dimensions from assets/models/facilities/power_plant/program.yaml.
+// Built in the game's site frame (x east, y up, front toward -z), point for point: K is the identity. (The trial built
+// the concept's frame, (x, y, -z), a mirror of the site.)
 const meta = { name: 'Power plant', role: 'building' };
 
-const K = (x, y, z) => [x, y, -z];
+const K = (x, y, z) => [x, y, z];
 const COL = {
   concrete: 0x7d8286, concreteDark: 0x62676b, concreteLight: 0x8f9498, steel: 0x3f4448, steelDark: 0x2a2e31,
   amber: 0xf2a21f, hazard: 0xd9a21a, grille: 0x24282b,
@@ -60,11 +62,11 @@ async function build() {
   box('Parapet', -12.5, 12.5, -8.5, 8.5, 8.5, 8.62, m.concreteDark, roof);
   // A corbel: a triangular bracket from the wall up and out to the slab's edge, 1.5 m deep and 1.1 m tall.
   const corbelGeo = await extrudeProfile([[0, 0], [-1.5, 0], [-1.5, -0.3], [-0.35, -1.45], [0, -1.6]], { depth: 0.32, axis: 'x' });
-  // On axis x the profile's u runs to -z, so u = -1.45 is 1.45 m out along +Z (kiln): the bracket juts out to +Z.
+  // On axis x the profile's u runs to -z, so u = -1.45 is 1.45 m out along +Z: the bracket juts out to +Z.
   const corbel = (name, x, z, rotY) => createPart(name, corbelGeo, m.concreteLight, { position: K(x, 7.8, z), rotation: [0, rotY, 0], parent: roof });
   for (let x = -10.4, i = 0; x <= 10.41; x += 1.3, i++) {
-    corbel(`CorbelS${i}`, x, H.z0, 0);      // site -z is kiln +Z
-    corbel(`CorbelN${i}`, x, H.z1, 180);
+    corbel(`CorbelS${i}`, x, H.z0, 180);    // the front wall: out to -z
+    corbel(`CorbelN${i}`, x, H.z1, 0);
   }
   for (let z = -5.85, i = 0; z <= 5.86; z += 1.3, i++) {
     corbel(`CorbelE${i}`, H.x1, z, 90);     // +Z rotated +90 about Y points to +X
@@ -90,12 +92,11 @@ async function build() {
   const cap = await revolveProfile([[0, 0], [4.15, 0], [3.9, 0.45], [3.3, 0.85], [2.3, 1.15], [1.1, 1.3], [0, 1.33]], { segments: 48 });
   createPart('DomeCap', cap, m.concrete, { position: [0, 16.65, 0], parent: cont });
 
-  // ---- Vent stack with its amber lamp ring, and the diagonal brace to the roof.
+  // ---- Vent stack and the diagonal braces to the roof. Its amber lamp band (20.1-20.4) is the scene's Lamp node.
   const stack = createPivot('VentStack', [0, 0, 0], root);
   cyl('Stack', 7, 3, 8.5, 20.5, 1.0, 1.05, 24, m.concrete, stack);
   cyl('StackFoot', 7, 3, 8.5, 9.2, 1.35, 1.45, 24, m.concreteLight, stack);
   cyl('StackBand', 7, 3, 15.0, 15.35, 1.12, 1.12, 24, m.concreteLight, stack);
-  cyl('StackLamp', 7, 3, 20.1, 20.4, 1.12, 1.12, 24, m.amber, stack);
   cyl('StackCap', 7, 3, 20.4, 20.75, 1.45, 1.3, 24, m.steelDark, stack);
   const braceA = K(7, 15.2, 3), braceB = K(9.6, 8.6, -1.2);
   const d = [braceB[0] - braceA[0], braceB[1] - braceA[1], braceB[2] - braceA[2]];
@@ -120,18 +121,12 @@ async function build() {
     box(`OutfallBar${i}`, -13.7, -13.6, z - 0.05, z + 0.05, 0.3, 1.7, m.steel, sides);
   }
 
-  // ---- Switchyard annex at the back with its two hub glands and cable stubs.
+  // ---- Switchyard annex at the back. Its two hub glands are cable_gland instances in the scene; the network lays the cables.
   const annex = createPivot('Annex', [0, 0, 0], root);
   box('Annex', -5, 5, 7, 10.5, -1.0, 2.6, m.concrete, annex);
   box('AnnexCap', -5.2, 5.2, 6.9, 10.7, 2.6, 2.85, m.concreteLight, annex);
-  for (const [i, gx] of [[1, -2], [2, 2]]) {
-    createPart(`Gland${i}`, cylinderOnAxis(K(gx, 0.6, 10.9), [0, 0, -1], 0.52, 0.8, { segments: 16 }), m.steelDark, { parent: annex });
-    // The hub cable runs off along the seabed toward its far end, (-30, 90) or (30, 90) in the site frame.
-    const pts = [[gx, 0.6, 11.3], [gx * 1.6, 0.25, 14], [gx * 4, 0.25, 24], [gx * 8.5, 0.25, 40]].map((q) => K(...q));
-    createPart(`Cable${i}`, pipeAlongPath(pts, 0.17, { bendRadius: 2.0, tubularSegments: 48, radialSegments: 10 }), m.steelDark, { parent: annex });
-  }
 
-  // ---- Front: personnel hatch, breaker-bay hatch, readout, each with amber lamps.
+  // ---- Front: personnel hatch and breaker-bay hatch, each with an amber lamp. The readout is a readout_housing instance.
   const front = createPivot('Front', [0, 0, 0], root);
   const zf = H.z0;
   box('PlantHatchFrame', -6.0, -4.0, zf - 0.18, zf, 0.1, 2.2, m.concreteLight, front);
@@ -141,16 +136,6 @@ async function build() {
   box('BreakerHatch', 4.25, 5.75, zf - 0.26, zf - 0.18, 0.25, 1.7, m.steel, front);
   box('BreakerHatchStripe', 4.25, 5.75, zf - 0.28, zf - 0.26, 1.45, 1.6, m.hazard, front);
   box('BreakerLamp', 4.85, 5.15, zf - 0.3, zf - 0.18, 2.0, 2.2, m.amber, front);
-  box('ReadoutPanel', -8.45, -7.55, zf - 0.15, zf, 0.65, 1.6, m.steelDark, front);
-  box('ReadoutLampA', -8.3, -8.1, zf - 0.2, zf - 0.15, 1.3, 1.45, m.amber, front);
-  box('ReadoutLampB', -7.9, -7.7, zf - 0.2, zf - 0.15, 1.3, 1.45, m.amber, front);
-  box('ReadoutSlot', -8.3, -7.7, zf - 0.19, zf - 0.15, 0.85, 1.05, m.hazard, front);
-
-  // ---- Marker mast with its strobe on the roof's front-east corner.
-  const mast = createPivot('MarkerMast', [0, 0, 0], root);
-  cyl('Mast', 9.6, -6.0, 8.5, 9.0 + 0.0, 0.18, 0.18, 8, m.steel, mast);
-  cyl('MastUpper', 9.6, -6.0, 9.0, 10.0, 0.1, 0.12, 8, m.steel, mast);
-  cyl('Strobe', 9.6, -6.0, 10.0, 10.4, 0.3, 0.3, 12, m.amber, mast);
 
   return root;
 }

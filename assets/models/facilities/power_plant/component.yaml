@@ -1,12 +1,12 @@
 slug: power_plant
 group: facilities
 kind: facility
-summary: 'Power plant site (greybox): a ribbed concrete reactor hall half-sunk in the seabed with a containment
-  drum and dome and a vent stack on its roof, a cooling-water intake and an outfall on its sides, a switchyard annex
-  at the back with two hub cable_gland instances, a personnel hatch and a readout_housing on its front, a marker
-  mast with its strobe, the cube_link conduit and the shared dry_cube on its plinth in front, where the sub docks
-  on the roof saddle. The stack''s lamp band is its own Lamp node (the dive darkens it without power), and a Collision
-  body holds a box per massing element. Static; anchors only.'
+summary: 'Power plant site: a baked concrete reactor hall (pilastered, corbelled roof, kiln-modelled after concept
+  v6) half-sunk in the seabed with a containment drum and dome and a vent stack on its roof, a cooling-water intake
+  and an outfall on its sides, a switchyard annex at the back with two hub cable_gland instances, a personnel hatch
+  and a readout_housing on its front, a marker mast with its strobe, the cube_link conduit and the shared dry_cube
+  on its plinth in front, where the sub docks on the roof saddle. The stack''s lamp band is its own Lamp node (the
+  dive darkens it without power), and a Collision body holds a box per massing element. Static; anchors only.'
 tags:
 - facility
 - power plant
@@ -41,12 +41,12 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 2774
+triangles: 4055
 built_by: tools/cadkit/scenes/power_plant.py
 files:
 - component.yaml
 - power_plant.tscn
-- power_plant_exterior.glb
 - power_plant_lamp.glb
+- power_plant_site.glb
 - review/.gdignore
 - review/cameras.json

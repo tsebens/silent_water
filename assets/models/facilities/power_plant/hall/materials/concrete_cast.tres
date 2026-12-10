@@ -1,9 +1,9 @@
 [gd_resource type="ShaderMaterial" load_steps=21 format=3]
 
 [ext_resource type="Shader" path="res://assets/materials/shaders/concrete_wear.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_normal.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_ao.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_edges.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_ao.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_edges.png" id="4"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/basecolor.jpg" id="5"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/normal.png" id="6"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/roughness.jpg" id="7"]

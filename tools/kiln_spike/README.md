@@ -131,10 +131,15 @@ blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant_view
 `plant_views.py` renders the GLB from the program's `three_quarter`, `approach` and `back` cameras (Blender's frame is
 the blockout's), so the three-quarter view compares directly with v6.
 
-### The plant's look trial (#2373)
+### The plant's model (#2364, #2373)
 
-The hall alone (the access cube is its own asset), baked and dressed in generated concrete, in
-`assets/models/facilities/power_plant/kiln_trial/` (scene `power_plant_hall.tscn`, renders in `review/`). The route:
+The hall alone, baked and dressed in generated concrete, in `assets/models/facilities/power_plant/hall/` (scene
+`power_plant_hall.tscn`, renders in `review/`). Tristan locked it in as the game's power plant (2026-12-10): the
+generated `power_plant.tscn` (`tools/cadkit/scenes/power_plant.py`) instances it as `Exterior/Building`, beside the
+game parts it places itself (the stack's `Lamp` band, the hub glands, the marker mast, the readout housing, the
+dry cube and its plinth, work light and `cube_link` conduit), so the kiln program leaves those out. cadkit checks that
+the baked building's bounds match the program's massing solids (`HALL_FIT`, 0.4 m); those solids also give the
+collision boxes. After changing the kiln program, run every step below again, then `cadkit build power_plant`. The route:
 
 1. **Concrete sets.** `plant/concrete_gen.py` writes tileable sets to `assets/materials/library/Concrete_*`: steel-panel
    formed (4.8 m tile: 2.4 x 1.2 m panels, joint fins, plugged tie cones), cast, board-marked, pitted (weathered face),
@@ -154,8 +159,10 @@ The hall alone (the access cube is its own asset), baked and dressed in generate
    The layers are broken up by object-space noise and blended by each set's
    height; the sets are object-space triplanar so board marks run level. `SurfaceMaterialMap`
    (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name.
-5. **Renders.** `xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- res://assets/models/facilities/power_plant/kiln_trial/power_plant_hall.tscn <out> assets/models/facilities/power_plant/kiln_trial/cameras.json --seabed`
+5. **Renders.** `xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn <out> assets/models/facilities/power_plant/hall/cameras.json --seabed`
 
-**Frame:** the kiln program builds site (x, y, z) at (x, y, -z), the blockout's frame, which the concept art was
-painted over. That is a mirror of the game's site frame (front toward -z), so the trial's cameras negate z; a real
-asset from this route must build in the game's frame instead.
+**Frame:** the kiln program builds in the game's site frame (x east, y up, front toward -z), point for point. The
+blockout the concept art was painted over was in (x, y, -z), a mirror of it, so from the same camera the model is the
+mirror image of concept v6 (from the three-quarter view the cube is on the left and the intake on the right, the other
+way round from the painting). The trial built the mirrored frame;
+the locked model follows the program.

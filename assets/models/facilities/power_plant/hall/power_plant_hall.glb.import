@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dc108co6c73ah"
-path="res://.godot/imported/power_plant_hall.glb-82ad31a1ac67f284591c1c5444d5579c.scn"
+path="res://.godot/imported/power_plant_hall.glb-d3e7d3fab0cd6b75e7d448923f73d135.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/power_plant/kiln_trial/power_plant_hall.glb"
-dest_files=["res://.godot/imported/power_plant_hall.glb-82ad31a1ac67f284591c1c5444d5579c.scn"]
+source_file="res://assets/models/facilities/power_plant/hall/power_plant_hall.glb"
+dest_files=["res://.godot/imported/power_plant_hall.glb-d3e7d3fab0cd6b75e7d448923f73d135.scn"]
 
 [params]
 

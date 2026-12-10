@@ -1,13 +1,13 @@
 [gd_resource type="ShaderMaterial" load_steps=21 format=3]
 
 [ext_resource type="Shader" path="res://assets/materials/shaders/concrete_wear.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_normal.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_ao.png" id="3"]
-[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/kiln_trial/maps/power_plant_hall_edges.png" id="4"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Panel/basecolor.jpg" id="5"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Panel/normal.png" id="6"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Panel/roughness.jpg" id="7"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Panel/height.jpg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_ao.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/power_plant/hall/maps/power_plant_hall_edges.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/basecolor.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/normal.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/roughness.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/height.jpg" id="8"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/basecolor.jpg" id="9"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/normal.png" id="10"]
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/roughness.jpg" id="11"]
@@ -22,7 +22,7 @@
 [ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Silt/height.jpg" id="20"]
 
 [resource]
-resource_name = "concrete_panel"
+resource_name = "concrete_cast_dark"
 shader = ExtResource("1")
 shader_parameter/baked_normal = ExtResource("2")
 shader_parameter/ao_map = ExtResource("3")
@@ -43,5 +43,5 @@ shader_parameter/silt_albedo = ExtResource("17")
 shader_parameter/silt_normal = ExtResource("18")
 shader_parameter/silt_roughness = ExtResource("19")
 shader_parameter/silt_height = ExtResource("20")
-shader_parameter/base_tint = Color(1, 1, 1, 1)
-shader_parameter/base_tile_m = 4.8
+shader_parameter/base_tint = Color(0.78, 0.78, 0.77, 1)
+shader_parameter/base_tile_m = 2.0

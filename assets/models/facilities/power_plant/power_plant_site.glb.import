@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bepgnyrlfe5df"
-path="res://.godot/imported/power_plant_exterior.glb-9cfa3122a2f68f41aa5c3510918d9fbd.scn"
+uid="uid://bk84aiijxuxe6"
+path="res://.godot/imported/power_plant_site.glb-736ee74b2768318d750402ef4293178b.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/power_plant/power_plant_exterior.glb"
-dest_files=["res://.godot/imported/power_plant_exterior.glb-9cfa3122a2f68f41aa5c3510918d9fbd.scn"]
+source_file="res://assets/models/facilities/power_plant/power_plant_site.glb"
+dest_files=["res://.godot/imported/power_plant_site.glb-736ee74b2768318d750402ef4293178b.scn"]
 
 [params]
 
