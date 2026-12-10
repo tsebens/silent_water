@@ -81,7 +81,7 @@ static func placement_rows(out: TerrainOutput, stations: StationList) -> Array[D
 	return rows
 
 
-## The network at a glance, or {} when the run has none: `junctions` (count per size: field, trunk, hub), `lines`
+## The network at a glance, or {} when the run has none: `junctions` (count per size: field, trunk, hub, plant), `lines`
 ## and `length_m` (count and total metres per gauge, same order), `dead` (lines not live), `breaks` (lines with a
 ## break), `faulted_breakers` (tripped or blown), `markers`, `sources` (kind and amperes each), `longest_m` and
 ## `steepest_deg` (the steepest 10 m of any line).
@@ -89,10 +89,10 @@ static func network_stats(out: TerrainOutput) -> Dictionary:
 	if out == null or out.network == null:
 		return {}
 	var rec: NetworkRecord = out.network
-	var junctions: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	var junctions: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
 	var faulted: int = 0
 	for j: NetworkJunction in rec.junctions:
-		junctions[clampi(j.size as int, 0, 2)] += 1
+		junctions[clampi(j.size as int, 0, 3)] += 1
 		for st: int in j.breaker_states:
 			if st != NetworkJunction.BreakerState.CLOSED:
 				faulted += 1
@@ -174,7 +174,7 @@ static func describe(status: Array[Dictionary], stale: bool, out: TerrainOutput,
 	if not net.is_empty():
 		lines.append("Network")
 		var jc: PackedInt32Array = net["junctions"] as PackedInt32Array
-		lines.append("  junctions: %d field, %d trunk, %d hub" % [jc[0], jc[1], jc[2]])
+		lines.append("  junctions: %d field, %d trunk, %d hub, %d plant" % [jc[0], jc[1], jc[2], jc[3]])
 		var lc: PackedInt32Array = net["lines"] as PackedInt32Array
 		var lm: PackedFloat32Array = net["length_m"] as PackedFloat32Array
 		for g: int in 3:

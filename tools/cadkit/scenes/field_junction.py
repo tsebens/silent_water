@@ -19,7 +19,7 @@ import struct
 import build123d as bd
 
 from cadkit import library, site as site_mod
-from cadkit.facility_checks import expect_grounded, expect_opening
+from cadkit.facility_checks import expect_grounded, expect_opening, wall_heading_deg
 from cadkit.library import REPO, entry, note, out_dir, res, write_entry
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
 from cadkit.tscn import Scene, Xform, rot_y
@@ -37,7 +37,6 @@ HATCH_OUT = 10.0                             # a part stands this far proud of t
 SOCKET_R, SOCKET_D = 175.0, 90.0             # the lead socket: octagonal housing, corner radius (0.35 m across) and depth
 SOCKET_RING_R = 120.0                        # its dark bore ring
 FRONT_DEPTH = 1500.0                         # clear water in front of a service point
-GLAND_H = 1000.0
 BUDGET = 60000
 FACE_DIR = {"south": (0.0, -1.0), "north": (0.0, 1.0), "east": (1.0, 0.0), "west": (-1.0, 0.0)}
 FACE_YAW = {"south": 180.0, "north": 0.0, "east": 90.0, "west": -90.0}   # a part's outer face is +Z
@@ -182,9 +181,9 @@ def checks(L: Layout, parts: dict[str, tuple[bd.Shape, str]]) -> None:
     # proxies of the instanced parts, from their entries
     glands = {}
     for gid in L.ids("cable_bay"):
-        x, z, r, y0, _ = L.cyl(gid)
+        x, z, r, y0, top = L.cyl(gid)
         expect(abs(gland_e["sizes"]["field"]["radius_mm"] - r) <= 1.0, f"{gid}: the field cable_gland's radius {gland_e['sizes']['field']['radius_mm']:.0f} mm is the program's {r:.0f}")
-        glands[gid] = column(16, r, 0.0, GLAND_H, x, z)
+        glands[gid] = column(16, r, 0.0, top, x, z)
     mx, mz, mr, mb, _ = L.cyl("marker_mast")
     mast = column(8, mr, mb, mb + 3500.0, mx, mz)
 
@@ -275,7 +274,7 @@ def build() -> dict:
     for gid in L.ids("cable_bay"):
         e = L.el[gid]
         s.node("Gland_" + gid.removeprefix("gland_"), instance=gland["sizes"]["field"]["scene"],
-               props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
+               props={"transform": Xform(rot_y(wall_heading_deg(e.at[0], e.at[1], L.el["vault"].bounds())), (e.at[0], 0.0, e.at[1]))})
     mx, mz, _, mb, _ = L.cyl("marker_mast")
     s.node("Mast", instance=mast["variants"]["field"], props={"transform": Xform(origin=(mx / 1000.0, mb / 1000.0, mz / 1000.0))})
     hb, ro, ls = L.sp["breaker_bay"], L.sp["readout"], L.sp["lead_socket"]

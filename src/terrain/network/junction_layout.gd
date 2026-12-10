@@ -7,8 +7,10 @@ extends RefCounted
 ##   [member Result.site_junction]) and has one line up to its trunk junction.
 ## - Field junctions are gathered into trunk junctions (at least [member NetworkTuning.trunk_min_lines] lines
 ##   each where there are fields enough); trunks hang off one hub near the map centre.
+## - Power plants (#2362) stand apart from the sites, each wired to the hub by a heavy line and fed by a reactor
+##   [NetworkSource]; the hub's feed gland faces the first plant.
 ## - One or two trunk lines leave through the map edge (a line whose [member NetworkLine.to_junction] is -1,
-##   with an external [NetworkSource] at the edge).
+##   with an external [NetworkSource] at the edge), one fewer per plant.
 ## - Junction pads are searched near their target for ground inside the footprint and relief limits; if none is
 ##   clean the least-bad cell is used, so connection is never refused.
 ##
@@ -29,6 +31,7 @@ class Result:
 	## Ids of the junctions by size.
 	var field_ids: PackedInt32Array = PackedInt32Array()
 	var trunk_ids: PackedInt32Array = PackedInt32Array()
+	var plant_ids: PackedInt32Array = PackedInt32Array()
 	var hub_id: int = -1
 
 	## Ids of the junctions reachable from the hub through lines.
@@ -84,9 +87,11 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 	var clusters: Array[Array] = _cluster(field_pos, t_count, tuning.trunk_min_lines - 1, rng)
 	_cap_clusters(clusters, field_pos, max_members)
 
-	# Place junctions: hub first (centre), then trunks, then fields, so the big pads get first pick.
+	# Place junctions: hub first (centre), then plants, then trunks, then fields, so the big pads get first pick.
 	var hub: NetworkJunction = _make(res, NetworkJunction.Size.HUB, Vector2.ZERO, heights, tuning, placed)
 	res.hub_id = hub.id
+	var plant_n: int = rng.randi_range(tuning.plant_count.x, tuning.plant_count.y)
+	_plants(res, sites, hub, heights, tuning, plant_n, rng, placed)
 	var trunk_of_field: Dictionary = {}
 	var trunks: Array[NetworkJunction] = []
 	for ci: int in range(clusters.size()):
@@ -113,7 +118,8 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 		_link(res, fields[fi], trunks[trunk_of_field[fi]], 1)
 	for tj: NetworkJunction in trunks:
 		_link(res, tj, hub, 3)
-	var ext_n: int = mini(rng.randi_range(tuning.external_trunk_count.x, tuning.external_trunk_count.y), trunks.size())
+	var ext_rolled: int = rng.randi_range(tuning.external_trunk_count.x, tuning.external_trunk_count.y)
+	var ext_n: int = mini(maxi(ext_rolled - res.plant_ids.size(), 0), trunks.size())
 	_external_trunks(res, trunks, heights, tuning, ext_n, rng)
 	var hub_cap: int = mini(tuning.hub_line_count.y, GlandTable.count(NetworkJunction.Size.HUB))
 	# Top the hub up to its minimum with direct field links, nearest first.
@@ -134,6 +140,14 @@ static func layout(sites: Array[TerrainPlacement.Placed], heights: TerrainGrid, 
 	for j: NetworkJunction in res.record.junctions:
 		_assign_glands(res, j)
 	return res
+
+
+## Match every junction's glands again, aiming each line at [param aims] (junction id to {line id: world point the
+## line's route reaches [constant LEAD_REACH_M] out}) where given, rather than straight at its far end: a route the
+## terrain turns aside leaves by the gland on that side (#2309).
+static func reassign_glands(res: Result, aims: Dictionary) -> void:
+	for j: NetworkJunction in res.record.junctions:
+		_assign_glands(res, j, aims.get(j.id, {}) as Dictionary)
 
 
 ## Move members out of any cluster over [param cap], farthest from its centre first, to the nearest cluster with room.
@@ -293,8 +307,8 @@ static func _make(res: Result, size: NetworkJunction.Size, target: Vector2, heig
 ## else the least-bad cell in reach.
 static func _find_pad(target: Vector2, size: NetworkJunction.Size, heights: TerrainGrid, tuning: NetworkTuning,
 		placed: Array[Vector2]) -> Array:
-	var foot: float = tuning.footprint_m[size]
-	var relief_max: float = tuning.pad_relief_m[size]
+	var foot: float = tuning.footprint_for(size)
+	var relief_max: float = tuning.relief_for(size)
 	var margin: int = int(ceil(foot / heights.cell_m)) + 1
 	var origin: Vector2i = heights.world_to_cell(target.x, target.y)
 	var reach: int = int(ceil(SEARCH_M / heights.cell_m))
@@ -369,6 +383,50 @@ static func _attach(j: NetworkJunction, line_id: int) -> void:
 	j.breaker_states.append(NetworkJunction.BreakerState.CLOSED)
 
 
+## Headings (from the hub) tried for a plant.
+const PLANT_HEADINGS: int = 16
+
+
+## Place [param count] plants around the hub, each at a rolled distance on the heading that keeps farthest from the
+## sites and the junctions already placed, then link each to the hub and give it a reactor source.
+static func _plants(res: Result, sites: Array[TerrainPlacement.Placed], hub: NetworkJunction, heights: TerrainGrid,
+		tuning: NetworkTuning, count: int, rng: RandomNumberGenerator, placed: Array[Vector2]) -> void:
+	var half: Vector2 = Vector2(heights.width_m(), heights.length_m()) / 2.0
+	var centre: Vector2 = Vector2(hub.position.x, hub.position.z)
+	var edge_keep: float = NetworkJunction.PLANT_FOOTPRINT_M + SEARCH_M * 0.25
+	for _k: int in range(count):
+		var dist: float = rng.randf_range(tuning.plant_distance_m.x, tuning.plant_distance_m.y)
+		var phase: float = rng.randf() * TAU / float(PLANT_HEADINGS)
+		var best: Vector2 = centre
+		var best_score: float = -INF
+		for h: int in range(PLANT_HEADINGS):
+			var a: float = phase + TAU * float(h) / float(PLANT_HEADINGS)
+			var p: Vector2 = centre + Vector2(sin(a), cos(a)) * dist
+			p.x = clampf(p.x, -half.x + edge_keep, half.x - edge_keep)
+			p.y = clampf(p.y, -half.y + edge_keep, half.y - edge_keep)
+			var near: float = INF
+			for s: TerrainPlacement.Placed in sites:
+				near = minf(near, p.distance_to(Vector2(s.x, s.z)))
+			# Junctions count as far as the site clearance would; past it, open water is all alike.
+			var score: float = minf(near, tuning.plant_site_clearance_m * 2.0)
+			for q: Vector2 in placed:
+				score = minf(score, p.distance_to(q))
+			if score > best_score:
+				best_score = score
+				best = p
+		var pj: NetworkJunction = _make(res, NetworkJunction.Size.PLANT, best, heights, tuning, placed)
+		res.plant_ids.append(pj.id)
+		_link(res, pj, hub, 3)
+		var src: NetworkSource = NetworkSource.new()
+		src.id = res.record.sources.size()
+		src.kind = &"reactor"
+		src.position = pj.position
+		src.junction_id = pj.id
+		var r: Vector2 = tuning.strength_range(&"reactor")
+		src.strength = rng.randf_range(r.x, r.y)
+		res.record.sources.append(src)
+
+
 ## One or two trunk junctions nearest the map edge each send a heavy line off it, with an external source.
 static func _external_trunks(res: Result, trunks: Array[NetworkJunction], heights: TerrainGrid,
 		tuning: NetworkTuning, count: int, rng: RandomNumberGenerator) -> void:
@@ -441,9 +499,14 @@ static func _heading(d: Vector3) -> float:
 	return 0.0 if Vector2(d.x, d.z).length() < 0.001 else atan2(d.x, d.z)
 
 
-## Turn [param j] so its feed gland faces the upstream line, then give each line the nearest free gland by
-## direction (the upstream line has the feed gland) and record the gland indices.
-static func _assign_glands(res: Result, j: NetworkJunction) -> void:
+## Turn [param j] and give its lines glands. The upstream line always has the feed gland, and the junction faces it
+## upstream, or turned up to a quarter turn either way if that serves its other lines better. Each line's lead is
+## drawn as a path: out of its gland square to the wall for [constant LEAD_OUT_M], then straight to its aim point
+## [constant LEAD_REACH_M] out along the line. Every matching is tried (at most six lines on six glands) at each
+## facing, and the one with the fewest crossing leads and leads across the vault, then the shortest leads in all
+## and the least turn from upstream, wins, so lines leave side by side in the order they go (#2309). [param aims]
+## maps a line id to the world point its route reaches; a line without one is aimed straight at its far end.
+static func _assign_glands(res: Result, j: NetworkJunction, aims: Dictionary = {}) -> void:
 	var n: int = j.line_ids.size()
 	j.gland_ids = PackedInt32Array()
 	j.gland_ids.resize(n)
@@ -451,30 +514,112 @@ static func _assign_glands(res: Result, j: NetworkJunction) -> void:
 	if n == 0:
 		return
 	var up: int = _upstream_index(res, j)
-	var dirs: Array[float] = []
+	var reach: Array[Vector2] = []
 	for k: int in range(n):
-		dirs.append(_heading(_line_target(res, j, j.line_ids[k]) - j.position))
-	j.facing = wrapf(dirs[up] - GlandTable.heading_of(j.size, 0), -PI, PI)
-	var glands: int = GlandTable.count(j.size)
-	var pairs: Array[Vector3] = []
+		var aim: Vector3 = aims.get(j.line_ids[k], _line_target(res, j, j.line_ids[k])) as Vector3
+		var h: float = _heading(aim - j.position)
+		reach.append(Vector2(sin(h), cos(h)) * LEAD_REACH_M)
+	var lines: Array[int] = []
+	var others: Array[Vector2] = []
 	for k: int in range(n):
-		if k == up:
-			continue
-		for g: int in range(1, glands):
-			var gh: float = GlandTable.heading_of(j.size, g) + j.facing
-			pairs.append(Vector3(absf(angle_difference(gh, dirs[k])), k, g))
-	pairs.sort_custom(func(a: Vector3, b: Vector3) -> bool:
-		if a.x != b.x:
-			return a.x < b.x
-		return a.y < b.y if a.y != b.y else a.z < b.z)
-	var done: Dictionary = {up: true}
-	var used: Dictionary = {0: true}
+		if k != up:
+			lines.append(k)
+			others.append(reach[k])
+	var straight: float = wrapf(atan2(reach[up].x, reach[up].y) - GlandTable.heading_of(j.size, 0), -PI, PI)
+	var vault: float = _vault_radius(j.size)
+	var best: Array = [INF, PackedInt32Array(), straight]
+	for step: int in FACING_STEPS:
+		var turn: float = float(step) * FACING_STEP_RAD
+		j.facing = wrapf(straight + turn, -PI, PI)
+		var leads: Array = []
+		for g: int in range(GlandTable.count(j.size)):
+			leads.append(_lead_start(j, g))
+		var feed: Array = [leads[0][0], leads[0][1], reach[up]]
+		var start: float = absf(turn) * FACING_TURN_COST + _lead_cost(feed, [], vault)
+		var found: Array = [best[0], PackedInt32Array()]
+		_match_glands(others, leads, [feed], PackedInt32Array(), start, found, vault)
+		if float(found[0]) < float(best[0]):
+			best = [found[0], found[1], j.facing]
+	j.facing = best[2]
 	j.gland_ids[up] = 0
-	for p: Vector3 in pairs:
-		var k: int = int(p.y)
-		var g: int = int(p.z)
-		if done.has(k) or used.has(g):
+	var chosen: PackedInt32Array = best[1]
+	for i: int in range(lines.size()):
+		j.gland_ids[lines[i]] = chosen[i]
+
+
+## Turns tried from facing the upstream line, in [constant FACING_STEP_RAD]; straight upstream first.
+const FACING_STEPS: Array[int] = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6]
+const FACING_STEP_RAD: float = PI / 12.0
+## Cost (as metres of lead) of each radian the junction turns away from facing upstream.
+const FACING_TURN_COST: float = 4.0
+
+
+## Radius (m) of a circle inside a [param size] junction's vault walls, that no lead should cross.
+static func _vault_radius(size: int) -> float:
+	var r: float = INF
+	for g: int in range(GlandTable.count(size)):
+		var p: Vector3 = GlandTable.POSITIONS[size][g]
+		r = minf(r, Vector2(p.x, p.z).length())
+	return r * 0.9
+
+
+## How far (m) a lead runs square out of its gland's wall before it turns, when glands are matched to lines.
+const LEAD_OUT_M: float = 3.0
+## How far (m) along its line's direction a lead is aimed, when glands are matched to lines.
+const LEAD_REACH_M: float = 30.0
+## What one pair of crossing leads costs against the leads' length (m), when glands are matched to lines.
+const LEAD_CROSSING_COST: float = 1000.0
+
+
+## Plan points (junction-centred) where gland [param g] of [param j] starts its lead and where it turns: the plug's
+## end, and [constant LEAD_OUT_M] on, square to the wall.
+static func _lead_start(j: NetworkJunction, g: int) -> Array:
+	var e: Vector3 = GlandTable.exit_of(j.size, g).rotated(Vector3.UP, j.facing)
+	var h: float = GlandTable.axis_of(j.size, g) + j.facing
+	var tip: Vector2 = Vector2(e.x, e.z)
+	return [tip, tip + Vector2(sin(h), cos(h)) * LEAD_OUT_M]
+
+
+## Depth-first over every matching of the lines aimed at [param reach] to free glands (whose lead starts are
+## [param leads]); [param placed] holds the leads drawn so far as [tip, turn, end]. [param best] keeps the least cost
+## and its glands; the first matching of least cost wins, so the result is deterministic.
+static func _match_glands(reach: Array[Vector2], leads: Array, placed: Array, picked: PackedInt32Array, cost: float,
+		best: Array, vault: float) -> void:
+	if cost >= float(best[0]):
+		return
+	var i: int = picked.size()
+	if i == reach.size():
+		best[0] = cost
+		best[1] = picked.duplicate()
+		return
+	for g: int in range(1, leads.size()):
+		if picked.has(g):
 			continue
-		done[k] = true
-		used[g] = true
-		j.gland_ids[k] = g
+		var lead: Array = [leads[g][0], leads[g][1], reach[i]]
+		var add: float = _lead_cost(lead, placed, vault)
+		picked.append(g)
+		placed.append(lead)
+		_match_glands(reach, leads, placed, picked, cost + add, best, vault)
+		placed.pop_back()
+		picked.resize(picked.size() - 1)
+
+
+## Cost of [param lead] ([tip, turn, end]) among the leads already [param placed]: its length, plus
+## [constant LEAD_CROSSING_COST] for each lead it crosses and for running back across the vault.
+static func _lead_cost(lead: Array, placed: Array, vault: float) -> float:
+	var c: float = (lead[1] as Vector2).distance_to(lead[0]) + (lead[2] as Vector2).distance_to(lead[1])
+	if Geometry2D.segment_intersects_circle(lead[1], lead[2], Vector2.ZERO, vault) >= 0.0:
+		c += LEAD_CROSSING_COST
+	for other: Array in placed:
+		if _leads_cross(lead, other):
+			c += LEAD_CROSSING_COST
+	return c
+
+
+## Whether two leads ([tip, turn, end]) cross in plan.
+static func _leads_cross(a: Array, b: Array) -> bool:
+	for p: int in range(2):
+		for q: int in range(2):
+			if Geometry2D.segment_intersects_segment(a[p], a[p + 1], b[q], b[q + 1]) != null:
+				return true
+	return false

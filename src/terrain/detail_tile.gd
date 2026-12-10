@@ -178,8 +178,24 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 	for s: StationEntry in stations.stations:
 		if out.placements.has(s.id):
 			c.placements.append(out.placements[s.id])
+	# A power plant stands on a levelled pad like a station's (#2363), after the stations', in junction order.
+	if out.network != null:
+		for j: NetworkJunction in out.network.junctions:
+			if j.size == NetworkJunction.Size.PLANT:
+				c.placements.append(plant_pad(j))
 	c.prepare_ms = Time.get_ticks_msec() - t0
 	return c
+
+
+## The pad of power plant [param j]: a placement of [constant NetworkJunction.PLANT_FOOTPRINT_M] at its position.
+static func plant_pad(j: NetworkJunction) -> TerrainPlacement.Placed:
+	var p: TerrainPlacement.Placed = TerrainPlacement.Placed.new()
+	p.id = StringName("plant_%d" % j.id)
+	p.x = j.position.x
+	p.y = j.position.y
+	p.z = j.position.z
+	p.footprint_m = NetworkJunction.PLANT_FOOTPRINT_M
+	return p
 
 
 ## Builds tile (tx, tz). [param context] comes from [method prepare]; pass null to build it for this one call.

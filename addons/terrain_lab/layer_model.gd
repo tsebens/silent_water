@@ -30,6 +30,10 @@ const BREAK_SWATCH: StringName = &"light_alarm"
 ## Width a line of each gauge is drawn at on the map (m): far wider than the cable, so it reads from above.
 const GAUGE_WIDTH_M: Array[float] = [5.0, 8.0, 12.0]
 const GAUGE_NAMES: Array[String] = ["field", "trunk", "hub"]
+## Name and palette swatch per [enum NetworkJunction.Size] (field, trunk, hub, plant); a junction is drawn in the
+## colour of the gauge it feeds.
+const SIZE_NAMES: Array[String] = ["field", "trunk", "hub", "plant"]
+const SIZE_SWATCHES: Array[StringName] = [&"light_warn", &"sub_orange", &"life_magenta", &"life_jade"]
 ## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
 const DECORATIONS: StringName = &"decorations"
 ## Per-layer terrain weight overlays (mud, sand, gravel, rock, cliff rock), in [TerrainLayerWeights] order.
@@ -321,9 +325,9 @@ func network_junctions(out: TerrainOutput, tuning: NetworkTuning = null) -> Arra
 		return rows
 	var t: NetworkTuning = tuning if tuning != null else NetworkTuning.new()
 	for j: NetworkJunction in out.network.junctions:
-		var k: int = clampi(j.size as int, 0, t.footprint_m.size() - 1)
-		rows.append({"id": j.id, "size": j.size, "center": j.position, "radius": t.footprint_m[k],
-				"facing": j.facing, "color": Palette.main().color(GAUGE_SWATCHES[clampi(k, 0, GAUGE_SWATCHES.size() - 1)])})
+		var k: int = clampi(j.size as int, 0, SIZE_SWATCHES.size() - 1)
+		rows.append({"id": j.id, "size": j.size, "center": j.position, "radius": t.footprint_for(k),
+				"facing": j.facing, "color": Palette.main().color(SIZE_SWATCHES[k])})
 	return rows
 
 

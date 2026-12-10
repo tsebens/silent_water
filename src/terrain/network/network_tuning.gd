@@ -17,9 +17,21 @@ extends Resource
 @export var trunk_spacing_m: float = 350.0
 @export var junction_min_separation_m: float = 60.0
 
-## Footprint radius (m) and pad relief (m) per junction size, indexed by NetworkJunction.Size.
+## Footprint radius (m) and pad relief (m) per junction size (field, trunk, hub), indexed by NetworkJunction.Size.
+## A plant's are [constant NetworkJunction.PLANT_FOOTPRINT_M] and [member plant_pad_relief_m]; read either through
+## [method footprint_for] and [method relief_for].
 @export var footprint_m: PackedFloat32Array = PackedFloat32Array([8.0, 12.0, 18.0])
 @export var pad_relief_m: PackedFloat32Array = PackedFloat32Array([2.0, 3.0, 4.0])
+
+## Power plants (#2362): standalone reactor plants, each wired to the hub by a hub line, set
+## [member plant_distance_m] from the hub on the heading that keeps clearest of the sites. Each plant takes the place
+## of one off-map trunk (down to none).
+@export var plant_count: Vector2i = Vector2i(1, 1)
+@export var plant_distance_m: Vector2 = Vector2(180.0, 320.0)
+## A plant keeps at least this far (m) from every placed site, where the map allows.
+@export var plant_site_clearance_m: float = 150.0
+## The relief (m) a plant's pad allows (its footprint is the model's, [constant NetworkJunction.PLANT_FOOTPRINT_M]).
+@export var plant_pad_relief_m: float = 3.0
 
 ## Routing costs over the macro grid.
 @export var slope_cost: float = 4.0
@@ -29,6 +41,13 @@ extends Resource
 @export var height_change_cost: float = 8.0
 @export var chasm_cost: float = 60.0
 @export var cliff_cost: float = 40.0
+## Extra cost of a cell already holding a laid cable, per cable (#2309). Lines are routed heaviest first; a later one
+## takes the next cell over, about one cell apart, rather than lying on or weaving across one already laid, unless
+## the way round costs more (a narrow pass is still shared).
+@export var shared_route_cost: float = 8.0
+## Within this distance (m) of either end of the line being routed, sharing is free: the leads of a junction's
+## lines converge on its glands.
+@export var shared_route_free_m: float = 25.0
 
 ## Source strength ranges (amperage) per source type; &"external" is the off-map trunks.
 @export var source_strength: Dictionary = {
@@ -50,6 +69,16 @@ extends Resource
 @export var drape_distance_m: float = 12.0
 
 
+## Footprint radius (m) of a junction or plant of [param size] (a [enum NetworkJunction.Size]).
+func footprint_for(size: int) -> float:
+	return NetworkJunction.PLANT_FOOTPRINT_M if size == NetworkJunction.Size.PLANT else footprint_m[size]
+
+
+## The pad relief (m) a junction or plant of [param size] allows.
+func relief_for(size: int) -> float:
+	return plant_pad_relief_m if size == NetworkJunction.Size.PLANT else pad_relief_m[size]
+
+
 ## The strength range for a source type, falling back to the external range.
 func strength_range(kind: StringName) -> Vector2:
 	if source_strength.has(kind):
@@ -64,6 +93,10 @@ func is_valid() -> bool:
 	if gland_exit_m < 0.0 or min_bend_radius_m <= 0.0 or drape_distance_m <= 0.0:
 		return false
 	if dead_line_fraction < 0.0 or dead_line_fraction > 1.0:
+		return false
+	if plant_count.x < 0 or plant_count.x > plant_count.y or plant_distance_m.x > plant_distance_m.y:
+		return false
+	if plant_pad_relief_m < 0.0 or plant_site_clearance_m < 0.0:
 		return false
 	for k: Variant in source_strength:
 		var r: Vector2 = source_strength[k]

@@ -79,7 +79,8 @@ func test_plant_sources() -> void:
 	var t: NetworkTuning = NetworkTuning.new()
 	var plant_sources: int = 0
 	for s: NetworkSource in rec.sources:
-		if s.kind == &"external":
+		# External trunks and the layout's standalone plants (#2362) are not site plants.
+		if s.kind == &"external" or r[0].plant_ids.has(s.junction_id):
 			continue
 		plant_sources += 1
 		var range_v: Vector2 = t.strength_range(s.kind)

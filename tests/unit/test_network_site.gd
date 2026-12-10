@@ -378,6 +378,7 @@ const SCENE_PATHS: Array[String] = [
 	"res://assets/models/facilities/field_junction/field_junction.tscn",
 	"res://assets/models/facilities/trunk_junction/trunk_junction.tscn",
 	"res://assets/models/facilities/hub_junction/hub_junction.tscn",
+	"res://assets/models/facilities/power_plant/power_plant.tscn",
 ]
 
 
@@ -499,3 +500,124 @@ func test_game_bay_resets_breaker_and_splice_point_splices() -> void:
 				break
 	game.free()
 	DiveTerrain.with_network = saved
+
+
+# -- Glands ---------------------------------------------------------------------------
+
+## A hub cable between two hub glands on flat sediment, straight out along gland 0's axis of the first.
+func _gland_site() -> Array:
+	var r: NetworkRecord = NetworkRecord.new()
+	var ja: NetworkJunction = _junction(1, NetworkJunction.Size.HUB, Vector3(-100.0, -200.0, SOFT_Z), 0.3, [1])
+	ja.gland_ids.append(0)
+	var jb: NetworkJunction = _junction(2, NetworkJunction.Size.HUB, Vector3(60.0, -200.0, SOFT_Z - 40.0), 2.0, [1])
+	jb.gland_ids.append(0)
+	r.junctions.append_array([ja, jb])
+	var l: NetworkLine = NetworkLine.new()
+	l.id = 1
+	l.gauge = 3
+	l.from_junction = 1
+	l.to_junction = 2
+	var a: Vector3 = NetworkStage.gland_tip(ja, 0)
+	var b: Vector3 = NetworkStage.gland_tip(jb, 0)
+	for k: int in range(0, 61):
+		l.polyline.append(a.lerp(b, k / 60.0))
+	r.lines.append(l)
+	var ts: TerrainSite = TerrainSite.new()
+	ts.build(_output())
+	var ns: NetworkSite = NetworkSite.new()
+	ns.build(r, ts)
+	return [ns, ts]
+
+
+func test_a_cable_leaves_its_gland_level_at_the_stub_tip_and_eases_down() -> void:
+	var a: Array = _gland_site()
+	var ns: NetworkSite = a[0]
+	var ts: TerrainSite = a[1]
+	var pts: PackedVector3Array = ns.cable_points(1)
+	var r: float = CableGauges.bend_radius_for(3)
+	var tip: float = ts.height_at(-100.0, SOFT_Z) + GlandTable.exit_height(NetworkJunction.Size.HUB)
+	var s: Vector2 = ts.surface_at(pts[pts.size() / 2].x, pts[pts.size() / 2].z)
+	var rest: float = ts.mesh_height_at(pts[pts.size() / 2].x, pts[pts.size() / 2].z) + ns.tuning.centre_lift(ns.cable_radius(1), s.x, s.y)
+	for end: int in [0, 1]:
+		var at: Array[int] = []
+		for k: int in range(pts.size()):
+			at.append(k if end == 0 else pts.size() - 1 - k)
+		var p0: Vector3 = pts[at[0]]
+		expect(absf(p0.y - tip) < 0.01, "end %d clamped at the plug's end: %.3f, want %.3f" % [end, p0.y, tip])
+		var p1: Vector3 = pts[at[1]]
+		var run: float = Vector2(p1.x - p0.x, p1.z - p0.z).length()
+		# Level at the tip, then bending at most at its limit: over one step the chord falls no more than run / 2r.
+		expect(absf(p1.y - p0.y) / run <= run / (2.0 * r) + 0.005, "end %d leaves level: slope %.3f" % [end, (p1.y - p0.y) / run])
+		var down: float = INF
+		for k: int in range(1, pts.size()):
+			var q: Vector3 = pts[at[k]]
+			if absf(q.y - rest) < 0.005:
+				down = Vector2(q.x - p0.x, q.z - p0.z).length()
+				break
+		var want: float = 2.0 * sqrt(r * (tip - rest))
+		expect(down < want + 1.0, "end %d on the seabed %.2f m out (no tighter than %.1f m bends: about %.2f m)" % [end, down, r, want])
+	# Nowhere bent tighter than the cable allows, the drop at the glands included.
+	var dist: PackedFloat64Array = PackedFloat64Array()
+	var ys: PackedFloat64Array = PackedFloat64Array()
+	for k: int in range(pts.size()):
+		dist.append(0.0 if k == 0 else dist[k - 1] + Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length())
+		ys.append(pts[k].y)
+	expect(CableLay.max_curvature(dist, ys) <= 1.0 / r * 1.05, "bend %.3f against %.3f" % [CableLay.max_curvature(dist, ys), 1.0 / r])
+	_free(a)
+
+
+func test_only_glands_with_a_line_hold_a_plug() -> void:
+	var a: Array = _vault_site()
+	var ns: NetworkSite = a[0]
+	var rec: NetworkRecord = _vault_record()
+	for j: NetworkJunction in rec.junctions:
+		var v: JunctionVault = ns.vault(j.id)
+		for g: int in range(GlandTable.count(j.size)):
+			var plug: Node3D = v.scene.get_node(NodePath(String(GlandTable.NAMES[j.size][g]) + "/Plug")) as Node3D
+			expect_eq(plug.visible, g < j.line_ids.size(), "junction %d gland %d plug" % [j.id, g])
+	_free(a)
+
+
+## A plant's vault (#2363): its scene, its breakers in its hatch, its own collision body on the world layer that
+## leaves the sub's hover point and the cube's plinth top clear, and its lamp.
+func test_power_plant_vault() -> void:
+	var j: NetworkJunction = _junction(4, NetworkJunction.Size.PLANT, Vector3.ZERO, 0.0, [7])
+	j.gland_ids = PackedInt32Array([0])
+	var v: JunctionVault = JunctionVault.new()
+	v.build(j, null, null)
+	expect_eq(v.scene.scene_file_path, SCENE_PATHS[NetworkJunction.Size.PLANT])
+	expect_eq(v.bay_count(), 1)
+	var hatch: Vector3 = v.anchor(&"breaker_bay").position
+	expect(v.bay(7).position.distance_to(hatch) <= JunctionVault.BAY_PROUD_M + POSITION_TOL_M, "breaker in the plant's hatch")
+	expect(v.dock != null and v.dock.can_dock(), "the sub docks at a plant")
+	expect(v.body != null and v.body.collision_layer == JunctionVault.WORLD_LAYER and v.body.collision_mask == 0,
+			"the plant's own body on the world layer")
+	expect(v.body.get_child_count() >= 5, "a box per massing element")
+	var hover: Vector3 = v.anchor(&"sub_hover").position
+	var hatch_face: Vector3 = v.anchor(&"plant_hatch").position
+	for c: Node in v.body.get_children():
+		var cs: CollisionShape3D = c as CollisionShape3D
+		var box: BoxShape3D = cs.shape as BoxShape3D
+		var aabb: AABB = AABB(cs.position - box.size / 2.0, box.size)
+		expect(not aabb.has_point(hover), "%s clear of the sub's hover point" % cs.name)
+		expect(not aabb.grow(-0.01).has_point(hatch_face + Vector3(0.0, 0.0, -0.5)), "%s clear of the water at the hatch" % cs.name)
+	expect(v.lamp != null and v.lamp.meshes().size() > 0, "the stack lamp is driven")
+	v.free()
+
+
+func test_junction_lamp_dark_without_power() -> void:
+	var holder: Node3D = Node3D.new()
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	mi.mesh = BoxMesh.new()
+	holder.add_child(mi)
+	var lamp: JunctionLamp = JunctionLamp.new()
+	lamp.lamp = holder
+	lamp.set_lit(false)
+	expect(not lamp.lit and mi.material_override != null, "dark: an override")
+	var mat: StandardMaterial3D = mi.material_override as StandardMaterial3D
+	expect(mat != null and not mat.emission_enabled, "dark: no emission")
+	lamp.set_lit(true)
+	expect(lamp.lit and mi.material_override == null, "lit: the lamp's own role material")
+	expect(not JunctionLamp.should_light(null, 0), "no graph, no light")
+	lamp.free()
+	holder.free()

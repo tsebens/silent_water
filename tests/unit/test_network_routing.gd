@@ -158,3 +158,42 @@ func test_segment_cost_counts_narrow_rise() -> void:
 	var cum: PackedFloat64Array = PackedFloat64Array([0.0, r._segment_cost(a, via), r._segment_cost(a, via) + r._segment_cost(via, b)])
 	var kept: PackedVector2Array = RouteSmoothing.shortcut(pts, cum, r._segment_cost, LineRouter.SHORTCUT_SLACK)
 	expect_eq(kept.size(), 3)
+
+
+## Nearest distance (m) in plan from [param p] to [param pl].
+func _gap(p: Vector2, pl: PackedVector3Array) -> float:
+	var best: float = INF
+	for k: int in range(pl.size() - 1):
+		var c: Vector2 = Geometry2D.get_closest_point_to_segment(p, Vector2(pl[k].x, pl[k].z), Vector2(pl[k + 1].x, pl[k + 1].z))
+		best = minf(best, c.distance_to(p))
+	return best
+
+
+func test_a_second_cable_keeps_off_one_already_laid() -> void:
+	# Two cables between the same two far-apart places: the second does not lie along the first away from its ends.
+	var r: LineRouter = _router(_flat())
+	var a: Vector2 = Vector2(-150.0, 0.0)
+	var b: Vector2 = Vector2(150.0, 0.0)
+	var first: PackedVector3Array = r.route(a, b)
+	r.occupy(first)
+	var second: PackedVector3Array = r.route(a + Vector2(0.0, 2.0), b + Vector2(0.0, 2.0))
+	var widest: float = 0.0
+	for p: Vector3 in second:
+		widest = maxf(widest, _gap(Vector2(p.x, p.z), first))
+	expect(widest >= 5.0, "second cable strays at most %.1f m from the first" % widest)
+	# A router with nothing laid runs the same cable straight along the first.
+	var lone: PackedVector3Array = _router(_flat()).route(a + Vector2(0.0, 2.0), b + Vector2(0.0, 2.0))
+	expect(_dev_from_chord(lone, a + Vector2(0.0, 2.0), b + Vector2(0.0, 2.0)) < 5.0)
+
+
+func test_cables_from_one_end_cell_start_side_by_side() -> void:
+	# Two ends a metre and a half apart in one cell, both bound the same way: near the start their cell paths keep
+	# the ends' offset, fading out, rather than both passing through the same cell centres.
+	var r: LineRouter = _router(_flat())
+	var b: Vector2 = Vector2(150.0, 0.0)
+	var p: PackedVector2Array = r.route_stages(Vector2(-151.0, -0.75), b)[&"raw"]
+	var q: PackedVector2Array = r.route_stages(Vector2(-151.0, 0.75), b)[&"raw"]
+	expect(p.size() > 4 and p.size() == q.size())
+	expect(p[1].distance_to(q[1]) > 0.75, "second points %.2f m apart" % p[1].distance_to(q[1]))
+	expect(p[1].distance_to(q[1]) < 1.5)
+	expect_near(p[p.size() - 4].distance_to(q[q.size() - 4]), 0.0)
