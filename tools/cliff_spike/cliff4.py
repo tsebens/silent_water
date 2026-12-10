@@ -655,9 +655,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         if os.environ.get("DEBUG"):
             print("trimmed at an opposing face:", n_cut, "faces")
     H = np.repeat(ft_u[:, None], len(vs), axis=1); alive = np.ones(H.shape, bool)
-    for j in range(len(ys)):
+    Vm = np.maximum.accumulate(V[:, ::-1], axis=1)[:, ::-1]   # a pocket with rock standing over it is not open to the seabed:
+    for j in range(len(ys)):                              # cutting into it leaves a sheer wall of silt behind the rock above
         has = V[:, j:j + 1] > -1e8                        # a sample that fell between blocks says nothing
-        alive &= (vs[None, :] <= V[:, j:j + 1]) | ~has
+        alive &= (vs[None, :] <= Vm[:, j:j + 1]) | ~has
         H = np.where(alive & has, ys[j], H)
     Hp = np.pad(H, ((5, 5), (0, 5)), mode="edge")
     H = np.min([Hp[5 + du:5 + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-5, 6) for dv in (0, 3, 5)], axis=0)
@@ -703,12 +704,81 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     class Carved:
         def y(self, x, z):
             u, v = UV(x, z)
-            return np.where((u > u_lo) & (u < u_hi) & (v > v_lo - 20) & (v < ip(u, end_u) + 14), carved(u, v, t.y(x, z) - base(u)) + base(u), t.y(x, z))
+            n_ = t.y(x, z); e_ = ip(u, end_u)
+            k_ = np.clip((e_ + 14 - v) / 10.0, 0, 1) * np.clip((v - (v_lo - 20)) / 10.0, 0, 1)   # the cut eases out towards the edges of
+            if not closed:                                                                        # its reach: no step in the open floor
+                k_ = k_ * np.clip((u - u_lo) / 8.0, 0, 1) * np.clip((u_hi - u) / 8.0, 0, 1)
+            k_ = k_ * k_ * (3 - 2 * k_)
+            return np.where(k_ > 0, n_ + k_ * (carved(u, v, n_ - base(u)) + base(u) - n_), n_)
 
         def d(self, x, z):                             # how far from the guide, for choosing between formations
             u, v = UV(x, z)
             return np.where((u > u_lo) & (u < u_hi), np.abs(v), 1e9)
 
+    # the rim: behind the top of the wall the rock runs back as a pavement of broad flat slabs lying on the ground,
+    # breaking up and sinking into the silt further back (RIM = how far back, in units; 0 for none)
+    rim_w = float(os.environ.get("RIM", Q.get("rim", 0)))
+    if rim_w > 0:
+        rr = np.random.default_rng([seed, 77]); n_slab = 0; why = {}
+        wig = [(rr.uniform(0, 6.28), rr.uniform(0.04, 0.12), rr.uniform(0.6, 1.6)) for _ in range(4)]
+        wavy = lambda u_, k_: sum(a_ * np.sin(u_ * f_ + p_ + 1.7 * k_) for p_, f_, a_ in wig) * 0.5
+        wcap = smooth(np.clip(rim_w * (0.75 + 0.5 * np.sin(us * 0.05 + rr.uniform(0, 6.28))), 4.0, None) * w_end(us), 6.0 / s)
+        wcap = np.minimum(wcap, np.where(np.isfinite(room_b), np.maximum(0.45 * (room_b + 2 * Vts), 0.0), 1e9))   # a thin spur: each side takes its half
+        top_abs = Tu + base_u
+        if os.environ.get("DEBUG"):
+            print("rim width pct 5/50/95", np.percentile(wcap, [5, 50, 95]).round(1), "Vts", np.percentile(Vts, [5, 50, 95]).round(1), "w_end", np.percentile(w_end(us), [5, 50, 95]).round(2))
+        gnd = lambda u_, w_: (lambda p_: t.y(p_[..., 0], p_[..., 1]))(XZ(u_, ip(u_, Vts) - w_))
+        rows = [0.4]
+        while rows[-1] < rim_w * 1.3:
+            rows.append(rows[-1] + rr.uniform(0.22, 0.38) * rim_w * (0.8 + 0.15 * len(rows)))
+        for k_ in range(len(rows) - 1):
+            wa, wb = rows[k_], rows[k_ + 1]
+            u = u_lo + rr.uniform(0, 8)
+            while u < u_hi - 4:
+                du = rr.uniform(0.5, 1.2) * rim_w; ua, ub = u, min(u + du, u_hi - 1); u = ub
+                um = 0.5 * (ua + ub); cw = float(ip(um, wcap)); wm = 0.5 * (wa + wb)
+                if ub - ua < 3 or wm > cw:
+                    why["small"] = why.get("small", 0) + 1; continue
+                if rr.random() < np.clip((wm / max(cw, 1e-6) - 0.5) * 1.2, 0, 0.8):
+                    continue                           # further back, more of the pavement is lost under the silt
+                n_e = max(2, int((ub - ua) / 3.0))
+                eu = np.linspace(ua, ub, n_e + 1)
+                gap = rr.uniform(0.12, 0.4)
+                front = np.stack([eu, wa + wavy(eu, k_) + gap], 1); back = np.stack([eu[::-1], wb + wavy(eu[::-1], k_ + 1) - gap], 1)
+                front[0, 0] += gap; front[-1, 0] -= gap; back[0, 0] -= gap; back[-1, 0] += gap
+                lean = rr.normal(0, 0.12); front[:, 0] += lean * (front[:, 1] - wm); back[:, 0] += lean * (back[:, 1] - wm)
+                poly = np.concatenate([front, back])       # (u, w), anticlockwise seen from above is checked below
+                poly[:, 1] = np.clip(poly[:, 1], 0.3, None)
+                xz = XZ(poly[:, 0], ip(poly[:, 0], Vts) - poly[:, 1]); cx = xz.mean(0)
+                if not (rect[0] + 4 < cx[0] < rect[2] - 4 and rect[1] + 4 < cx[1] < rect[3] - 4):
+                    why["edge"] = why.get("edge", 0) + 1; continue
+                uc, vc = UV(np.array([cx[0]]), np.array([cx[1]]))
+                du_c = abs(float(uc[0]) - um); du_c = min(du_c, Lr - du_c) if closed else du_c
+                if du_c > 6.0:                         # nearer another stretch of the guide: that stretch's ground
+                    why["other"] = why.get("other", 0) + 1; continue
+                g = t.y(xz[:, 0], xz[:, 1])
+                if g.min() < float(ip(um, top_abs)) - 0.35 * rim_w:   # the ground falls away behind (a wall on a ridge)
+                    why["falls"] = why.get("falls", 0) + 1; continue
+                f_ = np.clip(poly[:, 1] / 5.0, 0, 1)   # at the rim the slabs sit on the top of the wall, then on the ground
+                h = (1 - f_) * (ip(poly[:, 0], top_abs) + 0.25) + f_ * g
+                A_ = np.column_stack([xz - cx, np.ones(len(xz))]); co = np.linalg.lstsq(A_, h, rcond=None)[0]   # one flat top
+                lift = rr.uniform(0.4, 1.2) * (1.0 - 0.6 * wm / max(cw, 1e-6))
+                plane = lambda q_: (q_ - cx) @ co[:2] + co[2] + lift
+                sink = float(np.max(h - (A_ @ co)))    # where the ground bulges over the plane, the silt covers the slab
+                bv = min(rr.uniform(0.25, 0.5), 0.2 * (wb - wa))
+                inner = cx + (xz - cx) * (1 - bv / max(np.linalg.norm(xz - cx, axis=1).mean(), 1e-6))
+                P3 = lambda q_, dy: np.column_stack([q_[:, 0], plane(q_) + dy, q_[:, 1]])
+                top = P3(inner, 0.0); mid = P3(xz, -bv); low_ = P3(xz, -bv - 5.0)
+                if np.dot(xz[:, 0], np.roll(xz[:, 1], -1)) - np.dot(xz[:, 1], np.roll(xz[:, 0], -1)) > 0:   # keep the top facing up
+                    top, mid, low_ = top[::-1], mid[::-1], low_[::-1]
+                n_ = len(top); blk = [{"pts": top, "bevel": False}]
+                for i_ in range(n_):
+                    j_ = (i_ + 1) % n_
+                    blk.append({"pts": np.array([top[j_], top[i_], mid[i_], mid[j_]]), "bevel": True})
+                    blk.append({"pts": np.array([mid[j_], mid[i_], low_[i_], low_[j_]]), "bevel": False})
+                blocks.append(blk); n_slab += 1
+        if os.environ.get("DEBUG"):
+            print("rim pavement:", n_slab, "slabs; left out:", why)
     low = (ys[None, :] < ft_u[:, None] + 4.0) & (V > -1e8)   # for the rockfall: the wall's front near its foot, and how much broke away above
     vfront = np.where(low.any(axis=1), np.where(low, V, -1e9).max(axis=1), np.nan)
     cov = V > -1e8

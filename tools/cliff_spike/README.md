@@ -45,3 +45,13 @@ north-west flank). The whole ring: `LEVEL=-40 SCALE=4`, rectangle `-440 -1420 68
 The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
 `cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`
 simplifies it in the render script).
+
+## Chasms (both walls, spurs, the rim)
+
+- `LINES=n` dresses the `n` longest contour lines at `LEVEL` (both walls of a chasm), each its own formation;
+  `ONLY=k` builds just one. Each point of seabed takes the cut of the wall it is nearest to.
+- Blocks that run back through a thin spur, or round a sharp nose, are trimmed at the face of the opposing stretch
+  of the same wall, so the nose comes out as a rock prow.
+- `RIM=<units>` lays a pavement of broad flat slabs back from the top of the wall, breaking up into the silt.
+- `CAM=x,y,z,tx,ty,tz` (world metres, y up) in `render_cliff.py` adds a view from anywhere.
+- `DUMP=<prefix>` writes the along-wall profiles, the seabed cut and the rock mesh, for checking.
