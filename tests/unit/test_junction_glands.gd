@@ -82,19 +82,23 @@ func test_each_line_takes_nearest_free_gland_and_facing_points_feed_at_upstream(
 	var tol: float = deg_to_rad(1.0)
 	expect(absf(angle_difference(GlandTable.heading_of(t.size, 0) + t.facing, PI / 2.0)) < tol, "feed gland faces upstream")
 	expect_eq(t.gland_ids[0], 0)
-	# Each other line has no free gland that is nearer in direction than the one it got, unless that gland
-	# went to a line that is nearer to it.
-	for k: int in range(1, 4):
-		var want: float = _line_heading(res, t, t.line_ids[k])
-		var got: float = absf(angle_difference(GlandTable.heading_of(t.size, t.gland_ids[k]) + t.facing, want))
-		for g: int in range(1, GlandTable.count(t.size)):
-			var d: float = absf(angle_difference(GlandTable.heading_of(t.size, g) + t.facing, want))
-			if d < got - 0.0001:
-				var holder: int = t.gland_ids.find(g)
-				expect(holder >= 0, "nearer gland %d free for line %d" % [g, k])
-				if holder >= 0:
-					var hd: float = absf(angle_difference(GlandTable.heading_of(t.size, g) + t.facing, _line_heading(res, t, t.line_ids[holder])))
-					expect(hd <= d + 0.0001, "gland %d taken by a farther line" % g)
+	# No two leads, drawn out of their glands and on along their lines, cross; and swapping any two lines' glands
+	# does not make the leads shorter in all.
+	var lead: Callable = func(k: int, g: int) -> Array:
+		var start: Array = JunctionLayout._lead_start(t, g)
+		var h: float = _line_heading(res, t, t.line_ids[k])
+		return [start[0], start[1], Vector2(sin(h), cos(h)) * JunctionLayout.LEAD_REACH_M]
+	var length: Callable = func(p: Array) -> float:
+		return (p[1] as Vector2).distance_to(p[0]) + (p[2] as Vector2).distance_to(p[1])
+	for a: int in range(4):
+		for b: int in range(a + 1, 4):
+			var la: Array = lead.call(a, t.gland_ids[a])
+			var lb: Array = lead.call(b, t.gland_ids[b])
+			expect(not JunctionLayout._leads_cross(la, lb), "leads of lines %d and %d cross" % [a, b])
+			if a > 0:
+				var now: float = length.call(la) + length.call(lb)
+				var swapped: float = length.call(lead.call(a, t.gland_ids[b])) + length.call(lead.call(b, t.gland_ids[a]))
+				expect(now <= swapped + 0.0001, "lines %d and %d are shorter swapped" % [a, b])
 	var seen: Dictionary = {}
 	for g: int in t.gland_ids:
 		expect(not seen.has(g))

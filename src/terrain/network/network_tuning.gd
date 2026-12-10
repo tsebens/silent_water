@@ -29,6 +29,13 @@ extends Resource
 @export var height_change_cost: float = 8.0
 @export var chasm_cost: float = 60.0
 @export var cliff_cost: float = 40.0
+## Extra cost of a cell already holding a laid cable, per cable (#2309). Lines are routed heaviest first; a later one
+## takes the next cell over, about one cell apart, rather than lying on or weaving across one already laid, unless
+## the way round costs more (a narrow pass is still shared).
+@export var shared_route_cost: float = 8.0
+## Within this distance (m) of either end of the line being routed, sharing is free: the leads of a junction's
+## lines converge on its glands.
+@export var shared_route_free_m: float = 25.0
 
 ## Source strength ranges (amperage) per source type; &"external" is the off-map trunks.
 @export var source_strength: Dictionary = {
