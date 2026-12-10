@@ -8,6 +8,8 @@ extends Resource
 @export var preset: MapPreset = MapPreset.new()
 @export var rules: TerrainRules = TerrainRules.new()
 @export var stations: StationList = StationList.new()
+## The network layout stage's tuning. A configuration saved before the lab had the stage loads with the defaults.
+@export var network: NetworkTuning = NetworkTuning.new()
 ## Sites input source (TerrainLabSitesModel.Source) and the dive size a point buy uses.
 @export var sites_source: int = 1
 @export var sites_size: StringName = &"medium"
@@ -30,20 +32,26 @@ const _NOT_PART_OF_FINGERPRINT: Array[String] = ["decorations", "has_camera", "c
 
 
 ## Snapshots the live inputs (deep copies; later edits to them do not change this).
-static func capture(live_preset: MapPreset, live_rules: TerrainRules, live_stations: StationList, seed_v: int) -> TerrainConfiguration:
+static func capture(live_preset: MapPreset, live_rules: TerrainRules, live_stations: StationList, seed_v: int,
+		live_network: NetworkTuning = null) -> TerrainConfiguration:
 	var c: TerrainConfiguration = TerrainConfiguration.new()
 	c.seed_value = seed_v
 	c.preset = deep_copy(live_preset) as MapPreset
 	c.rules = deep_copy(live_rules) as TerrainRules
 	c.stations = deep_copy(live_stations) as StationList
+	if live_network != null:
+		c.network = deep_copy(live_network) as NetworkTuning
 	return c
 
 
 ## Writes this snapshot onto the live inputs in place, so every holder of them sees it.
-func apply_to(live_preset: MapPreset, live_rules: TerrainRules, live_stations: StationList) -> void:
+func apply_to(live_preset: MapPreset, live_rules: TerrainRules, live_stations: StationList,
+		live_network: NetworkTuning = null) -> void:
 	copy_into(preset, live_preset)
 	copy_into(rules, live_rules)
 	copy_into(stations, live_stations)
+	if live_network != null:
+		copy_into(network if network != null else NetworkTuning.new(), live_network)
 
 
 ## A new Resource of the same script with every stored property copied (nested Resources recursively).
@@ -81,6 +89,8 @@ static func _copy_value(v: Variant, current: Variant) -> Variant:
 		for i: int in out.size():
 			out[i] = _copy_value(out[i], null)
 		return out
+	if v is Dictionary:
+		return (v as Dictionary).duplicate(true)
 	return v
 
 

@@ -11,6 +11,8 @@ var dir: String
 var preset: MapPreset = MapPreset.new()
 var rules: TerrainRules = TerrainRules.new()
 var stations: StationList = StationList.new()
+## Tuning of the network layout stage (the game runs the stage with this Resource's defaults).
+var network: NetworkTuning = NetworkTuning.new()
 var seed_model: TerrainLabSeed = TerrainLabSeed.new()
 ## The Sites input list; edits the live `stations`.
 var sites: TerrainLabSitesModel = TerrainLabSitesModel.new(stations)
@@ -52,7 +54,7 @@ func names() -> PackedStringArray:
 
 ## Snapshot of the live inputs and seed.
 func snapshot() -> TerrainConfiguration:
-	var c: TerrainConfiguration = TerrainConfiguration.capture(preset, rules, stations, seed_model.value)
+	var c: TerrainConfiguration = TerrainConfiguration.capture(preset, rules, stations, seed_model.value, network)
 	c.sites_source = sites.source
 	c.sites_size = sites.size_name
 	return c
@@ -84,7 +86,7 @@ func apply(name: String) -> Error:
 	var c: TerrainConfiguration = ResourceLoader.load(p, "", ResourceLoader.CACHE_MODE_IGNORE) as TerrainConfiguration
 	if c == null:
 		return ERR_FILE_CORRUPT
-	c.apply_to(preset, rules, stations)
+	c.apply_to(preset, rules, stations, network)
 	seed_model.set_value(c.seed_value)
 	sites.adopt(c.sites_source, c.sites_size)
 	selected = slug

@@ -120,7 +120,7 @@ CI itself sends a red arc PR to rework (a `## CI failed` comment with the run UR
 | `organic-textures` | `tools/organic_textures` tests |
 | `interior-textures` | `tools/interior_textures` tests |
 | `rockgen` | `tools/rockgen` tests |
-| `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests |
+| `unit` (4 shards) | `tools/check.sh` with `PARTS=import,unit`, `SHARD=i`, `SHARDS=4`: import, then one shard of the Godot unit tests. Files are dealt to shards by their measured time in `tests/test_weights.json` (heaviest first, each to the least-loaded shard; a file not listed counts as 1 s), so the shards finish together. Refresh a file's entry when it grows by a minute or more: the runner prints `TIME <ms> <file>` for every file |
 | `shard-coverage` | `PARTS=import,coverage`: the shard lists cover every test file exactly once, for shard counts 1 to 6 |
 | `godot-integration` | `PARTS=import,net,autotest,small`: net smoke test, three-instance autotest, style bible, asset sizes, export presets |
 | `verdict` | Needs every job above, `if: always()` |
