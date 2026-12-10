@@ -249,6 +249,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     # behind the guide: the lowest the ground gets going back from it (a wall on a ridge has ground falling away behind)
     j0b = int(np.clip(np.searchsorted(vs, 0.0), 0, len(vs) - 1))
     Gb = np.minimum.accumulate((R0 - base_u[:, None])[:, j0b::-1], axis=1)   # column k is v = vs[j0b - k]
+    Rb = (R0 - base_u[:, None])[:, j0b::-1]; vsb = vs[j0b::-1]   # the ground going back from the guide, and where
     ft_u = bot_u - 0.5; footf = lambda u: ip(u, ft_u)   # the foot along the guide
     foot = float(ft_u.min()); y0 = foot - 4.0            # the lowest foot: where the batter is measured from
     w_end = (lambda u: np.ones(np.shape(u))) if closed else (lambda u: np.clip(np.minimum(np.asarray(u) - u_lo, u_hi - np.asarray(u)) / Q["taper"], 0, 1) ** 0.7)
@@ -519,11 +520,11 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
         short = False
         y_ref = min(box_of(c)[3], float(top_u[i0_:i1_ + 1].min())) - 1.0     # the block is buried behind up to here
-        vb_ = -np.inf
+        vb_ = -np.inf; vface_ = float(wall(m[0])) + z0
         for iu_ in range(i0_, i1_ + 1):
-            k_ = np.flatnonzero(Gb[iu_] < y_ref)
+            k_ = np.flatnonzero((Rb[iu_] < y_ref) & (vsb < vface_ - 1.0))   # going back from the block's own face
             if len(k_):
-                vb_ = max(vb_, float(vs[j0b - k_[0]]))
+                vb_ = max(vb_, float(vsb[k_[0]]))
         if np.isfinite(vb_):                           # stop the block where the ground behind falls below it
             Lg_ = max(4.0, float(wall(m[0])) + z0 - vb_ + 1.0)
             short = Lg_ < L; L = min(L, Lg_)
@@ -672,6 +673,12 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         print("no rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), "Tu-Bu", round(float((Tu - Bu)[a_:b_].min()), 1), round(float((Tu - Bu)[a_:b_].max()), 1)) for a_, b_ in zip(e_[::2], e_[1::2])])
     if os.environ.get("DUMP"):
         np.savez(os.environ["DUMP"] + "_top%d.npz" % which, V=np.where(V > -1e8, V * SC, np.nan), ys=(ys * SC), base=base_u * SC, us=us, Tu=(Tu + base_u) * SC, Vtop=Vtop * SC, H=(H + base_u[:, None]) * SC, vs=vs * SC, R0=(R0) * SC, ft=(ft_u + base_u) * SC)
+    stop_u = np.full(n_l, -1e9)                         # where, going back from the top's front, the ground first falls below the top
+    for i_ in range(n_l):
+        if Vtop[i_] < 1e8:
+            k_ = np.flatnonzero((Rb[i_] < Tu[i_] - 2.5) & (vsb < Vtop[i_] - 2.0))
+            if len(k_):
+                stop_u[i_] = vsb[k_[0]]
     Vt = np.where(Vtop > 1e8, np.nan, Vtop); Vt = np.where(np.isnan(Vt), np.nanmin(Vt) if np.isfinite(Vt).any() else 0.0, Vt)
     kk_ = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2); kk_ /= kk_.sum()                 # the top's front, without the jumps from block to block
     Vts = np.convolve(np.pad(Vt, 9, mode="wrap" if closed else "edge"), kk_, mode="valid")
@@ -685,9 +692,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         Hh = (H[i0, j0] * (1 - a) + H[i1, j0] * a) * (1 - b) + (H[i0, j1] * (1 - a) + H[i1, j1] * a) * b   # between samples, so no steps
         iu = np.clip(np.rint(fu_).astype(int), 0, len(us) - 1)
         vt = Vts[i0] * (1 - a) + Vts[i1] * a
-        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * 2.5                          # behind the top's front the silt banks up to the ground as it was
+        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * float(os.environ.get("BANK", 2.5))                          # behind the top's front the silt banks up to the ground as it was
+        kb_ = np.clip((vt - v - 8.0) / 10.0, 0, 1); kb_ = kb_ * kb_ * (3 - 2 * kb_)   # and well behind it the ground is left as it was
+        lid = lid + kb_ * (np.maximum(n, lid) - lid)
         fu = ft_u[iu]; wf = wall_u[iu] - tanb * (fu - foot)             # the face at its own foot
         lid = np.where(Hh <= fu, fu + np.clip(5.0 - (v - (wf - 3.0)), 0, 5) * 0.4, lid)
+        ks_ = np.clip((stop_u[iu] - v) / 4.0, 0, 1)                               # behind where the blocks stop (the ground falls
+        lid = lid + ks_ * (np.maximum(n, lid) - lid)                              # away behind a wall on a ridge) nothing is cut
         lid = np.where(Vtop[iu] > 1e8, 1e9, lid)                                  # no rock here: the ground stays
         return n + w * (np.minimum(n, lid) - n)
 
@@ -702,14 +713,30 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                 col = V[i_]; k0 = int(np.searchsorted(ys, Bu[i_] + 0.3)); print("  Bu", round(Bu[i_], 1), "ys0", round(ys[0], 1), "v_lo", round(v_lo, 1), "V up the column:", [(round(ys[k_], 1), round(col[k_], 1)) for k_ in range(max(k0 - 2, 0), len(ys), 12)][:14])
                 print("deep cut behind rim: u", round(us[a_], 1), round(us[b_ - 1], 1), "at v", vs[j_], "Vts", round(Vts[i_], 1), "Vtop", round(Vtop[i_], 1), "H", round(H[i_, j_], 1), "ft", round(ft_u[i_], 1), "Tu", round(Tu[i_], 1), "nat", round(nn_[i_, j_], 1), "carved", round(cc_[i_, j_], 1))
     class Carved:
-        def y(self, x, z):
-            u, v = UV(x, z)
-            n_ = t.y(x, z); e_ = ip(u, end_u)
+        def at(self, u, v, n_):
+            e_ = ip(u, end_u)
             k_ = np.clip((e_ + 14 - v) / 10.0, 0, 1) * np.clip((v - (v_lo - 20)) / 10.0, 0, 1)   # the cut eases out towards the edges of
             if not closed:                                                                        # its reach: no step in the open floor
                 k_ = k_ * np.clip((u - u_lo) / 8.0, 0, 1) * np.clip((u_hi - u) / 8.0, 0, 1)
             k_ = k_ * k_ * (3 - 2 * k_)
             return np.where(k_ > 0, n_ + k_ * (carved(u, v, n_ - base(u)) + base(u) - n_), n_)
+
+        def y(self, x, z):
+            sh = np.shape(x); x = np.asarray(x, float).ravel(); z = np.asarray(z, float).ravel()
+            u, v = UV(x, z); n_ = t.y(x, z); out = self.at(u, v, n_)
+            if opp_near.any():                         # where two faces of the wall meet (the prow of a spur) the ground is
+                i_ = np.clip(np.rint((u - us[0]) / ds).astype(int), 0, n_l - 1)   # cut to both, not only the nearer one
+                for i0 in np.unique(i_[opp_near[i_]]):
+                    m_ = np.flatnonzero(i_ == i0); cand = np.flatnonzero(opp[i0] & (D_[i0] < Q["deep"] + 60.0))
+                    if len(cand) == 0:
+                        continue
+                    q = np.stack([x[m_], z[m_]], 1)
+                    j = cand[np.argmin(((q[:, None, :] - line[cand][None, :, :]) ** 2).sum(-1), axis=1)]
+                    w_ = q - line[j]; lat = (w_ * tan_[j]).sum(1); v2 = (w_ * nrm_[j]).sum(1)
+                    ok_ = np.abs(lat) < 1.5 * ds + 0.5
+                    y2 = self.at(us[j] + lat, v2, n_[m_])
+                    out[m_] = np.where(ok_, np.minimum(out[m_], y2), out[m_])
+            return out.reshape(sh)
 
         def d(self, x, z):                             # how far from the guide, for choosing between formations
             u, v = UV(x, z)
