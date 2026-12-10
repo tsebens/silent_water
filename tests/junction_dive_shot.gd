@@ -3,10 +3,12 @@ extends Node
 ## Review sheet of the three junction sizes as a generated dive places them (#1790; needs a display, run under
 ## xvfb-run): one field, one trunk and one hub junction of `DiveTerrain.output(seed)`, each seen from in front.
 ##   godot --path . res://tests/junction_dive_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--seed <n>] [--glands]
-## `--glands` looks at the back of each junction instead, low, where the cables leave their glands.
+## `--glands` looks at the back of each junction instead, low, where the cables leave their glands; `--top` looks
+## straight down on each junction, to see where every cable meets its gland.
 
 var _frames: int = 8
 var _glands: bool = false
+var _top: bool = false
 
 
 func _ready() -> void:
@@ -32,6 +34,8 @@ func _ready() -> void:
 				seed_value = int(args[i])
 			"--glands":
 				_glands = true
+			"--top":
+				_top = true
 		i += 1
 	get_window().size = cell
 	print("[shot] renderer: %s on %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
@@ -91,7 +95,12 @@ func _run(out_path: String, cell: Vector2i, seed_value: int) -> void:
 			var row: Vector3 = v.global_position + basis * Vector3(0.0, 0.3, GlandTable.position_of(size, 0).z)
 			eye = row + basis * Vector3(reach * 0.3, 0.9 + 0.3 * size, reach * 0.4)
 			target = row
-		cam.look_at_from_position(eye, target, Vector3.UP)
+		if _top:
+			eye = v.global_position + Vector3(0.0, 8.0 + 4.0 * size, 0.0)
+			target = v.global_position
+			cam.look_at_from_position(eye, target, basis.z)
+		else:
+			cam.look_at_from_position(eye, target, Vector3.UP)
 		lamp.position = Vector3(0.0, 1.0, 0.0)
 		cam.current = true
 		for f: int in range(_frames):
