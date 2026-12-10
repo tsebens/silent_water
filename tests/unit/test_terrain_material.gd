@@ -18,8 +18,11 @@ func test_the_shader_compiles_and_swatch_uniforms_match_the_palette() -> void:
 		var c: Color = pal.color(TerrainMaterial.SWATCHES[i])
 		var v: Vector3 = m.get_shader_parameter(StringName("tint_" + TerrainMaterial.LAYERS[i]))
 		expect(v.is_equal_approx(Vector3(c.r, c.g, c.b)), "tint_%s is %s" % [TerrainMaterial.LAYERS[i], TerrainMaterial.SWATCHES[i]])
-		expect(m.get_shader_parameter(StringName("detail_" + TerrainMaterial.LAYERS[i])) is Texture2D, "%s detail texture" % TerrainMaterial.LAYERS[i])
-		expect(m.get_shader_parameter(StringName("normal_" + TerrainMaterial.LAYERS[i])) is Texture2D, "%s normal texture" % TerrainMaterial.LAYERS[i])
+	var arr: TextureLayered = m.get_shader_parameter(&"layers") as TextureLayered
+	expect(arr != null, "the layers' texture array is bound")
+	if arr != null:
+		expect_eq(arr.get_layers(), TerrainMaterial.LAYERS.size(), "a slice per layer")
+		expect(arr.has_mipmaps(), "the array has mipmaps")
 	expect(m.get_shader_parameter(&"macro_variation") is Texture2D, "macro variation texture")
 	expect((m.get_shader_parameter(&"biome_tint") as Vector3).is_equal_approx(Vector3.ONE), "biome tint is neutral")
 
@@ -129,8 +132,8 @@ func test_stochastic_tiling_is_deterministic_and_on_by_default() -> void:
 
 func test_the_header_states_the_tiling_fetch_counts() -> void:
 	var code: String = TerrainMaterial.SHADER.code
-	expect(code.contains("23 texture fetches"), "flat count")
-	expect(code.contains("at worst 63"), "worst-case count")
+	expect(code.contains("at most 12 at a"), "flat count")
+	expect(code.contains("at worst 27"), "worst-case count")
 
 
 func test_the_terrain_shot_height_tiling_and_bench_arguments() -> void:
@@ -154,8 +157,6 @@ func test_each_layer_has_its_own_roughness() -> void:
 		expect_near(float(m.get_shader_parameter(StringName("rough_" + layer))), TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i], 0.0001, "rough_%s default" % layer)
 		expect(code.contains("uniform float rough_%s : hint_range(0.0, 1.0) = %.2f;" % [layer, TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i]]), "shader default for %s matches the constant" % layer)
 	expect(TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.MUD] < TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.SAND], "silt is smoother than sand")
-	for layer: String in TerrainMaterial.ROUGHNESS_TEXTURED:
-		expect(m.get_shader_parameter(StringName("roughness_" + layer)) is Texture2D, "%s roughness texture is bound" % layer)
 	expect_eq(TerrainMaterial.ROUGHNESS_TEXTURED.size(), 3, "mud, sand and gravel have roughness textures")
 	expect_eq(m.get_shader_parameter(&"roughness_scale"), 1.0)
 	expect(not code.contains("uniform float roughness :"), "the single roughness value is gone")
@@ -169,3 +170,21 @@ func test_layer_roughness_and_scale_are_settable() -> void:
 	expect_near(float(m.get_shader_parameter(&"rough_cliff")), 0.9, 0.0001, "cliff follows")
 	m.apply()
 	expect_near(float(m.get_shader_parameter(&"rough_gravel")), 0.7, 0.0001, "a palette re-apply keeps the layer values")
+
+
+func test_the_shader_reads_one_texture_array_and_blends_the_heaviest_layers() -> void:
+	var m: TerrainMaterial = TerrainMaterial.make()
+	var uniforms: Dictionary = {}
+	for u: Dictionary in m.shader.get_shader_uniform_list():
+		uniforms[StringName(u["name"])] = true
+	expect(uniforms.has(&"layers"), "one texture array")
+	expect(uniforms.has(&"layer_count"), "layer count is a parameter")
+	for layer: String in TerrainMaterial.LAYERS:
+		for kind: String in ["detail_", "normal_", "roughness_"]:
+			expect(not uniforms.has(StringName(kind + layer)), "no %s%s sampler" % [kind, layer])
+	var code: String = TerrainMaterial.SHADER.code
+	expect_eq(code.count("uniform sampler2D "), 1, "the macro variation is the only 2D sampler")
+	expect(code.contains("uniform int layer_count : hint_range(2, 3) = %d;" % TerrainMaterial.DEFAULT_LAYER_COUNT), "layer count default matches")
+	expect_eq(int(m.get_shader_parameter(&"layer_count")), 3)
+	m.layer_count = 2
+	expect_eq(int(m.get_shader_parameter(&"layer_count")), 2, "settable")

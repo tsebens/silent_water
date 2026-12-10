@@ -2,6 +2,10 @@ shader_type spatial;
 // The sea floor: five palette-tinted layers (mud, sand, gravel, rock, cliff rock) blended per pixel (#1173, #1175).
 // Weights come from the tile mesh's CUSTOM0 (four unorm bytes: mud, sand, gravel, rock; cliff rock is the rest, see
 // TerrainLayerWeights). Each layer is a greyscale detail texture tinted by its swatch, plus a tangent-space normal texture.
+// Texture array (#2332): all five layers' maps are one sampler2DArray (layers), a slice per layer in TerrainLayerWeights
+// order, each texel packing R detail, G roughness (0.5 where a layer has none), B and A the normal's x and y, so one fetch
+// reads all of a layer. Only the three heaviest layers at a pixel are read and blended (layer_count, 2 or 3): the weight of
+// the next heaviest is taken off all three, so a layer has faded to nothing by the time another overtakes it (no seam).
 // Flat ground projects the textures top-down on the tile's local x/z (the tile is in world metres, so the pattern stays
 // on the ground). Steep ground would stretch that, so fragments whose surface normal's up component is below
 // steep_threshold (blended over steep_blend) project from the side instead: the x-facing and z-facing planes, weighted by
@@ -33,24 +37,20 @@ shader_type spatial;
 //
 // Roughness per layer (#2331): each layer has its own roughness (rough_<layer>), blended with the same weights as the colour,
 // so silt keeps a soft sheen under a lamp while gravel and rock stay matte. A soft layer (mud, sand, gravel) also has a
-// roughness texture (roughness_<layer>; 0.5 is neutral, so it only varies the layer's value). Mud is smoother on fresh
+// roughness map (the array's green; 0.5 is neutral, so it only varies the layer's value). Mud is smoother on fresh
 // mounds and in settled lows and rough in burrow openings; sand is coarser on ripple crests; gravel's stones are smoother
-// than the silt between them. It is read like the detail texture, only where the layer has weight and within the detail
-// distance: 2 more fetches a layer on flat ground, 6 on steep. roughness_scale multiplies the result (1 is as authored).
+// than the silt between them. It comes in the same fetch as the detail. roughness_scale multiplies the result (1 is as authored).
 //
 // Sand's own tiling (#2330): sand's ripples have a heading, which a full-turn variant rotation would scramble patch by
 // patch. Sand's fetches use a second Tiling with the same variants and offsets but a small turn (tiling_rotation_sand).
 //
-// Final fetch counts: flat ground within the detail distance is 31 (the 23 below, plus 1 second-scale, 1 mid-scale and
-// 2 for each soft layer's roughness); steep fragments add 2 for the second scale's side planes, 1 for the mid-scale and
-// 4 a layer for the roughness, so at worst 86. With tiling off: 18 flat. Beyond the detail distance: 4. (The second scale
-// and mid-scale are skipped, strength 0 for the mid-scale read still costs its fetch.)
-//
-// Per-pixel cost: with tiling on, flat ground within the detail distance is 23 texture fetches (5 detail and up to 5 normal
-// for the layers that have weight, each 2 samples, plus 3 macro variation); triplanar only on steep fragments, where each
-// detail and normal fetch becomes 3 samples (top plus the two side planes) of 2, so at worst 63. With tiling off: 13 flat
-// and 33 steep. Beyond the detail distance: 3 fetches. No dependent reads, one normalize and
-// about 70 ALU ops for the blend; the light() function is the same as world_role's. Vertex cost: two varyings.
+// Per-pixel cost (#2332): with tiling on, flat ground within the detail distance is 2 fetches for each of the (up to
+// three) layers with weight, 1 for the second scale and 5 macro-variation reads (layer-boundary noise twice, the large
+// noise on the top and side planes, the mid-scale drift): 8 texture fetches on a one-layer floor and at most 12 at a
+// three-layer boundary (31 before the array); triplanar only on steep fragments, where each layer fetch becomes 3 (top
+// plus the two side planes), the second scale 3 and the mid-scale 2, so at worst 27 (86 before). With tiling off: at most
+// 9 flat. Beyond the detail distance: 5 fetches (the macro reads). Final fetch counts are those; the layer sort is about 10
+// compares, the blend about 70 ALU ops, and the light() function is the same as world_role's. Vertex cost: two varyings.
 render_mode ambient_light_disabled, specular_schlick_ggx;
 
 #include "res://src/world/water_light.gdshaderinc"
@@ -65,16 +65,10 @@ uniform vec3 tint_cliff : source_color = vec3(0.2);
 // Biome tint: multiplies the whole floor. Neutral (white) by default.
 uniform vec3 biome_tint : source_color = vec3(1.0);
 
-uniform sampler2D detail_mud : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D detail_sand : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D detail_gravel : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D detail_rock : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D detail_cliff : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D normal_mud : filter_linear_mipmap, repeat_enable, hint_normal;
-uniform sampler2D normal_sand : filter_linear_mipmap, repeat_enable, hint_normal;
-uniform sampler2D normal_gravel : filter_linear_mipmap, repeat_enable, hint_normal;
-uniform sampler2D normal_rock : filter_linear_mipmap, repeat_enable, hint_normal;
-uniform sampler2D normal_cliff : filter_linear_mipmap, repeat_enable, hint_normal;
+// The layers' maps: a slice per layer (mud, sand, gravel, rock, cliff rock); R detail, G roughness, B/A the normal's xy.
+uniform sampler2DArray layers : filter_linear_mipmap, repeat_enable;
+// How many of the heaviest layers a pixel reads and blends (#2332): 3 keeps three-way boundaries, 2 is cheaper.
+uniform int layer_count : hint_range(2, 3) = 3;
 uniform sampler2D macro_variation : filter_linear_mipmap, repeat_enable, hint_default_white;
 
 // Metres one detail texture repeat covers, and the macro noise's repeat.
@@ -109,15 +103,12 @@ uniform float detail_second_mix : hint_range(0.0, 1.0) = 0.5;
 // Mid-scale brightness and roughness variation: metres per repeat (10-30), and strength (0 is off).
 uniform float mid_scale_m : hint_range(10.0, 30.0) = 18.0;
 uniform float mid_strength : hint_range(0.0, 1.0) = 0.12;
-// Each layer's roughness, the strength of the soft layers' roughness textures, and a scale over the whole floor.
+// Each layer's roughness, the strength of the soft layers' roughness maps, and a scale over the whole floor.
 uniform float rough_mud : hint_range(0.0, 1.0) = 0.78;
 uniform float rough_sand : hint_range(0.0, 1.0) = 0.88;
 uniform float rough_gravel : hint_range(0.0, 1.0) = 0.84;
 uniform float rough_rock : hint_range(0.0, 1.0) = 0.90;
 uniform float rough_cliff : hint_range(0.0, 1.0) = 0.95;
-uniform sampler2D roughness_mud : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D roughness_sand : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform sampler2D roughness_gravel : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform float rough_detail : hint_range(0.0, 2.0) = 1.0;
 uniform float roughness_scale : hint_range(0.0, 2.0) = 1.0;
 
@@ -173,75 +164,61 @@ float restore(float w) {
 	return 1.0 / sqrt(w * w + (1.0 - w) * (1.0 - w));
 }
 
-// A greyscale texel at uv with gradients, tiled stochastically when on.
-float fetch_grey(sampler2D tex, vec2 uv, vec2 gx, vec2 gy, Tiling t) {
-	if (!t.on) {
-		return textureGrad(tex, uv, gx, gy).r;
-	}
-	float ca = textureGrad(tex, t.a.rot * uv + t.a.off, t.a.rot * gx, t.a.rot * gy).r;
-	float cb = textureGrad(tex, t.b.rot * uv + t.b.off, t.b.rot * gx, t.b.rot * gy).r;
-	return 0.5 + (mix(ca, cb, t.w) - 0.5) * restore(t.w);
-}
+const int MAX_LAYERS = 3;
 
-// A tangent-space normal's xy (-1..1) at uv, rotated back with the texture and tiled stochastically when on.
-vec2 fetch_normal(sampler2D tex, vec2 uv, vec2 gx, vec2 gy, Tiling t) {
+// A layer's maps at uv, tiled stochastically when on: x detail and y roughness (0..1, contrast restored), zw the normal's
+// xy (-1..1, rotated back with its texture).
+vec4 fetch_layer(float layer, vec2 uv, vec2 gx, vec2 gy, Tiling t) {
 	if (!t.on) {
-		return textureGrad(tex, uv, gx, gy).xy * 2.0 - 1.0;
+		vec4 c = textureGrad(layers, vec3(uv, layer), gx, gy);
+		return vec4(c.xy, c.zw * 2.0 - 1.0);
 	}
-	vec2 na = textureGrad(tex, t.a.rot * uv + t.a.off, t.a.rot * gx, t.a.rot * gy).xy * 2.0 - 1.0;
-	vec2 nb = textureGrad(tex, t.b.rot * uv + t.b.off, t.b.rot * gx, t.b.rot * gy).xy * 2.0 - 1.0;
+	vec4 ca = textureGrad(layers, vec3(t.a.rot * uv + t.a.off, layer), t.a.rot * gx, t.a.rot * gy);
+	vec4 cb = textureGrad(layers, vec3(t.b.rot * uv + t.b.off, layer), t.b.rot * gx, t.b.rot * gy);
+	float r = restore(t.w);
+	vec2 grey = 0.5 + (mix(ca.xy, cb.xy, t.w) - 0.5) * r;
 	// A rotation matrix's inverse is its transpose: v * m is transpose(m) * v.
-	na = na * t.a.rot;
-	nb = nb * t.b.rot;
-	return mix(na, nb, t.w) * restore(t.w);
+	vec2 na = (ca.zw * 2.0 - 1.0) * t.a.rot;
+	vec2 nb = (cb.zw * 2.0 - 1.0) * t.b.rot;
+	return vec4(grey, mix(na, nb, t.w) * r);
 }
 
-// A layer's greyscale detail at p (metres). Flat ground: one top-down fetch. Steep: the top fetch mixed with the x- and
-// z-facing side planes (sw is their weights, summing to 1). Gradients come from the caller so the fetches may sit in branches.
-float detail(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw, Tiling t) {
-	vec2 s = vec2(inv_m);
-	float top = fetch_grey(tex, p.xz * s, dpx.xz * s, dpy.xz * s, t);
-	if (steep <= 0.0) {
-		return top;
-	}
-	float side = fetch_grey(tex, p.zy * s, dpx.zy * s, dpy.zy * s, t) * sw.x
-		+ fetch_grey(tex, p.xy * s, dpx.xy * s, dpy.xy * s, t) * sw.y;
-	return mix(top, side, steep);
-}
+// One layer at a fragment: its detail tone, its roughness map value and its normal-map offset of the surface normal (world axes).
+struct Surface {
+	float d;
+	float r;
+	vec3 t;
+};
 
-// A layer's normal-map offset of the surface normal, in world axes.
-vec3 tilt(sampler2D tex, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw, Tiling t) {
+// A layer at p (metres). Flat ground: one top-down fetch. Steep: the top fetch mixed with the x- and z-facing side planes
+// (sw is their weights, summing to 1). Gradients come from the caller so the fetches may sit in branches.
+Surface sample_layer(int layer, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw, Tiling t) {
 	vec2 s = vec2(inv_m);
-	vec2 tt = fetch_normal(tex, p.xz * s, dpx.xz * s, dpy.xz * s, t);
-	vec3 top = vec3(tt.x, 0.0, tt.y);
+	float l = float(layer);
+	vec4 top = fetch_layer(l, p.xz * s, dpx.xz * s, dpy.xz * s, t);
+	Surface o = Surface(top.x, top.y, vec3(top.z, 0.0, top.w));
 	if (steep <= 0.0) {
-		return top;
+		return o;
 	}
 	// x-facing wall: map x runs along z, y along up. z-facing wall: map x along x, y along up.
-	vec2 tx = fetch_normal(tex, p.zy * s, dpx.zy * s, dpy.zy * s, t);
-	vec2 tz = fetch_normal(tex, p.xy * s, dpx.xy * s, dpy.xy * s, t);
-	vec3 side = vec3(0.0, tx.y, tx.x) * sw.x + vec3(tz.x, tz.y, 0.0) * sw.y;
-	return mix(top, side, steep);
+	vec4 fx = fetch_layer(l, p.zy * s, dpx.zy * s, dpy.zy * s, t);
+	vec4 fz = fetch_layer(l, p.xy * s, dpx.xy * s, dpy.xy * s, t);
+	o.d = mix(o.d, fx.x * sw.x + fz.x * sw.y, steep);
+	o.r = mix(o.r, fx.y * sw.x + fz.y * sw.y, steep);
+	o.t = mix(o.t, vec3(0.0, fx.w, fx.z) * sw.x + vec3(fz.z, fz.w, 0.0) * sw.y, steep);
+	return o;
 }
 
-// The dominant layer's detail again at a larger scale: plain reads, top plane plus the side planes when steep.
-float detail_second(int k, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw) {
+// A layer's detail again at a larger scale: plain reads, top plane plus the side planes when steep.
+float detail_second(int layer, vec3 p, vec3 dpx, vec3 dpy, float inv_m, float steep, vec2 sw) {
 	vec2 s = vec2(inv_m);
-	float top = 0.5;
-	float side = 0.5;
-	if (k == 0) { top = textureGrad(detail_mud, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
-	else if (k == 1) { top = textureGrad(detail_sand, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
-	else if (k == 2) { top = textureGrad(detail_gravel, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
-	else if (k == 3) { top = textureGrad(detail_rock, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
-	else { top = textureGrad(detail_cliff, p.xz * s, dpx.xz * s, dpy.xz * s).r; }
+	float l = float(layer);
+	float top = textureGrad(layers, vec3(p.xz * s, l), dpx.xz * s, dpy.xz * s).r;
 	if (steep <= 0.0) {
 		return top;
 	}
-	if (k == 0) { side = textureGrad(detail_mud, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_mud, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
-	else if (k == 1) { side = textureGrad(detail_sand, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_sand, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
-	else if (k == 2) { side = textureGrad(detail_gravel, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_gravel, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
-	else if (k == 3) { side = textureGrad(detail_rock, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_rock, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
-	else { side = textureGrad(detail_cliff, p.zy * s, dpx.zy * s, dpy.zy * s).r * sw.x + textureGrad(detail_cliff, p.xy * s, dpx.xy * s, dpy.xy * s).r * sw.y; }
+	float side = textureGrad(layers, vec3(p.zy * s, l), dpx.zy * s, dpy.zy * s).r * sw.x
+		+ textureGrad(layers, vec3(p.xy * s, l), dpx.xy * s, dpy.xy * s).r * sw.y;
 	return mix(top, side, steep);
 }
 
@@ -265,23 +242,41 @@ void fragment() {
 	vec2 noise2 = texture(macro_variation, local_pos.zx / (macro_scale_m * 0.37) + 0.5).rg;
 	Tiling tiling = make_tiling(noise2.g, tiling_rotation);
 	Tiling tiling_sand = make_tiling(noise2.g, tiling_rotation_sand);
-	float d[5] = float[5](0.5, 0.5, 0.5, 0.5, 0.5);
-	if (far < 1.0) {
-		d[0] = mix(detail(detail_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
-		d[1] = mix(detail(detail_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand), 0.5, far);
-		d[2] = mix(detail(detail_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
-		d[3] = mix(detail(detail_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
-		d[4] = mix(detail(detail_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling), 0.5, far);
-		// Second scale on the dominant layer only: average with the first, restoring the contrast the average loses.
-		int dom = 0;
-		for (int i = 1; i < 5; i++) {
-			if (w[i] > w[dom]) { dom = i; }
-		}
-		float d2 = mix(detail_second(dom, local_pos, dpx, dpy, inv_m / detail_second_ratio, steep, sw), 0.5, far);
-		float combined = 0.5 + (d[dom] + d2 - 1.0) * 0.70710678;
-		d[dom] = mix(d[dom], clamp(combined, 0.0, 1.0), detail_second_mix);
-	}
 	float jitter[5] = float[5](noise.r, noise.g, noise.b, noise2.r, noise2.g);
+	vec3 tints[5] = vec3[5](tint_mud, tint_sand, tint_gravel, tint_rock, tint_cliff);
+	float rough_of[5] = float[5](rough_mud, rough_sand, rough_gravel, rough_rock, rough_cliff);
+
+	// The layers by weight, heaviest first (an insertion sort of five). The kept layers lose the weight of the first one
+	// left out, so a layer fades to nothing before it is dropped.
+	int ord[5] = int[5](0, 1, 2, 3, 4);
+	for (int i = 1; i < 5; i++) {
+		for (int j = i; j > 0; j--) {
+			if (w[ord[j]] > w[ord[j - 1]]) {
+				int s = ord[j];
+				ord[j] = ord[j - 1];
+				ord[j - 1] = s;
+			}
+		}
+	}
+	int kept = clamp(layer_count, 1, MAX_LAYERS);
+	float cut = w[ord[kept]];
+	float lw[MAX_LAYERS];
+	Surface sf[MAX_LAYERS];
+	for (int k = 0; k < MAX_LAYERS; k++) {
+		int l = ord[k];
+		lw[k] = k < kept ? max(w[l] - cut, 0.0) : 0.0;
+		sf[k] = Surface(0.5, 0.5, vec3(0.0));
+		if (far < 1.0 && lw[k] > 0.0) {
+			sf[k] = sample_layer(l, local_pos, dpx, dpy, inv_m, steep, sw, l == 1 ? tiling_sand : tiling);
+			sf[k].d = mix(sf[k].d, 0.5, far);
+		}
+	}
+	if (far < 1.0) {
+		// Second scale on the dominant layer only: average with the first, restoring the contrast the average loses.
+		float d2 = mix(detail_second(ord[0], local_pos, dpx, dpy, inv_m / detail_second_ratio, steep, sw), 0.5, far);
+		float combined = 0.5 + (sf[0].d + d2 - 1.0) * 0.70710678;
+		sf[0].d = mix(sf[0].d, clamp(combined, 0.0, 1.0), detail_second_mix);
+	}
 	// The large noise, on the plane that faces the surface: slow light and dark patches across the floor and cliffs.
 	float big_top = texture(macro_variation, local_pos.xz / macro_large_m).b;
 	float big_side = texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / macro_large_m).b;
@@ -289,24 +284,24 @@ void fragment() {
 
 	// Height-aware blend: a layer's score is its weight, nudged by the macro noise and by its own height texture,
 	// so the high parts of a rock layer stand out of sand and sand pools in the low ones.
-	float score[5];
+	float score[MAX_LAYERS];
 	float top = 0.0;
-	for (int i = 0; i < 5; i++) {
-		score[i] = w[i] + (jitter[i] - 0.5) * boundary_noise * w[i] + (d[i] - 0.5) * height_blend * min(w[i] * 2.0, 1.0);
-		top = max(top, score[i]);
+	for (int k = 0; k < MAX_LAYERS; k++) {
+		score[k] = lw[k] + (jitter[ord[k]] - 0.5) * boundary_noise * lw[k] + (sf[k].d - 0.5) * height_blend * min(lw[k] * 2.0, 1.0);
+		top = max(top, score[k]);
 	}
 	float total = 0.0;
-	float b[5];
-	for (int i = 0; i < 5; i++) {
-		b[i] = max(score[i] - (top - blend_width), 0.0);
-		total += b[i];
+	float b[MAX_LAYERS];
+	for (int k = 0; k < MAX_LAYERS; k++) {
+		// A layer with no weight here takes no part, however close the others' scores.
+		b[k] = lw[k] > 0.0 ? max(score[k] - (top - blend_width), 0.0) : 0.0;
+		total += b[k];
 	}
 	total = max(total, 0.0001);
 
-	vec3 tints[5] = vec3[5](tint_mud, tint_sand, tint_gravel, tint_rock, tint_cliff);
 	vec3 albedo = vec3(0.0);
-	for (int i = 0; i < 5; i++) {
-		albedo += tints[i] * (0.7 + 0.6 * d[i]) * (b[i] / total);
+	for (int k = 0; k < MAX_LAYERS; k++) {
+		albedo += tints[ord[k]] * (0.7 + 0.6 * sf[k].d) * (b[k] / total);
 	}
 	// Mid-scale drift: the macro noise's red channel at mid_scale_m, offset so it is not the layer-boundary noise.
 	float mid = texture(macro_variation, local_pos.xz / mid_scale_m + 0.31).r;
@@ -314,20 +309,12 @@ void fragment() {
 		mid = mix(mid, texture(macro_variation, vec2(local_pos.x + local_pos.z, local_pos.y) / mid_scale_m + 0.31).r, steep);
 	}
 	ALBEDO = albedo * biome_tint * COLOR.rgb * (1.0 + (big - 0.5) * 2.0 * macro_strength) * (1.0 + (mid - 0.5) * 2.0 * mid_strength);
-	// Each layer's own roughness, blended like its colour. The soft layers' textures vary their value around the layer's.
-	float r_mud = rough_mud;
-	if (far < 1.0 && b[0] > 0.0) {
-		r_mud += (detail(roughness_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) - 0.5) * rough_detail * (1.0 - far);
+	// Each layer's own roughness, blended like its colour. The soft layers' maps vary their value around the layer's.
+	float rough = 0.0;
+	for (int k = 0; k < MAX_LAYERS; k++) {
+		rough += (rough_of[ord[k]] + (sf[k].r - 0.5) * rough_detail * (1.0 - far)) * b[k];
 	}
-	float r_sand = rough_sand;
-	if (far < 1.0 && b[1] > 0.0) {
-		r_sand += (detail(roughness_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) - 0.5) * rough_detail * (1.0 - far);
-	}
-	float r_gravel = rough_gravel;
-	if (far < 1.0 && b[2] > 0.0) {
-		r_gravel += (detail(roughness_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) - 0.5) * rough_detail * (1.0 - far);
-	}
-	float rough = (r_mud * b[0] + r_sand * b[1] + r_gravel * b[2] + rough_rock * b[3] + rough_cliff * b[4]) / total;
+	rough /= total;
 	// Lighter scoured patches are a little smoother, darker silt a little rougher.
 	ROUGHNESS = clamp(rough * roughness_scale - (mid - 0.5) * 2.0 * mid_strength * 0.5, 0.0, 1.0);
 	SPECULAR = 0.3;
@@ -336,12 +323,10 @@ void fragment() {
 	vec3 n_world = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
 	if (far < 1.0) {
 		vec3 t = vec3(0.0);
-		if (b[0] > 0.0) { t += tilt(normal_mud, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[0]; }
-		// The biomes' ripple strength (vertex alpha) flattens sand's ripples where they would not form.
-		if (b[1] > 0.0) { t += tilt(normal_sand, local_pos, dpx, dpy, inv_m, steep, sw, tiling_sand) * b[1] * COLOR.a; }
-		if (b[2] > 0.0) { t += tilt(normal_gravel, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[2]; }
-		if (b[3] > 0.0) { t += tilt(normal_rock, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[3]; }
-		if (b[4] > 0.0) { t += tilt(normal_cliff, local_pos, dpx, dpy, inv_m, steep, sw, tiling) * b[4]; }
+		for (int k = 0; k < MAX_LAYERS; k++) {
+			// The biomes' ripple strength (vertex alpha) flattens sand's ripples where they would not form.
+			t += sf[k].t * b[k] * (ord[k] == 1 ? COLOR.a : 1.0);
+		}
 		t = t / total * normal_strength * (1.0 - far);
 		n_world = normalize(n_world - t);
 	}

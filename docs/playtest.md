@@ -132,6 +132,22 @@ Keys: 1 to 7 stand in front of a lane; V cycles the view (diver at 1.7 m, sub at
 
 `xvfb-run -a tools/terrain_material_sheet.sh [lamp|sun|side] [out.png]` writes a contact sheet, a row per lane and a column per view. The current sheets are in `docs/shots/2344/`. Add `--ripple <0-1>` to a `--shot` to draw the strip with a biome's ripple strength (#2333); the shots in `docs/shots/2333/` compare 1 and 0.2 on sand.
 
+The terrain material reads its layers from one texture array and blends only the three heaviest layers at a pixel (#2332). `docs/shots/2332/` compares it with the old shader (separate samplers, all five layers) on the terrain shot patches. To time the two on your GPU, run the shot twice, with and without `--before`, and compare the printed means:
+
+```bash
+git show f24c259e:src/terrain/terrain.gdshader > /tmp/terrain_before.gdshader
+```
+
+```bash
+tools/shot.sh terrain_hard --bench 120 --before /tmp/terrain_before.gdshader
+```
+
+```bash
+tools/shot.sh terrain_hard --bench 120
+```
+
+`TerrainMaterial.layer_count = 2` blends only the two heaviest layers, which is cheaper again.
+
 ## Suit lab
 
 Open `src/lab/suit_lab.tscn` in the editor and run it (F6). It is single-player and not reachable from a session. A greybox hard-suit diver walks a patch of seabed in first person through the helmet frame; the seabed has a panel, a valve and a hatch (props), a ledge to hop up and a gap to cross.

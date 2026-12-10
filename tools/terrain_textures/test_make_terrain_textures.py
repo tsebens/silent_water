@@ -33,7 +33,42 @@ def test_expected_files(tmp_path):
     names = {p.name for p in mt.write(tmp_path)}
     want = {f"{l}_{k}.png" for l in mt.LAYERS for k in ("detail", "normal")} | {"macro_variation.png"}
     want |= {f"{l}_roughness.png" for l in mt.SOFT_LAYERS}
+    want |= {f"{mt.ARRAY_STEM}.webp"}
     assert names == want
+
+
+def _committed_maps() -> dict[str, Image.Image]:
+    maps = {}
+    for layer in mt.LAYERS:
+        for kind in ("detail", "normal", "roughness"):
+            f = ASSETS / layer / f"{layer}_{kind}.png"
+            if f.exists():
+                maps[f"{layer}_{kind}"] = Image.open(f)
+    return maps
+
+
+def test_the_layer_array_packs_each_layer_into_one_slice():
+    """#2332: slice i is LAYERS[i]; R detail, G roughness (neutral without one), B/A the normal's x/y."""
+    maps = _committed_maps()
+    arr = np.asarray(mt.pack_layers(maps))
+    n = mt.SOFT_SIZE
+    assert arr.shape == (n * len(mt.LAYERS), n, 4)
+    for i, layer in enumerate(mt.LAYERS):
+        s = arr[i * n:(i + 1) * n]
+        assert np.array_equal(s[..., 0], np.asarray(maps[f"{layer}_detail"])), layer
+        normal = np.asarray(maps[f"{layer}_normal"])
+        assert np.array_equal(s[..., 2], normal[..., 0]) and np.array_equal(s[..., 3], normal[..., 1]), layer
+        if layer in mt.SOFT_LAYERS:
+            assert np.array_equal(s[..., 1], np.asarray(maps[f"{layer}_roughness"])), layer
+        else:
+            assert (s[..., 1] == mt.NEUTRAL_ROUGHNESS).all(), layer
+
+
+def test_the_committed_layer_array_matches_the_committed_layers():
+    """Fast check of the committed array (the full regeneration test covers it too, slowly)."""
+    committed = ASSETS / mt.ARRAY_STEM / f"{mt.ARRAY_STEM}.webp"
+    assert np.array_equal(np.asarray(Image.open(committed)), np.asarray(mt.pack_layers(_committed_maps())))
+    assert committed.stat().st_size < 5 * 1024 * 1024, "within the repository's file size limit"
 
 
 def _edge_ok(a: np.ndarray) -> bool:
