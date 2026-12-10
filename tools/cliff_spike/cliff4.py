@@ -279,6 +279,20 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         bad_ = (curv < -1e-4) & (fr_ > 0.7 / np.maximum(-curv, 1e-9))
         print("inward bends: tightest radius", round(1 / max((-curv).max(), 1e-9), 1), "; face out to", round(float(fr_.max()), 1), ";", int(bad_.sum()), "samples where the foot is past 0.7 of the radius")
     Tu = yq_u + (bot_u + drop_u + Q["cap"] - yq_u) * w_end(us)   # the top, tapering to the slope at open ends
+    # a wall stands no taller than the ground behind its top. At the head of a side pocket, say, the ground is a ramp well
+    # below the level the walls reach elsewhere, and a wall built to that level is a shell standing clear of it: where the
+    # ground under and just behind the face does not come up to most of the wall's height the rock fades out, as at an
+    # open end. (Not where the wall has two sides, a spur or a ridge: there the far side's face ends it.)
+    vt_ = wall_u - tanb * (Tu - foot)
+    g_ = np.max([nat(us, np.minimum(vt_ - 8.0 + b_, 0.0)) for b_ in np.arange(0.0, float(np.max(8.0 - vt_)) + 2.0, 2.0)], axis=0)
+    r_g = (g_ + Q["cap"] - yq_u) / np.maximum(Tu - yq_u, 1e-6)
+    w_g = np.where(np.isfinite(room_b) | (Tu - yq_u < 1.0), 1.0, np.clip((r_g - 0.6) / 0.3, 0, 1))
+    w_g = smooth(np.minimum.reduce([np.roll(w_g, k_) if closed else w_g[np.clip(np.arange(n_l) + k_, 0, n_l - 1)] for k_ in range(-8, 9)]), 6.0 / s)
+    if os.environ.get("DEBUG"):
+        e5 = np.flatnonzero(np.diff(np.concatenate([[0], (w_g < 0.5).astype(int), [0]])))
+        print("rock fades out for want of ground behind at u:", [(round(us[a_], 1), round(us[min(b_, n_l - 1)], 1)) for a_, b_ in zip(e5[::2], e5[1::2])])
+    w_end = lambda u, w_old=w_end: w_old(u) * ip(np.asarray(u, float), w_g)
+    Tu = yq_u + (bot_u + drop_u + Q["cap"] - yq_u) * w_end(us)
     Bu = ft_u - 4.0
     T = float(Tu.max())
 
@@ -519,6 +533,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         i0_, i1_ = (int(np.clip(np.rint((x_ - us[0]) / ds), 0, n_l - 1)) for x_ in (P[:, 0].min(), P[:, 0].max()))
         cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
         short = False
+        kap_ = float(np.abs(curv[i0_:i1_ + 1]).max()) if i1_ >= i0_ else float(abs(curv[i0_]))
+        # a face is carried to the world by its corners, so across a bend it is a chord and stands off the curve the seabed
+        # was cut to (a moat behind it round the outside of a hairpin): how wide a strip stays within a quarter unit
+        du_bend = max(1.5, np.sqrt(2.0 / (1.0 / kap_ + 30.0)) / kap_) if kap_ > 1e-4 else 1e9
         y_ref = min(box_of(c)[3], float(top_u[i0_:i1_ + 1].min())) - 1.0     # the block is buried behind up to here
         vb_ = -np.inf; vface_ = float(wall(m[0])) + z0
         for iu_ in range(i0_, i1_ + 1):
@@ -595,9 +613,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                     continue
                 if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
                     continue                           # a wall between two pieces of the same cell
-                u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = wall(u) + a[:, 2] + z0
-                xz_ = XZ(u, v); w = np.stack([xz_[:, 0], y + base(u), xz_[:, 1]], 1)
-                out.append({"pts": w, "bevel": face["bevel"], "ya": y + base(u), "u0": float(m[0])})
+                for a in strips(a, du_bend):           # round a tight bend, in strips narrow enough to follow it
+                    u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = wall(u) + a[:, 2] + z0
+                    xz_ = XZ(u, v); w = np.stack([xz_[:, 0], y + base(u), xz_[:, 1]], 1)
+                    out.append({"pts": w, "bevel": face["bevel"], "ya": y + base(u), "u0": float(m[0])})
             blocks.append(out)
 
     # the seabed: cut back to the foot, lying only on broad ledges (the rock's height at each (u, v), from the cells)
@@ -662,6 +681,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         alive &= (vs[None, :] <= Vm[:, j:j + 1]) | ~has
         H = np.where(alive & has, ys[j], H)
     Hp = np.pad(H, ((5, 5), (0, 5)), mode="edge")
+    Hraw = H.copy()
     H = np.min([Hp[5 + du:5 + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-5, 6) for dv in (0, 3, 5)], axis=0)
     Vtop = np.array([col[col > -1e8][-1] if (col > -1e8).any() else 1e9 for col in V])
 
@@ -683,6 +703,11 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     kk_ = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2); kk_ /= kk_.sum()                 # the top's front, without the jumps from block to block
     Vts = np.convolve(np.pad(Vt, 9, mode="wrap" if closed else "edge"), kk_, mode="valid")
 
+    # the silt banks up behind the top at BANK; where the ground behind stands well above the top it banks more steeply, so
+    # that it is back at the ground within a few metres and no wide bowl is dug behind the wall
+    bank0 = float(os.environ.get("BANK", 2.5)); reach_ = float(os.environ.get("BANK_REACH", 5.0))
+    bank_u = smooth(np.clip((nat(us, Vts - reach_) - Tu) / reach_, bank0, max(bank0, 2.5)), 3.0)
+
     def carved(u, v, n=None):
         u = np.asarray(u, float); v = np.asarray(v, float) + 0 * u
         n = nat(u, v) if n is None else n; w = w_end(u)
@@ -691,8 +716,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         fv_ = np.clip((v - vs[0]) / 0.5, 0, len(vs) - 1); j0 = np.floor(fv_).astype(int); b = fv_ - j0; j1 = np.minimum(j0 + 1, len(vs) - 1)
         Hh = (H[i0, j0] * (1 - a) + H[i1, j0] * a) * (1 - b) + (H[i0, j1] * (1 - a) + H[i1, j1] * a) * b   # between samples, so no steps
         iu = np.clip(np.rint(fu_).astype(int), 0, len(us) - 1)
+        # H is lowered to the lowest rock nearby along the wall, so that no silt shows beside a block. Behind a block's own
+        # top edge that would leave the silt at the level of a neighbour whose top stands further back: a moat behind the
+        # block, its back in the open. There the silt comes up to the rock of this stretch itself.
+        own = v < np.minimum(Vtop[i0], Vtop[i1]) - 1.5
+        Hh = np.where(own, np.maximum(Hh, np.minimum(np.minimum(Hraw[i0, j0], Hraw[i0, j1]), np.minimum(Hraw[i1, j0], Hraw[i1, j1]))), Hh)
         vt = Vts[i0] * (1 - a) + Vts[i1] * a
-        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * float(os.environ.get("BANK", 2.5))                          # behind the top's front the silt banks up to the ground as it was
+        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * (bank_u[i0] * (1 - a) + bank_u[i1] * a)                          # behind the top's front the silt banks up to the ground as it was
         kb_ = np.clip((vt - v - 8.0) / 10.0, 0, 1); kb_ = kb_ * kb_ * (3 - 2 * kb_)   # and well behind it the ground is left as it was
         lid = lid + kb_ * (np.maximum(n, lid) - lid)
         fu = ft_u[iu]; wf = wall_u[iu] - tanb * (fu - foot)             # the face at its own foot
@@ -725,7 +755,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                 w_ = ip(u, cap["V"]) - v
                 iu_ = np.clip(np.rint((u - us[0]) / ds).astype(int), 0, n_l - 1); iw_ = np.rint(w_ / 0.5).astype(int)
                 okc = (iw_ >= 0) & (iw_ < cap["H"].shape[1])
-                out_ = np.where(okc, np.minimum(out_, np.maximum(cap["H"][iu_, np.clip(iw_, 0, cap["H"].shape[1] - 1)], out_ - 2.0 - 12.0 * np.clip(1.0 - w_ / cap["w"], 0, 1))), out_)   # no pits further back: a slab deep under the silt there stays under
+                out_ = np.where(okc, np.minimum(out_, np.maximum(cap["H"][iu_, np.clip(iw_, 0, cap["H"].shape[1] - 1)], out_ - float(os.environ.get("RIM_CLEAR", 3.0)) * (0.4 + 0.6 * np.clip(1.0 - w_ / cap["w"], 0, 1)))), out_)   # no pits further back: a slab deep under the silt there stays under
             return out_
 
         def y(self, x, z):
@@ -902,7 +932,41 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
     vfront = np.where(low.any(axis=1), np.where(low, V, -1e9).max(axis=1), np.nan)
     cov = V > -1e8
     lost = np.where(cov, wall(us)[:, None] - tanb * (ys[None, :] - foot) - V, 0.0).sum(axis=1) / np.maximum(cov.sum(axis=1), 1)
+    if os.environ.get("PROBE"):                          # x0,z0,x1,z1 (units): each stage of the seabed along that line
+        pr = [float(a_) / SC for a_ in os.environ["PROBE"].split(",")]; cv_ = Carved()
+        for t_ in np.linspace(0, 1, 25):
+            x_ = np.array([pr[0] + (pr[2] - pr[0]) * t_]); z_ = np.array([pr[1] + (pr[3] - pr[1]) * t_])
+            u_, v_ = UV(x_, z_); n_ = t.y(x_, z_); i_ = int(np.clip(np.rint((u_[0] - us[0]) / ds), 0, n_l - 1))
+            print("probe %d: x %.0f z %.0f u %.1f v %.1f nat %.1f | carved %.1f at %.1f y %.1f | Vtop %.1f Vts %.1f Tu %.1f stop %.1f opp_near %s end %.1f" % (
+                which, x_[0] * SC, z_[0] * SC, u_[0], v_[0], n_[0] * SC, float(carved(u_, v_, n_ - base(u_))[0] + base(u_)[0]) * SC, float(cv_.at(u_, v_, n_)[0]) * SC, float(cv_.y(x_, z_)[0]) * SC,
+                Vtop[i_], Vts[i_], (Tu[i_] + base_u[i_]) * SC, stop_u[i_], bool(opp_near[i_]), float(ip(u_, end_u)[0])))
     return blocks, Carved(), dict(udir=udir, vdir=vdir, XZ=XZ, seam=(XZ(u_lo, 0.0), nrm_[0]), drop=drop_u, closed=closed, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
+
+
+def strips(a, du):
+    """A face (points, x along the wall) cut into strips no wider than du along x."""
+    x0, x1 = float(a[:, 0].min()), float(a[:, 0].max())
+    if x1 - x0 <= du:
+        return [a]
+    n = int(np.ceil((x1 - x0) / du)); out = []
+    def half(q, h, sg):                                # keep sg * (x - h) <= 0
+        r_ = []
+        for i in range(len(q)):
+            p0, p1 = q[i], q[(i + 1) % len(q)]; d0, d1 = sg * (p0[0] - h), sg * (p1[0] - h)
+            if d0 <= 1e-9:
+                r_.append(p0)
+            if (d0 < -1e-9 and d1 > 1e-9) or (d0 > 1e-9 and d1 < -1e-9):
+                r_.append(p0 + (p1 - p0) * (d0 / (d0 - d1)))
+        return np.array(r_) if len(r_) >= 3 else None
+    for k in range(n):
+        q = a
+        if k > 0:
+            q = half(q, x0 + (x1 - x0) * k / n, -1.0)
+        if q is not None and k < n - 1:
+            q = half(q, x0 + (x1 - x0) * (k + 1) / n, 1.0)
+        if q is not None:
+            out.append(q)
+    return out
 
 
 def grounded(blocks, t, pad=0.3, cell=12.0):
