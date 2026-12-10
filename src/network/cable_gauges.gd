@@ -16,9 +16,13 @@ static func _load() -> void:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	assert(parsed is Dictionary, "CableGauges: %s did not parse" % PATH)
 	var gauges: Dictionary = (parsed as Dictionary).get("gauges", {})
+	# Filled aside and swapped in whole: the generator reads the table from worker threads, and a reader must never
+	# see it half built.
+	var loaded: Array[Dictionary] = []
 	for key: StringName in ORDER:
 		assert(gauges.has(String(key)), "CableGauges: no '%s' gauge" % key)
-		_entries.append(gauges[String(key)] as Dictionary)
+		loaded.append(gauges[String(key)] as Dictionary)
+	_entries = loaded
 
 
 ## Forget the cached table (tests).

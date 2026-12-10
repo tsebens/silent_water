@@ -24,6 +24,13 @@ var _cliff: TerrainGrid
 var _tuning: NetworkTuning
 ## The height-change cost in force for the search being run.
 var _hcc: float = 0.0
+## Cables already laid through each cell ([method occupy]); empty until the first.
+## Search once, at the tuned height-change cost, without trying stiffer costs: a rough route, about a fifth of the
+## work, for seeing which way a line goes (#2309).
+var quick: bool = false
+var _taken: PackedInt32Array = PackedInt32Array()
+## Ends of the route being searched, near which sharing a cell is free.
+var _ends: PackedVector2Array = PackedVector2Array()
 
 
 func _init(heights: TerrainGrid, chasm: TerrainGrid, cliff: TerrainGrid, tuning: NetworkTuning) -> void:
@@ -43,7 +50,12 @@ func route(from: Vector2, to: Vector2) -> PackedVector3Array:
 ## The stages of [method route], for measuring: &"raw" (cell path), &"taut" (after shortcut), &"smooth" (after
 ## chaikin), all plan views as PackedVector2Array, and &"polyline" (the draped result, PackedVector3Array).
 func route_stages(from: Vector2, to: Vector2) -> Dictionary:
+	_ends = PackedVector2Array([from, to])
 	var want: float = _tuning.height_change_cost
+	if quick:
+		var once: Dictionary = _stages(from, to, want)
+		_hcc = want
+		return once
 	var best: Dictionary = _stages(from, to, 0.0)
 	if want > 0.0:
 		var ref_len: float = RouteSmoothing.length(best[&"polyline"])
@@ -83,6 +95,8 @@ func _stages(from: Vector2, to: Vector2, cost: float) -> Dictionary:
 			total += _step_cost(cells[k - 1], c)
 		cum.append(total)
 		pts.append(_heights.cell_to_world(c % _heights.nx, c / _heights.nx))
+	_fan(pts, from, false)
+	_fan(pts, to, true)
 	pts[0] = from
 	pts[pts.size() - 1] = to
 	var taut: PackedVector2Array = RouteSmoothing.shortcut(pts, cum, _segment_cost, SHORTCUT_SLACK)
@@ -93,6 +107,25 @@ func _stages(from: Vector2, to: Vector2, cost: float) -> Dictionary:
 		&"smooth": smooth,
 		&"polyline": RouteSmoothing.drape(smooth, _heights, _heights.cell_m * 0.5),
 	}
+
+
+## Shift the cell path [param pts] near one end so it starts at [param end] rather than its cell's centre, the
+## shift fading out over [member NetworkTuning.shared_route_free_m]. Cables leaving one junction from glands a metre
+## or so apart then run side by side out of it instead of weaving through the same cell centres (#2309).
+func _fan(pts: PackedVector2Array, end: Vector2, at_end: bool) -> void:
+	var n: int = pts.size()
+	var first: int = n - 1 if at_end else 0
+	var shift: Vector2 = end - pts[first]
+	var free: float = maxf(_tuning.shared_route_free_m, 0.001)
+	var run: float = 0.0
+	for k: int in range(n):
+		var i: int = n - 1 - k if at_end else k
+		if k > 0:
+			run += pts[i].distance_to(pts[i + 1 if at_end else i - 1])
+		var w: float = 1.0 - run / free
+		if w <= 0.0:
+			return
+		pts[i] += shift * w
 
 
 ## Route markers for a polyline from [method route], at the tuned spacing.
@@ -112,13 +145,45 @@ func _step_cost(from_idx: int, to_idx: int) -> float:
 	return d + (_tuning.slope_cost + _hcc) * climb + _penalty(to_idx) * d / _heights.cell_m
 
 
+## Record [param polyline] as laid: every cell it passes through costs a later route
+## [member NetworkTuning.shared_route_cost] more to enter, once per cable.
+func occupy(polyline: PackedVector3Array) -> void:
+	if _taken.is_empty():
+		_taken.resize(_heights.nx * _heights.nz)
+	var seen: Dictionary = {}
+	for k: int in range(polyline.size()):
+		var a: Vector3 = polyline[k]
+		var b: Vector3 = polyline[mini(k + 1, polyline.size() - 1)]
+		var n: int = maxi(1, int(ceil(Vector2(a.x, a.z).distance_to(Vector2(b.x, b.z)) / (_heights.cell_m * 0.25))))
+		for s: int in range(n + 1):
+			var p: Vector3 = a.lerp(b, float(s) / n)
+			var c: Vector2i = _heights.world_to_cell(p.x, p.z)
+			if c.x < 0 or c.y < 0 or c.x >= _heights.nx or c.y >= _heights.nz:
+				continue
+			var idx: int = _heights.index(c.x, c.y)
+			if not seen.has(idx):
+				seen[idx] = true
+				_taken[idx] += 1
+
+
 func _penalty(idx: int) -> float:
-	var p: float = 0.0
+	var p: float = _shared(idx)
 	if _chasm != null and _chasm.data[idx] <= 0.0:
 		p += _tuning.chasm_cost
 	if _cliff != null and _cliff.data[idx] <= _heights.cell_m * 0.5:
 		p += _tuning.cliff_cost
 	return p
+
+
+## Cost of entering a cell other cables already lie in: none near either end of the route being searched.
+func _shared(idx: int) -> float:
+	if _taken.is_empty() or _taken[idx] == 0 or _tuning.shared_route_cost <= 0.0:
+		return 0.0
+	var c: Vector2 = Vector2(_heights.x_of(idx % _heights.nx), _heights.z_of(idx / _heights.nx))
+	for e: Vector2 in _ends:
+		if c.distance_to(e) <= _tuning.shared_route_free_m:
+			return 0.0
+	return _tuning.shared_route_cost * _taken[idx]
 
 
 ## Cost of a straight run, sampled at quarter-cell steps (fine enough not to skip a rise) with the same terms

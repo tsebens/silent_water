@@ -1,9 +1,10 @@
 slug: cable_gland
 group: facility_parts
 kind: element
-summary: 'Heavy cable gland, 1.0 m tall: a flanged concrete collar with a steel clamp ring and an armoured cable
-  stub rising from it. Three sizes by flange radius: field 0.57 m, trunk 0.78 m, hub 1.43 m. Static; no script.
-  Cable is the stub''s end on the axis, (0, 1.0, 0).'
+summary: 'Heavy cable gland on a vault wall: a top hat on its side, its brim flush on the wall and its body square
+  to it, a steel clamp ring at the mouth and the cable''s plug (2 x the cable, the body 1.2 x the plug) in it. Three
+  sizes from the cable gauge table: field, trunk, hub. Static; no script. Plug is its own node; Cable is the plug''s
+  end (sizes.*.cable_exit_mm).'
 tags:
 - cable
 - gland
@@ -15,39 +16,56 @@ scene: res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn
 sizes:
   field:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn
-    radius_mm: 570.0
+    radius_mm: 194.4
     footprint_mm:
-    - 1140.0
-    - 1140.0
-    triangles: 216
+    - 388.8
+    - 352.8
+    cable_exit_mm:
+    - 0.0
+    - 234.4
+    - 352.8
+    triangles: 268
   trunk:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn
-    radius_mm: 780.0
+    radius_mm: 324.0
     footprint_mm:
-    - 1560.0
-    - 1560.0
-    triangles: 216
+    - 648.0
+    - 588.0
+    cable_exit_mm:
+    - 0.0
+    - 364.0
+    - 588.0
+    triangles: 268
   hub:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn
-    radius_mm: 1430.0
+    radius_mm: 518.4
     footprint_mm: &id001
-    - 2860.0
-    - 2860.0
-    triangles: 216
+    - 1036.8
+    - 940.8
+    cable_exit_mm:
+    - 0.0
+    - 558.4
+    - 940.8
+    triangles: 268
 footprint_mm: *id001
-stand_out_mm: 0.0
-mount: floor at Y=0, cable axis through the origin; place the size whose radius the program gives
-anchor: Cable (Marker3D) at (0, 1.0, 0), the cable's exit point on the axis
+stand_out_mm: 940.8
+mount: 'on a vault wall: the origin on the wall at the seabed, +Z out along the wall''s normal; radius_mm is the
+  brim''s'
+anchor: 'Cable (Marker3D) at the plug''s end on the axis, (0, axis height, tip) per size (sizes.*.cable_exit_mm):
+  the cable leaves it level along +Z'
 uses: []
-triangles: 216
+triangles: 268
 built_by: tools/cadkit/scenes/cable_gland.py
 files:
 - cable_gland_field.glb
 - cable_gland_field.tscn
+- cable_gland_field_plug.glb
 - cable_gland_hub.glb
 - cable_gland_hub.tscn
+- cable_gland_hub_plug.glb
 - cable_gland_trunk.glb
 - cable_gland_trunk.tscn
+- cable_gland_trunk_plug.glb
 - component.yaml
 - review/.gdignore
 - review/cameras.json
