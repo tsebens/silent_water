@@ -6,6 +6,7 @@ shader_type spatial;
 // order, each texel packing R detail, G roughness (0.5 where a layer has none), B and A the normal's x and y, so one fetch
 // reads all of a layer. Only the three heaviest layers at a pixel are read and blended (layer_count, 2 or 3): the weight of
 // the next heaviest is taken off all three, so a layer has faded to nothing by the time another overtakes it (no seam).
+// Never quite all of it: an exact tie with the heaviest still leaves the tied layers a sliver each (#2370).
 // Flat ground projects the textures top-down on the tile's local x/z (the tile is in world metres, so the pattern stays
 // on the ground). Steep ground would stretch that, so fragments whose surface normal's up component is below
 // steep_threshold (blended over steep_blend) project from the side instead: the x-facing and z-facing planes, weighted by
@@ -259,7 +260,9 @@ void fragment() {
 		}
 	}
 	int kept = clamp(layer_count, 1, MAX_LAYERS);
-	float cut = w[ord[kept]];
+	// Kept just below the heaviest weight (#2370): where the first layer left out ties the kept ones (four layers at
+	// 64/255), taking all of its weight off would leave none and the pixel black. The tied layers keep a sliver each instead.
+	float cut = min(w[ord[kept]], w[ord[0]] - 0.0001);
 	float lw[MAX_LAYERS];
 	Surface sf[MAX_LAYERS];
 	for (int k = 0; k < MAX_LAYERS; k++) {
