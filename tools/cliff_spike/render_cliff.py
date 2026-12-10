@@ -216,6 +216,11 @@ views = {k_: (p_ * VS, mid + (t_ - mid) * VS) for k_, (p_, t_) in views.items()}
 if "seam" in info:                                     # where a ring's two ends meet
     sm_ = info["seam"]; sp = Vector((sm_[0], -sm_[1], info["ymid"])); sn = Vector((sm_[2], -sm_[3], 0))
     views["seam"] = (sp - mid + sn * 95 * VS + Vector((0, 0, 10 * VS)), sp)
+if os.environ.get("CAM"):                              # CAM=x,y,z,tx,ty,tz: a camera at a world point (y up), looking at another
+    rc = info.get("rect_c", [0.0, 0.0])
+    q_ = [float(a_) for a_ in os.environ["CAM"].split(",")]
+    w2b = lambda x_, y_, z_: Vector((x_ - rc[0], -(z_ - rc[1]), y_))
+    views["cam"] = (w2b(*q_[:3]) - mid, w2b(*q_[3:]))
 for name, (pos, tgt) in views.items():
     if name not in os.environ.get("VIEWS", "wide,along,near").split(","): continue
     cam.location = mid + pos

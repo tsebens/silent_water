@@ -250,7 +250,11 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         lo_, hi_ = Q["min_drop"]                           # the rock fades out there as it does at an open end
         ang_ = np.degrees(np.arctan2(smooth(top_r - bot_r, 8.0 / s), smooth(np.maximum(wid_r, 0.5), 8.0 / s)))   # how steep the band is
         a0_, a1_ = Q["min_angle"]
-        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1), 8.0 / s)
+        rad_ = 1.0 / np.maximum(smooth(curv, 3.0 / s), 1e-6)   # round the nose of a thin spur the blocks have no room: let it be ground
+        w_bend = np.clip((rad_ - 7.0) / (16.0 - 7.0), 0, 1)
+        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1) * w_bend, 8.0 / s)
+        if os.environ.get("DUMP"):                       # the along-guide profiles, for checking one stretch
+            np.savez(os.environ["DUMP"] + "_%d.npz" % which, line=line * SC, us=us, room=room_b, drop=drop_u, ang=ang_, rad=rad_, top=top_u, bot=bot_u, w=w_drop)
         if os.environ.get("DEBUG"):
             print("band angle pct 5/25/50/75/95", np.percentile(ang_, [5, 25, 50, 75, 95]).round(0))
         w_open = w_end
@@ -336,6 +340,16 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             room = float(wall(m[0])) - tanb * (yt - foot) - vn
             below = max(float(ip(m[0], Tu)) - yt, 0.0)
             c["d"] = min(max(c["d"], room - (1.0 + Q["hug"] * below)), max(room, 0.0) + 2.5 + 0.8 * below)   # nor far behind it: no pits in the rim
+    # no deep undercut: the rim pulled out to the ground must not overhang a face set far back beneath it (a lid
+    # across the top, and the seabed carved out behind it). Top down, a cell sits at most a step behind the one above.
+    bx_ = np.array([box_of(c) for c in cells]); o_ = np.argsort(-bx_[:, 3])
+    for i_ in np.concatenate([o_, o_]):
+        a_, b_, lo_, hi_ = bx_[i_]
+        ov_ = np.minimum(bx_[:, 1], b_) - np.maximum(bx_[:, 0], a_)
+        up_ = (ov_ > 0.3 * np.minimum(bx_[:, 1] - bx_[:, 0], b_ - a_)) & (bx_[:, 2] > 0.5 * (lo_ + hi_)) & (bx_[:, 2] < hi_ + 4.0)
+        up_[i_] = False
+        if up_.any():
+            cells[i_]["d"] = min(cells[i_]["d"], min(cells[k_]["d"] for k_ in np.flatnonzero(up_)) + 1.5)
     n_big = len(cells)
 
     # the weathering, each kind with its own strength from place to place
@@ -609,6 +623,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         e2 = np.flatnonzero(np.diff(np.concatenate([[0], (hole_ > 0).astype(int), [0]])))
         print("holes in the rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), int(hole_[a_:b_].max())) for a_, b_ in zip(e2[::2], e2[1::2])])
         print("no rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), "Tu-Bu", round(float((Tu - Bu)[a_:b_].min()), 1), round(float((Tu - Bu)[a_:b_].max()), 1)) for a_, b_ in zip(e_[::2], e_[1::2])])
+    if os.environ.get("DUMP"):
+        np.savez(os.environ["DUMP"] + "_top%d.npz" % which, V=np.where(V > -1e8, V * SC, np.nan), ys=(ys * SC), base=base_u * SC, us=us, Tu=(Tu + base_u) * SC, Vtop=Vtop * SC, H=(H + base_u[:, None]) * SC, vs=vs * SC, R0=(R0) * SC, ft=(ft_u + base_u) * SC)
     Vt = np.where(Vtop > 1e8, np.nan, Vtop); Vt = np.where(np.isnan(Vt), np.nanmin(Vt) if np.isfinite(Vt).any() else 0.0, Vt)
     kk_ = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2); kk_ /= kk_.sum()                 # the top's front, without the jumps from block to block
     Vts = np.convolve(np.pad(Vt, 9, mode="wrap" if closed else "edge"), kk_, mode="valid")
@@ -642,6 +658,10 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         def y(self, x, z):
             u, v = UV(x, z)
             return np.where((u > u_lo) & (u < u_hi) & (v > v_lo - 20) & (v < ip(u, end_u) + 14), carved(u, v, t.y(x, z) - base(u)) + base(u), t.y(x, z))
+
+        def d(self, x, z):                             # how far from the guide, for choosing between formations
+            u, v = UV(x, z)
+            return np.where((u > u_lo) & (u < u_hi), np.abs(v), 1e9)
 
     low = (ys[None, :] < ft_u[:, None] + 4.0) & (V > -1e8)   # for the rockfall: the wall's front near its foot, and how much broke away above
     vfront = np.where(low.any(axis=1), np.where(low, V, -1e9).max(axis=1), np.nan)
@@ -753,9 +773,14 @@ if __name__ == "__main__":
         built.append(b_)
     blocks = [bl for b_ in built for bl in b_[0]]; info = built[0][2]
 
-    class Carved:                                      # each formation only ever lowers the ground, so the lowest wins
-        def y(self, x, z):
-            return np.min([b_[1].y(x, z) for b_ in built], axis=0)
+    class Carved:                                      # each point takes the cut of the wall it is nearest to: a wall's cut
+        def y(self, x, z):                             # in front of its foot must not run on up the far wall of a chasm
+            if len(built) == 1:
+                return built[0][1].y(x, z)
+            n_ = t.y(x, z)
+            cut_ = np.array([n_ - b_[1].y(x, z) for b_ in built]); d_ = np.array([b_[1].d(x, z) for b_ in built])
+            w_ = np.exp(-(d_ - d_.min(axis=0)) / 4.0); w_ /= w_.sum(axis=0)
+            return n_ - (w_ * cut_).sum(axis=0)
     carved = Carved()
     t1 = time.time()
     c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
@@ -786,8 +811,11 @@ if __name__ == "__main__":
     sz_ = np.sort([pl["size"] for pl in places])
     print(f"rockfall: {len(places)} rocks; size median {sz_[len(sz_) // 2]:.1f} m, 90% under {sz_[int(len(sz_) * 0.9)]:.1f} m, largest {sz_[-1]:.1f} m")
     tv, tt = C.terrain_mesh(carved, rect, step=1.0)
+    if os.environ.get("DUMP"):                           # how far the seabed was cut down, for checking where
+        np.savez(os.environ["DUMP"] + "_rock.npz", v=(v - c) * S + c * S, tris=tris)
+        np.save(os.environ["DUMP"] + "_cut.npy", np.column_stack([tv * S, (t.y(tv[:, 0], tv[:, 2]) - tv[:, 1]) * S]))
     rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh((tv - c) * S, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
-    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S),
+    (out / "view.txt").write_text(repr({"rect_c": [float(c[0] * S), float(c[2] * S)], "u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S),
         "c": [float((v[:, 0].mean() - c[0]) * S), float((v[:, 2].mean() - c[2]) * S)],
         "seam": [float((info["seam"][0][0] - c[0]) * S), float((info["seam"][0][1] - c[2]) * S), float(info["seam"][1][0]), float(info["seam"][1][1])]}))
     print(f"face {(info['us'][-1] - info['us'][0]) * S:.0f} m long, {(v[:, 1].max() - v[:, 1].min()) * S:.0f} m tall")
