@@ -112,3 +112,21 @@ In the cloud container kiln's GPU renderer refuses the software adapter, so kiln
 `blender_glb.py` renders shaded views of the GLB.
 
 `hard_suit_v1.kiln.js` and `hard_suit_v3.kiln.js` are the first hand-placed passes, kept for comparison.
+
+## Second subject: the power plant (#2364)
+
+`power_plant.kiln.js` builds the power plant against its locked concept
+(`assets/models/concepts/infrastructure/power_plant/concept/power_plant_three_quarter.png`, v6), hand-placed from the
+greybox program (`assets/models/facilities/power_plant/program.yaml`, draft 2): the hall and its pilasters, the roof
+slab and corbels, the fluted containment drum and stepped dome, the braced stack, the intake and outfall, the annex with
+its glands and hub cables, the front hatches, readout and mast, and the access cube with the docked sub for context.
+About 7,200 triangles, two passes, no fitting. Site (x, y, z) sits at kiln (x, y, -z); the seabed patch is for the
+comparison shot only.
+
+```
+node kiln.mjs render tools/kiln_spike/power_plant.kiln.js --out out/power_plant.glb --json
+blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant_views.py -- out/power_plant.glb out/shaded
+```
+
+`plant_views.py` renders the GLB from the program's `three_quarter`, `approach` and `back` cameras (Blender's frame is
+the blockout's), so the three-quarter view compares directly with v6.

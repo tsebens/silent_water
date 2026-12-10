@@ -1,6 +1,6 @@
 slug: power_plant
 issue: 2364
-stage: concept
+stage: locked
 description: 'A Raindrop power plant: an unmanned, automated nuclear reactor plant
   standing alone on the open seabed, far from any station, a source of power for the
   seabed cable network. The site is ONLY this: a large, heavy, monolithic reactor
@@ -914,8 +914,20 @@ lineage:
   views: []
   options: {}
   source: {}
-locked: null
-decisions: []
+locked:
+  variant: v6
+  decision: approved
+  reviewer: Tristan
+  notes: 'Round two: the three-quarter view over greybox draft 2 (roof overhang, tall
+    containment drum). Chosen by Tristan 2026-12-10.'
+  at: '2026-12-10T20:03:46Z'
+decisions:
+- variant: v6
+  decision: approved
+  reviewer: Tristan
+  notes: 'Round two: the three-quarter view over greybox draft 2 (roof overhang, tall
+    containment drum). Chosen by Tristan 2026-12-10.'
+  at: '2026-12-10T20:03:46Z'
 brief: null
 cleanups: []
 checks: []
