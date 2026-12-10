@@ -282,7 +282,7 @@ def panel(nz: Noise):
 
 def pitted(nz: Noise):
     """A weathered face: the cement skin eroded into dense pits and pinholes, fine sand standing proud, a few small
-    stones just showing. Rougher and a touch darker than the cast face, with grime in the pits."""
+    stones just showing. Rougher than the cast face, and as light."""
     sand = nz.band(150, 512, 0.0)
     f1, f2, idn = nz.worley(260)                                   # ~8 mm cells: pits 1-5 mm
     rr = np.random.default_rng(nz.rng.integers(1 << 30))
@@ -294,7 +294,9 @@ def pitted(nz: Noise):
     d1, c1, _ = stones(nz, 70)
     show = (d1 > 0.75) & (nz.band(6, 30, 1.2) > 1.3)
     h = nz.band(2, 6, 2.2) * 0.0003 - pit * (0.0015 + 0.002 * erosion) + sand * 0.00012 + np.where(show, d1 * 0.0012, 0)
-    lin = 0.30 * (1 + nz.band(1, 3, 2.0) * 0.07 + sand * 0.06 + nz.band(10, 40, 1.2) * 0.04) * (1 - 0.35 * pit)
+    # as light as the cast face: weathering reads as roughness and relief, not as a darker colour (dark pits at
+    # distance averaged to a dark, fuzzy band beside every arris)
+    lin = 0.35 * (1 + nz.band(1, 3, 2.0) * 0.05 + sand * 0.05 + nz.band(10, 40, 1.2) * 0.03) * (1 - 0.12 * pit)
     alb = lin[..., None] * np.array([1.0, 0.99, 0.96])
     alb = np.where(show[..., None], c1 * 0.9, alb)
     rough = 0.9 + 0.08 * pit + sand * 0.02

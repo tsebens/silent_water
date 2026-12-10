@@ -77,7 +77,11 @@ group_uniforms shading;
 uniform float ao_darken : hint_range(0.0, 1.0) = 0.65;
 uniform float macro_m = 9.0;                                   // large, faint albedo variation (hides repeats), metres
 uniform float macro_strength : hint_range(0.0, 0.5) = 0.12;
-uniform float detail_normal_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float detail_normal_strength : hint_range(0.0, 2.0) = 1.0;   // all surface sets
+uniform float base_normal_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float weathered_normal_strength : hint_range(0.0, 2.0) = 1.0;
+uniform float broken_normal_strength : hint_range(0.0, 2.0) = 0.3;  // the spall's relief is deep: at full strength its facets turned from the light read dark
+uniform float silt_normal_strength : hint_range(0.0, 2.0) = 0.6;
 uniform int debug_view : hint_range(0, 5) = 0;                 // 1 edge, 2 ao, 3 weathered, 4 broken, 5 silt
 
 varying vec3 obj_pos;
@@ -198,10 +202,10 @@ void fragment() {
 	r = mix(r, tri4(broken_roughness, t).r, w_broken);
 	r = mix(r, tri4(silt_roughness, t).r, w_silt);
 
-	vec3 nd = tri_normal(base_normal, tb, n_obj, detail_normal_strength);
-	nd = normalize(mix(nd, tri_normal(weathered_normal, t, n_obj, detail_normal_strength), w_weathered));
-	nd = normalize(mix(nd, tri_normal(broken_normal, t, n_obj, detail_normal_strength), w_broken));
-	nd = normalize(mix(nd, tri_normal(silt_normal, t, n_obj, detail_normal_strength * 0.6), w_silt));
+	vec3 nd = tri_normal(base_normal, tb, n_obj, detail_normal_strength * base_normal_strength);
+	nd = normalize(mix(nd, tri_normal(weathered_normal, t, n_obj, detail_normal_strength * weathered_normal_strength), w_weathered));
+	nd = normalize(mix(nd, tri_normal(broken_normal, t, n_obj, detail_normal_strength * broken_normal_strength), w_broken));
+	nd = normalize(mix(nd, tri_normal(silt_normal, t, n_obj, detail_normal_strength * silt_normal_strength), w_silt));
 
 	ALBEDO = alb;
 	ROUGHNESS = clamp(r, 0.0, 1.0);
