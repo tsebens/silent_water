@@ -1,0 +1,112 @@
+[
+ {
+  "name": "three_quarter",
+  "pos": [
+   -34,
+   16,
+   -34
+  ],
+  "look_at": [
+   0,
+   4,
+   0
+  ],
+  "fov": 42,
+  "light": "sea",
+  "reach": 140
+ },
+ {
+  "name": "approach",
+  "pos": [
+   14,
+   6,
+   -55
+  ],
+  "look_at": [
+   0,
+   4,
+   0
+  ],
+  "fov": 40,
+  "light": "sea",
+  "reach": 140
+ },
+ {
+  "name": "corner",
+  "pos": [
+   -17,
+   3.5,
+   -13
+  ],
+  "look_at": [
+   -11,
+   4,
+   -7
+  ],
+  "fov": 50,
+  "light": "sea",
+  "reach": 140
+ },
+ {
+  "name": "drum",
+  "pos": [
+   -14,
+   15,
+   -14
+  ],
+  "look_at": [
+   -4,
+   12.5,
+   0
+  ],
+  "fov": 45,
+  "light": "sea",
+  "reach": 140
+ },
+ {
+  "name": "back",
+  "pos": [
+   16,
+   5,
+   34
+  ],
+  "look_at": [
+   0,
+   1.5,
+   9
+  ],
+  "fov": 50,
+  "light": "sea",
+  "reach": 140
+ },
+ {
+  "name": "three_quarter_neutral",
+  "pos": [
+   -34,
+   16,
+   -34
+  ],
+  "look_at": [
+   0,
+   4,
+   0
+  ],
+  "fov": 42,
+  "light": "white"
+ },
+ {
+  "name": "corner_neutral",
+  "pos": [
+   -17,
+   3.5,
+   -13
+  ],
+  "look_at": [
+   -11,
+   4,
+   -7
+  ],
+  "fov": 50,
+  "light": "white"
+ }
+]

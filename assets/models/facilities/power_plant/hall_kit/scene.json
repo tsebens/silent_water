@@ -1,0 +1,12 @@
+{
+  "root": "PowerPlantHallKit",
+  "model": "res://assets/models/facilities/power_plant/hall_kit/power_plant_hall_kit.glb",
+  "materials": {
+    "concrete": "res://assets/models/facilities/power_plant/hall_kit/materials/concrete_panel.tres",
+    "concrete_dark": "res://assets/models/facilities/power_plant/hall_kit/materials/concrete_cast_dark.tres",
+    "infra_metal": "res://assets/palette/roles/infra_metal.tres",
+    "infra_metal_light": "res://assets/palette/roles/infra_metal_light.tres",
+    "infra_lamp_amber": "res://assets/palette/roles/infra_lamp_amber.tres",
+    "hazard_stripe": "res://assets/palette/roles/hazard_stripe.tres"
+  }
+}

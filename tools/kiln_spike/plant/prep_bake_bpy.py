@@ -2,7 +2,10 @@
 - <out>/<stem>.glb: every part joined into one mesh (its materials kept as slots): the game mesh;
 - <out>/<stem>_hi.glb: the same with every part's edges bevelled before the join: the high-poly the normal, AO and
   edge maps are baked from.
-blender -b --factory-startup --python-exit-code 1 -P prep_bake_bpy.py -- <kiln.glb> <out_dir> <stem> [bevel_m]"""
+blender -b --factory-startup --python-exit-code 1 -P prep_bake_bpy.py -- <kiln.glb> <out_dir> <stem> [bevel_m] [weld_m]
+`weld_m` (off by default) merges each part's vertices closer than that first. A GLB with flat-shaded faces has its
+vertices split at every edge, which the bevel reads as open borders and leaves alone: the structure kit's models
+(tools/structure_kit) need it, at about 0.001."""
 import sys
 from pathlib import Path
 import bmesh
@@ -13,6 +16,7 @@ from mathutils.bvhtree import BVHTree
 a = sys.argv[sys.argv.index("--") + 1:]
 src, out, stem = a[0], Path(a[1]), a[2]
 bevel_m = float(a[3]) if len(a) > 3 else 0.05
+weld_m = float(a[4]) if len(a) > 4 else 0.0
 out.mkdir(parents=True, exist_ok=True)
 
 
@@ -27,6 +31,11 @@ def load():
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.make_single_user(object=True, obdata=True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if weld_m > 0.0:
+        for o in meshes:
+            bm = bmesh.new(); bm.from_mesh(o.data)
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld_m)
+            bm.to_mesh(o.data); bm.free()
     return meshes
 
 

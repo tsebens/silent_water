@@ -105,3 +105,29 @@ node tools/structure_kit/sweep.mjs tools/structure_kit/shell_lab.kiln.js tools/s
 ## Not built yet
 
 Coffered soffits, bolted steel straps, openings on drums, and collision shapes.
+
+## Baked concrete look (the power plant trial)
+
+A kit model takes the plant's concrete route (`tools/kiln_spike/README.md`, "The power plant") unchanged, with one
+addition: the prep step welds each part's vertices first (its fifth argument), because the kit's flat-shaded faces
+have split vertices that the bevel would leave alone.
+
+```
+blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/prep_bake_bpy.py -- <kit.glb> <work> <stem> 0.06 0.001
+blender -b --factory-startup --python-exit-code 1 -P tools/cadkit/cadkit/blender_bake_bpy.py -- <work>/<stem>_hi.glb <maps> --low <work>/<stem>.glb --size 4096 --edge-radius 0.06 --cage 0.03 --ray 0.15 --smooth-angle 30 --hi-smooth-angle 30
+blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/bake_edges_bpy.py -- <work>/<stem>_hi.glb <maps>/<stem>.glb <maps>/<stem>_edges.png
+node tools/structure_kit/sockets.mjs <kit.glb> <folder>/sockets.json
+node tools/structure_kit/scene.mjs <folder>/scene.json <folder>/sockets.json <folder>/<stem>.tscn
+```
+
+The two bakes take about ten and eight minutes for the plant. The baker joins the model into one mesh and drops
+its empty nodes, so `scene.mjs` puts the sockets back as `Marker3D` nodes under `Sockets` (with kind, size, live
+and gauge as metadata) and writes the `SurfaceMaterialMap` from `scene.json`, which names a material for each role
+in the GLB. The trial is `assets/models/facilities/power_plant/hall_kit/`: the kit-built hall with the plant's
+concrete materials (copies bound to its own maps), beside the locked `hall/`, which the game still uses.
+
+Limits found there:
+
+- The kit has two concrete roles, so walls, pilasters, corbels and bands all take one concrete material. The
+  hand-placed hall gives them two (panel-formed walls, cast trim). A per-call finish name would restore that.
+- Corner pilasters stop at the wall's corner and leave a 0.5 m notch there, which bakes almost black.
