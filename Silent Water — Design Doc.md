@@ -115,6 +115,43 @@ There are more jobs than people, so the crew keeps moving between stations, and 
 
 The original concept also had a charts station. It became the **map table** (M7): a holographic terrain display built into the port wall of midships, with a standing operator who moves the camera and standing observers who drop pins. Everyone at the table stands; whoever steps up leans over it, about 0.25 m below the standing eye and 0.15 m further over the table, the same for everyone, and the hologram is tuned for that leaning eye height. Only the operator's console and keys drive the camera; observers step up at two points either side of the operator and place and remove pins (concept in `assets/models/map_table/concept/`). The hologram is a low relief of contour lines lying on the tabletop, with a curved panel of light along the back edge as a backdrop (round 6, #380). The relief has crisp cut edges: translucent side faces run from the terrain's surface at the outline down to the flat base plane, carrying the contour bands, so the displayed area reads as a cut-out block with a cross-section at its edge (#1783). The pilot hologram shows the same. There is no slab under it. The operator pans with a trackball, zooms with a lever and follows the sub with a toggle; rotation is on mouse and keyboard, and the console's knob is decoration. The starboard wall carries the working stations, bow to stern: sonar turned to the hull, the science station (three module bays over a hand ledge; to become the **minor module rack**, where each fitted minor tool module plugs in its own small control unit: anything swappable has its own physical control, and the keyboard is only for what is always aboard; Tristan, 2026-12-10, #2365), and countermeasures at the aft end against the bulkhead, no longer facing the table (#586). The port side keeps the way out: the lock-out trunk's hatch on the centreline just astern of the table, with four suit lockers (#1831) and the tower ladder aft of the table on the port wall. The pilot has a heading-up hologram of the same shared chart, in the same display model: a disc about three quarters of the gap between the two forward wings, floating between them with an emitter on each wing's inner corner (Q toggles it, the wheel zooms over the table's range, #1850; both work only while seated). Its on or off state and zoom belong to the station, not the pilot: it is on at the start, stays as the last pilot left it, and is synced to every peer. The hologram not hiding the sub (#455) and stipple marks (#1644) are separate drafts. It shows **exactly the same picture** as the table, network layers included, and changes with it (for example when the sub connects to the network), always centred on the sub at a closer zoom and a narrower scope by default (Tristan, 2026-11-30, #1059). Commanding networked sites stays at the table, by number keys (a physical EXECUTE button on the console is deferred until number keys prove insufficient: Tristan, 2026-12-01, #1670).
 
+### Tool modules
+
+Draft (#1917, #2265; concepts #2267 and its sister plates, #2365). The sub carries **tool modules** on its mount points: 20 in all, 12 major and 8 minor. Which to bring is the loadout choice.
+
+- **The rule for controls** (Tristan, 2026-12-10): **anything swappable has its own physical control. The keyboard is only for what is always aboard.** Where a control is worked by mapped keys (the manipulator arm's hand, for example), the physical control on the panel acts the input out.
+- **Major modules have a control module:** a standard panel in a hull bay, worked by its own operator.
+  - **The shell** is worn grey steel with a fixed top row: **power** (top left; a module draws power while on), a **status strip** that prompts the current step, and a **deploy / stow** rocker (top right).
+  - **The tool plate** is a large, removable matte-black plate that fills the face below the top row. Every plate has the same outline, notched at the lower right. Each tool's controls are on its own plate, so a control module is the shell plus a plate.
+  - **The notch** holds either the **arming pair** (an arming key and a guarded switch under a red flip cover, whose base glows while armed: **the key enables, the switch acts**) or a blanking cap of the same size. The arming pair is for the one step that cannot be undone or must not happen by accident: detonating the blast drill's charge, making the pile driver's ram live, firing the launcher, disconnecting the lift-bag rig's hose.
+  - Concept art: `assets/models/concepts/sub/control_module/concept/`.
+- **Minor modules plug into the minor module rack** (#2365): the science station's three bays, so at most three minor modules a dive. Each has a **small control unit** of two to four controls on one standard shell, worked by a second crew member in coordination with the pilot. A major mount can hold two minor modules instead.
+- **The sub is stationary by default** while a major tool works: the pilot puts it where it needs to be and waits. The drills and the pile driver require it; the dredge pump merely works better still. Piloting is part of the job only for a small set: the launcher, photography, surveys, towing, cable laying and plume sampling.
+- **The lock point** (#2314): a fixture the sub latches onto with its docking port, the same mechanism and the same action as a docking point, with **nothing on the other side**. It only holds the sub still, so the pilot can let go. First use: the landing pad in front of a valve face.
+- **What a mistake costs:** tools never wear out. A mistake mostly costs **time**, sometimes **noise**, sometimes the pay grade. See "Mission types" for the shared rules.
+- **Stars** rate each tool on each mission type it covers:
+  - **★★★:** the tool does the whole job from inside the sub.
+  - **★★:** the tool does most of it, with a crew step (usually a diver).
+  - **★:** the tool makes the job possible or easier; the crew, or another tool, does most of it.
+  - A module that covers a mission always beats any hand tool at it, or nobody would spend a mount on it.
+- **Narrow tools get weak second and third uses,** to soften the cost of bringing them. The intended trade: one tool that is excellent at one job and poor at two others, against two tools that do all three well and take more space. A tool covers at most three mission types; the manipulator arm, the generalist, is the exception with six.
+- **The balance model** (hidden from players): each module has 15 points; one, two or three stars cost 1, 3 or 6; what is left buys traits (noise, power draw, weight, drag, deploy time, reach, robustness). Hand tools have 10 points and cover at most two mission types. The current matrices are in #1917.
+
+**The plates designed so far** (each is its own concept issue; the panel is a small procedure, not a test of reflexes):
+
+| Tool | What the operator does |
+| --- | --- |
+| Blast drill (#2269) | Drill to depth watching bit temperature; place the charge; plug the hole; clear; detonate with the arming pair. All hard instruments. |
+| Coring drill (#2273) | Read the layers on a tall ground-radar column and set feed and spin to each; at depth, snap the core, set the catcher, pull up slowly. |
+| Pile driver (#2274) | Make the ram live with the arming pair; strike at the bottom of the ram's travel (the rhythm); trim the lean between strikes. |
+| Lift-bag rig (#2275) | Lower the anchor on its hose; SET ANCHOR on contact; fill the bag through a slow valve; close the valve; disconnect with the arming pair before the hose tears. |
+| Torque socket (#2277) | Pick a valve on the screen (the socket moves to it and seats); break it loose; turn it with an eye on surge. |
+| Net and tag launcher (#2288) | Keep the reticle on the firing solution the sonar operator's bead builds; fire with the arming pair. Net or tag by selector. |
+| Dredge pump (#2289) | Sweep the nozzle through the layers shown on a sub-bottom profile; flush clogs; ease off near the target. |
+| Manipulator arm (#2298) | Drive the hand like a vehicle (WASD, Q/E) watching two grainy video feeds, wide and wrist; GRAB when in range. A held object never slips. The arm is a crane, not a fine instrument: tolerances are generous. |
+
+Still to design: the cutting arm, sonic repeller, welding arm and cable reel plates, and the small control units.
+
 ### Controls
 
 - **Mapped keys for active stations; physical controls mirror them** (#532, 2026-11-26). "Physical by default" felt clunky and disruptive in practice. A station that needs a lot of active input (the pilot) is driven from mapped keys, and its physical controls stay for texture and feel but move with the input rather than carry it: the pilot's joysticks follow W/S, A/D and R/F.
@@ -450,6 +487,64 @@ Use marine creatures in flooded stations and amphibious ones in dry stations. Th
 - **Remains** (#1825): a survivor who dies leaves a body that can be carried like an unconscious survivor; bringing remains home pays **a quarter** of a live survivor.
 - **Where they sit** (#906; Tristan, 2026-12-01): **two fold-down jump seats flanking the hatch** on the forward face of the aft bulkhead in midships, low and folding flush; anyone beyond that sits on the deck in the aisle, in the crew's way. Built (#2118): the seats are `jump_seat_port` and `jump_seat_starboard` in the interior program (x ±0.62, clear of the 0.75 m hatch and the suit lockers); `SurvivorSeating` puts the living in the seats first (hinge deployed when occupied, folded when empty), then in four tuned aisle slots (`survivor_seating_tuning.tres`), bodies after the living and never in a seat. Aisle occupants are solid; seated ones are not.
 - Survivors make **no noise** for now (#907); whether they should is a later design question (#1827).
+
+### Mission types
+
+Draft (#1986, #2265 rounds 24 to 48). There are **23 mission types in five classes**. Each entry gives the steps, then the tools by star ("Tool modules" explains stars). The **gate** says who can do the job: **C** crew only, **M** module only, **E** either.
+
+**Shared rules**
+
+- **Wobbly, then crisp.** Getting into position is the hands-on part and is forgiving. The action itself is crisp: it happens or it does not, and once done it stays done. A placed thing **locks down visibly** (legs fold out, bolts drive in, clamps snap on) and is then fixed in space.
+- **Mistakes cost time, never the job.** A poor weld is gone over again; a missed shot is taken again; a cable run is wound back and relaid. The exceptions are stated: a sheared valve stem fails valve operation.
+- **Two grades, clean and rough.** Where quality matters it has two grades only, and rough pays less: a scraped target, a leaning pile, a broken core, an unhealthy specimen, a foamed crack, a vented blast.
+- **The cheap route pays less.** Where a quick, quiet method and a proper one both work (foam against a weld), both complete the job and the proper one pays the full rate.
+- **Size ladders.** Many jobs come in three sizes: a diver handles the small by hand, the middle is slow by hand and makes the case for a module, and the large requires a module. **A requirement is always stated when the job is offered.**
+- **The job says what to expect before the dive,** in enough detail to choose a loadout (kinds of damage, sizes, variants), so nobody arrives with the wrong tool.
+- **Mission cargo is supplied by the job** (pods, plates, piles, beacons, cable), never bought. It costs weight and space, and comes with **one spare** where an item can be lost.
+- **Tolerances are generous:** about 80 to 90% is enough (a survey completes at 80%, ends brought "close enough" can be joined).
+- **A bigger job is not a lesser tool.** Some instances chain two jobs (clear, then lift; dig, then repair). No single tool does all of it, and each tool keeps its stars for its own part.
+- **Feedback is in the world:** lamps on the thing being worked, the tool's status strip, the map table. No HUD.
+
+**Salvage**
+
+- **Salvage lift** (E). Raise a load too heavy to carry. Steps: check it is free; rig it; raise it. **Done when the lift is proven:** the load is 50 m above where it lay and still rising at 0.1 m/s or more; a surface crew collects it. A lift does not fail once started. Tools: lift-bag rig ★★★ (lowers its own anchor, one very large bag filled from the sub down about 50 m of hose); tow winch ★★ (the sub carries the load all the way to the surface); dredge pump ★ (frees a half-buried load). Hand: lift bags ★★ (small, self-inflating, several needed), flotation bag ★.
+- **Wreck flotation** (C). Float a wreck from inside. Steps: find a way in; carry the bag in; place it in the marked compartment; open the valve and get clear. Done by the lift-proven rule. Tool: hydrogen flotation bag ★★★ (hand). **The hydrogen ignites only if someone uses a flame or an arc near a filling or filled bag**: never at random. A diver still inside when it lifts rides up with it and must get back down: danger, not death.
+- **Recovery** (E). Bring back a lost object. Phases: **find, free, attach, bring back**; a tool's stars here are how many phases it covers, and **no tool reaches ★★★**: combining tools is the job's identity. Tools: manipulator arm ★★, grapnel ★★, lift-bag rig ★, cutting arm ★, side-scan ★, dredge pump ★. Hand: sonar and scanner ★★, torch ★, lift bags and net ★.
+- **Debris clearing** (E). Empty a clearance zone (a hatch, an intake) of a pile of pieces, top down; **pinned** pieces rest on others by a fixed list and cannot move first. Pulling a support out of order causes a scripted collapse (a diver caught in it is hurt, not killed). Tools: cutting arm ★★★, manipulator arm ★★, grapnel ★★, tow winch ★. Hand: torch ★★, multitool ★.
+- **Towing** (M). Move something across the map to a drop zone. **What gets towed is what it is reasonable to tow:** things near neutral buoyancy (they hang off the sub; any route) and things on runners (dragged; **the job guarantees a ground route**, never a chasm). The line never breaks: pulled too hard it slips off and is hooked up again. Tools: tow winch ★★★, grapnel ★.
+
+**Science**
+
+- **Sampling** (E). Each job names one variant. **Core:** drill to depth, snap, catch, pull up (coring drill ★★★; hand drill ★★ for a short core). **Plume:** hold the sub inside a hot, buffeting plume while the probe fills; drifting out only pauses it (probe ★★★; sample kit ★★ at the cooler edge). **Vent:** push the probe into the throat and pull out before it overheats; the reading resumes where it stopped (probe ★★★ only).
+- **Specimen capture** (E). Find the animal, close in quietly, net it, reel it in to the **hull specimen box**. Tools: net and tag launcher ★★★; hand net ★★ for small, slow animals. Large animals need the launcher.
+- **Flora harvest** (E). Bring back living specimens. **Containment follows the carrier:** a diver puts a small specimen in a hand canister; the arm carries a large one to the specimen box on the hull. **Freshness:** the cut sets the starting points (knife roughest, cutting arm cleaner), they decay until the specimen is contained and slowly after, and below a threshold it turns from healthy to unhealthy. Tools: manipulator arm ★ (required for large specimens), cutting arm ★. Hand: sample kit ★★.
+- **Seabed survey** (M). Fly lanes over a marked box until 80% is covered; more pays more. A centre line in track and height has a generous band of full coverage; outside it the strip narrows gradually. The box, the route and the gaps are on the map. Tools: side-scan sled ★★★ (active sonar: long, loud, predictable), camera boom ★★ (silent, strobes, many more lanes).
+- **Photography** (E). A plain shot list; each shot is accepted or not, and an indicator on the camera lights when the view would satisfy an open shot. Pay follows how hard the shot is to get, not how good it looks. Living subjects are the advanced tier. Tools: camera boom ★★★. Hand: camera ★★.
+
+**Infrastructure**
+
+- **Sensor deployment** (E). Plant pods in target circles about 10 m across, one per zone; a job's zones are clustered or scattered. Pick firm, level ground; a lamp shows a valid position; one button locks the pod down, and its **self-test ping is loud**. Tools: deployment cradle ★★★; manipulator arm ★★ (the lamp is read on the wrist feed; a diver presses the button). Divers can carry pods by hand. Past suit rating only the cradle can do it. Pods are self-contained; a wired pod is a noted variant.
+- **Beacon placement** (M). The beacon travels as a 1.5 m canister and **raises its own mast to 4–5 m** once locked down, wired and switched on. It is always wired, by a field-cable lead. Tools: deployment cradle ★★★ (required), pile driver ★ (soft ground), cable reel ★ (lays the lead; a diver can drag it instead).
+- **Cable laying** (M). Plug in at one junction, lay the run, plug in at the other, test. The pilot matches speed to payout; loops waste cable and tension slows the sub. The reel carries 50% over the direct distance and **winds back in**, so a bad run is relaid. Tool: cable reel ★★★.
+- **Cable repair** (E). Find the break, trim, bring the ends together in a splice cradle, join, test. See "Unmanned infrastructure" for the indicator colours that show the break, cable weight by gauge and live lines. Tools: welding arm ★★, manipulator arm ★ (required for hub cable), cable reel ★ (winds an end in; not hub cable). Hand: splice kit ★★★ (the cradle and its tools in one kit; the welder is separate).
+- **Structure repair** (E). Damage is a **crack**, a **breach** (needs a plate) or a **broken member**. **Foam** fixes cracks and small holes, fast and quiet, at the lower rate; **a weld** fixes anything at the full rate, loudly and brightly. Damage that needs a plate is never foam-able, and that is readable at a glance (a thin weep of bubbles against an open hole). Welding is forgiving: a seam in segments, each done or not. The offer lists the damage and is marked foam-only possible or welder required. Tools: welding arm ★★★ (places plates with a magnetic head), foam injector ★★. Hand: welding torch ★★.
+- **Anchoring** (M). Drive piles at three to six marked points. A pile never fails and is never pulled out: it starts with the lean of the parked sub, the operator trims it, and an uncorrected lean ends rough. Ground only changes the speed. The loudest sustained job. Tools: pile driver ★★★, blast drill ★ (pre-drills rock).
+
+**Industry**
+
+- **Harvester fleet upkeep** (C). The crew are maintainers, not operators: keep four to six autonomous harvesters running until a quota is met. A lamp on each shows green, amber or red; **an amber machine takes a quick fix, a red one a longer one**. Faults: jammed intake, thrown track, bogged down, tripped breaker. It cannot fail (breakdowns are capped), and the field is loud by default, which masks the crew and whatever is approaching. Tools: multitool ★★ (hand), torque socket ★, tow winch ★.
+- **Pipeline inspection** (E). Find and log every fault on a line; repair is extra. Faults are **obvious to the eye** (a plume); each is logged by a reading taken at it. Sparse collars are optional readouts giving the faults still unlogged and the way to the nearest. One required reading at the far terminal closes the job. The number of faults is hidden but capped. Tools: sampling probe ★★, side-scan ★, and for optional sealing foam injector ★, welding arm ★, torque socket ★ (closes isolation valves, at the foam rate). Hand: scanner ★★.
+- **Valve operation** (M). Turn big seabed valves at a **valve face**: a vertical face with a static flow diagram, interface points around it labelled by line and valve (A1, B2), and a steel landing pad with a lock point in front. Every valve is in reach once parked. Seized valves must be broken loose; closing too fast causes a surge a beat later. **A sheared stem fails the job.** Tools: torque socket ★★★; manipulator arm ★ (a diver works a clutch wrench on the hand, looking up at the face's gauges). Concept art: `assets/models/concepts/infrastructure/valve_face/concept/`.
+- **Excavation** (M). Expose a buried target, layer by layer, without scraping it. Sometimes the first half of a bigger job. Tools: dredge pump ★★★, water jet ★★ (fast, blind, a bigger plume), blast drill ★ (a cratering charge, or breaking a hard cap).
+
+**Hazard**
+
+- **Infestation clearing** (E). Drive creatures off a site, not kill them; done when the site has stayed clear for a hold time. Tools: sonic repeller ★★★ (its last stretch is loud and may draw the apex at deep sites; the sonar operator hears answering calls coming closer, so the risk is readable), water jet ★. Hand: stun prod ★.
+- **Nest collapse** (E). Drill into a spawning site, charge it and blast it shut. Drilling stirs the nest, and the sub sits still while it does. A plugged hole gives a clean collapse, an unplugged one a rough one; a diver can plug with patch foam. Tools: blast drill ★★★, coring drill ★★ (a diver places the charge), pile driver ★ (a diver places an explosive pile and sets its fuse). Hand: drill ★ with charges.
+- **Creature tagging** (E). Find a dangerous animal, hold in range while the solution builds, tag it. It then shows on the map for the rest of the dive. A miss may bring it at the sub: danger, not failure. Tools: net and tag launcher ★★★. Hand: spear gun ★★, tag pole ★★.
+- **Site defence** (E). Hold creatures off while something runs to completion. One that reaches the machine pauses it; damage makes the result rough. Also a modifier on any other job. Tools: sonic repeller ★★, water jet ★. Hand: spear gun ★★, stun prod ★★, sonar ★.
+
+**Ideas noted for later:** jobs where the crew sets a landing pad and something large arrives from the surface (#2349); a supply depot of emergency stock (#2350).
 
 ### Dive size and the point budget
 
@@ -836,6 +931,8 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 
 ### Watch in playtesting
 
+- Whether the tow winch on the minor module rack leaves its operator only staring at a tension gauge; if so it moves back to the pilot (#2365)
+- Whether pipeline inspection holds interest: with obvious faults, the traverse has to carry it
 - Crews losing the sub on purpose to reset damage, which the recovery model is meant to prevent
 - Upgrades making later play too easy
 - Sonar becoming a chore
