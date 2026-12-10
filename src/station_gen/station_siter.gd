@@ -429,13 +429,42 @@ static func _ahead(spot: Spot, length_m: float, width_m: float) -> Rect2:
 
 ## The water the sub approaches a dock through, ahead of its collar.
 func _approach(dock: Spot) -> Rect2:
+	return approach_rect(dock.def, dock.centre, dock.turns, rules)
+
+
+# --- Public geometry, for views such as the Station Lab ----------------------------------------------------------
+
+## World rectangle (x, z) of [param def]'s footprint centred on [param c], turned [param turns].
+static func footprint_rect(def: StructureDef, c: Vector2, turns: int) -> Rect2:
+	return _rect(def, c, turns)
+
+
+## World rectangle (x, z) of the clear water ahead of a dock's collar that the sub approaches through.
+static func approach_rect(def: StructureDef, c: Vector2, turns: int, siting_rules: SitingRules) -> Rect2:
 	var collar: Vector2 = Vector2.ZERO
-	for so: StructureSocket in dock.def.sockets_of(&"collar"):
-		collar = _socket_local(dock.def, so)
-	var s: Vector2 = dock.def.size_m()
-	var w: float = rules.approach_width_m
-	return _local_rect(dock.centre, dock.turns, Vector2(collar.x - w * 0.5, -s.y * 0.5 - rules.approach_length_m),
-		Vector2(w, rules.approach_length_m))
+	for so: StructureSocket in def.sockets_of(&"collar"):
+		collar = _socket_local(def, so)
+	var s: Vector2 = def.size_m()
+	var w: float = siting_rules.approach_width_m
+	return _local_rect(c, turns, Vector2(collar.x - w * 0.5, -s.y * 0.5 - siting_rules.approach_length_m),
+		Vector2(w, siting_rules.approach_length_m))
+
+
+## World rectangle (x, z) of a cantilevered shell's overhang; empty for a grounded one.
+static func overhang_rect(def: StructureDef, c: Vector2, turns: int) -> Rect2:
+	if def.support != &"cantilever":
+		return Rect2()
+	return _split_front(def, c, turns, def.overhang_cells * GRID_M)[0]
+
+
+## World position (x, z) of [param so] on [param def] centred on [param c], turned [param turns].
+static func socket_world(def: StructureDef, c: Vector2, turns: int, so: StructureSocket) -> Vector2:
+	return c + rotate(_socket_local(def, so), turns)
+
+
+## World outward direction (x, z) of [param so] turned [param turns].
+static func socket_facing(so: StructureSocket, turns: int) -> Vector2:
+	return rotate(_facing(so), turns)
 
 
 ## A socket's position from the footprint's centre, in the structure's frame (m).
