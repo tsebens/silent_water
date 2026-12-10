@@ -62,7 +62,7 @@ static func lane_x(index: int) -> float:
 ## width, [param patch] a 0..1 noise value that makes the patchy mixes.
 static func lane_weights(index: int, across: float, patch: float) -> PackedFloat32Array:
 	var w: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
-	var spot: float = smoothstep(0.45, 0.6, patch)
+	var spot: float = smoothstep(0.3, 0.7, patch)
 	match index:
 		0:
 			w[TerrainLayerWeights.MUD] = 1.0

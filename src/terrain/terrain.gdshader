@@ -7,7 +7,9 @@ shader_type spatial;
 // steep_threshold (blended over steep_blend) project from the side instead: the x-facing and z-facing planes, weighted by
 // the normal (biplanar). Boundaries are broken by the macro-variation noise at two scales (macro_scale_m for the layer
 // boundaries, macro_large_m for a slow brightness variation that hides the detail repeat); the blend is height-aware, so sand
-// settles into the cracks of rock. Beyond detail_distance_m (fading over detail_fade_m) the detail and normal textures
+// settles into the cracks of rock. Two layers grade into each other over blend_width of score (#2345), and the height
+// term is at full strength wherever a layer has half its weight or more, so at a boundary stones stand out of the sand and
+// sand fills between them instead of a plain cross-fade. Beyond detail_distance_m (fading over detail_fade_m) the detail and normal textures
 // are skipped and the floor is its layer colours only.
 // World light is as world_role.gdshader: directional light is absorbed by the depth of the fragment (water_light.gdshaderinc),
 // as is the preset's ambient; spot and omni lights are not.
@@ -86,7 +88,10 @@ uniform float detail_distance_m = 60.0;
 uniform float detail_fade_m = 25.0;
 // How far the macro noise pushes a layer boundary, and how much a layer's own height decides the blend.
 uniform float boundary_noise = 0.35;
-uniform float height_blend = 0.45;
+uniform float height_blend = 0.8;
+// Score margin within which a layer still shows beside the top one (#2345). Two layers grade into each other while their
+// weights differ by less than this: 0.25 cut a weight ramp to a quarter of its width and left hard blotches.
+uniform float blend_width : hint_range(0.05, 1.0) = 0.5;
 uniform float normal_strength = 1.0;
 // Stochastic tiling of the detail and normal textures (#1701). Off is a plain texture read.
 uniform bool stochastic_tiling = true;
@@ -284,13 +289,13 @@ void fragment() {
 	float score[5];
 	float top = 0.0;
 	for (int i = 0; i < 5; i++) {
-		score[i] = w[i] + (jitter[i] - 0.5) * boundary_noise * w[i] + (d[i] - 0.5) * height_blend * w[i];
+		score[i] = w[i] + (jitter[i] - 0.5) * boundary_noise * w[i] + (d[i] - 0.5) * height_blend * min(w[i] * 2.0, 1.0);
 		top = max(top, score[i]);
 	}
 	float total = 0.0;
 	float b[5];
 	for (int i = 0; i < 5; i++) {
-		b[i] = max(score[i] - (top - 0.25), 0.0);
+		b[i] = max(score[i] - (top - blend_width), 0.0);
 		total += b[i];
 	}
 	total = max(total, 0.0001);
