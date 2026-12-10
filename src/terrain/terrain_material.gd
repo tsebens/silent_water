@@ -3,6 +3,7 @@ extends ShaderMaterial
 ## The sea floor's material (#1173): `terrain.gdshader` blends five layers per pixel from the tile meshes' weights
 ## ([TerrainLayerWeights]). Colours come from the palette by swatch name ([constant SWATCHES]); detail and normal
 ## textures from `res://assets/palette/textures/` (greyscale, never colour). The biome tint is a neutral parameter.
+## Each layer has its own roughness ([member layer_roughness], #2331); soft layers also have a roughness texture.
 
 const SHADER: Shader = preload("res://src/terrain/terrain.gdshader")
 const TEXTURE_DIR: String = "res://assets/palette/textures/"
@@ -11,6 +12,11 @@ const LAYERS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff"]
 const TEXTURE_STEMS: Array[String] = ["mud", "sand", "gravel", "rock", "cliff_rock"]
 ## Swatch of each layer, in [TerrainLayerWeights] order.
 const SWATCHES: Array[StringName] = [&"floor_mud", &"floor_sand", &"floor_gravel", &"floor_rock", &"floor_cliff_rock"]
+
+## Each layer's roughness, in [TerrainLayerWeights] order: silt keeps a soft sheen under a lamp, gravel and rock are matte.
+const DEFAULT_LAYER_ROUGHNESS: PackedFloat32Array = [0.78, 0.88, 0.84, 0.9, 0.95]
+## Layers with a roughness texture (0.5 is neutral: it varies the layer's value).
+const ROUGHNESS_TEXTURED: Array[String] = ["mud"]
 
 ## Defaults of the steep-projection, macro and detail-distance parameters (#1175); see terrain.gdshader.
 ## Surface-normal up component below which side projection takes over from top-down, and the width of the blend.
@@ -39,10 +45,16 @@ const DEFAULT_MID_STRENGTH: float = 0.12
 	set(v):
 		biome_tint = v
 		set_shader_parameter(&"biome_tint", Vector3(v.r, v.g, v.b))
-@export_range(0.0, 1.0) var roughness: float = 0.95:
+## Scales every layer's roughness; 1 is as authored.
+@export_range(0.0, 2.0) var roughness_scale: float = 1.0:
 	set(v):
-		roughness = v
-		set_shader_parameter(&"roughness", v)
+		roughness_scale = v
+		set_shader_parameter(&"roughness_scale", v)
+## Roughness of mud, sand, gravel, rock and cliff rock.
+@export var layer_roughness: PackedFloat32Array = DEFAULT_LAYER_ROUGHNESS:
+	set(v):
+		layer_roughness = v
+		_apply_layer_roughness()
 ## Steepness threshold: ground whose normal's up component is below this is projected from the side.
 @export_range(0.0, 1.0) var steep_threshold: float = DEFAULT_STEEP_THRESHOLD:
 	set(v):
@@ -68,6 +80,9 @@ func _init() -> void:
 	for i: int in LAYERS.size():
 		set_shader_parameter(StringName("detail_" + LAYERS[i]), load("%s%s/%s_detail.png" % [TEXTURE_DIR, TEXTURE_STEMS[i], TEXTURE_STEMS[i]]))
 		set_shader_parameter(StringName("normal_" + LAYERS[i]), load("%s%s/%s_normal.png" % [TEXTURE_DIR, TEXTURE_STEMS[i], TEXTURE_STEMS[i]]))
+	for i: int in LAYERS.size():
+		if ROUGHNESS_TEXTURED.has(LAYERS[i]):
+			set_shader_parameter(StringName("roughness_" + LAYERS[i]), load("%s%s/%s_roughness.png" % [TEXTURE_DIR, TEXTURE_STEMS[i], TEXTURE_STEMS[i]]))
 	set_shader_parameter(&"macro_variation", load(TEXTURE_DIR + "macro_variation/macro_variation.png"))
 	apply()
 
@@ -81,14 +96,20 @@ func apply() -> void:
 		var c: Color = pal.color(SWATCHES[i])
 		set_shader_parameter(StringName("tint_" + LAYERS[i]), Vector3(c.r, c.g, c.b))
 	set_shader_parameter(&"biome_tint", Vector3(biome_tint.r, biome_tint.g, biome_tint.b))
-	set_shader_parameter(&"roughness", roughness)
+	set_shader_parameter(&"roughness_scale", roughness_scale)
+	_apply_layer_roughness()
 	set_shader_parameter(&"steep_threshold", steep_threshold)
 	set_shader_parameter(&"detail_distance_m", detail_distance_m)
 	set_shader_parameter(&"stochastic_tiling", stochastic_tiling)
 
 
+func _apply_layer_roughness() -> void:
+	for i: int in mini(LAYERS.size(), layer_roughness.size()):
+		set_shader_parameter(StringName("rough_" + LAYERS[i]), layer_roughness[i])
+
+
 ## The material a [TerrainSite] puts on its tiles.
-static func make(roughness_value: float = 0.95) -> TerrainMaterial:
+static func make(roughness_scale_value: float = 1.0) -> TerrainMaterial:
 	var m: TerrainMaterial = TerrainMaterial.new()
-	m.roughness = roughness_value
+	m.roughness_scale = roughness_scale_value
 	return m

@@ -19,7 +19,8 @@ extends Node3D
 ## Tiles whose rectangle is within this of a focus point get collision.
 @export var collision_range: float = 150.0
 @export var tile_cells: int = 64
-@export_range(0.0, 1.0) var roughness: float = 0.95
+## Scales the terrain layers' roughness; 1 is as authored ([TerrainMaterial]).
+@export_range(0.0, 2.0) var roughness_scale: float = 1.0
 ## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
 ## Most spawner creatures (groups) active near the sub, nearest first; the rest are parked, hidden and not simulated (#1734). 0 means no limit.
@@ -88,7 +89,7 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 		tile_cells = p_tile_cells
 	if out == null or out.height == null:
 		return
-	_material = TerrainMaterial.make(roughness)
+	_material = TerrainMaterial.make(roughness_scale)
 	var g: TerrainGrid = out.height
 	for j0: int in range(0, g.nz - 1, tile_cells):
 		for i0: int in range(0, g.nx - 1, tile_cells):
