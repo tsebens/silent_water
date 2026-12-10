@@ -1,4 +1,5 @@
-// Kiln trial (#2364): the power plant against concept v6.
+// Kiln trial (#2364, #2373): the power plant's reactor hall against concept v6. The access cube is its own asset
+// (assets/models/facilities/access_cube), included by the site, so it is not built here.
 // Dimensions from assets/models/facilities/power_plant/program.yaml (draft 2). Site frame is x east, y up, z with the
 // front toward -z; kiln is +X forward, +Y up, +Z right, so a site point (x, y, z) sits at kiln (x, y, -z).
 const meta = { name: 'Power plant', role: 'building' };
@@ -6,7 +7,7 @@ const meta = { name: 'Power plant', role: 'building' };
 const K = (x, y, z) => [x, y, -z];
 const COL = {
   concrete: 0x7d8286, concreteDark: 0x62676b, concreteLight: 0x8f9498, steel: 0x3f4448, steelDark: 0x2a2e31,
-  amber: 0xf2a21f, hazard: 0xd9a21a, sub: 0xd9741f, grille: 0x24282b,
+  amber: 0xf2a21f, hazard: 0xd9a21a, grille: 0x24282b,
 };
 
 async function build() {
@@ -20,7 +21,6 @@ async function build() {
     grille: gameMaterial(COL.grille, { roughness: 0.7, metalness: 0.4, name: 'grille' }),
     amber: gameMaterial(COL.amber, { emissive: COL.amber, emissiveIntensity: 2.0, name: 'lamp_amber' }),
     hazard: gameMaterial(COL.hazard, { roughness: 0.7, name: 'hazard' }),
-    sub: gameMaterial(COL.sub, { roughness: 0.6, metalness: 0.1, name: 'sub_hull' }),
   };
   // A site-frame box: x0..x1, z0..z1, y0..y1.
   const box = (name, x0, x1, z0, z1, y0, y1, mat, parent = root) =>
@@ -145,8 +145,6 @@ async function build() {
   box('ReadoutLampA', -8.3, -8.1, zf - 0.2, zf - 0.15, 1.3, 1.45, m.amber, front);
   box('ReadoutLampB', -7.9, -7.7, zf - 0.2, zf - 0.15, 1.3, 1.45, m.amber, front);
   box('ReadoutSlot', -8.3, -7.7, zf - 0.19, zf - 0.15, 0.85, 1.05, m.hazard, front);
-  // The cable from the hall to the access cube.
-  box('CubeLink', 1.25, 1.55, -11.5, -7, 0.0, 0.3, m.steelDark, front);
 
   // ---- Marker mast with its strobe on the roof's front-east corner.
   const mast = createPivot('MarkerMast', [0, 0, 0], root);
@@ -154,25 +152,5 @@ async function build() {
   cyl('MastUpper', 9.6, -6.0, 9.0, 10.0, 0.1, 0.12, 8, m.steel, mast);
   cyl('Strobe', 9.6, -6.0, 10.0, 10.4, 0.3, 0.3, 12, m.amber, mast);
 
-  // ---- Context: the access cube (included at site z -13) and the sub docked on its saddle.
-  const cube = createPivot('AccessCube', K(0, 0, -13.0), root);
-  const cbox = (name, x0, x1, z0, z1, y0, y1, mat) =>
-    createPart(name, boxGeo(x1 - x0, y1 - y0, z1 - z0), mat, { position: K((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), parent: cube });
-  cbox('Plinth', -2.6, 3.9, -2.1, 2.1, 0, 0.5, m.concreteDark);
-  cbox('Chamber', -2, 2, -1.5, 1.5, 0.5, 3.5, m.concrete);
-  cbox('Lock', 2, 3.5, -1, 1, 0.5, 3.0, m.concrete);
-  cbox('LockDoor', 3.5, 3.58, -0.55, 0.55, 0.7, 2.4, m.steel);
-  cbox('LockLamp', 3.5, 3.62, -0.15, 0.15, 2.55, 2.75, m.amber);
-  cbox('Saddle', -1.6, 1.6, -1.2, 1.2, 3.5, 3.85, m.steelDark);
-  createPart('WorkLight', cylinderGeo(0.08, 0.08, 1.6, 8), m.steel, { position: K(3.6, 1.3, -1.8), parent: cube });
-  createPart('WorkLightHead', boxGeo(0.3, 0.2, 0.3), m.amber, { position: K(3.6, 2.2, -1.8), parent: cube });
-  // Sub: 10 m long along x, 3.8 wide, 3 tall, with a 1.5 m tower; a stretched sphere hull.
-  const sub = createPivot('Sub', K(0, 3.85 + 1.5, 0), cube);
-  createPart('SubHull', sphereGeo(1, 24, 14), m.sub, { position: [0, 0, 0], scale: [5.0, 1.5, 1.9], parent: sub });
-  createPart('SubTower', boxGeo(1.4, 1.5, 1.2), m.sub, { position: [0.6, 1.9, 0], parent: sub });
-  createPart('SubFin', boxGeo(1.2, 1.6, 0.12), m.sub, { position: [-4.6, 0.6, 0], parent: sub });
-
-  // ---- A seabed patch for the comparison shot (not part of the asset).
-  createPart('Seabed', boxGeo(120, 0.2, 120), gameMaterial(0x3c4237, { roughness: 1.0, name: 'seabed' }), { position: [0, -0.1, 0], parent: root });
   return root;
 }
