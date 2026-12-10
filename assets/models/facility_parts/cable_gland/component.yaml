@@ -19,27 +19,27 @@ sizes:
     footprint_mm:
     - 1140.0
     - 1140.0
-    triangles: 200
+    triangles: 216
   trunk:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_trunk.tscn
     radius_mm: 780.0
     footprint_mm:
     - 1560.0
     - 1560.0
-    triangles: 200
+    triangles: 216
   hub:
     scene: res://assets/models/facility_parts/cable_gland/cable_gland_hub.tscn
     radius_mm: 1430.0
     footprint_mm: &id001
     - 2860.0
     - 2860.0
-    triangles: 200
+    triangles: 216
 footprint_mm: *id001
 stand_out_mm: 0.0
 mount: floor at Y=0, cable axis through the origin; place the size whose radius the program gives
 anchor: Cable (Marker3D) at (0, 1.0, 0), the cable's exit point on the axis
 uses: []
-triangles: 200
+triangles: 216
 built_by: tools/cadkit/scenes/cable_gland.py
 files:
 - cable_gland_field.glb
