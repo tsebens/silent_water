@@ -17,7 +17,7 @@ import math
 import build123d as bd
 
 from cadkit import library, site as cadsite
-from cadkit.facility_checks import _envelope, _hits, _march, expect_clear_approach, expect_dock_envelope, expect_grounded
+from cadkit.facility_checks import _envelope, _hits, _march, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
 from cadkit.tscn import Scene, Xform, rot_y
@@ -157,7 +157,8 @@ def build() -> dict:
     expect_grounded(mproxy, "marker mast, on the vault roof", ground_y=box_of(s, "vault")[3])
     glands = [e for e in s.els.values() if e.id.startswith("gland_")]
     for e in glands:
-        expect(abs(e.r * M - 1430.0) <= 1, f"{e.id}'s radius {e.r} m is not the cable_gland_hub's 1.43 m")
+        want = gland["sizes"]["hub"]["radius_mm"]
+        expect(abs(e.r * M - want) <= 1, f"{e.id}'s radius {e.r} m is not the cable_gland_hub's brim, {want / M:.3f} m")
         expect_grounded(column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M), f"gland {e.id}")
     expect(len(glands) == 7, f"{len(glands)} glands; the site has 7")
 
@@ -236,7 +237,7 @@ def build() -> dict:
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
-                props={"transform": Xform(origin=(e.at[0], 0.0, e.at[1]))})
+                props={"transform": Xform(rot_y(wall_heading_deg(e.at[0], e.at[1], s.els["vault"].bounds())), (e.at[0], 0.0, e.at[1]))})
     mx, mz = mast.at
     sc.node("MarkerMast", instance=mast_e["scene"].replace("marker_mast_trunk", "marker_mast_hub"), props={"transform": Xform(origin=(mx, mast.base, mz))})
     rp = next(p for p in s.p["service_points"] if p["id"] == "readout")

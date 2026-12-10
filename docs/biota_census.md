@@ -45,3 +45,17 @@ The default seed's shallows are a thin sliver, with one to three reef sample poi
 ### Seed 31 gets a bank (#2047)
 
 `DiveTerrain.dive_rules(seed)` keeps exactly one shallow bank for the seeds in `BANK_SEEDS` (31), so the default seed has a real sunlit reef: 37 sunlit reef points, coral cover 163, turtle or shark 0.6, twilight fish groups 3.7, all met. A view fully over reef holds 8 to 10 fish groups, where seeds 11 and 17 have a thin, partly covered strip (about 4), so the sunlit reef **fish groups target is widened from 3 to 5 to 3 to 10** in `view_targets.tres`. Densities are unchanged. `test_biota_shallow_bands.gd` now guards the sunlit and twilight targets on all of 31, 11 and 17.
+
+### Natural shallows (#2311)
+
+The dive no longer has banks or the shallow remap: a shallow terrace, a long ramp up to it and a grade across the map make the shallows (`DiveTerrain.dive_rules`). Seed 31's bank is gone with the rest. The ramp puts much more ground in the twilight band, most of it away from the densest reef, so twilight fish groups fell to 1.6 on seed 31. The three fish that count in both bands were raised: herring school 0.005 to 0.009, blue tang 0.006 to 0.0085, angelfish 0.003 to 0.0045. Measured with `--extent=1400 --step=60`:
+
+| Seed | Sunlit reef points | Sunlit fish groups | Twilight fish groups |
+| --- | --- | --- | --- |
+| 31 (default) | 30 | 8.8 | 2.9 |
+| 11 | 49 | 8.0 | 3.8 |
+| 3 | 9 | 6.1 | 3.6 |
+| 32 | 13 | 3.1 | 4.0 |
+| 13 | 85 | 6.6 | 5.1 (over) |
+
+Seeds differ by about a factor of two, which is as wide as the old twilight target (2 to 4), so one density could not meet it everywhere. The twilight **fish groups target is widened from 2 to 4 to 2 to 6** in `view_targets.tres`, which covers every seed measured (2 to 5 would still miss seed 13). Seed 17 is not viable under the new rules; `test_biota_shallow_bands.gd` guards 31, 11, 3 and 13.

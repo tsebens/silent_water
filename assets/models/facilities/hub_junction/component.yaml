@@ -34,7 +34,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 2036
+triangles: 2512
 built_by: tools/cadkit/scenes/hub_junction.py
 files:
 - component.yaml

@@ -6,14 +6,59 @@ extends RefCounted
 
 
 ## The files shard `index` (0-based) of `shards` runs, in sorted order.
-static func files_for_shard(files: PackedStringArray, index: int, shards: int) -> PackedStringArray:
+## Measured seconds per test file (by file name); a file not listed weighs [constant DEFAULT_SECONDS].
+const WEIGHTS_PATH: String = "res://tests/test_weights.json"
+const DEFAULT_SECONDS: float = 1.0
+
+static var _weights: Dictionary = {}
+
+
+## The files of shard [param index] of [param shards], in the order of [param files]. Files are dealt heaviest first
+## (by [param weights], file name to seconds; the measured table when empty), each to the shard with the least time so
+## far, ties to the lower shard; equal weights go in file order. So shards finish at about the same time, and a new
+## light file moves no heavy one.
+static func files_for_shard(files: PackedStringArray, index: int, shards: int,
+		weights: Dictionary = {}) -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
 	if shards < 1 or index < 0 or index >= shards:
 		return out
-	for i: int in range(files.size()):
-		if i % shards == index:
+	var w: Dictionary = weights if not weights.is_empty() else measured_weights()
+	var order: Array[int] = []
+	for i: int in files.size():
+		order.append(i)
+	order.sort_custom(func(a: int, b: int) -> bool:
+		var wa: float = weight_of(files[a], w)
+		var wb: float = weight_of(files[b], w)
+		return wa > wb if wa != wb else a < b)
+	var load_s: PackedFloat64Array = PackedFloat64Array()
+	load_s.resize(shards)
+	var mine: Dictionary = {}
+	for i: int in order:
+		var best: int = 0
+		for s: int in range(1, shards):
+			if load_s[s] < load_s[best]:
+				best = s
+		load_s[best] += weight_of(files[i], w)
+		if best == index:
+			mine[i] = true
+	for i: int in files.size():
+		if mine.has(i):
 			out.append(files[i])
 	return out
+
+
+## Seconds [param path] is expected to take, from [param weights] (file name to seconds).
+static func weight_of(path: String, weights: Dictionary) -> float:
+	return float(weights.get(path.get_file(), DEFAULT_SECONDS))
+
+
+## The measured table, `tests/test_weights.json`.
+static func measured_weights() -> Dictionary:
+	if _weights.is_empty() and FileAccess.file_exists(WEIGHTS_PATH):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(WEIGHTS_PATH))
+		if parsed is Dictionary:
+			_weights = (parsed as Dictionary).get("seconds", {}) as Dictionary
+	return _weights
 
 
 ## Every `test_*.gd` under `dir`, sorted.

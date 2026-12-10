@@ -208,3 +208,26 @@ func test_seed_model() -> void:
 	expect_eq(va, TerrainLabSeed.new().randomize_seed(b))
 	expect(va >= 0 and va <= TerrainLabSeed.MAX_SEED, "in range")
 	expect_eq(s.value, va)
+
+
+func test_network_tuning_is_saved_applied_and_defaults_for_an_old_configuration() -> void:
+	var m: TerrainLabConfigModel = _model()
+	m.network.dead_line_fraction = 0.4
+	m.network.marker_spacing_m = 80.0
+	expect_eq(m.save_as("net"), OK)
+	var live: NetworkTuning = m.network
+	m.network.dead_line_fraction = 0.0
+	expect_eq(m.apply("net"), OK)
+	expect(m.network == live, "apply keeps the live network Resource")
+	expect_near(m.network.dead_line_fraction, 0.4, 0.0001)
+	expect_near(m.network.marker_spacing_m, 80.0, 0.0001)
+	var snap: TerrainConfiguration = m.snapshot()
+	m.network.marker_spacing_m = 10.0
+	expect_near(snap.network.marker_spacing_m, 80.0, 0.0001, "a snapshot does not share the live tuning")
+	var other: TerrainConfiguration = m.snapshot()
+	expect(snap.fingerprint() != other.fingerprint(), "the tuning is part of the fingerprint")
+	# The committed default was saved before the lab had the stage: it loads with the Resource's defaults.
+	var fresh: TerrainLabConfigModel = TerrainLabConfigModel.new()
+	fresh.network.dead_line_fraction = 0.9
+	expect_eq(fresh.apply("default"), OK)
+	expect_near(fresh.network.dead_line_fraction, NetworkTuning.new().dead_line_fraction, 0.0001)

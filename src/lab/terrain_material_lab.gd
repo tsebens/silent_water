@@ -4,11 +4,13 @@ extends Node3D
 ## the game's [TerrainMaterial], to judge and tune the look. Run it (F6); it is single-player and not reachable from a session.
 ##   1-7      stand in front of a lane ([constant LANES])
 ##   V        next view: diver (1.7 m), sub low (5 m), sub high (20 m)
-##   L        lamp at depth / sun in the shallows
+##   L        next light: lamp on the camera at depth, sun in the shallows, side lamp at depth (a lamp off to one side,
+##            as a diver sees ground lit by the sub: it shows each layer's sheen)
 ##   T        stochastic tiling on / off
 ##   mouse, W A S D Q E   fly (see fly_camera.gd); 1-7 and V put the camera back
-## `-- --sheet <png> [--light lamp|sun]` writes a contact sheet (a row per lane, a column per view) and quits; see
-## tools/terrain_material_sheet.sh.
+## `-- --sheet <png> [--light lamp|sun|side]` writes a contact sheet (a row per lane, a column per view) and quits; see
+## tools/terrain_material_sheet.sh. `-- --shot <png> [--lane <1-7>] [--view <1-3>] [--light lamp|sun|side]` writes that one
+## view at the window's size and quits.
 
 const FLY_CAMERA: Script = preload("res://src/lab/fly_camera.gd")
 ## Lane names, left to right. A mix lane names its two layers.
@@ -26,9 +28,13 @@ const VIEW_NAMES: PackedStringArray = ["diver 1.7 m", "sub 5 m", "sub 20 m"]
 const VIEW_HEIGHTS_M: PackedFloat32Array = [1.7, 5.0, 20.0]
 const LAMP: int = 0
 const SUN: int = 1
-const LIGHT_NAMES: PackedStringArray = ["lamp", "sun"]
-## Depth (m) of the floor under each light: the lamp works where no sun reaches, the sun in the shallows.
-const LIGHT_DEPTHS_M: PackedFloat32Array = [120.0, 15.0]
+const SIDE: int = 2
+const LIGHT_NAMES: PackedStringArray = ["lamp", "sun", "side"]
+## Depth (m) of the floor under each light: the lamps work where no sun reaches, the sun in the shallows.
+const LIGHT_DEPTHS_M: PackedFloat32Array = [120.0, 15.0, 120.0]
+## The side lamp stands this far to the left of the camera and above the ground, aimed at the ground ahead of the camera.
+const SIDE_OFFSET_M: Vector3 = Vector3(-7.0, 2.5, -3.0)
+const SIDE_AIM_AHEAD_M: float = 6.0
 const SHEET_CELL: Vector2i = Vector2i(640, 360)
 const SHEET_FRAMES: int = 4
 
@@ -36,12 +42,15 @@ var material: TerrainMaterial
 var camera: Camera3D
 var sun: DirectionalLight3D
 var lamp: SpotLight3D
+var side_lamp: SpotLight3D
 var legend: Label
 var lane: int = 0
 var view: int = 0
 var light: int = LAMP
 ## When true the lab reads no keys and no command line; tests drive it.
 var scripted: bool = false
+## The biomes' ripple strength the strip is drawn with (vertex alpha, #2333); 1 is as the texture has them.
+var ripple: float = 1.0
 
 var _noise: FastNoiseLite = FastNoiseLite.new()
 
@@ -55,7 +64,7 @@ static func lane_x(index: int) -> float:
 ## width, [param patch] a 0..1 noise value that makes the patchy mixes.
 static func lane_weights(index: int, across: float, patch: float) -> PackedFloat32Array:
 	var w: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
-	var spot: float = smoothstep(0.45, 0.6, patch)
+	var spot: float = smoothstep(0.3, 0.7, patch)
 	match index:
 		0:
 			w[TerrainLayerWeights.MUD] = 1.0
@@ -108,6 +117,8 @@ func _ready() -> void:
 	_noise.seed = 11
 	_noise.frequency = 0.03
 	_build_environment()
+	if not scripted:
+		ripple = float(parse_args(OS.get_cmdline_user_args())["ripple"])
 	material = TerrainMaterial.make()
 	var ground: MeshInstance3D = MeshInstance3D.new()
 	ground.name = "Ground"
@@ -129,6 +140,12 @@ func _ready() -> void:
 	lamp.spot_angle = 38.0
 	lamp.position = Vector3(0.25, 0.1, 0.0)
 	camera.add_child(lamp)
+	side_lamp = SpotLight3D.new()
+	side_lamp.name = "SideLamp"
+	side_lamp.light_energy = 4.0
+	side_lamp.spot_range = 40.0
+	side_lamp.spot_angle = 45.0
+	add_child(side_lamp)
 	sun = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.light_energy = 0.8
@@ -144,19 +161,31 @@ func _ready() -> void:
 	camera.make_current()
 	if scripted:
 		return
-	var sheet: Dictionary = parse_args(OS.get_cmdline_user_args())
-	if String(sheet["out"]) != "":
-		_write_sheet(String(sheet["out"]), int(sheet["light"]))
+	var cfg: Dictionary = parse_args(OS.get_cmdline_user_args())
+	if String(cfg["out"]) != "":
+		_write_sheet(String(cfg["out"]), int(cfg["light"]))
+	elif String(cfg["shot"]) != "":
+		_write_shot(cfg)
 
 
-## `--sheet <png>` and `--light lamp|sun` from the user arguments; `out` is empty when no sheet is asked for.
+## `--sheet <png>`, `--shot <png>`, `--lane <1-7>`, `--view <1-3>`, `--light lamp|sun|side` and `--ripple <0-1>` (the
+## biomes' ripple strength over the whole strip) from the user arguments;
+## `out` (the sheet) and `shot` are empty when not asked for. Lane and view come back 0-based.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var out: Dictionary = {"out": "", "light": LAMP}
+	var out: Dictionary = {"out": "", "shot": "", "lane": 0, "view": 0, "light": LAMP, "ripple": 1.0}
 	for i: int in range(args.size() - 1):
 		if args[i] == "--sheet":
 			out["out"] = args[i + 1]
+		elif args[i] == "--shot":
+			out["shot"] = args[i + 1]
+		elif args[i] == "--lane":
+			out["lane"] = clampi(int(args[i + 1]) - 1, 0, LANES.size() - 1)
+		elif args[i] == "--view":
+			out["view"] = clampi(int(args[i + 1]) - 1, 0, VIEW_NAMES.size() - 1)
 		elif args[i] == "--light":
 			out["light"] = maxi(LIGHT_NAMES.find(args[i + 1]), 0)
+		elif args[i] == "--ripple":
+			out["ripple"] = clampf(float(args[i + 1]), 0.0, 1.0)
 	return out
 
 
@@ -202,6 +231,13 @@ func build_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_CUSTOM0] = TerrainLayerWeights.pack_all(layers, cols * rows)
+	if ripple < 1.0:
+		var colors: PackedColorArray = PackedColorArray()
+		colors.resize(cols * rows)
+		var c: Color = Color.WHITE
+		c.a = ripple
+		colors.fill(c)
+		arrays[Mesh.ARRAY_COLOR] = colors
 	var m: ArrayMesh = ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, TerrainTile.CUSTOM_FLAGS)
 	return m
@@ -212,6 +248,8 @@ func place_camera() -> void:
 	var x: float = lane_x(lane)
 	var h: float = VIEW_HEIGHTS_M[view]
 	camera.look_at_from_position(Vector3(x, height(x, 4.0) + h, 4.0), Vector3(x, 0.0, -8.0 - h * 1.5), Vector3.UP)
+	var foot: Vector3 = Vector3(x, height(x, 4.0), 4.0)
+	side_lamp.look_at_from_position(foot + SIDE_OFFSET_M, foot + Vector3(0.0, 0.0, -SIDE_AIM_AHEAD_M), Vector3.UP)
 	if not scripted:
 		# The fly camera keeps its own yaw and pitch.
 		camera.set(&"_yaw", camera.rotation_degrees.y)
@@ -234,6 +272,7 @@ func set_light(which: int) -> void:
 	light = which
 	sun.visible = light == SUN
 	lamp.visible = light == LAMP
+	side_lamp.visible = light == SIDE
 	RenderingServer.global_shader_parameter_set(&"world_depth_row", Vector4(0.0, 1.0, 0.0, -LIGHT_DEPTHS_M[light]))
 	_update_legend()
 
@@ -254,10 +293,21 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_V:
 			set_view(view + 1)
 		KEY_L:
-			set_light(SUN if light == LAMP else LAMP)
+			set_light((light + 1) % LIGHT_NAMES.size())
 		KEY_T:
 			material.stochastic_tiling = not material.stochastic_tiling
 			_update_legend()
+
+
+func _write_shot(cfg: Dictionary) -> void:
+	set_light(int(cfg["light"]))
+	lane = int(cfg["lane"])
+	set_view(int(cfg["view"]))
+	for i: int in range(SHEET_FRAMES):
+		await RenderingServer.frame_post_draw
+	var err: Error = get_viewport().get_texture().get_image().save_png(String(cfg["shot"]))
+	print("[lab] wrote %s (%s)" % [String(cfg["shot"]), error_string(err)])
+	get_tree().quit(0 if err == OK else 1)
 
 
 func _write_sheet(path: String, which: int) -> void:

@@ -237,3 +237,41 @@ func test_bank_top_flat_and_edge_steeper() -> void:
 	expect(cells > 50, "bank top has %d flat cells" % cells)
 	expect(core_hi - core_lo < 6.0, "top range %f under 6 m" % (core_hi - core_lo))
 	expect(max_edge_slope > 3.0 * max_top_slope, "edge slope %f steeper than top %f" % [max_edge_slope, max_top_slope])
+
+
+func _share_above(grid: TerrainGrid, y: float) -> float:
+	var c: int = 0
+	for v: float in grid.data:
+		if v >= y:
+			c += 1
+	return float(c) / float(grid.size())
+
+
+func test_natural_shallows_are_off_by_default() -> void:
+	var rules: TerrainRules = TerrainRules.new()
+	rules.landform.bank_count = Vector2i(0, 0)
+	var preset: MapPreset = MapPreset.new()
+	var res: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), 31)
+	expect_near(_share_above(res.height, -50.0), 0.0, 0.0001, "no ground above 50 m without the terrace")
+
+
+func test_natural_shallows_make_a_terrace_and_a_ramp() -> void:
+	# The seeds include 49 and 4, which lost their terrace to a strong grade before the field was left unclamped (#2311).
+	var preset: MapPreset = MapPreset.new()
+	for seed_value: int in [31, 49, 4]:
+		var rules: TerrainRules = TerrainRules.new()
+		rules.landform.bank_count = Vector2i(0, 0)
+		rules.landform.shallow_terrace_share = 0.06
+		rules.landform.grade_strength = Vector2(0.6, 1.0)
+		var step: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), seed_value)
+		rules.landform.shallow_ramp_share = 0.08
+		var ramp: TerrainLandforms.Result = TerrainLandforms.build(preset, rules, _stations(), seed_value)
+		var top: float = -INF
+		for v: float in ramp.height.data:
+			top = maxf(top, v)
+		expect(top <= -rules.landform.shallow_ceiling_m + 0.01, "seed %d: nothing above the ceiling (top %.1f)" % [seed_value, top])
+		expect(_share_above(step.height, -50.0) >= 0.03, "seed %d: the terrace alone is shallow ground (%.3f)" % [seed_value, _share_above(step.height, -50.0)])
+		expect(_share_above(ramp.height, -50.0) >= _share_above(step.height, -50.0), "seed %d: the ramp adds shallow ground" % seed_value)
+		# The ramp lifts the ground below the terrace toward it: more of the map lies above 70 m.
+		expect(_share_above(ramp.height, -70.0) > _share_above(step.height, -70.0) + 0.01, "seed %d: the ramp widens the rise (%.3f against %.3f)" % [
+				seed_value, _share_above(ramp.height, -70.0), _share_above(step.height, -70.0)])

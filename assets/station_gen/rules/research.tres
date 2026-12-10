@@ -46,6 +46,7 @@ script = ExtResource("3_rff8j")
 kind = &"dock"
 needs_feature = &"chasm"
 needs_within_m = 25.0
+feature_required = false
 prefers_tags = Array[StringName]([&"edge"])
 
 [sub_resource type="Resource" id="Resource_h453m"]

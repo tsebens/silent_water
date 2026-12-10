@@ -64,6 +64,11 @@ func test_light_switches_lamp_and_sun() -> void:
 	lab.set_light(TerrainMaterialLab.SUN)
 	expect(lab.sun.visible and not lab.lamp.visible, "sun on, lamp off")
 	expect(lab.legend.text.contains("sun at 15 m"), "legend names the light and depth")
+	lab.set_light(TerrainMaterialLab.SIDE)
+	expect(lab.side_lamp.visible and not lab.lamp.visible and not lab.sun.visible, "side lamp alone")
+	lab.set_lane(2)
+	expect(lab.side_lamp.position.x < lab.camera.position.x - 5.0, "the side lamp stands off to the left of the camera")
+	expect(int(TerrainMaterialLab.parse_args(PackedStringArray(["--sheet", "a.png", "--light", "side"]))["light"]) == TerrainMaterialLab.SIDE, "side sheet")
 	lab.free()
 
 
@@ -72,3 +77,12 @@ func test_sheet_arguments() -> void:
 	var cfg: Dictionary = TerrainMaterialLab.parse_args(PackedStringArray(["--sheet", "a.png", "--light", "sun"]))
 	expect(String(cfg["out"]) == "a.png", "sheet path")
 	expect(int(cfg["light"]) == TerrainMaterialLab.SUN, "sun sheet")
+	var shot: Dictionary = TerrainMaterialLab.parse_args(PackedStringArray(["--shot", "b.png", "--lane", "5", "--view", "3"]))
+	expect(String(shot["shot"]) == "b.png" and String(shot["out"]) == "", "one shot, no sheet")
+	expect(int(shot["lane"]) == 4 and int(shot["view"]) == 2, "lane and view are 1-based on the command line")
+
+
+func test_ripple_argument_sets_the_biome_ripple_strength() -> void:
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray([]))["ripple"]), 1.0, 0.0001, "full ripples by default")
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray(["--ripple", "0.2", "--shot", "a.png"]))["ripple"]), 0.2, 0.0001, "--ripple")
+	expect_near(float(TerrainMaterialLab.parse_args(PackedStringArray(["--ripple", "3", "--shot", "a.png"]))["ripple"]), 1.0, 0.0001, "clamped")

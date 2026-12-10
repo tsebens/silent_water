@@ -19,7 +19,8 @@ extends Node3D
 ## Tiles whose rectangle is within this of a focus point get collision.
 @export var collision_range: float = 150.0
 @export var tile_cells: int = 64
-@export_range(0.0, 1.0) var roughness: float = 0.95
+## Scales the terrain layers' roughness; 1 is as authored ([TerrainMaterial]).
+@export_range(0.0, 2.0) var roughness_scale: float = 1.0
 ## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
 ## Most spawner creatures (groups) active near the sub, nearest first; the rest are parked, hidden and not simulated (#1734). 0 means no limit.
@@ -88,7 +89,7 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 		tile_cells = p_tile_cells
 	if out == null or out.height == null:
 		return
-	_material = TerrainMaterial.make(roughness)
+	_material = TerrainMaterial.make(roughness_scale)
 	var g: TerrainGrid = out.height
 	for j0: int in range(0, g.nz - 1, tile_cells):
 		for i0: int in range(0, g.nx - 1, tile_cells):
@@ -114,6 +115,7 @@ func begin_detail(stations: StationList, preset: MapPreset, rules: TerrainRules,
 	_created = 0
 	WorldRoleMaterial.mark_world(self)
 	_scheduler = TerrainTileScheduler.new(out, stations, preset, rules, seed_value, start_radius)
+	_scheduler.biome_tints = biome_tints(Palette.main())
 	_scheduler.tile_finished.connect(_on_detail_tile)
 	_scheduler.start_ready.connect(start_ready.emit)
 	_scheduler.begin(false)
@@ -385,6 +387,21 @@ func height_at(x: float, z: float) -> float:
 	return output.height.sample(x, z)
 
 
+## Height (world y) of the drawn ground at (x, z): on the mesh triangle under the point, where [method height_at] is
+## the smooth height. Seat things that must touch the ground with this.
+func mesh_height_at(x: float, z: float) -> float:
+	var t: TerrainTile = _detail_tile_at(x, z)
+	if t != null:
+		return t.mesh_height(x, z)
+	var g: TerrainGrid = output.height
+	var fx: float = clampf((x - g.x_of(0)) / g.cell_m, 0.0, g.nx - 1.0)
+	var fz: float = clampf((z - g.z_of(0)) / g.cell_m, 0.0, g.nz - 1.0)
+	var i0: int = mini(int(floor(fx)), g.nx - 2)
+	var j0: int = mini(int(floor(fz)), g.nz - 2)
+	return TerrainTile.triangle_height(g.get_cell(i0, j0), g.get_cell(i0 + 1, j0), g.get_cell(i0, j0 + 1),
+			g.get_cell(i0 + 1, j0 + 1), fx - i0, fz - j0)
+
+
 ## The surface at (x, z) as Vector2(rock weight 0..1, sediment thickness m): bilinear on the finished 2 m tile, else
 ## from the macro grids (rock from slope and sediment, as the detail pass derives it).
 func surface_at(x: float, z: float) -> Vector2:
@@ -511,3 +528,16 @@ func territory_bounds() -> Rect2:
 		return Rect2()
 	var a: Vector2 = g.cell_to_world(lo.x, lo.y)
 	return Rect2(a, g.cell_to_world(hi.x, hi.y) - a)
+
+
+## Each biome's ground tint colour by id, from its swatch in [param pal] (#2333). A swatch the palette lacks is left out,
+## which the generator reads as neutral.
+static func biome_tints(pal: Palette) -> Dictionary:
+	var out: Dictionary = {}
+	if pal == null:
+		return out
+	var swatches: Dictionary = BiomeGround.tint_swatches()
+	for id: StringName in swatches:
+		if pal.has(swatches[id]):
+			out[id] = pal.color(swatches[id])
+	return out

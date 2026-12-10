@@ -94,3 +94,40 @@ func test_the_territory_pool_shares_are_exposed_and_described() -> void:
 	expect(TerrainLabResultsModel.territory_stats(null).is_empty(), "nothing before the late gate")
 	var text: String = TerrainLabResultsModel.describe([], false, _out(), _stations())
 	expect(text.contains("pool 19.0% of the map's water, 35.0% of its area"), text)
+
+
+func test_network_section_counts_junctions_lines_and_dead_spots() -> void:
+	var o: TerrainOutput = _out()
+	expect(TerrainLabResultsModel.network_stats(o).is_empty(), "no network, no section")
+	var rec: NetworkRecord = NetworkRecord.new()
+	var hub: NetworkJunction = NetworkJunction.new()
+	hub.size = NetworkJunction.Size.HUB
+	hub.line_ids = PackedInt32Array([0, 1])
+	hub.breaker_states = PackedInt32Array([NetworkJunction.BreakerState.CLOSED, NetworkJunction.BreakerState.TRIPPED])
+	rec.junctions.append(hub)
+	var a: NetworkLine = NetworkLine.new()
+	a.gauge = 3
+	a.polyline = PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(30.0, 0.0, 0.0), Vector3(40.0, 10.0, 0.0)])
+	a.markers = PackedVector3Array([Vector3(20.0, 0.0, 0.0)])
+	var b: NetworkLine = NetworkLine.new()
+	b.id = 1
+	b.gauge = 1
+	b.live = false
+	b.break_at_m = 2.0
+	b.polyline = PackedVector3Array([Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.0, 10.0)])
+	rec.lines.append_array([a, b])
+	var s: NetworkSource = NetworkSource.new()
+	s.strength = 450.0
+	rec.sources.append(s)
+	o.network = rec
+	var st: Dictionary = TerrainLabResultsModel.network_stats(o)
+	expect_eq(st["junctions"], PackedInt32Array([0, 0, 1, 0]))
+	expect_eq(st["lines"], PackedInt32Array([1, 0, 1]))
+	expect_near((st["length_m"] as PackedFloat32Array)[0], 10.0, 0.001)
+	expect_eq(st["dead"], 1)
+	expect_eq(st["breaks"], 1)
+	expect_eq(st["faulted_breakers"], 1)
+	expect_eq(st["markers"], 1)
+	expect_near(st["steepest_deg"] as float, 45.0, 0.01, "the 10 m that climbs 10 m")
+	var text: String = TerrainLabResultsModel.describe([], false, o, _stations())
+	expect(text.contains("Network") and text.contains("hub lines: 1") and text.contains("source: external, 450 A"), text)

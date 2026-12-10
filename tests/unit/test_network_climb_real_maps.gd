@@ -141,8 +141,8 @@ func _stages(g: Ground, cost: float) -> Array[Dictionary]:
 			continue
 		var ja: NetworkJunction = rec.junction(l.from_junction)
 		var jb: NetworkJunction = rec.junction(l.to_junction)
-		var a: Vector2 = NetworkStage.gland_exit_point(ja, ja.gland_ids[ja.line_ids.find(l.id)], tuning)
-		var b: Vector2 = NetworkStage.gland_exit_point(jb, jb.gland_ids[jb.line_ids.find(l.id)], tuning)
+		var a: Vector2 = NetworkStage.gland_exit_point(ja, ja.gland_ids[ja.line_ids.find(l.id)], tuning, l.gauge)
+		var b: Vector2 = NetworkStage.gland_exit_point(jb, jb.gland_ids[jb.line_ids.find(l.id)], tuning, l.gauge)
 		out.append(router.route_stages(a, b))
 	return out
 

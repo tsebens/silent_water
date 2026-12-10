@@ -151,7 +151,7 @@ Tristan to tune, are: `env_water`, `life_jade`, `infra_metal_light`, `sub_contro
 | `floor_rock_black` | Sea floor: dark rock |
 | `floor_mud` | Sea floor layer: mud (deep, fine sediment; a shade lighter than silt so the texture reads) |
 | `floor_gravel` | Sea floor layer: gravel and scree |
-| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock` |
+| `floor_cliff_rock` | Sea floor layer: steep cliff rock, darker than `floor_rock`. The terrain material (`TerrainMaterial`) tints its five layers with `floor_mud`, `floor_sand`, `floor_gravel`, `floor_rock` and `floor_cliff_rock`. Each layer also has its own roughness (`TerrainMaterial.layer_roughness`: silt smoother than sand, rock and cliff matte), judged in the terrain material lab ([`playtest.md`](playtest.md)). A biome can tint the floor where it lies: its `ground_tint` names a near-white swatch that multiplies the layer colours, blended by biome weight (`BiomeDef`, #2333); none is set yet |
 | `vent_rust` | Hydrothermal vents: rust staining on chimneys, the lowest band (#1305) |
 | `vent_ochre` | Hydrothermal vents: ochre staining, the middle band |
 | `vent_sulphide` | Hydrothermal vents: pale yellow sulphide at the very top of a chimney. Vents are drawn by `VentMaterial` with `floor_rock_black` and `floor_rock` for the rock itself |

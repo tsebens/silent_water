@@ -1,8 +1,13 @@
 class_name NetworkJunction
 extends Resource
-## One junction of the seabed network: a vault with a breaker per outgoing line.
+## One junction of the seabed network: a vault with a breaker per outgoing line. A power plant (#2362) is a node of
+## size PLANT: its lines leave by its own glands and breakers, and a reactor source feeds it.
 
-enum Size { FIELD, TRUNK, HUB }
+enum Size { FIELD, TRUNK, HUB, PLANT }
+
+## Footprint radius (m) of a power plant: its model's 37 x 35 m pad (assets/models/facilities/power_plant). The detail
+## terrain levels a pad this wide under each plant, as under a station.
+const PLANT_FOOTPRINT_M: float = 21.0
 enum BreakerState { CLOSED, TRIPPED, BLOWN }
 
 @export var id: int = 0

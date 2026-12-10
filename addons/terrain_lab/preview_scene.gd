@@ -51,7 +51,7 @@ func _ready() -> void:
 ## Builds the whole scene from a configuration: generates the map, then the world, light and camera.
 func build(c: TerrainConfiguration) -> void:
 	config = c
-	output = TerrainGenerator.generate(c.preset, c.stations, c.rules, c.seed_value)
+	output = TerrainGenerator.generate(c.preset, c.stations, c.rules, c.seed_value, c.network)
 	if output == null or output.height == null:
 		problem = "The generator stopped at %s: no map to show." % (output.stopped_at if output != null else &"start")
 		push_warning(problem)

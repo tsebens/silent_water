@@ -24,7 +24,7 @@ Unmanned infrastructure keeps its static models and exterior-site programs ([`as
 | Definition | Made | What it holds |
 | --- | --- | --- |
 | **Compound recipe** | At load, from the brief | Structure kinds required; which pairs must or may be linked by a tunnel; siting rules (dock at a drop, reactor set apart and preferably behind a rise); the site requirements sent to the terrain |
-| **Structure definition** | Offline, one per shell | Kind; footprint; how it meets the ground (slab, stilts, cantilever and its overhang); site tags it suits; interior envelope (a box per level); sockets; the layout templates proven to fit |
+| **Structure definition** | Offline, one per shell | Kind; footprint; whether it stands on the ground or cantilevers over a drop (and its overhang), and its tallest stilts; site tags it suits; interior envelope (a box per level); sockets; the layout templates proven to fit |
 | **Layout template** | Offline, per structure kind | Rooms by role with a size range and needs; the door graph with door kinds and watertight zones; which room meets each tunnel port; anchors for objectives and the refuge; the routes the play gates check |
 | **Station program** | At load, synced from the host | Per structure: definition, layout, grid position, rotation in fixed steps, mirror; live sockets; final room sizes; tunnels (from socket, to socket, path); pad stamps; state (power, flooding, air, objective and survivor placement) |
 
@@ -40,10 +40,20 @@ The definitions are in `src/station_gen/` (M32.1): `StationBrief`, `StationRecip
 
 Content is in `assets/station_gen/`:
 
-- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind: slab, stilts and cantilever variants) and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
-- `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock within 25 m of a chasm, and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
+- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind, grounded and cantilevered), the `compact_station` fallback, and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
+- `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock (prefers to be within 25 m of a chasm), and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
 
-**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per needed feature, reaching a footprint radius past the structure's own limit. The research station at a crew of ten asks for a 45 m footprint.
+**How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per feature a structure needs or prefers. A preferred feature (`feature_required` false) only pulls the site toward it, with no limit, so a station can still be placed where the terrain has none. A required feature sets a hard limit: a structure's whole footprint must lie inside the site, so its centre is at most the site radius less its largest shell's half-diagonal from the site's centre, and the attractor reaches that much past the structure's own limit, rounded down to a whole metre. The research station at a crew of ten asks for a 45 m footprint, and its dock only prefers a chasm (Tristan, #2317): stations can sit on flat ground too.
+
+### Siting (step 4)
+
+`StationSiter.run(recipe, library, siting_rules, terrain, site_centre, seed)` (M32.2) places each slot on the terrain's macro height and feature fields, in 2D, and returns a `StationProgram` with the rung it reached, the attempt count, a count of rejections by reason, and a note per slot. `SitingRules` (`assets/station_gen/siting.tres`) holds the search and sample steps, the gap between structures, the tries per rung, the slab and stilt rule, the drop and shelter tests, the dock's approach corridor, the scoring weights and the fallback structure.
+
+- **Order.** Slots that need a feature first (the dock), then those linked to a placed slot, larger shells first; a slot waiting on an apart rule goes after the one it must keep away from. Retries shuffle the order.
+- **Candidates.** Every shell of the slot's kind, at every turn, on a lattice inside the site. The hard checks: inside the site, clear of placed structures and the dock's approach, apart rules both ways, within reach of a needed feature, required tunnels within their length (socket to socket), and the ground (below). The best-scoring candidate wins: preferred site tags, short links, sockets facing their partners, near the centre, with a little seeded noise.
+- **Ground** (Tristan, #2317). A structure's underside sits level with the highest ground under its supported part. If the largest gap between the two is at most `slab_max_gap_m` (2 m), a pad is stamped to fill it and the structure stands on a 1 m slab; past that it stands on stilts, up to the shell's `stilt_max_m`. The largest gap alone may prove too coarse; it is the first rule, to be refined. A cantilever's overhang must be over a drop. A dock's approach over a drop scores higher but is not required, so a dock may stand on the flat.
+- **Site tags** are read from the ground: flat or slope by relief, edge when the ground ahead falls away, sheltered when a rise stands between it and every habitat.
+- **Determinism.** One RNG seeded from the seed and the station id drives every choice, so a seed gives a byte-identical program. Only the host sites; peers receive the program.
 
 ## Steps at load
 
@@ -52,7 +62,7 @@ Content is in `assets/station_gen/`:
 | 1 | **Recipe.** Brief (class, crew, mission) to compound recipe and site requirements. Runs before terrain. | None: pure rules, cannot fail | |
 | 2 | **Terrain** places the site: one wide, loose footprint that requires features (a drop, a rise), not flatness. | The terrain's own gates | The terrain's own retry |
 | 3 | **Pick.** Structure and layout pairs from the libraries, filtered by the site's features and the mission. | A pair exists in the fit table | Next rung of the ladder |
-| 4 | **Site.** Place each structure on the terrain slice, dock first, then by how much each depends on the ground. Decide slab, stilts or cantilever and any pad stamp. | Footprint supported; clearances; dock approach clear; separation rules | Other picks, then the ladder |
+| 4 | **Site.** Place each structure on the terrain slice, dock first, then by how much each depends on the ground. Decide slab on a pad or stilts. | Footprint supported; clearances; dock approach clear; separation rules | Other picks, then the ladder |
 | 5 | **Link.** Route tunnels between sockets. | Length, slope and bend limits | Drop an optional link; re-site for a required one, within step 4's retries |
 | 6 | **Rooms.** Size each room inside its range and envelope; choose live sockets. | Rooms inside the envelope without overlap; windows on live sockets | Template defaults, which the fit table proved |
 | 7 | **State.** Power, flooding, air, objectives, survivors. | Objective anchors reachable | Mission rules |
@@ -64,17 +74,18 @@ Steps 3 to 7 write the station program. Step 8 runs on every peer.
 
 When siting fails on a site that met the requirements, the generator steps down a fixed ladder and never loops back:
 
-1. Retry with other library picks.
-2. Drop optional links.
-3. Shrink to a compact compound.
-4. A single known-good small station that fits the minimum site.
+0. The first try.
+1. Retry with other library picks and another order.
+2. Drop optional structures and links.
+3. Shrink to a compact compound: the smallest shell of each kind, half the gap.
+4. A single known-good small station that fits the minimum site (`compact_station`, kind `compact`).
 
 Seed runs record how often each rung is reached; libraries and rules are tuned until the last is rare.
 
 ## Meeting the ground
 
-- **Stilts and plinths absorb most relief**, with no change to the terrain.
-- **A late local pad** is stamped under a structure that needs a slab: a small level patch, taken from the station program after siting, so every peer stamps the same one.
+- **A slab on a pad where the ground is near level, stilts where it is not** (step 4, "Ground").
+- **A late local pad** is stamped under a structure on a slab: a small level patch, taken from the station program after siting, so every peer stamps the same one.
 - **Cantilevered types** are picked for a drop; the overhang is part of the structure definition.
 
 ## Tunnels
@@ -96,19 +107,27 @@ Assembled at load from the wall, floor and door panels in `facility_parts`, on t
 
 An editor plugin like the Terrain Lab. It takes a seed and a brief and runs recipe, terrain and station together, because the recipe feeds the terrain. It shows the site, the structures, the tunnels and which ladder rung was used, and lays many seeds side by side. Saved terrain slices serve as fixed test sites for the siting step.
 
+Built in M32.3 (`addons/station_lab/`, usage in its README):
+
+- **`StationTrial`** (`src/station_gen/station_trial.gd`) runs one seed through steps 1 to 4. The station's site entry takes the place of the placeholder site with its id, or of `station_d` (the deep band the default brief uses), so the map keeps the game's number of sites. A trial ends sited (with its rung), terrain failed (where and why), site not placed, or recipe invalid. `StationTrial.Tally` counts many trials: outcomes, where terrain stopped, rungs, rejections by reason, and times.
+- **The tab** shows up to twelve seeds in a grid, one top-down view each. Terrain is cached per seed under a key made from the site entry alone, so editing the siting rules (or pressing Re-site) re-sites every seed in under a second each, with no new terrain.
+- **Headless seed runs:** `godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40` prints a line per seed and the tally (`--out=` writes it to a file). Terrain takes about 6 s a seed; four threads by default.
+- **Fixed test sites** are synthetic shelves in the unit tests for now; slices saved from real seeds are M32.10 (#2346).
+
 ## Arcs
 
 | Arc | What |
 | --- | --- |
 | M32.1 (#2316) | The four definitions and the research station recipe (built) |
-| M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder |
-| M32.3 (#2318) | Station Lab: 2D view and seed runs |
+| M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder (built) |
+| M32.3 (#2318) | Station Lab: 2D view and seed runs (built) |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads |
 | M32.5 (#2320) | Tunnel routing and the segment kit |
 | M32.6 (#2321) | Layout templates, play gates and the fit table |
 | M32.7 (#2324) | Structure shell library |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
+| M32.10 (#2346) | Saved terrain slices as fixed siting test sites |
 
 ## Order of work
 

@@ -3,7 +3,8 @@ extends RefCounted
 ## Stage 6, placement, on the 10 m grid. A port of the placement half of tools/terrain_sketch/terrain_sketch/stations.py.
 ##
 ## - Candidates: the early gate's mask (band, edge margin, pad relief) narrowed by every hard attractor limit.
-## - Order: fewest candidates first. With a territory and a share, the first ceil(share x N) stations that fit
+## - Order: fewest candidates first. A try that leaves a station with no room promotes that station to the front
+##   for the next try. With a territory and a share, the first ceil(share x N) stations that fit
 ##   inside it are placed inside it, and go first so they claim their room before the rest spread out.
 ## - Each station takes the best-scoring cell: spacing from what is placed (a hard minimum, then a capped
 ##   farthest-point reward), an interior preference, soft attractor pulls and some randomness.
@@ -165,10 +166,12 @@ static func run(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, sta
 		res.tries_used = t + 1
 		var placed: Array[Placed] = []
 		var complete: bool = true
+		var blocked: StationEntry = null
 		for s: StationEntry in slots:
 			var q: int = _pick(height, s, cells[s.id], placed, gr, rng, features, half_w, half_l)
 			if q < 0:
 				complete = false
+				blocked = s
 				break
 			var i: int = q % nx
 			var j: int = q / nx
@@ -181,6 +184,10 @@ static func run(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, sta
 			p.cell = Vector2i(i, j)
 			placed.append(p)
 		if not complete:
+			# The station that found no room goes first on the next try, so it claims its ground before the others
+			# spread out. The first try's order is never changed, so a seed that places at once is unaffected.
+			slots.erase(blocked)
+			slots.push_front(blocked)
 			continue
 		var m: Dictionary = arrangement(placed, preset)
 		var good: bool = m["spread_x"] >= gr.min_spread and m["spread_z"] >= gr.min_spread and m["max_nearest"] <= gr.max_nearest_m

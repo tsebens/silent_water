@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render the terrain material lab (src/lab/terrain_material_lab.tscn) as a contact sheet: a row per lane (mud, mud to
 # sand, sand, sand and gravel, gravel, gravel and rock, rock), a column per view (diver 1.7 m, sub 5 m, sub 20 m).
-# Usage: xvfb-run -a tools/terrain_material_sheet.sh [lamp|sun] [out.png]   (default: lamp, .asset_work/shots/terrain_material_<light>.png)
+# Usage: xvfb-run -a tools/terrain_material_sheet.sh [lamp|sun|side] [out.png]   (default: lamp, .asset_work/shots/terrain_material_<light>.png)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 light="${1:-lamp}"

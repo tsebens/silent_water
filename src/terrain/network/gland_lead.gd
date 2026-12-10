@@ -12,29 +12,32 @@ const MAX_SCALE_FACTOR: float = 40.0
 ## Returns the lead as points in world space.
 ## [param exit_point] is the gland exit (its y is the exit height), [param axis] the plan direction out of the gland
 ## (x, z), [param route_start] and [param route_heading] the plan point and direction where the routed part begins.
-## Samples are about [param step] metres apart.
+## Samples are about [param step] metres apart. [param bend_radius] overrides
+## [member NetworkTuning.min_bend_radius_m] when positive (a heavier cable's own limit).
 static func build(exit_point: Vector3, axis: Vector2, route_start: Vector2, route_heading: Vector2,
-		heights: TerrainGrid, tuning: NetworkTuning, step: float = 0.5) -> PackedVector3Array:
+		heights: TerrainGrid, tuning: NetworkTuning, step: float = 0.5, bend_radius: float = -1.0) -> PackedVector3Array:
 	var dir: Vector2 = axis.normalized() if axis.length() > 0.0001 else Vector2.RIGHT
 	var head: Vector2 = route_heading.normalized() if route_heading.length() > 0.0001 else Vector2.RIGHT
 	var p0: Vector2 = Vector2(exit_point.x, exit_point.z)
-	var plan: PackedVector2Array = _plan(p0, dir, route_start, head, tuning, maxf(step, 0.01))
+	var plan: PackedVector2Array = _plan(p0, dir, route_start, head, tuning, maxf(step, 0.01),
+			bend_radius if bend_radius > 0.0 else tuning.min_bend_radius_m)
 	return _drape(plan, exit_point.y, heights, tuning.drape_distance_m)
 
 
-static func _plan(p0: Vector2, dir: Vector2, s: Vector2, head: Vector2, tuning: NetworkTuning, step: float) -> PackedVector2Array:
+static func _plan(p0: Vector2, dir: Vector2, s: Vector2, head: Vector2, tuning: NetworkTuning, step: float,
+		radius: float) -> PackedVector2Array:
 	var out: PackedVector2Array = PackedVector2Array()
 	out.append(p0)
 	var e: Vector2 = p0 + dir * tuning.gland_exit_m
 	var n_straight: int = int(ceil(tuning.gland_exit_m / step))
 	for i: int in range(1, n_straight + 1):
 		out.append(p0.lerp(e, float(i) / n_straight))
-	var limit: float = 1.0 / tuning.min_bend_radius_m
-	var arcs: PackedVector2Array = _arc_line_arc(e, dir, s, head, tuning.min_bend_radius_m / 0.97, step)
+	var limit: float = 1.0 / radius
+	var arcs: PackedVector2Array = _arc_line_arc(e, dir, s, head, radius / 0.97, step)
 	if arcs.size() > 1:
 		out.append_array(arcs.slice(1))
 		return out
-	var base_m: float = maxf(e.distance_to(s), 2.0 * tuning.min_bend_radius_m)
+	var base_m: float = maxf(e.distance_to(s), 2.0 * radius)
 	var scale_m: float = base_m
 	var best: PackedVector2Array = PackedVector2Array()
 	var best_curve: float = INF

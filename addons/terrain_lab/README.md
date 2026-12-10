@@ -4,11 +4,11 @@ An editor plugin for tuning the generated dive-site terrain. It adds a **Terrain
 
 ## Layout
 
-- **Left:** the configuration dropdown with **Save as…**, **Save** and **Delete**, the seed with **Randomize**, the **Run**, **Randomize + run** and **Preview** buttons (which show their current hotkeys), then the input tree: map preset, landform, erosion, feature identification, layout and gates, and the sites list. Every edit writes to the live inputs.
+- **Left:** the configuration dropdown with **Save as…**, **Save** and **Delete**, the seed with **Randomize**, the **Run**, **Randomize + run** and **Preview** buttons (which show their current hotkeys), then the input tree: map preset, landform, erosion, feature identification, layout and gates, the network tuning, and the sites list. Every edit writes to the live inputs.
 - **Centre:** the map view with the layer toggles above it and a hover readout below it.
 - **Right:** the results panel for the last run.
 
-In the map view the camera orbits by default: middle-drag orbits around a pivot, Shift+middle-drag pans, the wheel zooms toward the pivot, and F or a double-click puts the pivot on the terrain under the cursor. **Tab** swaps to the fly camera (WASD moves, Q and E go down and up, Shift is fast, holding the right mouse button looks around) and back, keeping the view where it is. A new run keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the new one arrives. Hovering the map reads out depth, slope, sediment, territory membership and the distance to each feature.
+In the map view the camera orbits by default: middle-drag orbits around a pivot, Shift+middle-drag pans, the wheel zooms toward the pivot, and F or a double-click puts the pivot on the terrain under the cursor. **Tab** swaps to the fly camera (WASD moves, Q and E go down and up, Shift is fast, holding the right mouse button looks around) and back, keeping the view where it is. A new run keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the new one arrives. Hovering the map reads out depth, slope, sediment, territory membership and the distance to each feature, and names the network line or junction within 25 m of the cursor (gauge, live or dead, length, the junctions it joins).
 
 ## Hotkeys
 
@@ -25,7 +25,7 @@ The registry refuses a rebinding that another action already holds. Bindings are
 
 ## Saving and applying configurations
 
-A configuration is a `TerrainConfiguration` resource: the map preset, rules, station list, sites source and size, and the seed. They are kept as `.tres` files in `addons/terrain_lab/configurations/` (commit them like any other content).
+A configuration is a `TerrainConfiguration` resource: the map preset, rules, station list, sites source and size, the network tuning, and the seed. A configuration saved before the network stage loads with the default `NetworkTuning`, which is what the game uses. They are kept as `.tres` files in `addons/terrain_lab/configurations/` (commit them like any other content).
 
 - **Save as…** writes the live inputs under a new name (a name already taken is refused) and selects it.
 - **Save** overwrites the selected configuration with the live inputs. It does nothing useful with `(unsaved)` selected; use Save as first.
@@ -47,9 +47,17 @@ The depth tint is always on. These toggles are drawn over it, in this order:
 | candidates | The candidate mask for the station chosen in the dropdown beside the toggles |
 | contours | Height contours every 25 m |
 | placements | A footprint circle for each placed station |
+| network | The network layout. Each line is a ribbon by gauge: field yellow and 5 m wide, trunk orange and 8 m, hub magenta and 12 m (far wider than the cable, so it reads from above). A dead line is black, with a red cross and post at a break. Each junction is a disc over its footprint with a post (taller for a bigger junction) and a tick along its facing. A green post marks each power source |
+| route_markers | A short post at every route marker along the lines: cyan on a live line, red on a dead one |
 | markers | The start point and the apex seed |
 
 Toggles are remembered per machine.
+
+## Network stage
+
+The last stage of a run is the network layout (`NetworkStage`, the same call the generator makes), from the placed sites, the finished heights, the feature fields, the **Network** group of the input tree and the seed. Editing a network parameter re-runs only this stage. The results panel has a **Network** section: junctions by size, lines and total length by gauge, dead lines (breaks and faulted breakers), route markers, sources, the longest line and the steepest 10 m of any line. The Lab passes no plants or composed work, as the generator does not yet either, so the sources are the external trunks.
+
+The preview scene passes the network tuning to the generator but does not build the cables or vaults.
 
 ## Preview
 

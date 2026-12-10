@@ -81,6 +81,61 @@ static func placement_rows(out: TerrainOutput, stations: StationList) -> Array[D
 	return rows
 
 
+## The network at a glance, or {} when the run has none: `junctions` (count per size: field, trunk, hub, plant), `lines`
+## and `length_m` (count and total metres per gauge, same order), `dead` (lines not live), `breaks` (lines with a
+## break), `faulted_breakers` (tripped or blown), `markers`, `sources` (kind and amperes each), `longest_m` and
+## `steepest_deg` (the steepest 10 m of any line).
+static func network_stats(out: TerrainOutput) -> Dictionary:
+	if out == null or out.network == null:
+		return {}
+	var rec: NetworkRecord = out.network
+	var junctions: PackedInt32Array = PackedInt32Array([0, 0, 0, 0])
+	var faulted: int = 0
+	for j: NetworkJunction in rec.junctions:
+		junctions[clampi(j.size as int, 0, 3)] += 1
+		for st: int in j.breaker_states:
+			if st != NetworkJunction.BreakerState.CLOSED:
+				faulted += 1
+	var lines: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	var length: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+	var dead: int = 0
+	var breaks: int = 0
+	var markers: int = 0
+	var longest: float = 0.0
+	var steepest: float = 0.0
+	for l: NetworkLine in rec.lines:
+		var g: int = clampi(l.gauge, 1, 3) - 1
+		var len_m: float = TerrainLabLayerModel.polyline_length(l.polyline)
+		lines[g] += 1
+		length[g] += len_m
+		longest = maxf(longest, len_m)
+		steepest = maxf(steepest, steepest_deg(l.polyline))
+		markers += l.markers.size()
+		if not l.live:
+			dead += 1
+		if l.has_break():
+			breaks += 1
+	var sources: Array[Dictionary] = []
+	for s: NetworkSource in rec.sources:
+		sources.append({"kind": s.kind, "strength": s.strength})
+	return {"junctions": junctions, "lines": lines, "length_m": length, "dead": dead, "breaks": breaks,
+			"faulted_breakers": faulted, "markers": markers, "sources": sources, "longest_m": longest,
+			"steepest_deg": steepest}
+
+
+## The steepest slope (degrees) a polyline holds over any stretch of at least `over_m` of plan distance.
+static func steepest_deg(pl: PackedVector3Array, over_m: float = 10.0) -> float:
+	var worst: float = 0.0
+	var a: int = 0
+	for b: int in range(1, pl.size()):
+		while a < b - 1 and Vector2(pl[b].x - pl[a + 1].x, pl[b].z - pl[a + 1].z).length() >= over_m:
+			a += 1
+		var run: float = Vector2(pl[b].x - pl[a].x, pl[b].z - pl[a].z).length()
+		if run >= over_m:
+			worst = maxf(worst, rad_to_deg(atan(absf(pl[b].y - pl[a].y) / run)))
+	return worst
+
+
 static func _attractor_features(entry: StationEntry) -> Array:
 	var names: Array = []
 	for a: FeatureAttractor in entry.attractors:
@@ -115,6 +170,19 @@ static func describe(status: Array[Dictionary], stale: bool, out: TerrainOutput,
 		lines.append("  %s  band %s  depth %.0f m  %s  %s" % [
 			p["station"], "%.0f..%.0f" % [-(p["band"] as Vector2).y, -(p["band"] as Vector2).x] if p["has_band"] else "?",
 			p["depth"], "inside" if p["inside"] else "outside", ", ".join(parts)])
+	var net: Dictionary = network_stats(out)
+	if not net.is_empty():
+		lines.append("Network")
+		var jc: PackedInt32Array = net["junctions"] as PackedInt32Array
+		lines.append("  junctions: %d field, %d trunk, %d hub, %d plant" % [jc[0], jc[1], jc[2], jc[3]])
+		var lc: PackedInt32Array = net["lines"] as PackedInt32Array
+		var lm: PackedFloat32Array = net["length_m"] as PackedFloat32Array
+		for g: int in 3:
+			lines.append("  %s lines: %d, %.0f m" % [TerrainLabLayerModel.GAUGE_NAMES[g], lc[g], lm[g]])
+		lines.append("  dead lines: %d (%d with a break, %d faulted breakers)" % [net["dead"], net["breaks"], net["faulted_breakers"]])
+		lines.append("  longest line %.0f m, steepest 10 m %.0f°, %d route markers" % [net["longest_m"], net["steepest_deg"], net["markers"]])
+		for s: Dictionary in net["sources"] as Array[Dictionary]:
+			lines.append("  source: %s, %.0f A" % [s["kind"], s["strength"]])
 	lines.append("Log")
 	if out != null:
 		for l: String in out.log:

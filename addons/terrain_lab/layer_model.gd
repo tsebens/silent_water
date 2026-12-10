@@ -18,6 +18,22 @@ const LANDFORM: StringName = &"landform"
 const BIOME: StringName = &"biome"
 ## The shallow band (ground within the rules' band depth): the largest bank bright, other patches dim.
 const SHALLOW: StringName = &"shallow"
+## The network layout: every line a ribbon coloured and sized by gauge (a dead line dark, with a red cross at a
+## break), a disc and post per junction sized by its kind, and a post at each power source.
+const NETWORK: StringName = &"network"
+## A short post at every route marker of the network.
+const ROUTE_MARKERS: StringName = &"route_markers"
+## Palette swatch per line gauge (1 field, 2 trunk, 3 hub), and for a dead line.
+const GAUGE_SWATCHES: Array[StringName] = [&"light_warn", &"sub_orange", &"life_magenta"]
+const DEAD_SWATCH: StringName = &"info_black"
+const BREAK_SWATCH: StringName = &"light_alarm"
+## Width a line of each gauge is drawn at on the map (m): far wider than the cable, so it reads from above.
+const GAUGE_WIDTH_M: Array[float] = [5.0, 8.0, 12.0]
+const GAUGE_NAMES: Array[String] = ["field", "trunk", "hub"]
+## Name and palette swatch per [enum NetworkJunction.Size] (field, trunk, hub, plant); a junction is drawn in the
+## colour of the gauge it feeds.
+const SIZE_NAMES: Array[String] = ["field", "trunk", "hub", "plant"]
+const SIZE_SWATCHES: Array[StringName] = [&"light_warn", &"sub_orange", &"life_magenta", &"life_jade"]
 ## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
 const DECORATIONS: StringName = &"decorations"
 ## Per-layer terrain weight overlays (mud, sand, gravel, rock, cliff rock), in [TerrainLayerWeights] order.
@@ -27,7 +43,7 @@ const WEIGHT_SWATCHES: Array[StringName] = [&"floor_silt", &"floor_sand", &"flor
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
 const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave",
 		&"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS,
-		PLACEMENTS, MARKERS, DECORATIONS]
+		PLACEMENTS, MARKERS, NETWORK, ROUTE_MARKERS, DECORATIONS]
 ## Layers drawn into the texture (the rest are line geometry).
 const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
 
@@ -250,3 +266,116 @@ func markers(out: TerrainOutput) -> Array[Dictionary]:
 		{"kind": &"start", "pos": Vector3(out.start.x, out.start.z, out.start.y)},
 		{"kind": &"apex_seed", "pos": Vector3(out.apex_seed.x, out.apex_seed.z, out.apex_seed.y)},
 	]
+
+
+## Colour of a line of this gauge, live or dead.
+static func line_color(gauge: int, live: bool) -> Color:
+	if not live:
+		return Palette.main().color(DEAD_SWATCH)
+	return Palette.main().color(GAUGE_SWATCHES[clampi(gauge, 1, GAUGE_SWATCHES.size()) - 1])
+
+
+## Name of a line gauge: field, trunk or hub.
+static func gauge_name(gauge: int) -> String:
+	return GAUGE_NAMES[clampi(gauge, 1, GAUGE_NAMES.size()) - 1]
+
+
+## Length of a polyline (m).
+static func polyline_length(pl: PackedVector3Array) -> float:
+	var total: float = 0.0
+	for i: int in range(pl.size() - 1):
+		total += pl[i].distance_to(pl[i + 1])
+	return total
+
+
+## The point `distance` metres along a polyline (clamped to its ends).
+static func point_along(pl: PackedVector3Array, distance: float) -> Vector3:
+	if pl.is_empty():
+		return Vector3.ZERO
+	var left: float = maxf(distance, 0.0)
+	for i: int in range(pl.size() - 1):
+		var seg: float = pl[i].distance_to(pl[i + 1])
+		if left <= seg and seg > 0.0:
+			return pl[i].lerp(pl[i + 1], left / seg)
+		left -= seg
+	return pl[pl.size() - 1]
+
+
+## One row per network line: `id`, `gauge`, `live`, `points` (its polyline, world m), `length` (m), `color`, and
+## for a line with a break `break_pos` (world m). Empty when the run has no network.
+func network_lines(out: TerrainOutput) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if out == null or out.network == null:
+		return rows
+	for l: NetworkLine in out.network.lines:
+		var row: Dictionary = {"id": l.id, "gauge": l.gauge, "live": l.live, "points": l.polyline,
+				"length": polyline_length(l.polyline), "color": line_color(l.gauge, l.live),
+				"width": GAUGE_WIDTH_M[clampi(l.gauge, 1, GAUGE_WIDTH_M.size()) - 1]}
+		if l.has_break():
+			row["break_pos"] = point_along(l.polyline, l.break_at_m)
+		rows.append(row)
+	return rows
+
+
+## One row per junction: `id`, `size` ([enum NetworkJunction.Size]), `center` (world m), `radius` (its footprint,
+## from `tuning`, or the defaults), `facing` (radians) and `color`.
+func network_junctions(out: TerrainOutput, tuning: NetworkTuning = null) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if out == null or out.network == null:
+		return rows
+	var t: NetworkTuning = tuning if tuning != null else NetworkTuning.new()
+	for j: NetworkJunction in out.network.junctions:
+		var k: int = clampi(j.size as int, 0, SIZE_SWATCHES.size() - 1)
+		rows.append({"id": j.id, "size": j.size, "center": j.position, "radius": t.footprint_for(k),
+				"facing": j.facing, "color": Palette.main().color(SIZE_SWATCHES[k])})
+	return rows
+
+
+## One row per power source: `kind`, `pos` (world m), `junction` (the id it feeds) and `strength` (amperes).
+func network_sources(out: TerrainOutput) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if out == null or out.network == null:
+		return rows
+	for s: NetworkSource in out.network.sources:
+		rows.append({"kind": s.kind, "pos": s.position, "junction": s.junction_id, "strength": s.strength})
+	return rows
+
+
+## Every route marker of the network as `pos` (world m) and `live` (its line's state).
+func route_markers(out: TerrainOutput) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if out == null or out.network == null:
+		return rows
+	for l: NetworkLine in out.network.lines:
+		for m: Vector3 in l.markers:
+			rows.append({"pos": m, "live": l.live})
+	return rows
+
+
+## A flat ribbon of `width` metres along a polyline, lifted by `lift`, as triangles appended to `verts` and `cols`.
+static func add_ribbon(verts: PackedVector3Array, cols: PackedColorArray, pl: PackedVector3Array, width: float,
+		lift: float, color: Color) -> void:
+	var up: Vector3 = Vector3(0.0, lift, 0.0)
+	for i: int in range(pl.size() - 1):
+		var d: Vector2 = Vector2(pl[i + 1].x - pl[i].x, pl[i + 1].z - pl[i].z)
+		if d.length() < 1.0e-4:
+			continue
+		var n: Vector2 = d.normalized().orthogonal() * width * 0.5
+		var side: Vector3 = Vector3(n.x, 0.0, n.y)
+		var a: Vector3 = pl[i] + up
+		var b: Vector3 = pl[i + 1] + up
+		for v: Vector3 in [a - side, a + side, b + side, a - side, b + side, b - side]:
+			verts.append(v)
+			cols.append(color)
+
+
+## A flat disc of `radius` metres at `center`, lifted by `lift`, as triangles appended to `verts` and `cols`.
+static func add_disc(verts: PackedVector3Array, cols: PackedColorArray, center: Vector3, radius: float, lift: float,
+		color: Color, steps: int = 20) -> void:
+	var c: Vector3 = center + Vector3(0.0, lift, 0.0)
+	for k: int in steps:
+		var a0: float = TAU * k / steps
+		var a1: float = TAU * (k + 1) / steps
+		for v: Vector3 in [c, c + Vector3(cos(a0), 0.0, sin(a0)) * radius, c + Vector3(cos(a1), 0.0, sin(a1)) * radius]:
+			verts.append(v)
+			cols.append(color)
