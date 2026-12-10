@@ -24,7 +24,7 @@ class Placed:
 	## Rotation in quarter turns about +Y, 0 to 3; 0 puts the front toward -Z.
 	var turns: int = 0
 	var mirror: bool = false
-	## Whether a level pad is stamped into the terrain under it.
+	## True: a level pad is stamped into the terrain under it and it stands on a slab. False: it stands on stilts.
 	var pad: bool = false
 
 	func to_dict() -> Dictionary:

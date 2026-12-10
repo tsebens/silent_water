@@ -65,7 +65,8 @@ func test_site_entry_is_a_valid_terrain_entry() -> void:
 	expect_eq(entry.max_relief_m, RESEARCH.site_max_relief_m)
 	expect_eq(entry.attractors.size(), 1, "the dock's chasm")
 	expect_eq(entry.attractors[0].feature, &"chasm")
-	expect_eq(entry.attractors[0].max_m, 45.0 + 25.0, "the dock may be a footprint radius from the centre")
+	expect(not entry.attractors[0].has_limit(), "the dock prefers a chasm, so the attractor only pulls")
+	expect(entry.attractors[0].weight > 0.0, "and it does pull")
 
 
 func test_recipe_is_the_same_every_time() -> void:
