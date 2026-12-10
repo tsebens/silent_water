@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/power_plant/kiln_trial/power_plant_hall.glb" id="2"]
-[ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_board.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_panel.tres" id="3"]
 [ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_cast.tres" id="4"]
 [ext_resource type="Material" path="res://assets/models/facilities/power_plant/kiln_trial/materials/concrete_cast_dark.tres" id="5"]
 [ext_resource type="Material" path="res://assets/palette/roles/infra_metal.tres" id="6"]

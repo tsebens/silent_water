@@ -4,7 +4,10 @@ Writes assets/materials/library/Concrete_<Kind>/{basecolor.jpg, normal.png, roug
   cast       clean smooth cast concrete: formwork undulation, cement-cream mottling, clustered bugholes
   board      board-marked concrete: 125 mm planks with grain imprint, staggered ends, grout fins at the seams
   aggregate  worn concrete with the stones exposed (edges and corners worn back by the current)
-  spalled    broken concrete: a terraced fracture surface through the aggregate, rust where a bar shows
+  spalled    broken concrete: a terraced fracture surface through the aggregate, lighter than the weathered face,
+             rust where a bar shows
+  panel      cast against large steel form panels: joint fins, plugged form-tie cones (the walls' face)
+  pitted     a weathered face: pits, pinholes and sand where the cement skin has eroded (flat faces wear this way)
   silt       an overlay, not a structure: silt drifts and a slick biofilm, with a few hard-fouling cones
 
 Recipes after the research for #2373 (albedo ranges from PBR charts; bughole sizes after ACI 347). Every noise is
@@ -198,7 +201,7 @@ def spalled(nz: Noise):
     a_alb, a_h, a_r, _ = aggregate(Noise(nz.n, int(nz.rng.integers(1 << 30))))
     stone_up = (a_h > 0.0004) & (frac < 0.6)
     h = h_frac + np.where(stone_up, a_h * 1.2, 0)
-    lin = 0.36 * (1 + nz.band(2, 8, 1.5) * 0.06 + nz.band(60, 250, 0.5) * 0.08) * (0.7 + 0.3 * frac)
+    lin = 0.50 * (1 + nz.band(2, 8, 1.5) * 0.06 + nz.band(60, 250, 0.5) * 0.08) * (0.8 + 0.2 * frac)   # fresh fracture: lighter
     alb = np.where(stone_up[..., None], a_alb, lin[..., None] * np.array([1.0, 0.99, 0.97]))
     # one bar across the tile, part-exposed, with a rust bleed below it
     n = nz.n
@@ -238,17 +241,84 @@ def silt(nz: Noise):
     return alb, h, rough, 0.7
 
 
-KINDS = {"cast": cast, "board": board, "aggregate": aggregate, "spalled": spalled, "silt": silt}
+def panel(nz: Noise):
+    """Concrete cast against large steel form panels (2.4 m wide, 1.2 m tall): a smooth, faintly glossy face with
+    release-agent swirl, thin grout fins at the panel joints, a slight step between panels, round form-tie cones on a
+    600 mm grid (recessed, plugged with a darker mortar), and a few bugholes. The tile holds 2 x 4 panels."""
+    n = nz.n
+    pw, ph = 2.4, 1.2
+    xs = (np.arange(n) + 0.5) / n * TILE_M
+    X, Y = np.meshgrid(xs, xs)
+    col, row = np.floor(X / pw).astype(int), np.floor(Y / ph).astype(int)
+    rr = np.random.default_rng(nz.rng.integers(1 << 30))
+    ncol, nrow = int(round(TILE_M / pw)), int(round(TILE_M / ph))
+    step = rr.normal(size=(nrow, ncol)) * 0.0012                  # each panel sits a little proud or shy
+    tone = rr.normal(size=(nrow, ncol)) * 0.03                    # each panel's own shade (form oil, age)
+    dx = np.minimum(X % pw, pw - X % pw)                          # metres to a vertical joint
+    dy = np.minimum(Y % ph, ph - Y % ph)                          # metres to a horizontal joint
+    dj = np.minimum(dx, dy)
+    fin = smooth(0.0035, 0.0, dj) * 0.002 * (0.5 + 0.5 * smooth(-1, 1, nz.band(4, 30, 1.5)))
+    joint_dark = smooth(0.012, 0.0, dj)
+    # form ties: a 600 mm grid inset 300 mm from the joints; each a 30 mm cone, plugged
+    tx = np.abs(((X - 0.3) % 0.6) - 0.3); ty = np.abs(((Y - 0.3) % 0.6) - 0.3)
+    dt = np.hypot(tx, ty)
+    cone = smooth(0.016, 0.011, dt)
+    plug = smooth(0.011, 0.009, dt)
+    swirl = nz.band(2, 12, 1.8) * 0.5 + nz.band(12, 40, 1.4) * 0.3
+    h = step[row % nrow, col % ncol] + fin - cone * 0.004 + plug * 0.0025 + nz.band(2, 6, 2.2) * 0.00015 \
+        + nz.band(100, 400, 0.6) * 0.00003
+    pit_d, pit = bugholes(nz, 25, 0.5 + 0.5 * smooth(0.0, 1.0, nz.band(1, 3, 2.0)))
+    h = h - pit_d * 0.7
+    lin = 0.36 * (1 + tone[row % nrow, col % ncol] + swirl * 0.035 + nz.band(1, 3, 2.0) * 0.05
+                  + nz.band(150, 500, 0.2) * 0.012)
+    bleed = smooth(0.05, 0.0, dj) * smooth(-0.5, 1.0, nz.band(3, 20, 1.5))    # grout bleed along the joints
+    lin = lin * (1 - 0.16 * joint_dark - 0.06 * bleed) * (1 - 0.22 * pit)
+    alb = lin[..., None] * np.array([1.0, 1.0, 0.985])
+    alb = alb * (1 - plug[..., None]) + np.array([0.20, 0.20, 0.19]) * plug[..., None]
+    alb = alb * (1 - 0.25 * (cone - plug)[..., None])
+    rough = 0.62 + swirl * 0.04 + 0.12 * joint_dark + 0.2 * pit + 0.18 * cone   # smoother than timber-formed
+    return alb, h, rough, 0.9
+
+
+def pitted(nz: Noise):
+    """A weathered face: the cement skin eroded into dense pits and pinholes, fine sand standing proud, a few small
+    stones just showing. Rougher and a touch darker than the cast face, with grime in the pits."""
+    sand = nz.band(150, 512, 0.0)
+    f1, f2, idn = nz.worley(260)                                   # ~8 mm cells: pits 1-5 mm
+    rr = np.random.default_rng(nz.rng.integers(1 << 30))
+    k = 260 * 260
+    rad = (0.12 + 0.3 * rr.random(k) ** 2)[idn]
+    keep = (rr.random(k) < 0.55)[idn] & (smooth(-0.8, 0.8, nz.band(2, 8, 1.6)) > rr.random(k)[idn] * 0.8)
+    pit = np.where(keep, smooth(rad, rad * 0.5, f1), 0.0)
+    erosion = smooth(-1.0, 1.5, nz.band(2, 10, 1.8))              # where the skin has gone
+    d1, c1, _ = stones(nz, 70)
+    show = (d1 > 0.75) & (nz.band(6, 30, 1.2) > 1.3)
+    h = nz.band(2, 6, 2.2) * 0.0003 - pit * (0.0015 + 0.002 * erosion) + sand * 0.00012 + np.where(show, d1 * 0.0012, 0)
+    lin = 0.30 * (1 + nz.band(1, 3, 2.0) * 0.07 + sand * 0.06 + nz.band(10, 40, 1.2) * 0.04) * (1 - 0.35 * pit)
+    alb = lin[..., None] * np.array([1.0, 0.99, 0.96])
+    alb = np.where(show[..., None], c1 * 0.9, alb)
+    rough = 0.9 + 0.08 * pit + sand * 0.02
+    return alb, h, rough, 1.1
+
+
+KINDS = {"cast": cast, "board": board, "aggregate": aggregate, "spalled": spalled, "silt": silt, "panel": panel, "pitted": pitted}
+TILES = {"panel": 4.8}            # metres per tile where not TILE_M
+SIZES = {"panel": 2048}           # pixels where not --size
 NOTES = {
     "cast": "Clean smooth cast concrete: formwork undulation, cement-cream mottling, clustered bugholes.",
     "board": "Board-marked concrete: 125 mm planks with a grain imprint, staggered butt joints and grout fins.",
     "aggregate": "Worn concrete, the matrix eroded back and the stones (granite, tan quartz, some basalt) exposed.",
     "spalled": "Broken concrete: a terraced fracture through the aggregate, with a part-exposed rusting bar.",
     "silt": "Overlay: silt drifts, a slick olive biofilm and a few hard-fouling cones.",
+    "panel": "Cast against 2.4 x 1.2 m steel form panels: smooth face, joint fins, plugged form-tie cones on a 600 mm grid.",
+    "pitted": "Weathered face: the cement skin eroded into pits and pinholes, sand proud, a few small stones showing.",
 }
 
 
 def write(kind: str, size: int, seed: int):
+    global TILE_M
+    TILE_M = TILES.get(kind, 2.0)
+    size = SIZES.get(kind, size)
     nz = Noise(size, seed)
     alb, h, rough, strength = KINDS[kind](nz)
     d = OUT / f"Concrete_{kind.capitalize()}"
@@ -271,8 +341,8 @@ def main():
     ap.add_argument("--size", type=int, default=1024)
     ap.add_argument("--only", default=",".join(KINDS))
     a = ap.parse_args()
-    for i, k in enumerate(a.only.split(",")):
-        write(k, a.size, 2373 + i)
+    for k in a.only.split(","):
+        write(k, a.size, 2373 + list(KINDS).index(k))   # a stable seed per kind
 
 
 if __name__ == "__main__":

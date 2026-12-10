@@ -1,0 +1,12 @@
+{
+  "source": "generated",
+  "generator": "tools/kiln_spike/plant/concrete_gen.py",
+  "kind": "pitted",
+  "seed": 2379,
+  "size_px": 1024,
+  "tile_m": 2.0,
+  "height_range_m": 0.03,
+  "normal": "OpenGL (green up)",
+  "notes": "Weathered face: the cement skin eroded into pits and pinholes, sand proud, a few small stones showing.",
+  "issue": 2373
+}

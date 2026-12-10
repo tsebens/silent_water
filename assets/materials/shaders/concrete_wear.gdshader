@@ -1,15 +1,16 @@
 shader_type spatial;
 // Layered concrete (#2373, the power plant's kiln trial). Four surfaces, each a generated set in
 // assets/materials/library/Concrete_<Kind>/ (basecolor, normal, roughness, height; tools/kiln_spike/plant/concrete_gen.py):
-//   base     the cast face: board-marked or smooth (whichever set the material gives it)
-//   worn     the matrix eroded back, the aggregate standing out: worn edges
-//   broken   a spalled fracture through the aggregate: broken-off corners and arrises
+//   base       the cast face: steel-panel formed, board-marked or smooth (whichever set the material gives it)
+//   weathered  the cement skin eroded into pits and pinholes: flat faces weather this way, in broad patches
+//   broken     a spalled, cracked fracture, lighter than the face: arrises and corners break this way (Tristan,
+//              2026-12-10: faces pit and roughen, edges crack, spall and turn lighter)
 //   silt     silt and biofilm: on top faces, in crevices, a thin film everywhere
 // Masks come from maps baked from a bevelled high-poly (tools/kiln_spike/plant/prep_bake_bpy.py, then cadkit's baker),
 // sampled at UV: edge_map (1 on convex edges, 0 on faces and in creases), ao_map (1 open, 0 enclosed), baked_normal.
 // The surface sets are sampled triplanar in OBJECT space (the world moves round the sub, so world space would swim),
-// one tile per `tile_m` metres, with the image's up along +Y on walls so board marks run level.
-// Every layer meets the one below by height (the layer's own height texture), so aggregate shows first where the
+// one tile per `tile_m` metres (the base set per `base_tile_m`), with the image's up along +Y on walls so board marks run level.
+// Every layer meets the one below by height (the layer's own height texture), so the weathering shows first where the
 // cast face is low, and silt fills pits before it covers peaks. Tune everything in the Inspector; nothing is final.
 render_mode specular_schlick_ggx;
 
@@ -26,12 +27,12 @@ uniform sampler2D base_normal : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D base_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D base_height : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
-group_uniforms worn;
-uniform vec4 worn_tint : source_color = vec4(1.0);
-uniform sampler2D worn_albedo : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D worn_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D worn_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D worn_height : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+group_uniforms weathered;
+uniform vec4 weathered_tint : source_color = vec4(1.0);
+uniform sampler2D weathered_albedo : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weathered_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weathered_roughness : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D weathered_height : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
 group_uniforms broken;
 uniform vec4 broken_tint : source_color = vec4(1.0);
@@ -48,15 +49,16 @@ uniform sampler2D silt_roughness : hint_default_white, filter_linear_mipmap_anis
 uniform sampler2D silt_height : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 
 group_uniforms wear;
-uniform float tile_m = 2.0;                                    // metres per repeat of every surface set
+uniform float tile_m = 2.0;                                    // metres per repeat of the weathered, broken and silt sets
+uniform float base_tile_m = 2.0;                               // metres per repeat of the base set (4.8 for steel panels)
 uniform float triplanar_sharpness : hint_range(1.0, 16.0) = 6.0;
-uniform float worn_lo : hint_range(0.0, 1.0) = 0.06;           // edge-map value where the aggregate starts to show
-uniform float worn_hi : hint_range(0.0, 1.0) = 0.35;
-uniform float worn_amount : hint_range(0.0, 1.0) = 0.9;
-uniform float broken_lo : hint_range(0.0, 1.0) = 0.3;          // edge-map value where corners start to break off
-uniform float broken_hi : hint_range(0.0, 1.0) = 0.8;
-uniform float broken_amount : hint_range(0.0, 1.0) = 0.8;
-uniform float broken_patch : hint_range(0.0, 1.0) = 0.55;      // share of the edges that are broken at all (patchy)
+uniform float weather_cover : hint_range(0.0, 1.0) = 0.45;     // share of the faces that have weathered
+uniform float weather_amount : hint_range(0.0, 1.0) = 0.9;
+uniform float weather_m = 2.5;                                 // size of the weathered patches, metres
+uniform float broken_lo : hint_range(0.0, 1.0) = 0.08;         // edge-map value where an arris starts to break
+uniform float broken_hi : hint_range(0.0, 1.0) = 0.45;
+uniform float broken_amount : hint_range(0.0, 1.0) = 1.0;
+uniform float broken_patch : hint_range(0.0, 1.0) = 0.8;       // share of the edges that are broken at all
 uniform float breakup_m = 1.4;                                 // size of the noise that breaks the wear up, metres
 uniform float breakup_strength : hint_range(0.0, 1.0) = 0.85;
 uniform float height_blend : hint_range(0.0, 1.0) = 0.35;      // how much a layer's height decides where it shows
@@ -76,7 +78,7 @@ uniform float ao_darken : hint_range(0.0, 1.0) = 0.65;
 uniform float macro_m = 9.0;                                   // large, faint albedo variation (hides repeats), metres
 uniform float macro_strength : hint_range(0.0, 0.5) = 0.12;
 uniform float detail_normal_strength : hint_range(0.0, 2.0) = 1.0;
-uniform int debug_view : hint_range(0, 5) = 0;                 // 1 edge, 2 ao, 3 worn, 4 broken, 5 silt
+uniform int debug_view : hint_range(0, 5) = 0;                 // 1 edge, 2 ao, 3 weathered, 4 broken, 5 silt
 
 varying vec3 obj_pos;
 varying vec3 obj_nrm;
@@ -109,9 +111,9 @@ float fbm(vec3 p) {
 // ---- triplanar sampling: X plane (z, y), Y plane (x, z), Z plane (x, y); image up = +y on walls, +z on tops
 struct Tri { vec2 ux; vec2 uy; vec2 uz; vec3 w; };
 
-Tri tri_setup(vec3 p, vec3 n) {
+Tri tri_setup(vec3 p, vec3 n, float tile) {
 	Tri t;
-	vec3 q = p / tile_m;
+	vec3 q = p / tile;
 	t.ux = vec2(q.z, -q.y);
 	t.uy = vec2(q.x, -q.z);
 	t.uz = vec2(q.x, -q.y);
@@ -152,49 +154,52 @@ void fragment() {
 
 	float edge = texture(edge_map, UV).r;
 	float ao = texture(ao_map, UV).r;
-	Tri t = tri_setup(obj_pos, n_geo);
+	Tri t = tri_setup(obj_pos, n_geo, tile_m);
+	Tri tb = tri_setup(obj_pos, n_geo, base_tile_m);
 
 	float n1 = fbm(obj_pos / breakup_m);
 	float n2 = fbm(obj_pos / (breakup_m * 0.45) + 5.7);
 	float n3 = fbm(obj_pos / silt_breakup_m + 19.1);
 
-	// Masks.
-	// The noise scales the edge mask, so the worn band widens, narrows and stops along an edge rather than framing it.
-	float m_worn = smoothstep(worn_lo, worn_hi, edge * mix(1.0, 0.15 + 1.7 * n1 * n1, breakup_strength)) * worn_amount;
-	float patchy = smoothstep(1.0 - broken_patch - 0.08, 1.0 - broken_patch + 0.08, n2);
-	float m_broken = smoothstep(broken_lo, broken_hi, edge * mix(1.0, 0.1 + 2.2 * n2 * n2, breakup_strength)) * broken_amount * patchy;
+	// Masks. Arrises break: the noise scales the edge mask, so the broken band widens, narrows and stops along an edge
+	// rather than framing it. Faces weather in broad noise patches, held off the arrises (which break instead).
+	float patchy = smoothstep(1.0 - broken_patch - 0.08, 1.0 - broken_patch + 0.08, n1);
+	float m_broken = smoothstep(broken_lo, broken_hi, edge * mix(1.0, 0.15 + 1.9 * n2 * n2, breakup_strength)) * broken_amount * patchy;
+	float n_w = fbm(obj_pos / weather_m + 7.3);
+	float m_weathered = smoothstep(1.0 - weather_cover - 0.12, 1.0 - weather_cover + 0.12, n_w) * weather_amount;
+	m_weathered *= 1.0 - smoothstep(0.05, 0.3, edge);
 	float up = n_geo.y;
 	float m_silt = max(smoothstep(silt_up_lo, silt_up_hi, up + (n3 - 0.5) * 0.5) * silt_top,
 			(1.0 - smoothstep(silt_ao_lo, silt_ao_hi, ao + (n3 - 0.5) * 0.3)) * silt_crevice);
 	m_silt = max(m_silt, silt_film * smoothstep(0.3, 0.7, n3));
 
 	// Heights (0..1 over each set's range; 0.5 is the set's mean plane).
-	float h_base = tri4(base_height, t).r;
-	float h_worn = tri4(worn_height, t).r;
+	float h_base = tri4(base_height, tb).r;
+	float h_weathered = tri4(weathered_height, t).r;
 	float h_broken = tri4(broken_height, t).r;
 	float h_silt = tri4(silt_height, t).r;
 
-	float w_worn = height_mix(m_worn, h_worn, h_base);
-	float h1 = mix(h_base, h_worn, w_worn);
+	float w_weathered = height_mix(m_weathered, h_weathered, h_base);
+	float h1 = mix(h_base, h_weathered, w_weathered);
 	float w_broken = height_mix(m_broken, h_broken, h1);
 	float h2 = mix(h1, h_broken, w_broken);
 	float w_silt = height_mix(m_silt, 1.0 - h2 + (h_silt - 0.5), h2);    // silt fills the low places first
 
-	vec3 alb = tri4(base_albedo, t).rgb * base_tint.rgb;
-	alb = mix(alb, tri4(worn_albedo, t).rgb * worn_tint.rgb, w_worn);
+	vec3 alb = tri4(base_albedo, tb).rgb * base_tint.rgb;
+	alb = mix(alb, tri4(weathered_albedo, t).rgb * weathered_tint.rgb, w_weathered);
 	alb = mix(alb, tri4(broken_albedo, t).rgb * broken_tint.rgb, w_broken);
 	alb = mix(alb, tri4(silt_albedo, t).rgb * silt_tint.rgb, w_silt);
 	float macro = fbm(obj_pos / macro_m + 3.1);
 	alb *= 1.0 + (macro - 0.5) * 2.0 * macro_strength;
 	alb *= mix(1.0, ao, ao_darken);
 
-	float r = tri4(base_roughness, t).r;
-	r = mix(r, tri4(worn_roughness, t).r, w_worn);
+	float r = tri4(base_roughness, tb).r;
+	r = mix(r, tri4(weathered_roughness, t).r, w_weathered);
 	r = mix(r, tri4(broken_roughness, t).r, w_broken);
 	r = mix(r, tri4(silt_roughness, t).r, w_silt);
 
-	vec3 nd = tri_normal(base_normal, t, n_obj, detail_normal_strength);
-	nd = normalize(mix(nd, tri_normal(worn_normal, t, n_obj, detail_normal_strength), w_worn));
+	vec3 nd = tri_normal(base_normal, tb, n_obj, detail_normal_strength);
+	nd = normalize(mix(nd, tri_normal(weathered_normal, t, n_obj, detail_normal_strength), w_weathered));
 	nd = normalize(mix(nd, tri_normal(broken_normal, t, n_obj, detail_normal_strength), w_broken));
 	nd = normalize(mix(nd, tri_normal(silt_normal, t, n_obj, detail_normal_strength * 0.6), w_silt));
 
@@ -206,7 +211,7 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(nd, 0.0)).xyz);
 
 	if (debug_view > 0) {
-		float v = debug_view == 1 ? edge : debug_view == 2 ? ao : debug_view == 3 ? w_worn : debug_view == 4 ? w_broken : w_silt;
+		float v = debug_view == 1 ? edge : debug_view == 2 ? ao : debug_view == 3 ? w_weathered : debug_view == 4 ? w_broken : w_silt;
 		ALBEDO = vec3(v);
 		ROUGHNESS = 1.0;
 	}
