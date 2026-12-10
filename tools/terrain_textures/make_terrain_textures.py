@@ -9,8 +9,8 @@ Outputs, for each layer in LAYERS (mud, sand, gravel, rock, cliff_rock):
     <layer>_normal.png   256 x 256, 8-bit RGB tangent-space normal (OpenGL, +Y up), encoded n * 0.5 + 0.5
 and macro_variation.png, 512 x 512 greyscale, low-frequency variation used to break repetition.
 
-Soft layers (SOFT_LAYERS: mud so far) are built differently, by soft_ground.py: in metres, at 1024 x 1024 over the same
-4 m, as a calm surface carrying a few distinct forms (mounds, burrow openings, pits, trails), with normals from the true
+Soft layers (SOFT_LAYERS: mud, sand and gravel) are built differently, by soft_ground.py: in metres, at 1024 x 1024 over the same
+4 m, as a calm surface carrying a few distinct forms (mud: mounds, burrow openings, pits, trails; sand: low wandering ripples; gravel: separate rounded stones in silt), with normals from the true
 slopes and a third file, <layer>_roughness.png (8-bit greyscale). See M33.3 (#2330).
 
 Textures are greyscale or normals only: colour comes from the palette. Every texture tiles seamlessly: all noise is
@@ -33,11 +33,11 @@ MACRO_SIZE = 512
 LAYERS = ("mud", "sand", "gravel", "rock", "cliff_rock")
 # Normal strength: height 0..1 spans this many texel widths of relief when computing slopes.
 # Soft layers are built in metres by soft_ground.py at a finer size (a diver stands on them), with a roughness map.
-SOFT_LAYERS = {"mud": soft_ground.mud}
+SOFT_LAYERS = {"mud": soft_ground.mud, "sand": soft_ground.sand, "gravel": soft_ground.gravel}
 SOFT_SIZE = 1024
 # How much a soft layer's true slopes are exaggerated in its normal map.
-SOFT_RELIEF = {"mud": 1.5}
-NORMAL_STRENGTH = {"mud": 1.0, "sand": 0.8, "gravel": 5.0, "rock": 6.0, "cliff_rock": 8.0}
+SOFT_RELIEF = {"mud": 1.5, "sand": 1.0, "gravel": 1.0}
+NORMAL_STRENGTH = {"rock": 6.0, "cliff_rock": 8.0}
 
 
 def _smooth(t: np.ndarray) -> np.ndarray:
@@ -106,32 +106,7 @@ def _norm01(a: np.ndarray) -> np.ndarray:
 
 def _layer_height(layer: str, rng: np.random.Generator) -> np.ndarray:
     s = SIZE
-    if layer == "mud":
-        # Soft, low relief: gentle mounds with faint wavy ripples and a trace of grain.
-        base = fbm(rng, s, 4, 4)
-        warp = fbm(rng, s, 4, 2) * 2.0 - 1.0
-        x = np.arange(s)[None, :] / s
-        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (3 * x + 0.5 * warp))
-        grain = fbm(rng, s, 64, 2)
-        h = 0.55 * base + 0.1 * ripples * fbm(rng, s, 3, 2) + 0.35 * grain
-    elif layer == "sand":
-        # Fine grain (the dominant term) over faint, low-frequency ripples whose phase is warped on both axes, so
-        # they never read as a regular stripe (and do not shimmer at distance).
-        grain = fbm(rng, s, 64, 3, 0.6)
-        warp = fbm(rng, s, 4, 3) * 2.0 - 1.0
-        warp2 = fbm(rng, s, 3, 3) * 2.0 - 1.0
-        y = np.arange(s)[:, None] / s
-        x = np.arange(s)[None, :] / s
-        ripples = 0.5 + 0.5 * np.sin(2 * np.pi * (4 * y + 1 * x + 0.9 * warp + 0.4 * warp2))
-        h = 0.6 * grain + 0.1 * ripples + 0.3 * fbm(rng, s, 4, 3)
-    elif layer == "gravel":
-        # Rounded pebbles: domed cells with dark gaps, grit on top.
-        d1, d2 = cellular(rng, s, 14)
-        dome = np.sqrt(np.clip(1.0 - np.minimum(d1 / 0.75, 1.0) ** 2, 0, 1))
-        gap = np.clip((d2 - d1) * 4.0, 0, 1)
-        tone = value_noise(rng, s, 14)
-        h = 0.7 * dome * gap * (0.6 + 0.4 * tone) + 0.15 * fbm(rng, s, 48, 3) + 0.15 * fbm(rng, s, 6, 3)
-    elif layer == "rock":
+    if layer == "rock":
         # Broken stone: lumpy ridged relief with a network of cracks.
         lumps = fbm(rng, s, 6, 5, 0.55)
         ridges = fbm(rng, s, 5, 4, 0.5, ridged=True)

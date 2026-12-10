@@ -116,7 +116,7 @@ func test_stochastic_tiling_is_deterministic_and_on_by_default() -> void:
 	var uniforms: Dictionary = {}
 	for u: Dictionary in m.shader.get_shader_uniform_list():
 		uniforms[StringName(u["name"])] = true
-	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation"]:
+	for n: StringName in [&"stochastic_tiling", &"tiling_variants", &"tiling_rotation", &"tiling_rotation_sand"]:
 		expect(uniforms.has(n), "shader has %s" % n)
 	expect(code.contains("uniform bool stochastic_tiling = true;"), "tiling defaults on in the shader")
 	expect(code.contains("tiling_variants : hint_range(1.0, 32.0) = %.1f;" % TerrainMaterial.DEFAULT_TILING_VARIANTS), "variants default matches")
@@ -154,7 +154,9 @@ func test_each_layer_has_its_own_roughness() -> void:
 		expect_near(float(m.get_shader_parameter(StringName("rough_" + layer))), TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i], 0.0001, "rough_%s default" % layer)
 		expect(code.contains("uniform float rough_%s : hint_range(0.0, 1.0) = %.2f;" % [layer, TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[i]]), "shader default for %s matches the constant" % layer)
 	expect(TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.MUD] < TerrainMaterial.DEFAULT_LAYER_ROUGHNESS[TerrainLayerWeights.SAND], "silt is smoother than sand")
-	expect(m.get_shader_parameter(&"roughness_mud") is Texture2D, "mud roughness texture is bound")
+	for layer: String in TerrainMaterial.ROUGHNESS_TEXTURED:
+		expect(m.get_shader_parameter(StringName("roughness_" + layer)) is Texture2D, "%s roughness texture is bound" % layer)
+	expect_eq(TerrainMaterial.ROUGHNESS_TEXTURED.size(), 3, "mud, sand and gravel have roughness textures")
 	expect_eq(m.get_shader_parameter(&"roughness_scale"), 1.0)
 	expect(not code.contains("uniform float roughness :"), "the single roughness value is gone")
 
