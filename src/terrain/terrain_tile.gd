@@ -102,6 +102,26 @@ func sampled_height(x: float, z: float) -> float:
 	return lerpf(a, b, v)
 
 
+## Height of this tile's drawn surface at world (x, z): on the triangle of the mesh under the point, so something
+## seated there touches what is drawn. [method sampled_height] is the smooth (bilinear) height, which leaves the mesh
+## by a few centimetres inside a twisted cell.
+func mesh_height(x: float, z: float) -> float:
+	var fx: float = clampf((x - _origin.x) / _step, 0.0, _n - 1.0)
+	var fz: float = clampf((z - _origin.y) / _step, 0.0, _n - 1.0)
+	var i0: int = mini(int(floor(fx)), _n - 2)
+	var j0: int = mini(int(floor(fz)), _n - 2)
+	return triangle_height(_hs[j0 * _n + i0], _hs[j0 * _n + i0 + 1], _hs[(j0 + 1) * _n + i0],
+			_hs[(j0 + 1) * _n + i0 + 1], fx - i0, fz - j0)
+
+
+## Height at (u, v) in a cell with corner heights h00 (u 0, v 0), h10, h01 and h11, split as every tile mesh splits
+## its cells: along the diagonal from (1, 0) to (0, 1).
+static func triangle_height(h00: float, h10: float, h01: float, h11: float, u: float, v: float) -> float:
+	if u + v <= 1.0:
+		return h00 + u * (h10 - h00) + v * (h01 - h00)
+	return h11 + (1.0 - u) * (h01 - h11) + (1.0 - v) * (h10 - h11)
+
+
 ## Rock weight (0..1) and sediment thickness (m) at world (x, z) as a Vector2, bilinear on the finished detail tile.
 ## Only meaningful once [member detail] is true.
 func sampled_surface(x: float, z: float) -> Vector2:

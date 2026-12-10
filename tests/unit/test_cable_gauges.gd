@@ -33,9 +33,9 @@ func test_table_has_three_gauges_each_about_double() -> void:
 	var f: float = CableGauges.diameter_for(1)
 	var t: float = CableGauges.diameter_for(2)
 	var h: float = CableGauges.diameter_for(3)
-	expect(f >= 0.05 and f <= 0.07, "field about 6 cm")
-	expect(t >= 0.10 and t <= 0.12, "trunk 10 to 12 cm")
-	expect(h >= 0.15 and h <= 0.20, "hub 15 to 20 cm")
+	expect(f >= 0.10 and f <= 0.14, "field about 12 cm")
+	expect(t >= 0.18 and t <= 0.22, "trunk about 20 cm")
+	expect(h >= 0.28 and h <= 0.36, "hub about 32 cm")
 	expect(t / f >= 1.5 and t / f <= 2.5, "trunk about double field")
 	expect(h / t >= 1.4 and h / t <= 2.5, "hub about double trunk")
 

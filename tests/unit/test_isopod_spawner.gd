@@ -2,6 +2,11 @@ extends TestCase
 ## IsopodSpawner: declared count cap, roam radius, determinism for a seed, and placement through a terrain tile.
 
 
+func before_each() -> void:
+	# No sub here: a hull pose left by an earlier test would eject the isopods past their roam radius.
+	GroundCreatureGuard.clear()
+
+
 func _def(count: int, roam: float) -> SpawnerDef:
 	var d: SpawnerDef = SpawnerDef.new()
 	d.id = &"test_giant_isopod"
