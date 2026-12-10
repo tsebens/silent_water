@@ -12,6 +12,9 @@ extends Resource
 @export var needs_feature: StringName = &""
 ## How near (m), from the structure's centre.
 @export var needs_within_m: float = 30.0
+## True: the structure must stand within [member needs_within_m] of the feature. False: it prefers to, and the
+## site leans toward the feature where the terrain has one, but stands anywhere when it has none.
+@export var feature_required: bool = true
 ## Site tags preferred when picking a shell ([constant StructureDef.SITE_TAGS]).
 @export var prefers_tags: Array[StringName] = []
 ## Keep at least [member apart_min_m] from every structure of this kind, centre to centre (m). &"" for no rule.
