@@ -27,6 +27,15 @@ func _frames(n: int) -> void:
 		await runner.get_tree().process_frame
 
 
+## The wall is clipped to the territory's bounds, and the sub may start outside them (no overlap, no wall): point
+## both maps at the territory.
+func _look_at_territory() -> void:
+	var seed_pt: Vector3 = (game.get_node("World/Site") as TerrainSite).apex_seed_point()
+	for h: HoloMap in [table_holo, pilot_holo]:
+		h.follow_sub = false
+		h.focus = Vector3(seed_pt.x, h.focus.y, seed_pt.z)
+
+
 func _stub_height(p: Vector2) -> float:
 	return 0.5 + p.x * 0.2 + p.y * 0.05
 
@@ -67,6 +76,7 @@ func test_sync_rebuilds_only_on_change() -> void:
 
 
 func test_holo_maps_have_walls_that_follow_the_view() -> void:
+	_look_at_territory()
 	await _frames(4)
 	for h: HoloMap in [table_holo, pilot_holo]:
 		var wall: HoloCutWall = h.cut_wall()
@@ -165,6 +175,7 @@ func test_side_outline_handles_clockwise_map() -> void:
 
 
 func test_walls_stay_inside_the_map_bounds_in_game() -> void:
+	_look_at_territory()
 	await _frames(4)
 	for h: HoloMap in [table_holo, pilot_holo]:
 		var poly: PackedVector2Array = h._map_poly_in_display()
