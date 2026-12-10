@@ -252,7 +252,8 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         a0_, a1_ = Q["min_angle"]
         rad_ = 1.0 / np.maximum(smooth(curv, 3.0 / s), 1e-6)   # round the nose of a thin spur the blocks have no room: let it be ground
         w_bend = np.clip((rad_ - 7.0) / (16.0 - 7.0), 0, 1)
-        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1) * w_bend, 8.0 / s)
+        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1), 8.0 / s)
+        w_drop = np.minimum(w_drop, smooth(np.minimum.reduce([np.roll(w_bend, k_) for k_ in range(-6, 7)]) if closed else np.array([w_bend[max(i_ - 6, 0):i_ + 7].min() for i_ in range(n_l)]), 4.0 / s))
         if os.environ.get("DUMP"):                       # the along-guide profiles, for checking one stretch
             np.savez(os.environ["DUMP"] + "_%d.npz" % which, line=line * SC, us=us, room=room_b, drop=drop_u, ang=ang_, rad=rad_, top=top_u, bot=bot_u, w=w_drop)
         if os.environ.get("DEBUG"):
