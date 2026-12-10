@@ -36,6 +36,7 @@ Concept #2365 (design note #2265, rounds 43, 44 and 50). **Anything swappable ha
 | `minor_module_rack.png` | The rack: three numbered bays over a hand ledge. Two units fitted; bay 3 empty, showing its connector and guide rails |
 | `minor_control_unit.png` | The **standard small control unit**, the shell every minor module's panel is built on. Empty plate |
 | `unit_deployment_cradle.png` | The **deployment cradle** (sensor pods, beacons). A column of LOAD lamps (pods still carried), a GROUND lamp (green when the position is valid), a LOCKED lamp (the pod has bolted itself down) and the PLANT button, which drops, seats and starts the pod |
+| `unit_sampling_probe.png` | The **sampling probe**. A tall SAMPLE tube that fills like a liquid level (the sample, or a reading's progress), a TEMP dial with a red band, a COOLING lamp (lit during a cool-down after overheating), and the RETRACT / EXTEND lever that pushes the probe into a vent and pulls it out to cool. Deploy / stow only puts the probe out from the hull |
 
 **What is fixed** (Tristan, 2026-12-10):
 - **The same family as the major control module, smaller:** worn grey steel, the same top row (power top left, status strip, deploy / stow top right), a matte-black tool plate, an orange handle. A player should see at once that it is a control module, and that it is for a minor module.
@@ -44,4 +45,6 @@ Concept #2365 (design note #2265, rounds 43, 44 and 50). **Anything swappable ha
 - **No notch and no arming key.** A minor module that needs arming carries its guarded switch on its own plate.
 - **The plate varies per tool,** as on the major module: two to four controls.
 
-**Slips to ignore:** the status strip's glyphs are placeholder.
+- **Tool names:** not on the plates for now. If they are added, they go in one pre-set spot on the shell, not on each plate.
+
+**Slips to ignore:** the status strip's glyphs are placeholder; the cradle's plate carries its name (see above); the probe's lever handle slightly overhangs the plate edge.
