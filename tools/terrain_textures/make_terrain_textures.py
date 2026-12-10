@@ -32,7 +32,6 @@ import hard_ground
 import soft_ground
 
 DEFAULT_SEED = 1
-SIZE = 256
 MACRO_SIZE = 512
 LAYERS = ("mud", "sand", "gravel", "rock", "cliff_rock")
 # Every layer is built in metres (a diver stands on it): the soft ones by soft_ground.py, with a roughness map, the hard
