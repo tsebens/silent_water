@@ -85,6 +85,12 @@ uniform float base_normal_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float weathered_normal_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float broken_normal_strength : hint_range(0.0, 2.0) = 0.3;  // the spall's relief is deep: at full strength its facets turned from the light read dark
 uniform float silt_normal_strength : hint_range(0.0, 2.0) = 0.6;
+// The weathered and broken layers' relief fluctuates over a surface: a noise field scales each one's normal strength
+// between relief_min and relief_max (times its own strength), so pitting and spalling run from faint to deep.
+uniform float relief_vary : hint_range(0.0, 1.0) = 1.0;        // 0 = even relief everywhere
+uniform float relief_min : hint_range(0.0, 2.0) = 0.15;
+uniform float relief_max : hint_range(0.0, 4.0) = 2.2;
+uniform float relief_m = 1.6;                                  // size of the relief field's patches, metres
 uniform int debug_view : hint_range(0, 5) = 0;                 // 1 edge, 2 ao, 3 weathered, 4 broken, 5 silt
 
 varying vec3 obj_pos;
@@ -210,9 +216,12 @@ void fragment() {
 	r = mix(r, tri4(broken_roughness, t).r, w_broken);
 	r = mix(r, tri4(silt_roughness, t).r, w_silt);
 
+	// Relief fields: separate for the two layers, contrasty so there are deep patches and nearly smooth ones.
+	float rv_w = mix(1.0, mix(relief_min, relief_max, smoothstep(0.3, 0.7, fbm(obj_pos / relief_m + 41.7))), relief_vary);
+	float rv_b = mix(1.0, mix(relief_min, relief_max, smoothstep(0.3, 0.7, fbm(obj_pos / (relief_m * 0.6) + 63.2))), relief_vary);
 	vec3 nd = tri_normal(base_normal, tb, n_obj, detail_normal_strength * base_normal_strength);
-	nd = normalize(mix(nd, tri_normal(weathered_normal, t, n_obj, detail_normal_strength * weathered_normal_strength), w_weathered));
-	nd = normalize(mix(nd, tri_normal(broken_normal, t, n_obj, detail_normal_strength * broken_normal_strength), w_broken));
+	nd = normalize(mix(nd, tri_normal(weathered_normal, t, n_obj, detail_normal_strength * weathered_normal_strength * rv_w), w_weathered));
+	nd = normalize(mix(nd, tri_normal(broken_normal, t, n_obj, detail_normal_strength * broken_normal_strength * rv_b), w_broken));
 	nd = normalize(mix(nd, tri_normal(silt_normal, t, n_obj, detail_normal_strength * silt_normal_strength), w_silt));
 
 	ALBEDO = alb;
