@@ -162,6 +162,13 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         ok_ = (far_ > 30.0) & (back_ > 0) & (side_ < 4.0)
         if ok_.any():
             room_b[i_] = back_[ok_].min()
+    # stretches of the same guide that face another way and lie close behind (the far side of a spur, the other flank
+    # of a sharp nose): blocks run on through them and are trimmed at their face, as the ground would hide them
+    D_ = np.linalg.norm(line[:, None, :] - line[None, :, :], axis=-1)
+    du_ = np.abs(us[:, None] - us[None, :]); du_ = np.minimum(du_, (u_hi - u_lo) - du_) if closed else du_
+    behind_ = -np.einsum("ijk,ik->ij", line[None, :, :] - line[:, None, :], nrm_) > 0   # j lies behind i (not across open water)
+    opp = ((nrm_ @ nrm_.T) < 0.5) & (du_ > 6.0) & behind_
+    opp_near = (opp & (D_ < Q["deep"] + 40.0)).any(axis=1)
     if os.environ.get("DEBUG"):
         print("room behind the guide: narrowest", round(float(room_b.min()), 1), ";", int((room_b < 2 * Q["deep"]).sum()), "samples with less than twice the full depth")
     Lr = u_hi - u_lo
@@ -250,12 +257,9 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         lo_, hi_ = Q["min_drop"]                           # the rock fades out there as it does at an open end
         ang_ = np.degrees(np.arctan2(smooth(top_r - bot_r, 8.0 / s), smooth(np.maximum(wid_r, 0.5), 8.0 / s)))   # how steep the band is
         a0_, a1_ = Q["min_angle"]
-        rad_ = 1.0 / np.maximum(smooth(curv, 3.0 / s), 1e-6)   # round the nose of a thin spur the blocks have no room: let it be ground
-        w_bend = np.clip((rad_ - 7.0) / (16.0 - 7.0), 0, 1)
         w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1), 8.0 / s)
-        w_drop = np.minimum(w_drop, smooth(np.minimum.reduce([np.roll(w_bend, k_) for k_ in range(-6, 7)]) if closed else np.array([w_bend[max(i_ - 6, 0):i_ + 7].min() for i_ in range(n_l)]), 4.0 / s))
         if os.environ.get("DUMP"):                       # the along-guide profiles, for checking one stretch
-            np.savez(os.environ["DUMP"] + "_%d.npz" % which, line=line * SC, us=us, room=room_b, drop=drop_u, ang=ang_, rad=rad_, top=top_u, bot=bot_u, w=w_drop)
+            np.savez(os.environ["DUMP"] + "_%d.npz" % which, line=line * SC, us=us, room=room_b, drop=drop_u, ang=ang_, top=top_u, bot=bot_u, w=w_drop)
         if os.environ.get("DEBUG"):
             print("band angle pct 5/25/50/75/95", np.percentile(ang_, [5, 25, 50, 75, 95]).round(0))
         w_open = w_end
@@ -524,10 +528,11 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             Lg_ = max(4.0, float(wall(m[0])) + z0 - vb_ + 1.0)
             short = Lg_ < L; L = min(L, Lg_)
         rb_ = float(room_b[i0_:i1_ + 1].min()) if i1_ >= i0_ else float(room_b[i0_])
-        if np.isfinite(rb_):                           # half the room behind, less a margin, so the far side's blocks fit too
+        trim_ = bool(opp_near[i0_:i1_ + 1].any()) if i1_ >= i0_ else bool(opp_near[i0_])   # the far side's face will trim this block
+        if np.isfinite(rb_) and not trim_:             # half the room behind, less a margin, so the far side's blocks fit too
             Lr_ = max(2.0, 0.45 * rb_ + float(wall(m[0])) + z0)
             short = short or Lr_ < L; L = min(L, Lr_)
-        if cmax > 1e-4:                                # round a bend the lines going back close on each other and would cross:
+        if cmax > 1e-4 and not trim_:                  # round a bend the lines going back close on each other and would cross:
             Lb = max(2.0, 0.7 * (float(wall(m[0])) + z0 + 1.0 / cmax))           # stop well short of where they meet,
             short = short or Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
         allq = np.column_stack([P - m, zc(P) - z0])
@@ -591,7 +596,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
                     continue                           # a wall between two pieces of the same cell
                 u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = wall(u) + a[:, 2] + z0
                 xz_ = XZ(u, v); w = np.stack([xz_[:, 0], y + base(u), xz_[:, 1]], 1)
-                out.append({"pts": w, "bevel": face["bevel"]})
+                out.append({"pts": w, "bevel": face["bevel"], "ya": y + base(u), "u0": float(m[0])})
             blocks.append(out)
 
     # the seabed: cut back to the foot, lying only on broad ledges (the rock's height at each (u, v), from the cells)
@@ -609,6 +614,46 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             e = p[(i + 1) % len(p)] - p[i]
             ins &= e[0] * (YY - p[i, 1]) - e[1] * (UU - p[i, 0]) >= -1e-9
         sub = V[np.ix_(iu, iy)]; sub[ins] = (wall(UU) - tanb * (YY - foot) - c["d"])[ins]; V[np.ix_(iu, iy)] = sub
+    if opp_near.any():                                   # trim what runs on behind an opposing face
+        Vf = np.full(V.shape, np.nan)                    # the face at each height, gaps between blocks filled in
+        for i_ in range(len(us)):
+            ok_ = V[i_] > -1e8
+            if ok_.sum() >= 2:
+                Vf[i_] = np.interp(ys, ys[ok_], V[i_][ok_], left=np.nan, right=np.nan)
+        n_cut = 0
+        for bi_, blk in enumerate(blocks):
+            if not blk:
+                continue
+            i0 = int(np.clip(np.rint((blk[0]["u0"] - us[0]) / ds), 0, n_l - 1))
+            cand = np.flatnonzero(opp[i0] & (D_[i0] < Q["deep"] + 60.0))
+            if len(cand) == 0:
+                continue
+            kept = []
+            for f in blk:
+                q = f["pts"]; xz = q[:, [0, 2]]
+                j = cand[np.argmin(((xz[:, None, :] - line[cand][None, :, :]) ** 2).sum(-1), axis=1)]
+                w_ = xz - line[j]; lat = (w_ * tan_[j]).sum(1); vv = (w_ * nrm_[j]).sum(1)
+                iy = np.clip(np.rint((f["ya"] - base_u[j] - ys[0]) / s).astype(int), 0, len(ys) - 1)
+                vf = Vf[j, iy]
+                sd = np.where(np.isnan(vf) | (np.abs(lat) > 3.0 * ds + 1.0), -1.0, vv - (vf - 1.5))   # > 0: beyond the far face
+                if (sd <= 0).all():
+                    kept.append(f); continue
+                n_cut += 1
+                if (sd > 0).all():
+                    continue
+                o_, ya_ = [], []
+                for k_ in range(len(q)):                 # clip the polygon to the part still behind the far face
+                    k2 = (k_ + 1) % len(q)
+                    if sd[k_] <= 0:
+                        o_.append(q[k_]); ya_.append(f["ya"][k_])
+                    if (sd[k_] <= 0) != (sd[k2] <= 0):
+                        t_ = sd[k_] / (sd[k_] - sd[k2])
+                        o_.append(q[k_] + t_ * (q[k2] - q[k_])); ya_.append(f["ya"][k_] + t_ * (f["ya"][k2] - f["ya"][k_]))
+                if len(o_) >= 3:
+                    kept.append({"pts": np.array(o_), "bevel": f["bevel"], "ya": np.array(ya_), "u0": f["u0"]})
+            blocks[bi_] = kept
+        if os.environ.get("DEBUG"):
+            print("trimmed at an opposing face:", n_cut, "faces")
     H = np.repeat(ft_u[:, None], len(vs), axis=1); alive = np.ones(H.shape, bool)
     for j in range(len(ys)):
         has = V[:, j:j + 1] > -1e8                        # a sample that fell between blocks says nothing
