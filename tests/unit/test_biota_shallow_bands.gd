@@ -1,6 +1,6 @@
 extends TestCase
-## The sunlit and twilight bands are populated and meet their census targets (#1741, concept #1722). Seed 31 gets a bank through DiveTerrain.BANK_SEEDS (#2047), so the sunlit and twilight targets are guarded on all
-## three seeds.
+## The sunlit and twilight bands are populated and meet their census targets (#1741, concept #1722). The dive's natural shallows (#2311) give every
+## seed sunlit ground, so the sunlit and twilight targets are guarded on all three seeds.
 
 const SEEDS: Array[int] = [31, 11, 17]
 const SUNLIT_SEEDS: Array[int] = [31, 11, 17]
