@@ -1,14 +1,15 @@
-"""Seeded rock generator: gravel patches, cobbles, boulders and outcrops, written as GLBs.
+"""Seeded rock generator: gravel patches, cobbles, boulders, outcrops and monoliths, written as GLBs.
 
     uv run rockgen.py <class> [--variant N] [--seed S] [-o out.glb]
     uv run rockgen.py --library <dir> [--variants 8] [--seed S]       # every class, every variant
 
-Each rock starts as a subdivided icosphere stretched to a randomised ellipsoid (a convex blob), is displaced by layered
-noise (rounded fractal for weathered stone, ridged for fractured rock), gets a few planar fracture cuts and a flattened
-base, is scaled into its class's size range, and is shifted so the base sits `burial` below the origin plane. Output has
-smooth normals (shared vertices; decision #1153), vertex colours on the visual mesh only (convexity data, see
-`convexity_colors`), and surfaces named by palette role. Boulders and
-outcrops also emit a `-convcol` node: the same blob, cuts and base without the noise, for convex collision.
+Rocks are faceted (#2299): each is one or more blocks cut from a box by planes, with bevelled edges and corners, cut at
+a flat base, scaled into its class's size range and shifted so the base sits `burial` below the origin plane (shaping
+is in `facet.py`). Output has smooth normals over shared vertices (decision #1153; a face's middle has vertices of its
+own, so faces still shade flat), vertex colours on the visual mesh only (edge wear, crevice, per-rock seed, crack cell
+size), and
+surfaces named by palette role. Boulders, outcrops and monoliths also emit a `-convcol` node: a convex solid round the
+whole rock, for collision.
 
 The same class, variant and seed always give the same bytes. Frame: origin at the rock's footprint centre, y up.
 """
@@ -23,7 +24,8 @@ from pathlib import Path
 
 import numpy as np
 
-from profiles import CONVCOL_LEVEL, PROFILES, ROLE_WEIGHTS, Profile
+import facet
+from profiles import CRACK_SCALE_M, FORM_PATCH, PROFILES, ROLE_WEIGHTS
 
 
 @dataclass
@@ -32,7 +34,7 @@ class Mesh:
     verts: np.ndarray                        # (V, 3) float64
     tris: np.ndarray                         # (T, 3) int
     roles: list[str] = field(default_factory=list)   # length T
-    colors: np.ndarray | None = None         # (V, 3) float32 COLOR_0: edge wear, crevice depth, rock seed (visual only)
+    colors: np.ndarray | None = None         # (V, 4) float32 COLOR_0: edge wear, crevice, rock seed, crack cell (visual only)
 
 
 @dataclass
@@ -115,50 +117,6 @@ class Noise:
 
 # --- shaping -------------------------------------------------------------------------------------------------------
 
-def _unit(rng: np.random.Generator) -> np.ndarray:
-    v = rng.normal(size=3)
-    return v / np.linalg.norm(v)
-
-
-@dataclass
-class Shape:
-    """Every random choice for one rock, drawn once so the visual mesh and its collision hull agree."""
-    axes: np.ndarray
-    cuts: list[tuple[np.ndarray, float]]     # (unit normal, fraction of the blob's support along it)
-    ridged: bool
-    role: str
-    target: float
-
-
-def draw_shape(p: Profile, rng: np.random.Generator) -> Shape:
-    axes = np.array(p.axes) * (1 + rng.uniform(-p.axis_jitter, p.axis_jitter, 3))
-    ncut = int(rng.integers(p.cuts[0], p.cuts[1] + 1))
-    cuts = []
-    for _ in range(ncut):
-        n = _unit(rng)
-        n[1] = abs(n[1]) * 0.7                     # fractures mostly face sideways and up, the base is its own plane
-        cuts.append((n / np.linalg.norm(n), float(rng.uniform(*p.cut_depth))))
-    names, weights = zip(*ROLE_WEIGHTS)
-    role = str(rng.choice(names, p=weights))
-    return Shape(axes, cuts, bool(rng.random() < p.ridged_prob), role, float(rng.uniform(p.size_min, p.size_max)))
-
-
-def shape_points(p: Profile, s: Shape, noise: Noise | None, level: int) -> np.ndarray:
-    """Unit sphere -> blob -> noise -> cuts -> flat base. Not yet scaled to its size or buried."""
-    dirs, _ = icosphere(level)
-    pts = dirs * s.axes
-    if noise is not None:
-        disp = noise.fbm(dirs * p.noise_freq, 4, s.ridged)
-        pts = pts * (1 + 2 * p.noise_amp * disp)[:, None]
-    for n, frac in s.cuts:
-        support = float(np.sqrt(np.sum((s.axes * n) ** 2)))
-        off = frac * support
-        pts = pts - np.maximum(0.0, pts @ n - off)[:, None] * n
-    lo, hi = pts[:, 1].min(), pts[:, 1].max()
-    pts[:, 1] = np.maximum(pts[:, 1], lo + p.base_flat * (hi - lo))
-    return pts
-
-
 def _finish(pts: np.ndarray, scale: float, centre: np.ndarray, burial: float, ymin: float) -> np.ndarray:
     out = (pts - centre) * scale
     out[:, 1] = (pts[:, 1] - ymin) * scale - burial
@@ -166,68 +124,27 @@ def _finish(pts: np.ndarray, scale: float, centre: np.ndarray, burial: float, ym
 
 
 def make_rock(cls: str, variant: int, seed: int = 0) -> Rock:
+    """One rock: faceted blocks (`facet.py`) cut at a flat base, scaled into the class's size range and buried."""
     p = PROFILES[cls]
-    return _with_colors(_shape_rock(cls, p, variant, seed), p.class_id, variant, seed)
-
-
-def _shape_rock(cls: str, p: Profile, variant: int, seed: int) -> Rock:
-    if cls == "gravel":
-        return make_gravel(p, variant, seed)
     rng = np.random.default_rng(np.random.SeedSequence([p.class_id, variant, seed]))
-    s = draw_shape(p, rng)
-    noise = Noise(rng)
-    pts = shape_points(p, s, noise, p.level)
-    lo, hi = pts.min(axis=0), pts.max(axis=0)
-    scale = s.target / float((hi - lo).max())
+    names, weights = zip(*ROLE_WEIGHTS)
+    role = str(rng.choice(names, p=weights))
+    target = float(rng.uniform(p.size_min, p.size_max))
+    blocks, base_y = facet.cut_base(facet.draw_blocks(p, rng), p.base_flat)
+    v, tris, wear, crevice = facet.mesh_blocks(blocks, p.wear_band, rng, base_y)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    ext = hi - lo
+    scale = target / float(max(ext[0], ext[2]) if p.form == FORM_PATCH else ext.max())
     centre = np.array([(lo[0] + hi[0]) / 2, 0.0, (lo[2] + hi[2]) / 2])
-    verts = _finish(pts, scale, centre, p.burial, lo[1])
-    _, faces = icosphere(p.level)
-    visual = Mesh(verts, faces, [s.role] * len(faces))
+    visual = Mesh(_finish(v, scale, centre, p.burial, base_y), tris, [role] * len(tris))
+    seed_value = rock_seed_value(p.class_id, variant, seed)
+    crack = np.full(len(v), min(1.0, p.crack * target / CRACK_SCALE_M))
+    visual.colors = np.stack([wear, crevice, np.full(len(v), seed_value), crack], axis=1).astype(np.float32)
     hull = None
     if p.convcol:
-        cp = shape_points(p, s, None, CONVCOL_LEVEL)
-        _, cf = icosphere(CONVCOL_LEVEL)
-        # same frame as the visible rock: the plain blob's own extent differs, so match the base and the footprint
-        chull = _finish(cp, scale, centre, p.burial, cp[:, 1].min())
-        hull = Mesh(chull, cf, [s.role] * len(cf))
+        hv, ht = facet.support_hull(v, base_y)
+        hull = Mesh(_finish(hv, scale, centre, p.burial, base_y), ht, [role] * len(ht))
     return Rock(f"{cls}_{variant:02d}", visual, hull, p.burial, -p.burial)
-
-
-def make_gravel(p: Profile, variant: int, seed: int) -> Rock:
-    """One mesh of many small closed stones scattered over a disc, each with its own flat base."""
-    rng = np.random.default_rng(np.random.SeedSequence([p.class_id, variant, seed]))
-    count = int(rng.integers(p.stones[0], p.stones[1] + 1))
-    target = float(rng.uniform(p.size_min, p.size_max))
-    radius = 0.5                                     # patch radius before scaling to the target
-    _, faces = icosphere(p.stone_level)
-    names, weights = zip(*ROLE_WEIGHTS)
-    all_v, all_f, roles = [], [], []
-    for i in range(count):
-        # a jittered spiral keeps stones spread across the disc with a few overlaps
-        r = radius * 0.85 * np.sqrt((i + 0.5) / count)
-        a = i * 2.399963 + rng.uniform(-0.4, 0.4)
-        centre = np.array([r * np.cos(a), 0.0, r * np.sin(a)])
-        sub = Shape(np.array(p.axes) * (1 + rng.uniform(-p.axis_jitter, p.axis_jitter, 3)) * rng.uniform(0.04, 0.075),
-                    [(_unit_up(rng), float(rng.uniform(*p.cut_depth)))] if rng.random() < 0.5 else [],
-                    False, str(rng.choice(names, p=weights)), 0.0)
-        noise = Noise(rng)
-        pts = shape_points(p, sub, noise, p.stone_level)
-        pts = pts - np.array([0.0, pts[:, 1].min(), 0.0]) + centre
-        all_v.append(pts)
-        all_f.append(faces + len(all_v[:-1]) * len(icosphere(p.stone_level)[0]))
-        roles += [sub.role] * len(faces)
-    verts = np.vstack(all_v)
-    lo, hi = verts.min(axis=0), verts.max(axis=0)
-    scale = target / float(max(hi[0] - lo[0], hi[2] - lo[2]))
-    centre = np.array([(lo[0] + hi[0]) / 2, 0.0, (lo[2] + hi[2]) / 2])
-    verts = _finish(verts, scale, centre, p.burial, 0.0)
-    return Rock(f"gravel_{variant:02d}", Mesh(verts, np.vstack(all_f), roles), None, p.burial, -p.burial)
-
-
-def _unit_up(rng: np.random.Generator) -> np.ndarray:
-    n = _unit(rng)
-    n[1] = abs(n[1]) * 0.7
-    return n / np.linalg.norm(n)
 
 
 # --- convexity ------------------------------------------------------------------------------------------------------
@@ -264,11 +181,6 @@ def convexity_colors(m: Mesh, seed_value: float) -> np.ndarray:
 def rock_seed_value(class_id: int, variant: int, seed: int) -> float:
     """The per-rock random value, drawn from its own stream so it never disturbs the shape's draws."""
     return float(np.random.default_rng(np.random.SeedSequence([class_id, variant, seed, 0xC010])).random())
-
-
-def _with_colors(r: Rock, class_id: int, variant: int, seed: int) -> Rock:
-    r.visual.colors = convexity_colors(r.visual, rock_seed_value(class_id, variant, seed))
-    return r
 
 
 # --- normals and GLB -----------------------------------------------------------------------------------------------
@@ -312,7 +224,7 @@ def write_glb(rock: Rock, path: Path) -> None:
         pos = m.verts.astype(np.float32)
         nrm = vertex_normals(m).astype(np.float32)
         pa, na = add(pos, "VEC3", 5126, 34962, True), add(nrm, "VEC3", 5126, 34962)
-        ca = add(m.colors.astype(np.float32), "VEC3", 5126, 34962) if m.colors is not None else None
+        ca = add(m.colors.astype(np.float32), "VEC%d" % m.colors.shape[1], 5126, 34962) if m.colors is not None else None
         prims = []
         for role in dict.fromkeys(m.roles):
             if role not in mat_index:

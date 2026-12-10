@@ -12,37 +12,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 216
   },
   {
    "class": "gravel",
@@ -55,37 +58,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 232
   },
   {
    "class": "gravel",
@@ -98,37 +104,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1360
+   "triangles": 312
   },
   {
    "class": "gravel",
@@ -141,37 +150,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 560
   },
   {
    "class": "gravel",
@@ -184,37 +196,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1360
+   "triangles": 372
   },
   {
    "class": "gravel",
@@ -227,37 +242,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1440
+   "triangles": 480
   },
   {
    "class": "gravel",
@@ -270,37 +288,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1360
+   "triangles": 384
   },
   {
    "class": "gravel",
@@ -313,37 +334,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1360
+   "triangles": 308
   },
   {
    "class": "gravel",
@@ -356,37 +380,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1120
+   "triangles": 420
   },
   {
    "class": "gravel",
@@ -399,37 +426,40 @@
     "size_min": 1.0,
     "size_max": 2.0,
     "budget": 1600,
-    "level": 1,
     "burial": 0.01,
+    "form": "patch",
     "axes": [
      1.0,
      0.45,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.18,
-    "noise_freq": 2.0,
-    "ridged_prob": 0.0,
-    "cuts": [
-     0,
-     1
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.0,
+    "wear_band": 0.0,
     "base_flat": 0.3,
+    "crack": 0.0,
     "convcol": false,
     "stones": [
      14,
      18
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1200
+   "triangles": 304
   },
   {
    "class": "cobbles",
@@ -442,37 +472,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 344
   },
   {
    "class": "cobbles",
@@ -485,37 +518,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 394
   },
   {
    "class": "cobbles",
@@ -528,37 +564,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 408
   },
   {
    "class": "cobbles",
@@ -571,37 +610,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 410
   },
   {
    "class": "cobbles",
@@ -614,37 +656,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 382
   },
   {
    "class": "cobbles",
@@ -657,37 +702,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 438
   },
   {
    "class": "cobbles",
@@ -700,37 +748,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 360
   },
   {
    "class": "cobbles",
@@ -743,37 +794,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 350
   },
   {
    "class": "cobbles",
@@ -786,37 +840,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 384
   },
   {
    "class": "cobbles",
@@ -829,37 +886,40 @@
     "size_min": 0.2,
     "size_max": 0.6,
     "budget": 1500,
-    "level": 3,
     "burial": 0.03,
+    "form": "single",
     "axes": [
      1.0,
      0.6,
      0.8
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.2,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.2,
-    "cuts": [
-     0,
-     2
+    "planes": [
+     6,
+     8
     ],
     "cut_depth": [
      0.7,
-     0.9
+     1.0
     ],
+    "bevel": 0.06,
+    "wear_band": 0.045,
     "base_flat": 0.15,
+    "crack": 1.0,
     "convcol": false,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 1280
+   "triangles": 400
   },
   {
    "class": "boulders",
@@ -872,37 +932,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1158
   },
   {
    "class": "boulders",
@@ -915,37 +978,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 774
   },
   {
    "class": "boulders",
@@ -958,37 +1024,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 366
   },
   {
    "class": "boulders",
@@ -1001,37 +1070,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 436
   },
   {
    "class": "boulders",
@@ -1044,37 +1116,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1186
   },
   {
    "class": "boulders",
@@ -1087,37 +1162,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 510
   },
   {
    "class": "boulders",
@@ -1130,37 +1208,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1146
   },
   {
    "class": "boulders",
@@ -1173,37 +1254,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1218
   },
   {
    "class": "boulders",
@@ -1216,37 +1300,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 842
   },
   {
    "class": "boulders",
@@ -1259,37 +1346,40 @@
     "size_min": 1.0,
     "size_max": 4.0,
     "budget": 6000,
-    "level": 4,
     "burial": 0.15,
+    "form": "cluster",
     "axes": [
      1.0,
-     0.75,
+     0.85,
      0.85
     ],
     "axis_jitter": 0.25,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.5,
-    "cuts": [
-     2,
-     4
+    "planes": [
+     6,
+     9
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.66,
+     1.0
     ],
+    "bevel": 0.032,
+    "wear_band": 0.045,
     "base_flat": 0.12,
+    "crack": 0.9,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     0,
+     0
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 392
   },
   {
    "class": "outcrops",
@@ -1302,37 +1392,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1606
   },
   {
    "class": "outcrops",
@@ -1345,37 +1438,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 610
   },
   {
    "class": "outcrops",
@@ -1388,37 +1484,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 924
   },
   {
    "class": "outcrops",
@@ -1431,37 +1530,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1698
   },
   {
    "class": "outcrops",
@@ -1474,37 +1576,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 690
   },
   {
    "class": "outcrops",
@@ -1517,37 +1622,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 982
   },
   {
    "class": "outcrops",
@@ -1560,37 +1668,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1382
   },
   {
    "class": "outcrops",
@@ -1603,37 +1714,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 964
   },
   {
    "class": "outcrops",
@@ -1646,37 +1760,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 692
   },
   {
    "class": "outcrops",
@@ -1689,37 +1806,40 @@
     "size_min": 5.0,
     "size_max": 15.0,
     "budget": 6000,
-    "level": 4,
     "burial": 1.2,
+    "form": "beds",
     "axes": [
      1.0,
-     0.45,
+     0.25,
      0.7
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.25,
-    "noise_freq": 3.0,
-    "ridged_prob": 0.8,
-    "cuts": [
-     3,
-     6
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.55,
-     0.8
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.2,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     4
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1136
   },
   {
    "class": "monoliths",
@@ -1732,37 +1852,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 852
   },
   {
    "class": "monoliths",
@@ -1775,37 +1898,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1670
   },
   {
    "class": "monoliths",
@@ -1818,37 +1944,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1592
   },
   {
    "class": "monoliths",
@@ -1861,37 +1990,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1290
   },
   {
    "class": "monoliths",
@@ -1904,37 +2036,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 734
   },
   {
    "class": "monoliths",
@@ -1947,37 +2082,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1524
   },
   {
    "class": "monoliths",
@@ -1990,37 +2128,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1428
   },
   {
    "class": "monoliths",
@@ -2033,37 +2174,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1460
   },
   {
    "class": "monoliths",
@@ -2076,37 +2220,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1246
   },
   {
    "class": "monoliths",
@@ -2119,37 +2266,40 @@
     "size_min": 6.0,
     "size_max": 12.0,
     "budget": 6000,
-    "level": 4,
     "burial": 2.0,
+    "form": "beds",
     "axes": [
      1.0,
-     0.38,
+     0.22,
      0.8
     ],
-    "axis_jitter": 0.3,
-    "noise_amp": 0.22,
-    "noise_freq": 2.5,
-    "ridged_prob": 0.6,
-    "cuts": [
-     3,
-     5
+    "axis_jitter": 0.2,
+    "planes": [
+     5,
+     7
     ],
     "cut_depth": [
-     0.6,
-     0.85
+     0.8,
+     1.0
     ],
+    "bevel": 0.035,
+    "wear_band": 0.045,
     "base_flat": 0.18,
+    "crack": 0.55,
     "convcol": true,
     "stones": [
      0,
      0
     ],
-    "stone_level": 1
+    "layers": [
+     2,
+     3
+    ]
    },
    "attributes": {
-    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed (visual mesh only)"
+    "COLOR_0": "R edge wear, G crevice depth, B per-rock random seed, A crack cell size / 32 m (visual mesh only)"
    },
-   "triangles": 5120
+   "triangles": 1306
   }
  ]
 }
