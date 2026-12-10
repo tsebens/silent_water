@@ -37,7 +37,7 @@ static func preset() -> MapPreset:
 ## The rules the dive map is built with: the defaults, with natural shallows in place of the banks and the remap
 ## (#2311). A shallow terrace takes the top of the base field, a long ramp leads up to it and a grade across the
 ## map gathers both against one side, like a coast. Nothing is stretched afterwards: the remap is off, and the
-## shallow gate only asks that some shallow ground exists and that most of it is in one piece.
+## shallow gate only asks that some shallow ground exists and that it is not scattered in slivers.
 static func dive_rules(_seed_value: int = -1) -> TerrainRules:
 	var rules: TerrainRules = TerrainRules.new()
 	if with_banks:
@@ -48,6 +48,8 @@ static func dive_rules(_seed_value: int = -1) -> TerrainRules:
 	rules.landform.grade_strength = Vector2(0.3, 0.6)
 	rules.shallow.target_share = 0.0
 	rules.shallow.min_share = 0.03
+	# Two or three separate shallow areas are fine; the largest only has to hold 30% of the shallow ground.
+	rules.shallow.min_patch_share = 0.3
 	return rules
 
 

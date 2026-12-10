@@ -3,8 +3,8 @@ extends TestCase
 ## seed sunlit ground, so the sunlit and twilight targets are guarded on all three seeds.
 
 ## Seeds the dive's rules pass (17 was guarded until the natural shallows, #2311, under which it is not viable).
-const SEEDS: Array[int] = [31, 11, 3]
-const SUNLIT_SEEDS: Array[int] = [31, 11, 3]
+const SEEDS: Array[int] = [31, 11, 3, 13]
+const SUNLIT_SEEDS: Array[int] = [31, 11, 3, 13]
 
 
 func _report(seed_value: int) -> String:
