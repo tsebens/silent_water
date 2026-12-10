@@ -1,5 +1,5 @@
 extends TestCase
-## NetworkSite: cables per line, 2 m sampling, embedding by surface, route markers, re-seating, culling.
+## NetworkSite: cables per line, 2 m sampling, seating by surface, armour bands, route markers, re-seating, culling.
 ## A constructed 400 m map stands in for the generator: soft sediment flat for z < 0, a steep rocky ramp for z > 0.
 
 const CELL: float = 10.0
@@ -76,7 +76,7 @@ func test_one_cable_group_per_line_and_trunk_is_heavier() -> void:
 	_free(a)
 
 
-func test_samples_are_at_most_two_metres_apart() -> void:
+func test_samples_are_no_further_apart_than_the_step() -> void:
 	var a: Array = _make()
 	var ns: NetworkSite = a[0]
 	for id: int in [1, 2]:
@@ -84,34 +84,160 @@ func test_samples_are_at_most_two_metres_apart() -> void:
 		expect(pts.size() > 100, "resampled finer than the route's 5 m")
 		for k: int in range(1, pts.size()):
 			var d: float = Vector2(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z).length()
-			expect(d <= 2.0 + 0.0001, "gap %.3f" % d)
+			expect(d <= ns.tuning.sample_step_m + 0.0001, "gap %.3f" % d)
 	_free(a)
 
 
-func test_cable_is_bedded_by_surface_and_never_above_ground() -> void:
+func test_cable_lies_on_the_ground_and_sinks_by_surface() -> void:
 	var a: Array = _make()
 	var ns: NetworkSite = a[0]
 	var ts: TerrainSite = a[1]
 	var tune: CableTuning = ns.tuning
 	for id: int in [1, 2]:
 		var r: float = ns.cable_radius(id)
-		var expected: float = tune.embed_soft * r if id == 1 else tune.embed_rock * r
+		var expected: float = (tune.sink_soft if id == 1 else tune.sink_rock) * r * 2.0
 		for p: Vector3 in ns.cable_points(id):
-			var depth: float = ts.height_at(p.x, p.z) - p.y
-			expect(depth > 0.0, "centre below ground")
-			expect(depth <= r + 0.0001, "depth never exceeds the radius")
-			expect_near(depth, expected, 0.01)
-	expect(tune.embed_soft > tune.embed_rock, "soft ground is deeper than rock")
+			var sunk: float = ts.mesh_height_at(p.x, p.z) - (p.y - r)
+			expect(sunk <= expected + 0.0001, "never sunk further than the surface allows")
+			expect(p.y > ts.mesh_height_at(p.x, p.z), "the centre is above the ground, so most of the cable shows")
+			# Both lines run along level ground (the ramp's contour), so the cable touches all the way.
+			expect_near(sunk, expected, 0.01)
+	expect(tune.sink_soft > tune.sink_rock, "soft ground takes more of the cable than rock")
+	expect(tune.sink_soft < 0.5, "less than half the cable is ever buried")
 	_free(a)
 
 
 func test_sediment_thickness_limits_soft_depth() -> void:
 	var t: CableTuning = CableTuning.new()
 	var r: float = 0.1
-	expect_near(t.embed_depth(r, 0.0, 10.0), t.embed_soft * r, 0.0001)
-	expect_near(t.embed_depth(r, 0.0, 0.02), 0.02, 0.0001)
-	expect_near(t.embed_depth(r, 0.0, 0.0), t.embed_rock * r, 0.0001)
-	expect_near(t.embed_depth(r, 1.0, 10.0), t.embed_rock * r, 0.0001)
+	expect_near(t.sink_depth(r, 0.0, 10.0), t.sink_soft * r * 2.0, 0.0001)
+	expect_near(t.sink_depth(r, 0.0, 0.02), 0.02, 0.0001)
+	expect_near(t.sink_depth(r, 0.0, 0.0), t.sink_rock * r * 2.0, 0.0001)
+	expect_near(t.sink_depth(r, 1.0, 10.0), t.sink_rock * r * 2.0, 0.0001)
+	expect_near(t.centre_lift(r, 1.0, 10.0), r - t.sink_rock * r * 2.0, 0.0001)
+
+
+func test_tube_is_round_closed_and_carries_uvs_in_metres() -> void:
+	var pts: PackedVector3Array = PackedVector3Array([Vector3(0, 0, 0), Vector3(0, 0, 2), Vector3(0, 0, 4)])
+	var m: ArrayMesh = CableMesh.tube(pts, 0.1, 10, 7.0, true, true)
+	var arr: Array = m.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arr[Mesh.ARRAY_TEX_UV]
+	expect_eq(verts.size(), 3 * 11 + 2 * 11, "three rings with a doubled seam, and two caps")
+	expect_eq(uvs.size(), verts.size())
+	expect_near(uvs[0].y, 7.0, 0.0001, "v starts at the given distance")
+	expect_near(uvs[2 * 11].y, 11.0, 0.0001, "v is metres along the cable")
+	expect_near(uvs[10].x, 1.0, 0.0001, "u runs once around")
+	var open_ends: ArrayMesh = CableMesh.tube(pts, 0.1, 10)
+	expect_eq((open_ends.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(), 33, "no caps by default")
+	expect(_faces_outward(m), "the tube's faces and caps face outward")
+	expect(_faces_outward(CableMesh.band(0.1, 0.12, 0.2, 10)), "a band's faces face outward")
+	var box: AABB = m.get_aabb()
+	expect_near(box.size.x, 0.2, 0.001, "as wide as the diameter")
+
+
+## True when every triangle of [param m] is wound clockwise seen from the side its vertex normals point to (Godot's
+## front face), so the surface is drawn from outside and culled from inside.
+func _faces_outward(m: ArrayMesh) -> bool:
+	var arr: Array = m.surface_get_arrays(0)
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var n: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	var idx: PackedInt32Array = PackedInt32Array()
+	if arr[Mesh.ARRAY_INDEX] != null:
+		idx = arr[Mesh.ARRAY_INDEX]
+	else:
+		for k: int in v.size():
+			idx.append(k)
+	for t: int in range(0, idx.size(), 3):
+		var a: int = idx[t]
+		var b: int = idx[t + 1]
+		var c: int = idx[t + 2]
+		if (v[b] - v[a]).cross(v[c] - v[a]).dot(n[a] + n[b] + n[c]) >= 0.0:
+			return false
+	return true
+
+
+func test_armour_bands_follow_the_table_spacing_across_pieces() -> void:
+	var a: Array = _make()
+	var ns: NetworkSite = a[0]
+	for id: int in [1, 2]:
+		var gauge: int = 2 if id == 1 else 1
+		var spacing: float = CableGauges.band_spacing_for(gauge)
+		expect(spacing > 0.0, "the table spaces the bands")
+		var bands: Array[MultiMeshInstance3D] = ns.cable_bands(id)
+		expect_eq(bands.size(), ns.cable_pieces(id).size(), "one band set per piece")
+		var pts: PackedVector3Array = ns.cable_points(id)
+		var length: float = 0.0
+		for k: int in range(1, pts.size()):
+			length += pts[k].distance_to(pts[k - 1])
+		var lengths: PackedFloat32Array = PackedFloat32Array([0.0])
+		for k: int in range(1, pts.size()):
+			lengths.append(lengths[k - 1] + pts[k].distance_to(pts[k - 1]))
+		var count: int = 0
+		for b: MultiMeshInstance3D in bands:
+			count += b.multimesh.instance_count
+			expect_near(b.visibility_range_end, ns.tuning.band_range_m, 0.001)
+		expect(absi(count - int(length / spacing)) <= 1, "one band every %.2f m (%d on %.0f m)" % [spacing, count, length])
+		# The headless renderer keeps no instance transforms, so the placement is checked on the helper: the cable cut
+		# into three stretches, as the site cuts it into pieces.
+		var all: Array[Transform3D] = []
+		var cuts: Array[int] = [0, 17, 40, pts.size() - 1]
+		for c: int in range(cuts.size() - 1):
+			all.append_array(CableMesh.band_transforms(pts, lengths, cuts[c], cuts[c + 1], spacing))
+		expect_eq(all.size(), count, "the pieces hold what the helper places")
+		for n: int in range(1, all.size()):
+			expect_near(all[n].origin.distance_to(all[n - 1].origin), spacing, 0.02, "even across the joins")
+		expect(all[0].basis.z.is_equal_approx(Vector3.RIGHT), "a band's axis runs along the cable")
+		expect_near(all[0].basis.determinant(), 1.0, 0.001, "not mirrored")
+		var band_box: AABB = bands[0].multimesh.mesh.get_aabb()
+		expect(band_box.size.x > ns.cable_radius(id) * 2.0, "a band stands proud of the cable")
+	_free(a)
+
+
+func test_a_lighter_cable_drapes_over_a_heavier_one_it_crosses() -> void:
+	var ts: TerrainSite = TerrainSite.new()
+	ts.build(_output())
+	var r: NetworkRecord = NetworkRecord.new()
+	var field: NetworkLine = NetworkLine.new()  # along z at x = 0, listed first but laid second
+	field.id = 1
+	field.gauge = 1
+	for k: int in range(0, 21):
+		field.polyline.append(Vector3(0.0, -200.0, SOFT_Z - 50.0 + k * 5.0))
+	r.lines.append(field)
+	r.lines.append(_line(2, 3, SOFT_Z, false))  # hub, along x
+	var ns: NetworkSite = NetworkSite.new()
+	ns.build(r, ts)
+	var hub_r: float = ns.cable_radius(2)
+	var field_r: float = ns.cable_radius(1)
+	var ground_rest: float = ns.cable_points(1)[0].y
+	var hub_y: float = ns.cable_points(2)[0].y
+	var over: float = -INF
+	var lifted: float = 0.0
+	var pts: PackedVector3Array = ns.cable_points(1)
+	for k: int in pts.size():
+		if absf(pts[k].z - SOFT_Z) < 0.3:
+			over = maxf(over, pts[k].y)
+		if pts[k].y > ground_rest + 0.01:
+			lifted = maxf(lifted, absf(pts[k].z - SOFT_Z))
+	expect(over >= hub_y + hub_r + field_r - 0.001, "the field cable clears the hub cable (%.3f over %.3f)" % [over, hub_y])
+	expect(lifted > hub_r + field_r + 0.2, "and leaves the ground either side to do it (%.2f m)" % lifted)
+	expect(lifted < 8.0, "but only near the crossing")
+	for p: Vector3 in ns.cable_points(2):
+		expect_near(p.y, hub_y, 0.001, "the hub cable, laid first, stays on the ground")
+	expect_near(pts[0].y, ground_rest, 0.001)
+	ns.free()
+	ts.free()
+
+
+func test_mesh_height_is_on_the_drawn_triangle() -> void:
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.5, 0.5), 1.0, 1.0e-6, "on the diagonal the mesh keeps")
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.25, 0.25), 0.5, 1.0e-6)
+	expect_near(TerrainTile.triangle_height(0.0, 1.0, 1.0, 0.0, 0.75, 0.75), 0.5, 1.0e-6)
+	expect_near(TerrainTile.triangle_height(2.0, 3.0, 5.0, 7.0, 1.0, 1.0), 7.0, 1.0e-6)
+	var a: Array = _make()
+	var ts: TerrainSite = a[1]
+	expect_near(ts.mesh_height_at(13.0, SOFT_Z), ts.height_at(13.0, SOFT_Z), 1.0e-4, "agree on a plane")
+	_free(a)
 
 
 func test_one_marker_view_per_line_at_marker_positions() -> void:
@@ -143,8 +269,8 @@ func test_detail_tile_reseats_cables_and_markers() -> void:
 	var moved: int = 0
 	for k: int in range(after.size()):
 		var s: Vector2 = ts.surface_at(after[k].x, after[k].z)
-		var want: float = ts.height_at(after[k].x, after[k].z) - ns.tuning.embed_depth(ns.cable_radius(1), s.x, s.y)
-		expect_near(after[k].y, want, 0.0001)
+		var rest: float = ts.mesh_height_at(after[k].x, after[k].z) + ns.tuning.centre_lift(ns.cable_radius(1), s.x, s.y)
+		expect(after[k].y >= rest - 0.0001, "never below where it would rest on the detail ground")
 		if absf(after[k].y - before[k].y) > 0.01:
 			moved += 1
 	expect(moved > after.size() / 4, "cable followed the detail ground (%d moved)" % moved)
