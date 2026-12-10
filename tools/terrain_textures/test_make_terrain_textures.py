@@ -32,6 +32,7 @@ def test_different_seed_differs():
 def test_expected_files(tmp_path):
     names = {p.name for p in mt.write(tmp_path)}
     want = {f"{l}_{k}.png" for l in mt.LAYERS for k in ("detail", "normal")} | {"macro_variation.png"}
+    want |= {f"{l}_roughness.png" for l in mt.SOFT_LAYERS}
     assert names == want
 
 
@@ -56,7 +57,9 @@ def test_normals_unit_length():
 
 def test_detail_has_contrast():
     for layer in mt.LAYERS:
-        assert np.asarray(mt.generate(3)[f"{layer}_detail"]).std() > 20, layer
+        # A soft layer is calm by design: slow tone only, so it needs less contrast than the hard ones.
+        floor = 8 if layer in mt.SOFT_LAYERS else 20
+        assert np.asarray(mt.generate(3)[f"{layer}_detail"]).std() > floor, layer
 
 
 def test_cliff_rock_has_no_strata():
@@ -75,3 +78,42 @@ def test_sand_and_mud_normals_stay_soft():
     for layer in ("sand", "mud"):
         n = np.asarray(mt.generate(mt.DEFAULT_SEED)[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
         assert np.hypot(n[..., 0], n[..., 1]).mean() < 0.3, layer
+
+
+def test_soft_layers_are_calm_and_their_roughness_is_a_variation():
+    """A soft layer is 1024 px, low in tilt overall (gravel less so: it is stones), and its roughness varies about 0.5
+    (the material holds the level)."""
+    imgs = mt.generate(mt.DEFAULT_SEED)
+    for layer in mt.SOFT_LAYERS:
+        assert imgs[f"{layer}_detail"].size == (mt.SOFT_SIZE, mt.SOFT_SIZE), layer
+        n = np.asarray(imgs[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
+        assert np.hypot(n[..., 0], n[..., 1]).mean() < (0.3 if layer == "gravel" else 0.12), layer
+        rough = np.asarray(imgs[f"{layer}_roughness"]).astype(float) / 255.0
+        assert 0.42 < rough.mean() < 0.58 and rough.std() < 0.1, layer
+
+
+def _tilt(layer):
+    n = np.asarray(mt.generate(mt.DEFAULT_SEED)[f"{layer}_normal"]).astype(float) / 255.0 * 2 - 1
+    return n, np.hypot(n[..., 0], n[..., 1])
+
+
+def test_mud_is_a_smooth_field_with_sparse_features():
+    """Most of the mud is near flat; a little of it (mounds, pits, burrows) clearly is not."""
+    _, tilt = _tilt("mud")
+    assert (tilt < 0.08).mean() > 0.85
+    assert 0.002 < (tilt > 0.25).mean() < 0.06
+
+
+def test_sand_ripples_have_one_heading_and_fade_in_patches():
+    """Sand's slopes run across the ripples (x) far more than along them, and part of the tile is nearly bare of ripples."""
+    n, tilt = _tilt("sand")
+    assert np.abs(n[..., 0]).mean() > 2.5 * np.abs(n[..., 1]).mean()
+    assert 0.2 < (tilt < 0.03).mean() < 0.8
+    assert (tilt > 0.25).mean() < 0.02
+
+
+def test_gravel_is_separate_stones_in_silt():
+    """Gravel has both stones (steep sides) and silt between them (near flat): neither covers the whole tile."""
+    _, tilt = _tilt("gravel")
+    assert 0.15 < (tilt < 0.05).mean() < 0.7
+    assert 0.05 < (tilt > 0.25).mean() < 0.5
