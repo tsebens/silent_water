@@ -22,7 +22,7 @@ providers:
     # OpenAI GPT Image 2.5 Sunburst. Docs: https://developers.openai.com/api/docs/models (checked 2026-11-22);
     # Replacement for the retired GPT Image 1 is named at https://developers.openai.com/api/docs/deprecations.
     openai: {model: gpt-image-2.5-sunburst, size: 1024x1024}
-    # Concept art: explore and iterate on `google` (2.1), make the final production images on `google-pro` (docs/asset_pipeline.md, "Which image model").
+    # Concept art: `google` (2.1) for every round and the final images; `google-pro` only for a specific need (docs/asset_pipeline.md, "Which image model").
     # Nano Banana 2.1. Docs: https://aistudio.google.com/docs/models (checked 2026-11-22).
     google: {model: gemini-nano-banana-2.1}
     # Nano Banana Pro (Gemini 3 Pro Image), same adapter. Docs: https://aistudio.google.com/docs/models (checked 2026-11-22).

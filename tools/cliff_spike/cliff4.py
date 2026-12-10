@@ -1,0 +1,738 @@
+"""Cliff prototype, fourth approach (#2302): one solid slab carved with exact planes. The face is a tiling of convex
+cells over (along, up); every cut is a straight line that splits cells, every cell is a flat facet at its own depth,
+and chips are oblique planes. No grid: a slanted cut is one clean edge.
+
+    python cliff4.py <terrain.json> <x0> <z0> <x1> <z1> <out dir> [seed] [style]
+
+Writes `cliff.glb` (bevels in the mesh, edge wear in `COLOR_0`), `seabed.glb`, `rocks/` and `rockfall.json`.
+`bake_cliff.py` then unwraps `cliff.glb` and bakes its maps.
+"""
+import json, os, sys, time
+from pathlib import Path
+import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "rockgen"))
+sys.path.insert(0, str(Path(__file__).parent))
+import facet, rockgen
+import cliff as C
+
+BASE = dict(batter_deg=5.0, master=(8.0, 22.0), taper=28.0, cuts=16, ledge=(1.0, 4.0), setback=(6.0, 14.0), buttress=(2.0, 5.0),
+            bed=(2.0, 7.0), thin=(0.7, 1.4), thin_share=0.3, joint=(6.0, 16.0), inset=0.3, tilt=(0.04, 0.05),
+            weak_share=0.0, weak=(0.5, 1.4), cracks=5, guide_smooth=12.0, cap=1.5, hug=0.0, min_drop=0, mix=0, columns=0, bend=1.0, chip=0.25, chip_size=(0.3, 1.2), bevel=(0.1, 0.22), flutes=0.0, round=0.0, deep=45.0)
+STYLES = {
+    "bedded": dict(weak_share=0.45, thin_share=0.45, bed=(2.0, 5.0), joint=(9.0, 24.0)),
+    "massive": dict(bed=(5.0, 11.0), thin_share=0.1, joint=(14.0, 34.0), chip=0.9, chip_size=(0.6, 2.6), cuts=11, tilt=(0.07, 0.09), cracks=9),
+    "eroded": dict(round=1.0, weak_share=0.3, joint=(10.0, 26.0), cracks=3),
+    "fluted": dict(flutes=1.0, bed=(4.0, 9.0), thin_share=0.15, joint=(12.0, 30.0), cracks=6),
+    # seamount flanks (run with SCALE=4: one unit here is 4 m there). The face lies back and climbs in tiers.
+    "mount": dict(cap=-0.4, hug=0.5, min_drop=(10.0, 22.0), min_angle=(float(os.environ.get('A0', 28)), float(os.environ.get('A1', 38))), taper=10.0, batter_deg=20.0, cuts=44, setback=(4.0, 10.0), ledge=(1.0, 3.5), weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0),
+                  chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=9, tilt=(0.06, 0.08), mix=1),
+    # columnar basalt: thick flows of upright columns, a rubbly band between flows, column tops broken off in steps
+    "columnar": dict(cap=-0.4, hug=0.5, min_drop=(10.0, 22.0), min_angle=(float(os.environ.get('A0', 28)), float(os.environ.get('A1', 38))), taper=10.0, batter_deg=20.0, cuts=30, setback=(4.0, 10.0), ledge=(1.0, 3.5), bed=(9.0, 18.0), thin=(1.2, 2.4), thin_share=0.45,
+                     weak_share=0.0, joint=(1.3, 2.3), columns=1, chip=0.35, chip_size=(0.3, 0.9), cracks=2, tilt=(0.02, 0.03),
+                     bevel=(0.08, 0.16), inset=0.5, bend=0.25),
+    "blend": dict(weak_share=0.45, thin_share=0.3, joint=(9.0, 28.0), chip=0.9, chip_size=(0.6, 2.6), flutes=1.0, round=1.0, cracks=7, tilt=(0.06, 0.08)),
+}
+sm = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1) ** 2 * (3 - 2 * np.clip((x - a) / (b - a), 0, 1))
+
+
+def split(p, n, h):
+    """A convex polygon cut by the line n.x = h: the part with n.x <= h and the part beyond (either may be None)."""
+    d = p @ n - h
+    if (d <= 1e-9).all():
+        return p, None
+    if (d >= -1e-9).all():
+        return None, p
+    a, b = [], []
+    for i in range(len(p)):
+        j = (i + 1) % len(p)
+        (a if d[i] <= 0 else b).append(p[i])
+        if (d[i] < 0) != (d[j] < 0) and abs(d[i] - d[j]) > 1e-12:
+            x = p[i] + (p[j] - p[i]) * (d[i] / (d[i] - d[j])); a.append(x); b.append(x)
+    return np.array(a), np.array(b)
+
+
+def area(p):
+    return 0.5 * abs(np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)))
+
+
+def thin(p):
+    c = p - p.mean(0); w = np.linalg.eigvalsh(c.T @ c / len(p))
+    return area(p) < 0.8 or np.sqrt(max(w[0], 0)) < 0.22
+
+
+def cut(cells, n, h, sel, rng=None, jit=0.0, bev=0.0):
+    n = np.asarray(n, float); h = h / np.linalg.norm(n); n = n / np.linalg.norm(n)
+    out = []
+    for c in cells:
+        d = c["p"] @ n - h
+        if not (d.min() < -0.35 and d.max() > 0.35 and sel(c)):
+            out.append(c); continue
+        a, b = split(c["p"], n, h)
+        if a is None or b is None or thin(a) or thin(b):
+            out.append(c); continue
+        for q in (a, b):
+            k = dict(c); k["p"] = q
+            if rng is not None:
+                k["d"] = c["d"] + rng.uniform(0, jit); k["bev"] = max(c["bev"], bev)
+            out.append(k)
+    return out
+
+
+def wander(cells, rng, along, a, b, at, trend, kink, step, lo, hi, sel=None, jrng=None, jit=0.0, bev=0.0):
+    """A cut that wanders: a chain of straight pieces from a to b along one axis ("u" or "y"), each at its own angle, so
+    the line kinks from cell to cell. `at` is where it starts on the other axis; lo..hi is its reach across."""
+    x = a; pos = at
+    while x < b - 0.5:
+        x1 = min(b, x + rng.uniform(*step)); slope = trend + rng.normal(0, kink)
+        if along == "u":                               # a bedding-like line: y = pos + slope (u - x)
+            n = (-slope, 1.0); h = pos - slope * x
+            pick = lambda c, x=x, x1=x1: x <= c["p"][:, 0].mean() < x1 and over(*box_of(c)[2:], lo, hi) > 0.0 and (sel is None or sel(c))
+        else:                                          # a joint-like line: u = pos + slope (y - x)
+            n = (1.0, -slope); h = pos - slope * x
+            pick = lambda c, x=x, x1=x1: x <= c["p"][:, 1].mean() < x1 and over(*box_of(c)[:2], lo, hi) > 0.0 and (sel is None or sel(c))
+        cells = cut(cells, n, h, pick, jrng, jit, bev)
+        pos += slope * (x1 - x); x = x1
+    return cells
+
+
+def box_of(c):
+    return c["p"][:, 0].min(), c["p"][:, 0].max(), c["p"][:, 1].min(), c["p"][:, 1].max()
+
+
+def over(lo, hi, a, b):
+    return max(0.0, min(hi, b) - max(lo, a)) / max(hi - lo, 1e-6)
+
+
+def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0):
+    Q = {**BASE, **STYLES[style]}
+    rng = np.random.default_rng(seed); r = np.random.default_rng([seed, sorted(STYLES).index(style)])
+    x0, z0, x1, z1 = rect
+    xs, zs = np.meshgrid(np.arange(x0, x1, 2.0), np.arange(z0, z1, 2.0))
+    gx = (t.y(xs + 1, zs) - t.y(xs - 1, zs)) / 2; gz = (t.y(xs, zs + 1) - t.y(xs, zs - 1)) / 2
+    steep = np.degrees(np.arctan(np.hypot(gx, gz))) > C.P["steep_deg"]
+    s = 0.6
+
+    # the guide: the terrain's own contour through the steep band (its middle, or the height given), smoothed. The slab
+    # stands along it, so a face that curves round a plateau is followed, and a contour that closes gives a ring.
+    from contourpy import contour_generator
+    hh = t.y(xs, zs); level = float(os.environ["LEVEL"]) / SC if os.environ.get("LEVEL") else float(np.median(hh[steep]))
+    lines = contour_generator(x=xs, y=zs, z=hh).lines(level)
+    line = max(lines, key=lambda l: np.linalg.norm(np.diff(l, axis=0), axis=1).sum())
+    closed = bool(np.allclose(line[0], line[-1]))
+    def smooth(a, sigma):
+        n = max(1, int(3 * sigma)); k_ = np.exp(-0.5 * (np.arange(-n, n + 1) / sigma) ** 2); k_ /= k_.sum()
+        pad = lambda col: np.pad(col, n, mode="wrap" if closed else "edge")
+        return np.stack([np.convolve(pad(col), k_, mode="valid") for col in np.atleast_2d(a.T)], -1).reshape(a.shape)
+    def resample(l, step):
+        if closed:
+            l = np.concatenate([l, l[:1]])
+        d_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(l, axis=0), axis=1))])
+        n_ = int(d_[-1] / step); a_ = np.arange(n_) * (d_[-1] / n_ if closed else step)
+        return np.stack([np.interp(a_, d_, l[:, 0]), np.interp(a_, d_, l[:, 1])], 1)
+    if closed:
+        line = line[:-1]
+    line = resample(smooth(resample(line, s), float(os.environ.get("GS", Q["guide_smooth"])) / s), s)
+    def frame(l):
+        tn = (np.roll(l, -1, 0) - np.roll(l, 1, 0)) if closed else np.gradient(l, axis=0)
+        tn = tn / np.linalg.norm(tn, axis=1, keepdims=True)
+        return tn, np.stack([tn[:, 1], -tn[:, 0]], 1)    # "out of the face" is downslope
+    tan_, nrm_ = frame(line)
+    out_ = np.mean([t.y(*(line[i_] + 4 * nrm_[i_])) - t.y(*(line[i_] - 4 * nrm_[i_])) for i_ in range(0, len(line), max(1, len(line) // 40))])
+    if out_ > 0:
+        line = line[::-1]; tan_, nrm_ = frame(line)
+    n_l = len(line)
+    dn_ = (np.roll(nrm_, -1, 0) - np.roll(nrm_, 1, 0)) if closed else np.gradient(nrm_, axis=0) * 2
+    curv = (dn_ * tan_).sum(1) / (2 * float(np.linalg.norm(line[1] - line[0])))   # > 0: lines going back from the guide converge, meeting 1/curv behind it
+    if os.environ.get("DEBUG"):
+        print("tightest bend: radius", round(1 / max(curv.max(), 1e-9), 1), "behind the guide;", int((curv > 1 / 45.0).sum()), "of", n_l, "samples tighter than 45")
+    ds = float(np.linalg.norm(line[1] - line[0]))
+    us = np.arange(n_l) * ds if closed else (np.arange(n_l) - n_l // 2) * ds
+    u_lo, u_hi = float(us[0]), float(us[-1]) + (ds if closed else 0.0)
+    Lr = u_hi - u_lo
+    udir, vdir, org = tan_[n_l // 2], nrm_[n_l // 2], line[n_l // 2]
+    ip = lambda u, arr: np.interp(np.asarray(u, float), us, arr, period=Lr if closed else None)
+
+    def XZ(u, v):
+        """Along the guide and out from it, to the world."""
+        u = np.asarray(u, float)
+        f = (u - u_lo) / ds
+        if closed:
+            f = np.mod(f, n_l); i_ = f.astype(int) % n_l; i2 = (i_ + 1) % n_l; over_ = 0.0
+        else:
+            f = np.clip(f, 0, n_l - 1.001); i_ = f.astype(int); i2 = i_ + 1
+            over_ = (u - np.clip(u, u_lo, u_hi))[..., None]                 # past an end: straight on
+        a_ = (f - i_)[..., None]
+        P_ = line[i_] * (1 - a_) + line[i2] * a_; N_ = nrm_[i_] * (1 - a_) + nrm_[i2] * a_
+        N_ = N_ / np.linalg.norm(N_, axis=-1, keepdims=True)
+        return P_ + over_ * tan_[i_] + np.asarray(v, float)[..., None] * N_
+
+    def UV(x, z):
+        """The world to along and out: the nearest point of the guide."""
+        q = np.stack([np.asarray(x, float).ravel(), np.asarray(z, float).ravel()], 1); u_ = np.empty(len(q)); v_ = np.empty(len(q))
+        sub = line[::4]
+        for a_ in range(0, len(q), 4000):
+            qq = q[a_:a_ + 4000]
+            i_ = np.argmin(((qq[:, None, :] - sub[None, :, :]) ** 2).sum(-1), axis=1) * 4
+            for _ in range(2):                           # refine along the tangent
+                du_ = ((qq - line[i_]) * tan_[i_]).sum(-1)
+                i_ = i_ + np.clip(np.rint(du_ / ds).astype(int), -3, 3)
+                i_ = i_ % n_l if closed else np.clip(i_, 0, n_l - 1)
+            du_ = ((qq - line[i_]) * tan_[i_]).sum(-1)
+            du_ = np.clip(du_, -2 * ds, 2 * ds) if closed else du_
+            u_[a_:a_ + 4000] = us[i_] + du_; v_[a_:a_ + 4000] = ((qq - line[i_]) * nrm_[i_]).sum(-1)
+        if closed:
+            u_ = u_lo + np.mod(u_ - u_lo, Lr)
+        return u_.reshape(np.shape(x)), v_.reshape(np.shape(x))
+
+    su, sv = UV(xs[steep], zs[steep])
+    near = np.abs(sv) < 90                               # a ring's guide: only the steep ground on its own flank
+    v_lo, v_hi = float(np.percentile(sv[near], 1)) - 12, float(np.percentile(sv[near], 99)) + 12
+    vs = np.arange(v_lo, v_hi, 0.5)
+    raw = lambda u, v: (lambda p_: t.y(p_[..., 0], p_[..., 1]))(XZ(u, v))
+    R0 = raw(us[:, None] + 0 * vs[None, :], vs[None, :] + 0 * us[:, None])
+    # the foot and the top follow the terrain along the guide: on each line out from it, the steep band through the
+    # guide, from where it starts to where it ends
+    st = (R0[:, :-1] - R0[:, 1:]) / 0.5 > np.tan(np.radians(14.0))
+    j0 = int(np.argmin(np.abs(vs)))
+    top_r, bot_r = np.empty(n_l), np.empty(n_l); end_r = np.full(n_l, 0.0); wid_r = np.full(n_l, 1.0)
+    for i_ in range(n_l):
+        idx = np.flatnonzero(st[i_])
+        if len(idx) == 0:
+            top_r[i_] = bot_r[i_] = R0[i_, j0]; continue
+        a_ = b_ = int(idx[np.argmin(np.abs(idx - j0))])
+        for k_ in idx[idx > b_]:
+            if k_ - b_ > 16: break                       # a flat of more than 8 m ends the band
+            b_ = int(k_)
+        for k_ in idx[idx < a_][::-1]:
+            if a_ - k_ > 8: break
+            a_ = int(k_)
+        top_r[i_] = R0[i_, max(a_ - 2, 0)]; bot_r[i_] = R0[i_, min(b_ + 3, len(vs) - 1)]; end_r[i_] = vs[min(b_ + 3, len(vs) - 1)]; wid_r[i_] = vs[min(b_ + 3, len(vs) - 1)] - vs[max(a_ - 2, 0)]
+    top_w = smooth(top_r, 15.0 / s); bot_w = smooth(bot_r, 15.0 / s); end_u = smooth(end_r, 15.0 / s)
+    if os.environ.get("DEBUG"):
+        print("v range", round(v_lo, 1), round(v_hi, 1), "drop raw pct 5/25/50/75/95", np.percentile(top_r - bot_r, [5, 25, 50, 75, 95]).round(1))
+    # heights are measured from whichever of the two runs more level (a flat-topped mountain: its rim), so the beds
+    # lie level with it; `base` is taken off the terrain here and put back on the way out
+    ref = top_w if np.ptp(top_w) < np.ptp(bot_w) else bot_w
+    base_u = ref - ref.min()
+    base = lambda u: ip(u, base_u)
+    dip = 0.0
+    top_u, bot_u = top_w - base_u, bot_w - base_u
+
+    def nat(u, v):
+        u, v = np.broadcast_arrays(np.asarray(u, float), np.asarray(v, float))
+        return raw(u, v) - base(u)
+
+    G = np.minimum.accumulate(R0 - base_u[:, None], axis=1)
+    ft_u = bot_u - 0.5; footf = lambda u: ip(u, ft_u)   # the foot along the guide
+    foot = float(ft_u.min()); y0 = foot - 4.0            # the lowest foot: where the batter is measured from
+    w_end = (lambda u: np.ones(np.shape(u))) if closed else (lambda u: np.clip(np.minimum(np.asarray(u) - u_lo, u_hi - np.asarray(u)) / Q["taper"], 0, 1) ** 0.7)
+    drop_u = np.maximum(top_u - bot_u, 1.0)
+    if Q["min_drop"]:                                        # where the ground barely steps down there is no cliff to dress:
+        lo_, hi_ = Q["min_drop"]                           # the rock fades out there as it does at an open end
+        ang_ = np.degrees(np.arctan2(smooth(top_r - bot_r, 8.0 / s), smooth(np.maximum(wid_r, 0.5), 8.0 / s)))   # how steep the band is
+        a0_, a1_ = Q["min_angle"]
+        w_drop = smooth(np.clip((drop_u - lo_) / (hi_ - lo_), 0, 1) * np.clip((ang_ - a0_) / (a1_ - a0_), 0, 1), 8.0 / s)
+        if os.environ.get("DEBUG"):
+            print("band angle pct 5/25/50/75/95", np.percentile(ang_, [5, 25, 50, 75, 95]).round(0))
+        w_open = w_end
+        w_end = lambda u, w_open=w_open: w_open(u) * ip(np.asarray(u, float), w_drop)
+        if os.environ.get("DEBUG"):
+            e4 = np.flatnonzero(np.diff(np.concatenate([[0], (w_drop < 0.5).astype(int), [0]])))
+            print("rock fades out at u:", [(round(us[a_], 1), round(us[min(b_, n_l - 1)], 1)) for a_, b_ in zip(e4[::2], e4[1::2])])
+    yq_u = bot_u + 0.2 * drop_u; y_qf = lambda u: ip(u, yq_u)
+    y_q = float(np.median(yq_u))
+    tanb = np.tan(np.radians(Q["batter_deg"]))
+    cr = np.array([vs[min(np.argmax(col < q_), len(vs) - 1)] for col, q_ in zip(G, yq_u)])
+    wall_u = smooth(cr, 10.0 / s) + tanb * (ft_u - foot)
+    wall = lambda u: ip(u, wall_u)
+    if os.environ.get("DEBUG"):
+        fr_ = wall_u - tanb * (ft_u - 4.0 - foot)                 # the face at its foot, the furthest out it goes
+        bad_ = (curv < -1e-4) & (fr_ > 0.7 / np.maximum(-curv, 1e-9))
+        print("inward bends: tightest radius", round(1 / max((-curv).max(), 1e-9), 1), "; face out to", round(float(fr_.max()), 1), ";", int(bad_.sum()), "samples where the foot is past 0.7 of the radius")
+    Tu = yq_u + (bot_u + drop_u + Q["cap"] - yq_u) * w_end(us)   # the top, tapering to the slope at open ends
+    Bu = ft_u - 4.0
+    T = float(Tu.max())
+
+    # the slab: everything between the foot's and the top's profiles, in as few convex pieces as they allow
+    kn = np.unique(np.concatenate([np.arange(0, n_l, int(12.0 / s)), [n_l - 1]]))
+    ku, kT, kB = us[kn], Tu[kn], Bu[kn]
+    if closed:
+        ku, kT, kB = np.append(ku, u_hi), np.append(kT, kT[0]), np.append(kB, kB[0])
+    cells = []; a_ = 0
+    turn = lambda x_, y_, b_: (x_[b_] - x_[b_ - 1]) * (y_[b_ + 1] - y_[b_]) - (y_[b_] - y_[b_ - 1]) * (x_[b_ + 1] - x_[b_])
+    while a_ < len(ku) - 1:
+        b_ = a_ + 1
+        while b_ + 1 < len(ku) and turn(ku, kT, b_) <= 1e-9 and turn(ku, kB, b_) >= -1e-9 and ku[b_ + 1] - ku[a_] < 120:
+            b_ += 1
+        poly = [[ku[k_], kB[k_]] for k_ in range(a_, b_ + 1)] + [[ku[k_], kT[k_]] for k_ in range(b_, a_ - 1, -1)]
+        if area(np.array(poly)) > 1.0:
+            cells.append(dict(p=np.array(poly), d=0.0, bev=0.0))
+        a_ = b_
+    if closed:                                           # round a ring the noise must meet itself
+        def field(rng_, n=5, lu=60.0, ly=18.0):
+            k_ = [(max(1, round(rng_.uniform(0.5, 2.0) / lu * Lr)) / Lr, rng_.uniform(0.5, 2.0) / ly, rng_.uniform(0, 6.28)) for _ in range(n)]
+            return lambda u, y: np.clip(0.5 + sum(np.sin(6.28318530718 * (a * (u - u_lo) + b * y) + p_) for a, b, p_ in k_) / (n * 0.9), 0, 1)
+    else:
+        from cliff3 import field
+    anycell = lambda c: True
+
+    # the big shape: blocks broken out from above between master columns, and buttresses
+    lifts = [y0]
+    while lifts[-1] < T + 6:
+        lifts.append(lifts[-1] + rng.uniform(3.0, 7.0))
+    cols = [u_lo]
+    while cols[-1] < u_hi:
+        cols.append(cols[-1] + rng.uniform(*Q["master"]))
+    nl, nc = len(lifts) - 1, len(cols) - 1
+    rects = []
+    for _ in range(4):
+        j0 = int(rng.integers(0, nc)); j1 = min(nc, j0 + int(rng.integers(1, 4)))
+        rects.append((cols[j0], cols[j1], -1e9, 1e9, rng.uniform(*Q["buttress"])))
+    for i in range(Q["cuts"]):
+        j0 = int(rng.integers(0, nc)); j1 = min(nc, j0 + int(rng.integers(1, 4)))
+        big = rng.random() < 0.35
+        kb = int(rng.integers(nl * (0.55 if big else 0.25), nl))
+        rects.append((cols[j0], cols[j1], lifts[kb], 1e9, rng.uniform(*(Q["setback"] if big else Q["ledge"]))))
+    dens = field(rng)
+    for ua, ub, ya, yb, amt in rects:
+        lean = rng.normal(0, 0.05, 2)
+        iny = lambda c: over(*box_of(c)[2:], ya, yb) > 0.05
+        inu = lambda c: over(*box_of(c)[:2], ua, ub) > 0.05
+        yl = max(ya, y0)
+        for uu in (ua, ub):                            # the sides lean and kink; the ledge runs at a slant
+            cells = wander(cells, rng, "y", yl, T + 1, uu, rng.normal(0, 0.12), 0.14, (4.0, 10.0), uu - 6, uu + 6)
+        if ya > -1e8:
+            cells = wander(cells, rng, "u", ua - 2, ub + 2, ya, rng.normal(0, 0.03), 0.05, (6.0, 14.0), ya - 3, ya + 3)
+        for c in cells:
+            m = c["p"].mean(0)
+            if ua < m[0] < ub and ya < m[1] < yb:
+                c["d"] += amt
+    # never back under the slope: the room at a height, from the mean slope there
+    for c in cells:
+        m = c["p"].mean(0)
+        c["d"] = min(c["d"], max((m[1] - float(y_qf(m[0]))) * 1.25 + 2.0, 0.0))
+        if Q["hug"] > 0 and G[int(np.clip(np.rint((m[0] - us[0]) / ds), 0, n_l - 1)), 0] >= box_of(c)[3]:   # (where the ground does reach that height)                               # and never far out in front of it near the top, where the gap
+            yt = box_of(c)[3]; iu_ = int(np.clip(np.rint((m[0] - us[0]) / ds), 0, n_l - 1))   # would show as a wide flat shelf
+            jn = int(np.argmax(G[iu_] < yt)); vn = vs[jn] if G[iu_, jn] < yt else v_hi
+            room = float(wall(m[0])) - tanb * (yt - foot) - vn
+            below = max(float(ip(m[0], Tu)) - yt, 0.0)
+            c["d"] = min(max(c["d"], room - (1.0 + Q["hug"] * below)), max(room, 0.0) + 2.5 + 0.8 * below)   # nor far behind it: no pits in the rim
+    n_big = len(cells)
+
+    # the weathering, each kind with its own strength from place to place
+    if style == "blend" or Q["mix"]:
+        fs = {q: field(r, n=4, lu=70.0, ly=22.0) for q in "BMEF"}
+        W = {q: (lambda u, y, f=f: float(sm(f(u, y), 0.3, 0.72))) for q, f in fs.items()}
+    else:
+        W = {q: (lambda u, y: 1.0) for q in "BMEF"}
+    band = field(r, lu=40.0, ly=9.0); wk = field(r, lu=45.0, ly=8.0)
+    beds = [y0]; weak = []
+    while beds[-1] < T:
+        beds.append(beds[-1] + (r.uniform(*Q["thin"]) if r.random() < Q["thin_share"] else r.uniform(*Q["bed"])))
+        weak.append(r.uniform(*Q["weak"]) if r.random() < Q["weak_share"] else 0.0)
+    for yb in beds[1:-1]:                              # a bedding plane shows in runs, not end to end
+        on = sm(band(us, yb), 0.38, 0.6) > 0.5
+        if Q["columns"]:
+            on[:] = True                               # a flow's top and bottom run the whole face
+        edges = np.flatnonzero(np.diff(np.concatenate([[0], on.astype(int), [0]])))
+        for a, b in zip(edges[::2], edges[1::2]):
+            ua, ub = us[a], us[min(b, len(us) - 1)]
+            if ub - ua < 6:
+                continue
+            cells = wander(cells, r, "u", ua, ub, yb + r.normal(0, 0.4), r.normal(0, 0.025), 0.05, (5.0, 14.0), yb - 2.5, yb + 2.5, None, r, Q["inset"] * 0.6)
+    for c in cells:                                    # weak beds retreat, in stretches
+        m = c["p"].mean(0); b = int(np.clip(np.searchsorted(beds, m[1]) - 1, 0, len(weak) - 1))
+        hgt = box_of(c)[3] - box_of(c)[2]
+        if weak[b] > 0 and hgt < 1.7 * (beds[b + 1] - beds[b]) and wk(m[0], m[1]) > 0.42:
+            c["d"] += weak[b] * W["B"](m[0], m[1])
+    gi = 0
+    while gi < len(beds) - 1:                          # joints, their own set for each group of beds
+        gj = min(len(beds) - 1, gi + int(r.integers(1, 5))); ya, yb = beds[gi], beds[gj]; ym = (ya + yb) / 2
+        set_lean = r.normal(0, 0.14)                    # the joints of one group lean together
+        u = u_lo + r.uniform(0, 8)
+        if Q["columns"]:                               # one flow at a time: columns where it is thick, rubble where thin
+            gj = gi + 1; ya, yb = beds[gi], beds[gj]; thick = yb - ya > 4.0
+            set_lean = r.normal(0, 0.05); u = u_lo + r.uniform(0, 2)
+            while u < u_hi:
+                if thick:
+                    cells = wander(cells, r, "y", ya, yb, u, set_lean + r.normal(0, 0.012), 0.02, (5.0, 9.0), u - 1.5, u + 1.5, None, r, Q["inset"])
+                    u += r.uniform(*Q["joint"])
+                else:
+                    cells = wander(cells, r, "y", ya, yb, u, r.normal(0, 0.3), 0.3, (1.0, 2.0), u - 2, u + 2, None, r, Q["inset"])
+                    u += r.uniform(1.5, 5.0)
+            if thick:                                  # columns break off at their own heights near the flow's top
+                brk = field(r, lu=14.0, ly=30.0)
+                new = []
+                for c in cells:
+                    bx = box_of(c); m_ = c["p"].mean(0)
+                    if bx[1] - bx[0] < 3.5 and ya - 0.5 < m_[1] < yb + 0.5 and bx[3] - bx[2] > 0.5 * (yb - ya) and r.random() < 0.75:
+                        cutat = yb - (yb - ya) * float(np.clip(r.uniform(0.0, 0.45) * (0.3 + 1.4 * brk(m_[0], ym)), 0.02, 0.6))
+                        lo_, hi_ = split(c["p"], np.array([0.0, 1.0]), cutat)
+                        if lo_ is not None and hi_ is not None and area(hi_) > 0.3 and area(lo_) > 0.3:
+                            new.append({**c, "p": lo_}); new.append({**c, "p": hi_, "d": c["d"] + r.uniform(0.6, 2.2)})
+                            continue
+                    new.append(c)
+                cells = new
+            else:
+                for c in cells:                        # the rubble band sits back under the columns
+                    m_ = c["p"].mean(0)
+                    if ya < m_[1] < yb:
+                        c["d"] += r.uniform(0.5, 1.6)
+            gi = gj
+            continue
+        while u < u_hi:
+            if r.random() < 0.25 + 0.7 * float(dens(u, ym)):
+                cells = wander(cells, r, "y", ya, yb, u, set_lean + r.normal(0, 0.08), 0.16, (2.5, 7.0), u - 5, u + 5, None, r, Q["inset"] * 0.6)
+            u += r.uniform(*Q["joint"]) * (2.4 - 1.9 * float(dens(u, ym)))
+        gi = gj
+    for _ in range(Q["cracks"]):                       # long slanted cracks
+        u0 = r.uniform(u_lo, u_hi); lean = r.normal(0, 0.3); ya = float(footf(u0)) + r.uniform(0, 10); yb = ya + r.uniform(10, 35)
+        cells = wander(cells, r, "y", ya, yb, u0, lean, 0.22, (3.0, 8.0), u0 - 12, u0 + 12, None, r, 0.12, 0.3)
+    if Q["flutes"] > 0:                                # runnels: narrow strips set back, where the rock flutes
+        f2 = field(r, lu=30.0, ly=20.0)
+        fl = lambda c: sm(float(f2(*c["p"].mean(0))), 0.35, 0.6) * W["F"](*c["p"].mean(0)) > 0.5
+        u = u_lo + 2
+        while u < u_hi - 2:
+            wr = r.uniform(0.7, 1.5); dep = r.uniform(0.3, 1.0); lean = r.normal(0, 0.03)
+            cells = cut(cells, (1, lean), u, fl); cells = cut(cells, (1, lean), u + wr, fl)
+            for c in cells:
+                b = box_of(c); m = c["p"].mean(0)
+                if b[1] - b[0] < wr + 0.5 and u - 0.2 < m[0] - lean * m[1] < u + wr + 0.2 and fl(c):
+                    c["d"] += dep
+            u += wr + r.uniform(1.5, 4.5)
+
+    # each cell: a prism with a flat, slightly tilted face; chips off it; bevelled; into the world
+    blocks = []
+    ccw = lambda p: p if np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)) > 0 else p[::-1]
+    for c in cells:
+        c["p"] = ccw(c["p"]); c["m"] = c["p"].mean(0); span = float(np.sqrt(area(c["p"])))
+        lim = 1.0 / max(span, 1.0)
+        c["tu"] = float(np.clip(r.normal(0, Q["tilt"][0]), -lim, lim)); c["ty"] = float(np.clip(r.normal(0.015, Q["tilt"][1]), -lim, lim))
+    zfront = lambda c, x: -tanb * (x[:, 1] - foot) - c["d"] + c["tu"] * (x[:, 0] - c["m"][0]) + c["ty"] * (x[:, 1] - c["m"][1])
+    # which of a cell's edges stand proud of what lies across them
+    samp, owner = [], []
+    for ci, c in enumerate(cells):
+        p = c["p"]
+        for i in range(len(p)):
+            e = p[(i + 1) % len(p)] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
+            for f_ in (0.2, 0.5, 0.8):
+                samp.append(p[i] + e * f_ + nrm * 0.15); owner.append((ci, i))
+    samp = np.array(samp); znb = np.full(len(samp), -1e9)
+    if closed:
+        samp[:, 0] = u_lo + np.mod(samp[:, 0] - u_lo, Lr)
+    for c in cells:
+        p = c["p"]; ins = np.ones(len(samp), bool)
+        for i in range(len(p)):
+            e = p[(i + 1) % len(p)] - p[i]
+            ins &= e[0] * (samp[:, 1] - p[i, 1]) - e[1] * (samp[:, 0] - p[i, 0]) >= 0
+        if ins.any():
+            znb[ins] = zfront(c, samp[ins])
+    proud, reach = {}, {}                              # reach: how far back a cell's sides can show (to its deepest
+    for (ci, i), x, zn in zip(owner, samp, znb):       # neighbour, with room for the bend); the full depth at the rim
+        d_ = zfront(cells[ci], x[None])[0] - zn
+        proud[(ci, i)] = min(proud.get((ci, i), 1e9), d_)
+        reach[ci] = max(reach.get(ci, 3.0), d_ + 2.5)
+    # the cuts are bent: one smooth displacement of the whole face, so every line curves and deflects, long ones most
+    def warp(lam, n=5):
+        a = r.uniform(0, 6.283, n); ph = r.uniform(0, 6.283, n); k_ = 6.283 / (lam * r.uniform(0.6, 1.6, n))
+        ku_, ky_ = k_ * np.cos(a), k_ * np.sin(a)
+        if closed:
+            ku_ = np.round(ku_ * Lr / 6.28318530718) * 6.28318530718 / Lr
+        return lambda x: sum(np.sin(ku_[i] * (x[:, 0] - u_lo) + ky_[i] * x[:, 1] + ph[i]) for i in range(n)) / n * 1.7
+    wa, wb, wc, wd = warp(8.0), warp(8.0), warp(22.0), warp(22.0)
+    amp = float(os.environ.get("BEND", "1.0")) * Q["bend"]
+    bend = lambda x: x + amp * np.stack([0.75 * wa(x) + 1.3 * wc(x), 0.75 * wb(x) + 1.3 * wd(x)], 1)
+
+    def convex(poly):
+        q = np.array(poly); e1 = np.roll(q, -1, 0) - q; e2 = np.roll(q, -2, 0) - np.roll(q, -1, 0)
+        return bool((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0] >= -1e-9).all())
+
+    for ci, c in enumerate(cells):
+        if float(w_end(np.array([c["m"][0]]))[0]) < 0.25:   # where the rock has faded out, stray pieces would stand alone
+            continue
+        p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
+        wm, we = W["M"](m[0], m[1]), W["E"](m[0], m[1])
+        bw = min(max(c["bev"], r.uniform(*Q["bevel"])) + 0.45 * Q["round"] * we, span * 0.2)
+        nrm0 = []
+        big = np.array([[-1e4, -1e4], [1e4, -1e4], [1e4, 1e4], [-1e4, 1e4]]); pe = big
+        for i in range(N0):                            # edges wholly hidden by a neighbour reach on under it
+            e = p[(i + 1) % N0] - p[i]; nrm = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12); nrm0.append(nrm)
+            pe, _ = split(pe, nrm, float(p[i] @ nrm) + (bw + 0.12 if proud[(ci, i)] < 0.03 else 0.0))
+        pe = ccw(pe); Ne = len(pe)
+        src = []                                       # each edge of the grown outline: the cell edge it came from
+        for j in range(Ne):
+            e = pe[(j + 1) % Ne] - pe[j]; nj = np.array([e[1], -e[0]]) / (np.linalg.norm(e) + 1e-12)
+            src.append(int(np.argmax([nj @ x for x in nrm0])))
+        bwe = {i: bw * r.uniform(0.7, 1.3) for i in range(N0)}
+        pts, of, corner = [], [], []
+        for j in range(Ne):                            # subdivide, then bend
+            a_, b_ = pe[j], pe[(j + 1) % Ne]; n_ = max(1, int(np.ceil(np.linalg.norm(b_ - a_) / 1.8)))
+            for t_ in range(n_):
+                pts.append(a_ + (b_ - a_) * t_ / n_); of.append(src[j]); corner.append(t_ == 0)
+        P = bend(np.array(pts)); n = len(P); cen = P.mean(0)
+        if np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1)) <= 0:
+            continue
+        zc = lambda x: zfront(c, x)
+        z0 = float(zc(m[None])[0]); L = min(Q["deep"], reach[ci])
+        i0_, i1_ = (int(np.clip(np.rint((x_ - us[0]) / ds), 0, n_l - 1)) for x_ in (P[:, 0].min(), P[:, 0].max()))
+        cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
+        short = False
+        if cmax > 1e-4:                                # round a bend the lines going back close on each other and would cross:
+            Lb = max(2.0, 0.7 * (float(wall(m[0])) + z0 + 1.0 / cmax))           # stop well short of where they meet,
+            short = Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
+        allq = np.column_stack([P - m, zc(P) - z0])
+        chips = []                                     # chips come off what stands proud: corners first, then edges
+        cs = [P[i] for i in range(n) if corner[i] and proud[(ci, of[i])] > 0.25 and proud[(ci, of[i - 1])] > 0.25]
+        es = [P[i] for i in range(n) if not corner[i] and proud[(ci, of[i])] > 0.25]
+        targets = []
+        if cs and r.random() < Q["chip"] * wm:
+            targets.append((cs[int(r.integers(len(cs)))], r.uniform(*Q["chip_size"])))
+        if es and r.random() < 0.5 * Q["chip"] * wm:
+            targets.append((es[int(r.integers(len(es)))], r.uniform(*Q["chip_size"]) * 0.6))
+        if Q["round"] * we > 0.5:
+            targets += [(x, r.uniform(0.25, 0.7)) for x in cs]
+        for x, size in targets:
+            o = x - cen; o = o / (np.linalg.norm(o) + 1e-9) * r.uniform(0.5, 1.0)
+            cn = np.array([o[0] + r.normal(0, 0.15), o[1] + r.normal(0, 0.15), r.uniform(0.5, 1.1)]); cn /= np.linalg.norm(cn)
+            xq = np.array([x[0] - m[0], x[1] - m[1], float(zc(x[None])[0]) - z0])
+            chips.append((cn, float(xq @ cn) - size * min(1.0, span / 6.0)))
+        i = 0
+        while i < n:                                   # convex pieces: fans from the middle, each as wide as stays convex
+            j = i + 1
+            while j < n and j - i < n - 1 and convex([cen] + [P[k % n] for k in range(i, j + 2)]):
+                j += 1
+            idx = [k % n for k in range(i, j + 1)]; i = j
+            poly = np.array([cen] + [P[k] for k in idx]); N = len(poly)
+            q = np.column_stack([poly - m, zc(poly) - z0]); qb = q.copy(); qb[:, 2] = -L
+            fn = np.cross(q[1] - q[0], q[2] - q[0]); fn /= np.linalg.norm(fn)
+            f = [{"pts": q, "n": fn, "bevel": False}, {"pts": qb[::-1], "n": np.array([0, 0, -1.0]), "bevel": False}]
+            wn = []
+            for a_ in range(N):
+                b_ = (a_ + 1) % N; e = poly[b_] - poly[a_]; w_ = np.array([e[1], -e[0], 0.0]) / (np.linalg.norm(e) + 1e-12); wn.append(w_)
+                f.append({"pts": np.array([q[a_], qb[a_], qb[b_], q[b_]]), "n": w_, "bevel": False})
+            inner = [(wn[0], float(q[0] @ wn[0])), (wn[N - 1], float(q[0] @ wn[N - 1]))]
+            for cn, ch in chips:
+                g = facet.clip(f, cn, ch)
+                f = g if len(g) >= 4 else f
+            if len(f) < 4:
+                continue
+            ks = list(dict.fromkeys([(idx[0] - 1) % n] + idx[:-1] + [idx[-1] % n]))
+            for k_ in (ks if bevels else []):          # bevel the rim where the edge shows; the next piece's first edge
+                o = of[k_]                             # too, so the two pieces meet without a gap
+                if proud[(ci, o)] < 0.03:
+                    continue
+                e = P[(k_ + 1) % n] - P[k_]; w_ = np.array([e[1], -e[0], 0.0]) / (np.linalg.norm(e) + 1e-12)
+                bn = fn + w_; bn /= np.linalg.norm(bn)
+                qk = np.array([P[k_][0] - m[0], P[k_][1] - m[1], float(zc(P[k_][None])[0]) - z0])
+                g = facet.clip(f, bn, float(qk @ bn) - bwe[o] * 0.6, True)
+                f = g if len(g) >= 4 else f
+            for a_ in (range(2, N - 1) if bevels else []):   # and the upright corners between two edges that show
+                k_ = idx[a_ - 1]
+                if corner[k_] and proud[(ci, of[k_])] >= 0.03 and proud[(ci, of[k_ - 1])] >= 0.03 and wn[a_ - 1] @ wn[a_] < 0.9:
+                    bn = wn[a_ - 1] + wn[a_]; bn /= np.linalg.norm(bn)
+                    g = facet.clip(f, bn, float(q[a_] @ bn) - bw * 0.45, True)
+                    f = g if len(g) >= 4 else f
+            out = []
+            for face in f:
+                a = face["pts"]
+                if len(a) < 3 or ((a[:, 2] < -L + 1.0).all() and not short):
+                    continue
+                if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
+                    continue                           # a wall between two pieces of the same cell
+                u = a[:, 0] + m[0]; y = a[:, 1] + m[1]; v = wall(u) + a[:, 2] + z0
+                xz_ = XZ(u, v); w = np.stack([xz_[:, 0], y + base(u), xz_[:, 1]], 1)
+                out.append({"pts": w, "bevel": face["bevel"]})
+            blocks.append(out)
+
+    # the seabed: cut back to the foot, lying only on broad ledges (the rock's height at each (u, v), from the cells)
+    ys = np.arange(y0, T + s, s)
+    V = np.full((len(us), len(ys)), -1e9)
+    for c in cells:
+        p = c["p"]; m = p.mean(0)
+        if np.dot(p[:, 0], np.roll(p[:, 1], -1)) - np.dot(p[:, 1], np.roll(p[:, 0], -1)) < 0:
+            p = p[::-1]
+        b = box_of(c); iu = np.flatnonzero((us >= b[0]) & (us <= b[1])); iy = np.flatnonzero((ys >= b[2]) & (ys <= b[3]))
+        if len(iu) == 0 or len(iy) == 0:
+            continue
+        UU, YY = np.meshgrid(us[iu], ys[iy], indexing="ij"); ins = np.ones(UU.shape, bool)
+        for i in range(len(p)):
+            e = p[(i + 1) % len(p)] - p[i]
+            ins &= e[0] * (YY - p[i, 1]) - e[1] * (UU - p[i, 0]) >= -1e-9
+        sub = V[np.ix_(iu, iy)]; sub[ins] = (wall(UU) - tanb * (YY - foot) - c["d"])[ins]; V[np.ix_(iu, iy)] = sub
+    H = np.repeat(ft_u[:, None], len(vs), axis=1); alive = np.ones(H.shape, bool)
+    for j in range(len(ys)):
+        has = V[:, j:j + 1] > -1e8                        # a sample that fell between blocks says nothing
+        alive &= (vs[None, :] <= V[:, j:j + 1]) | ~has
+        H = np.where(alive & has, ys[j], H)
+    Hp = np.pad(H, ((5, 5), (0, 5)), mode="edge")
+    H = np.min([Hp[5 + du:5 + du + H.shape[0], dv:dv + H.shape[1]] for du in range(-5, 6) for dv in (0, 3, 5)], axis=0)
+    Vtop = np.array([col[col > -1e8][-1] if (col > -1e8).any() else 1e9 for col in V])
+
+    if os.environ.get("DEBUG"):
+        e_ = np.flatnonzero(np.diff(np.concatenate([[0], (Vtop > 1e8).astype(int), [0]])))
+        hole_ = np.array([((col < -1e8) & (ys > Bu[i_] + 0.5) & (ys < Tu[i_] - 0.5)).sum() for i_, col in enumerate(V)])
+        e2 = np.flatnonzero(np.diff(np.concatenate([[0], (hole_ > 0).astype(int), [0]])))
+        print("holes in the rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), int(hole_[a_:b_].max())) for a_, b_ in zip(e2[::2], e2[1::2])])
+        print("no rock at u:", [(round(us[a_], 1), round(us[min(b_, len(us) - 1)], 1), "Tu-Bu", round(float((Tu - Bu)[a_:b_].min()), 1), round(float((Tu - Bu)[a_:b_].max()), 1)) for a_, b_ in zip(e_[::2], e_[1::2])])
+    Vt = np.where(Vtop > 1e8, np.nan, Vtop); Vt = np.where(np.isnan(Vt), np.nanmin(Vt) if np.isfinite(Vt).any() else 0.0, Vt)
+    kk_ = np.exp(-0.5 * (np.arange(-9, 10) / 3.0) ** 2); kk_ /= kk_.sum()                 # the top's front, without the jumps from block to block
+    Vts = np.convolve(np.pad(Vt, 9, mode="wrap" if closed else "edge"), kk_, mode="valid")
+
+    def carved(u, v, n=None):
+        u = np.asarray(u, float); v = np.asarray(v, float) + 0 * u
+        n = nat(u, v) if n is None else n; w = w_end(u)
+        fu_ = np.clip((u - us[0]) / ds, 0, len(us) - 1); i0 = np.floor(fu_).astype(int); a = fu_ - i0
+        i1 = (i0 + 1) % len(us) if closed else np.minimum(i0 + 1, len(us) - 1)
+        fv_ = np.clip((v - vs[0]) / 0.5, 0, len(vs) - 1); j0 = np.floor(fv_).astype(int); b = fv_ - j0; j1 = np.minimum(j0 + 1, len(vs) - 1)
+        Hh = (H[i0, j0] * (1 - a) + H[i1, j0] * a) * (1 - b) + (H[i0, j1] * (1 - a) + H[i1, j1] * a) * b   # between samples, so no steps
+        iu = np.clip(np.rint(fu_).astype(int), 0, len(us) - 1)
+        vt = Vts[i0] * (1 - a) + Vts[i1] * a
+        lid = Hh + 0.35 + np.clip(vt - v, 0, None) * 2.5                          # behind the top's front the silt banks up to the ground as it was
+        fu = ft_u[iu]; wf = wall_u[iu] - tanb * (fu - foot)             # the face at its own foot
+        lid = np.where(Hh <= fu, fu + np.clip(5.0 - (v - (wf - 3.0)), 0, 5) * 0.4, lid)
+        lid = np.where(Vtop[iu] > 1e8, 1e9, lid)                                  # no rock here: the ground stays
+        return n + w * (np.minimum(n, lid) - n)
+
+    if os.environ.get("DEBUG"):
+        UU_, VV_ = np.meshgrid(us, vs, indexing="ij"); nn_ = nat(UU_, VV_); cc_ = carved(UU_, VV_, nn_)
+        bad = (nn_ - cc_ > 4) & (VV_ < Vts[:, None] - 8)
+        iu_b = np.flatnonzero(bad.any(axis=1))
+        if len(iu_b):
+            e3 = np.flatnonzero(np.diff(np.concatenate([[0], np.isin(np.arange(len(us)), iu_b).astype(int), [0]])))
+            for a_, b_ in zip(e3[::2], e3[1::2]):
+                i_ = (a_ + b_) // 2; jb = np.flatnonzero(bad[i_]); j_ = jb[len(jb) // 2] if len(jb) else 0
+                col = V[i_]; k0 = int(np.searchsorted(ys, Bu[i_] + 0.3)); print("  Bu", round(Bu[i_], 1), "ys0", round(ys[0], 1), "v_lo", round(v_lo, 1), "V up the column:", [(round(ys[k_], 1), round(col[k_], 1)) for k_ in range(max(k0 - 2, 0), len(ys), 12)][:14])
+                print("deep cut behind rim: u", round(us[a_], 1), round(us[b_ - 1], 1), "at v", vs[j_], "Vts", round(Vts[i_], 1), "Vtop", round(Vtop[i_], 1), "H", round(H[i_, j_], 1), "ft", round(ft_u[i_], 1), "Tu", round(Tu[i_], 1), "nat", round(nn_[i_, j_], 1), "carved", round(cc_[i_, j_], 1))
+    class Carved:
+        def y(self, x, z):
+            u, v = UV(x, z)
+            return np.where((u > u_lo) & (u < u_hi) & (v > v_lo - 20) & (v < ip(u, end_u) + 14), carved(u, v, t.y(x, z) - base(u)) + base(u), t.y(x, z))
+
+    low = (ys[None, :] < ft_u[:, None] + 4.0) & (V > -1e8)   # for the rockfall: the wall's front near its foot, and how much broke away above
+    vfront = np.where(low.any(axis=1), np.where(low, V, -1e9).max(axis=1), np.nan)
+    cov = V > -1e8
+    lost = np.where(cov, wall(us)[:, None] - tanb * (ys[None, :] - foot) - V, 0.0).sum(axis=1) / np.maximum(cov.sum(axis=1), 1)
+    return blocks, Carved(), dict(udir=udir, vdir=vdir, XZ=XZ, seam=(XZ(u_lo, 0.0), nrm_[0]), drop=drop_u, closed=closed, big=n_big, cells=len(cells), us=us, vfront=vfront, lost=lost, org=org, w_end=w_end(us))
+
+
+def mesh(blocks, t, rng):
+    """Faces to triangles, each face its own vertices (flat). Wear lies on the bevels; faces under the seabed go."""
+    verts, tris, wear = [], [], []
+    for b in blocks:
+        for f in b:
+            q = f["pts"]
+            if (q[:, 1] < t.y(q[:, 0], q[:, 2]) - 0.3).all():
+                continue
+            base = len(verts); verts.extend(q)
+            wear.extend(rng.uniform(0.55, 1.0, len(q)) if f["bevel"] else np.zeros(len(q)))
+            tris += [(base, base + i, base + i + 1) for i in range(1, len(q) - 1)]
+    return np.array(verts), np.array(tris, dtype=np.int64), np.array(wear), np.zeros(len(verts))
+
+
+ROCKFALL = dict(
+    unit=0.35,      # the smallest rock, m; a rock is unit * (1 + k), k drawn from a negative binomial
+    r=0.8,          # its shape: higher pushes the whole spread towards larger rocks
+    h0=2.0,         # p = h0 / (h0 + height ** power), from the height of the face above: the mean of k is r * height ** power / h0
+    power=0.65,     # 1 makes rock size grow in step with height; lower holds the big faces back
+    biggest=0.15,   # no rock larger than this share of the face's height
+    volume=0.017,   # rock at the foot, m3 per metre of face, per m2 of height (so a face twice as tall sheds four times as much)
+    reach=0.11,     # how far out the pile runs, as a share of the height
+    most=2600,      # a cap on the number of rocks
+)
+
+
+def rockfall(info, carved, seed, S=1.0):
+    """Fallen blocks at the foot, from the free-rock generator: more where more broke away above. Sizes follow a
+    negative binomial whose p comes from the height of the face above, so a taller face sheds larger blocks."""
+    rng = np.random.default_rng([seed, 99]); K = ROCKFALL
+    us, vf = info["us"], info["vfront"]
+    hgt = info["drop"] * S                               # metres
+    ok = ~np.isnan(vf) & (info["w_end"] > 0.35) & (hgt > 6.0)
+    wgt = np.where(ok, (0.25 + info["lost"] / max(float(info["lost"][ok].max()), 1e-6)) * hgt ** 2, 0.0); wgt /= wgt.sum()
+    lib = {"boulders": [rockgen.make_rock("boulders", i, seed) for i in range(8)], "cobbles": [rockgen.make_rock("cobbles", i, seed) for i in range(6)]}
+    du = us[1] - us[0]
+    slides = us[rng.choice(len(us), max(4, int(len(us) * du * S / 90)), p=wgt)]   # clumps under the places that lost the most
+    budget = K["volume"] * float((hgt[ok] ** 2).sum()) * du * S
+    draws = []
+    while budget > 0 and len(draws) < K["most"]:
+        if rng.random() < 0.55:
+            u = float(slides[rng.integers(len(slides))] + rng.normal(0, 9.0))
+            u = float(us[0] + np.mod(u - us[0], us[-1] - us[0] + du)) if info["closed"] else float(np.clip(u, us[0], us[-1]))
+        else:
+            u = float(us[rng.choice(len(us), p=wgt)])
+        i = int(np.clip(np.searchsorted(us, u), 0, len(us) - 1))
+        if not ok[i]:
+            continue
+        h = float(hgt[i]); k = int(rng.negative_binomial(K["r"], K["h0"] / (K["h0"] + h ** K["power"])))
+        size = min(K["unit"] * (1 + k), K["biggest"] * h) * (0.85 + 0.3 * rng.random())
+        draws.append((size, u, i)); budget -= 0.35 * size ** 3
+    draws.sort(reverse=True)                             # the big ones land first, the small fill in round them
+    h_max = float(hgt[ok].max()); far = K["reach"] * h_max / S
+    vs = np.arange(-2.0, 2.0 + 2.2 * far, 0.5); pile = np.zeros((len(us), len(vs)))   # the pile's height over the seabed, out from the wall
+    verts = []
+    for size, u, i in draws:
+        want = size / S; reach_ = K["reach"] * float(hgt[i]) / S
+        d = want * 0.3 + float(rng.exponential(reach_ * (0.35 + 0.65 * min(1.0, 2.0 / max(size, 0.3)) ** 0.5)))
+        if d > 2.0 * reach_ + want:
+            continue
+        j = int(np.clip((d - vs[0]) / 0.5, 0, len(vs) - 1))
+        v = float(np.nanmax(vf[max(i - 3, 0):i + 4])) + d
+        ru = max(1, int(want * 0.4 / du)); rv = max(1, int(want * 0.4 / 0.5))
+        foot_ = pile[max(i - ru, 0):i + ru + 1, max(j - rv, 0):j + rv + 1]
+        lift = float(np.percentile(foot_, 60))
+        if lift > 0.25 * float(hgt[i]) / S:
+            continue
+        foot_[:] = np.maximum(foot_, lift + want * 0.45)
+        cls = "cobbles" if size < 1.0 else "boulders"
+        rock = lib[cls][int(rng.integers(len(lib[cls])))]; m = rock.visual
+        ext = float(np.ptp(m.verts, axis=0).max()); sc = want / ext
+        yaw = rng.uniform(0, 6.28); tx, tz = rng.normal(0, 0.12 + 0.05 * min(lift, 4.0), 2)
+        R = facet.tilt(tx, tz) @ facet.rot_y(yaw)
+        x, z = (float(a_) for a_ in info["XZ"](u, v))
+        y = float(carved.y(np.array([x]), np.array([z]))[0]) + 0.3 * want + 0.25 + lift * 1.8   # dropped from just above, to settle
+        verts.append(dict(rock=rock.name, m=[[float(a) for a in row] for row in (R * sc)], at=[float(x), float(y), float(z)], size=want))
+    return verts, [r_ for g in lib.values() for r_ in g]
+
+
+if __name__ == "__main__":
+    t0 = time.time()
+    t = C.Terrain(sys.argv[1])
+    rect = tuple(float(a) for a in sys.argv[2:6])
+    S = float(os.environ.get("SCALE", "1"))            # build a big landform at 1/S and write it out S times larger
+    if S != 1:
+        real = t
+        class Small:
+            def y(self, x, z): return real.y(np.asarray(x, float) * S, np.asarray(z, float) * S) / S
+        t = Small(); rect = tuple(a / S for a in rect)
+    RS = S
+    out = Path(sys.argv[6]); out.mkdir(parents=True, exist_ok=True)
+    seed = int(sys.argv[7]) if len(sys.argv) > 7 else 0; style = sys.argv[8] if len(sys.argv) > 8 else "bedded"
+    blocks, carved, info = build(t, rect, seed, style, SC=S)
+    t1 = time.time()
+    c = np.array([(rect[0] + rect[2]) / 2, 0.0, (rect[1] + rect[3]) / 2])
+    v, tris, wear, crev = mesh(blocks, carved, np.random.default_rng(seed + 1))
+    m = rockgen.Mesh((v - c) * S, tris, ["floor_rock"] * len(tris))
+    m.colors = np.stack([wear, crev, np.full(len(v), 0.37), np.full(len(v), 0.3)], 1).astype(np.float32)
+    rockgen.write_glb(rockgen.Rock("cliff", m, None, 0, 0), out / "cliff.glb")
+    (out / "cliff_hi.glb").unlink(missing_ok=True)
+    for k_ in ("normal", "ao", "edges"):
+        (out / f"cliff_{k_}.png").unlink(missing_ok=True)   # maps of an older mesh no longer fit
+    places, lib = rockfall(info, carved, seed, S)
+    (out / "rocks").mkdir(exist_ok=True)
+    for rock in lib:
+        rock.convcol = None
+        rockgen.write_glb(rock, out / "rocks" / f"{rock.name}.glb")
+    for pl in places:
+        pl["at"] = [(pl["at"][0] - c[0]) * S, pl["at"][1] * S, (pl["at"][2] - c[2]) * S]
+        pl["m"] = [[a * RS for a in row] for row in pl["m"]]; pl["size"] *= RS
+    (out / "rockfall.json").write_text(json.dumps(places))
+    (out / "rockfall.glb").unlink(missing_ok=True)
+    sz_ = np.sort([pl["size"] for pl in places])
+    print(f"rockfall: {len(places)} rocks; size median {sz_[len(sz_) // 2]:.1f} m, 90% under {sz_[int(len(sz_) * 0.9)]:.1f} m, largest {sz_[-1]:.1f} m")
+    tv, tt = C.terrain_mesh(carved, rect, step=1.0)
+    rockgen.write_glb(rockgen.Rock("seabed", rockgen.Mesh((tv - c) * S, tt, ["floor_silt"] * len(tt)), None, 0, 0), out / "seabed.glb")
+    (out / "view.txt").write_text(repr({"u": [float(x) for x in info["udir"]], "v": [float(x) for x in info["vdir"]], "ymid": float((v[:, 1].min() + v[:, 1].max()) / 2 * S),
+        "c": [float((v[:, 0].mean() - c[0]) * S), float((v[:, 2].mean() - c[2]) * S)],
+        "seam": [float((info["seam"][0][0] - c[0]) * S), float((info["seam"][0][1] - c[2]) * S), float(info["seam"][1][0]), float(info["seam"][1][1])]}))
+    print(f"face {(info['us'][-1] - info['us'][0]) * S:.0f} m long, {(v[:, 1].max() - v[:, 1].min()) * S:.0f} m tall")
+    print(f"{style}: {info['big']} big cells, {info['cells']} cells, {len(tris)} triangles; carve {t1 - t0:.1f}s, mesh {time.time() - t1:.1f}s")

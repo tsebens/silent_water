@@ -141,10 +141,13 @@ func _add_spawners(def: DecorationDef, list: Array[Decorator.Placed]) -> void:
 func _add_batch(def: DecorationDef, part: PropMesh, list: Array[Decorator.Placed]) -> void:
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	# Per-instance data for the rock shader (#2299): r = silt, g = where the ground sits on the instance (model metres).
+	mm.use_custom_data = true
 	mm.mesh = part.mesh
 	mm.instance_count = list.size()
 	for i: int in range(list.size()):
 		mm.set_instance_transform(i, list[i].transform * part.local)
+		mm.set_instance_custom_data(i, custom_of(def, list[i]))
 	var inst: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	inst.name = "Batch_%s_%d" % [def.id, batches.size()]
 	inst.multimesh = mm
@@ -182,6 +185,20 @@ func _add_bodies(parts: Array[PropMesh], list: Array[Decorator.Placed], convex: 
 		cs.transform = p.transform * off
 		body.add_child(cs)
 		_shape_src.append({"node": cs, "placed": p, "offset": off})
+
+
+## The per-instance custom data a batch draws [param p] with: r = silt, g = where the ground sits on it (model metres).
+static func custom_of(def: DecorationDef, p: Decorator.Placed) -> Color:
+	return Color(p.silt, def.burial_depth, 0.0, 0.0)
+
+
+## The custom data each batch instance is drawn with ([method custom_of]), batch by batch, as [method batch_transforms].
+func batch_customs(batch: int) -> Array[Color]:
+	var out: Array[Color] = []
+	var src: Dictionary = _batch_src[batch]
+	for p: Decorator.Placed in src.list:
+		out.append(custom_of(p.def, p))
+	return out
 
 
 ## The transform each batch instance is drawn with, batch by batch (the headless renderer keeps no multimesh data to read back).

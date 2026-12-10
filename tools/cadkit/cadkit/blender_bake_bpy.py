@@ -37,6 +37,11 @@ def args():
     ap.add_argument("--edge-gain", type=float, default=12.0, help="edge mask contrast")
     ap.add_argument("--crease-cut", type=float, default=4.0,
                     help="power on the short-range AO in the edge mask: higher drops concave creases more firmly")
+    ap.add_argument("--cage", type=float, default=0.002, help="cage extrusion, metres")
+    ap.add_argument("--ray", type=float, default=0.02, help="longest bake ray, metres")
+    ap.add_argument("--hi-smooth-angle", type=float, default=180.0,
+                    help="smooth the high-poly only across edges flatter than this, degrees (180: all, for filleted CAD)")
+    ap.add_argument("--keep-colors", action="store_true", help="write the game mesh's vertex colours back to its GLB")
     return ap.parse_args(argv)
 
 
@@ -138,7 +143,10 @@ def main():
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.remove_doubles(threshold=1e-5)
     bpy.ops.object.mode_set(mode="OBJECT")
-    bpy.ops.object.shade_smooth()
+    if a.hi_smooth_angle >= 180.0:
+        bpy.ops.object.shade_smooth()
+    else:
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(a.hi_smooth_angle))
     print(f"[bake] high-poly {tri_count(hi)} triangles")
     if not a.size:
         a.size = map_size(max(hi.dimensions), a.density)
@@ -155,8 +163,8 @@ def main():
     bpy.ops.object.mode_set(mode="OBJECT")
     bpy.ops.object.shade_smooth_by_angle(angle=math.radians(a.smooth_angle))
     sc.render.bake.use_selected_to_active = True
-    sc.render.bake.cage_extrusion = 0.002
-    sc.render.bake.max_ray_distance = 0.02
+    sc.render.bake.cage_extrusion = a.cage
+    sc.render.bake.max_ray_distance = a.ray
     for kind in ("normal", "ao", "edges"):
         img = image(f"{tag}_{kind}", a.size, True)
         bake_target(lo, img)
@@ -185,7 +193,8 @@ def main():
     select_only(lo)
     bpy.ops.export_scene.gltf(filepath=str(out / f"{tag}.glb"), use_selection=True, export_format="GLB",
                               export_texcoords=True, export_normals=True, export_tangents=True,
-                              export_materials="EXPORT", export_yup=True, export_apply=True)
+                              export_materials="EXPORT", export_yup=True, export_apply=True,
+                              **({"export_vertex_color": "ACTIVE"} if a.keep_colors else {}))
     print(f"[bake] {tag}: {tri_count(lo)} triangles")
 
 
