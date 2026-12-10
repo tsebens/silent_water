@@ -57,8 +57,8 @@ def test_normals_unit_length():
 
 def test_detail_has_contrast():
     for layer in mt.LAYERS:
-        # A soft layer is calm by design: slow tone only, so it needs less contrast than the hard ones.
-        floor = 8 if layer in mt.SOFT_LAYERS else 20
+        # Every layer is calm by design (slow tone, little grain), so the floor is low.
+        floor = 8
         assert np.asarray(mt.generate(3)[f"{layer}_detail"]).std() > floor, layer
 
 
@@ -117,3 +117,18 @@ def test_gravel_is_separate_stones_in_silt():
     _, tilt = _tilt("gravel")
     assert 0.15 < (tilt < 0.05).mean() < 0.7
     assert 0.05 < (tilt > 0.25).mean() < 0.5
+
+
+def test_every_layer_is_metre_scale():
+    imgs = mt.generate(mt.DEFAULT_SEED)
+    for layer in mt.LAYERS:
+        assert imgs[f"{layer}_detail"].size == (mt.SOFT_SIZE, mt.SOFT_SIZE), layer
+        assert (f"{layer}_roughness" in imgs) == (layer in mt.SOFT_LAYERS), layer
+
+
+def test_rock_is_calm_with_soft_joints():
+    """Rock and cliff rock are broad forms, not a cracked network: low mean tilt, and only a little of either is steep."""
+    for layer in ("rock", "cliff_rock"):
+        _, tilt = _tilt(layer)
+        assert tilt.mean() < 0.15, layer
+        assert (tilt > 0.4).mean() < 0.03, layer
