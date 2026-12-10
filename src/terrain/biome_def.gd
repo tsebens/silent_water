@@ -23,6 +23,17 @@ extends Resource
 ## How much silt settles on rocks here, 0 (none) to 1 (upward faces covered, a bank against the base): the decorator
 ## blends it by biome weight and the rock shader draws it (#2299).
 @export_range(0.0, 1.0, 0.01) var rock_silt: float = 0.0
+## How the bare ground looks here (#2333). [BiomeGround] blends these by biome weight per cell, so borders interleave.
+@export_group("Ground")
+## Multipliers on the five terrain layers' weights (mud, sand, gravel, rock, cliff rock; see [TerrainLayerWeights]).
+## 1 is neutral; a mud flat raises mud, a vent field gravel and rock.
+@export var layer_bias: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
+## A palette swatch multiplied over the floor's colour here (a near-white tint); empty is neutral. The look is Tristan's:
+## set by a look pass, not by code (docs/palette.md).
+@export var ground_tint: StringName = &""
+## How strongly sand's current ripples show, 0 (smoothed flat) to 1 (as the texture has them).
+@export_range(0.0, 1.0, 0.01) var ripple_strength: float = 1.0
+@export_group("")
 ## Higher wins where biomes overlap. Each step is worth [constant BiomeMap.PRIORITY_BASE] times the weight.
 @export var priority: int = 0
 @export_group("Edges")

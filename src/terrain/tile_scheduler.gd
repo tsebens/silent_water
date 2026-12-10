@@ -33,6 +33,11 @@ var _start_fired: bool = false
 var _started: bool = false
 
 
+## The biomes' ground tints by id (#2333), resolved from the palette by [TerrainSite]; empty is neutral. Set before
+## [method begin].
+var biome_tints: Dictionary = {}
+
+
 func _init(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules, seed_value: int,
 		p_start_radius: float = 200.0) -> void:
 	_out = out
@@ -94,7 +99,7 @@ func begin(queue_all: bool = true) -> void:
 	if _started:
 		return
 	_started = true
-	_context = TerrainDetailTile.prepare(_out, _stations, _preset, _rules)
+	_context = TerrainDetailTile.prepare(_out, _stations, _preset, _rules, null, biome_tints)
 	if queue_all:
 		while queue_next():
 			pass

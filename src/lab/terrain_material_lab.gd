@@ -49,6 +49,8 @@ var view: int = 0
 var light: int = LAMP
 ## When true the lab reads no keys and no command line; tests drive it.
 var scripted: bool = false
+## The biomes' ripple strength the strip is drawn with (vertex alpha, #2333); 1 is as the texture has them.
+var ripple: float = 1.0
 
 var _noise: FastNoiseLite = FastNoiseLite.new()
 
@@ -62,7 +64,7 @@ static func lane_x(index: int) -> float:
 ## width, [param patch] a 0..1 noise value that makes the patchy mixes.
 static func lane_weights(index: int, across: float, patch: float) -> PackedFloat32Array:
 	var w: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0])
-	var spot: float = smoothstep(0.45, 0.6, patch)
+	var spot: float = smoothstep(0.3, 0.7, patch)
 	match index:
 		0:
 			w[TerrainLayerWeights.MUD] = 1.0
@@ -115,6 +117,8 @@ func _ready() -> void:
 	_noise.seed = 11
 	_noise.frequency = 0.03
 	_build_environment()
+	if not scripted:
+		ripple = float(parse_args(OS.get_cmdline_user_args())["ripple"])
 	material = TerrainMaterial.make()
 	var ground: MeshInstance3D = MeshInstance3D.new()
 	ground.name = "Ground"
@@ -164,10 +168,11 @@ func _ready() -> void:
 		_write_shot(cfg)
 
 
-## `--sheet <png>`, `--shot <png>`, `--lane <1-7>`, `--view <1-3>` and `--light lamp|sun` from the user arguments;
+## `--sheet <png>`, `--shot <png>`, `--lane <1-7>`, `--view <1-3>`, `--light lamp|sun|side` and `--ripple <0-1>` (the
+## biomes' ripple strength over the whole strip) from the user arguments;
 ## `out` (the sheet) and `shot` are empty when not asked for. Lane and view come back 0-based.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var out: Dictionary = {"out": "", "shot": "", "lane": 0, "view": 0, "light": LAMP}
+	var out: Dictionary = {"out": "", "shot": "", "lane": 0, "view": 0, "light": LAMP, "ripple": 1.0}
 	for i: int in range(args.size() - 1):
 		if args[i] == "--sheet":
 			out["out"] = args[i + 1]
@@ -179,6 +184,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 			out["view"] = clampi(int(args[i + 1]) - 1, 0, VIEW_NAMES.size() - 1)
 		elif args[i] == "--light":
 			out["light"] = maxi(LIGHT_NAMES.find(args[i + 1]), 0)
+		elif args[i] == "--ripple":
+			out["ripple"] = clampf(float(args[i + 1]), 0.0, 1.0)
 	return out
 
 
@@ -224,6 +231,13 @@ func build_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
 	arrays[Mesh.ARRAY_CUSTOM0] = TerrainLayerWeights.pack_all(layers, cols * rows)
+	if ripple < 1.0:
+		var colors: PackedColorArray = PackedColorArray()
+		colors.resize(cols * rows)
+		var c: Color = Color.WHITE
+		c.a = ripple
+		colors.fill(c)
+		arrays[Mesh.ARRAY_COLOR] = colors
 	var m: ArrayMesh = ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, TerrainTile.CUSTOM_FLAGS)
 	return m

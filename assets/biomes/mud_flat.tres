@@ -15,4 +15,6 @@ sediment_min = 2.0
 sediment_max = 10000.0
 vent_distance_max = 1000000000.0
 rock_silt = 1.0
+layer_bias = PackedFloat32Array(1.8, 0.6, 0.5, 1.0, 1.0)
+ripple_strength = 0.2
 priority = 2
