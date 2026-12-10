@@ -8,7 +8,8 @@ extends Node3D
 ##   T        stochastic tiling on / off
 ##   mouse, W A S D Q E   fly (see fly_camera.gd); 1-7 and V put the camera back
 ## `-- --sheet <png> [--light lamp|sun]` writes a contact sheet (a row per lane, a column per view) and quits; see
-## tools/terrain_material_sheet.sh.
+## tools/terrain_material_sheet.sh. `-- --shot <png> [--lane <1-7>] [--view <1-3>] [--light lamp|sun]` writes that one
+## view at the window's size and quits.
 
 const FLY_CAMERA: Script = preload("res://src/lab/fly_camera.gd")
 ## Lane names, left to right. A mix lane names its two layers.
@@ -144,17 +145,26 @@ func _ready() -> void:
 	camera.make_current()
 	if scripted:
 		return
-	var sheet: Dictionary = parse_args(OS.get_cmdline_user_args())
-	if String(sheet["out"]) != "":
-		_write_sheet(String(sheet["out"]), int(sheet["light"]))
+	var cfg: Dictionary = parse_args(OS.get_cmdline_user_args())
+	if String(cfg["out"]) != "":
+		_write_sheet(String(cfg["out"]), int(cfg["light"]))
+	elif String(cfg["shot"]) != "":
+		_write_shot(cfg)
 
 
-## `--sheet <png>` and `--light lamp|sun` from the user arguments; `out` is empty when no sheet is asked for.
+## `--sheet <png>`, `--shot <png>`, `--lane <1-7>`, `--view <1-3>` and `--light lamp|sun` from the user arguments;
+## `out` (the sheet) and `shot` are empty when not asked for. Lane and view come back 0-based.
 static func parse_args(args: PackedStringArray) -> Dictionary:
-	var out: Dictionary = {"out": "", "light": LAMP}
+	var out: Dictionary = {"out": "", "shot": "", "lane": 0, "view": 0, "light": LAMP}
 	for i: int in range(args.size() - 1):
 		if args[i] == "--sheet":
 			out["out"] = args[i + 1]
+		elif args[i] == "--shot":
+			out["shot"] = args[i + 1]
+		elif args[i] == "--lane":
+			out["lane"] = clampi(int(args[i + 1]) - 1, 0, LANES.size() - 1)
+		elif args[i] == "--view":
+			out["view"] = clampi(int(args[i + 1]) - 1, 0, VIEW_NAMES.size() - 1)
 		elif args[i] == "--light":
 			out["light"] = maxi(LIGHT_NAMES.find(args[i + 1]), 0)
 	return out
@@ -258,6 +268,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_T:
 			material.stochastic_tiling = not material.stochastic_tiling
 			_update_legend()
+
+
+func _write_shot(cfg: Dictionary) -> void:
+	set_light(int(cfg["light"]))
+	lane = int(cfg["lane"])
+	set_view(int(cfg["view"]))
+	for i: int in range(SHEET_FRAMES):
+		await RenderingServer.frame_post_draw
+	var err: Error = get_viewport().get_texture().get_image().save_png(String(cfg["shot"]))
+	print("[lab] wrote %s (%s)" % [String(cfg["shot"]), error_string(err)])
+	get_tree().quit(0 if err == OK else 1)
 
 
 func _write_sheet(path: String, which: int) -> void:
