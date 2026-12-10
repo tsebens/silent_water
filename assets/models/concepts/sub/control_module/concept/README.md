@@ -26,3 +26,21 @@ The **standard control module** (#2267; design note #2265): the one shell every 
 **What varies:** the plate. Some tools' plates are mostly digital (a screen), others mostly hard sensors (gauges, light bars, needles).
 
 **Slips to ignore:** the key is drawn withdrawn (only the keyhole shows); the status strip's glyphs on the blank shells are placeholder; the depth scale numbers on the coring radar are placeholder. On the lift-bag rig: the CONTACT lamp is drawn lit while the strip says LOWER; the button reads SET (it is SET ANCHOR); the notch is drawn slightly taller than the shell's (the shell's outline is the standard).
+
+## Minor modules: the rack and the small control unit
+
+Concept #2365 (design note #2265, rounds 43, 44 and 50). **Anything swappable has its own physical control**, so each minor tool module plugs a small control unit into the **minor module rack** (the science station's three bays).
+
+| File | Notes |
+| --- | --- |
+| `minor_module_rack.png` | The rack: three numbered bays over a hand ledge. Two units fitted; bay 3 empty, showing its connector and guide rails |
+| `minor_control_unit.png` | The **standard small control unit**, the shell every minor module's panel is built on. Empty plate |
+
+**What is fixed** (Tristan, 2026-12-10):
+- **The same family as the major control module, smaller:** worn grey steel, the same top row (power top left, status strip, deploy / stow top right), a matte-black tool plate, an orange handle. A player should see at once that it is a control module, and that it is for a minor module.
+- **Portrait**, where the major module is landscape: the quick way to tell them apart.
+- **A slide-in cassette:** no round hull port. One horizontal pull handle across the bottom.
+- **No notch and no arming key.** A minor module that needs arming carries its guarded switch on its own plate.
+- **The plate varies per tool,** as on the major module: two to four controls.
+
+**Slips to ignore:** the status strip's glyphs are placeholder.
