@@ -4,6 +4,8 @@ extends RefCounted
 ## weighted by the biome's share of the cell ([BiomeMap]), so where biomes interleave their ground does too.
 ## [TerrainDetailTile] reads it bilinearly per vertex: the bias scales the layer weights, and the look (tint and ripple)
 ## goes to the tile mesh's vertex colour for the terrain shader. Static; the defs are read once.
+## The generator never reads the palette: scene code resolves each biome's tint swatch ([method tints] is handed the
+## swatch colours by [TerrainSite]) and passes the colours in, keyed by biome id.
 
 ## Floats per cell: five layer multipliers, then tint red, green, blue, then ripple strength.
 const CH: int = 9
@@ -24,15 +26,25 @@ static func defs() -> Dictionary:
 	return _defs
 
 
-## One biome's [constant CH] floats. A tint swatch the palette lacks (or no palette) is neutral.
-static func of(def: BiomeDef, pal: Palette) -> PackedFloat32Array:
+## Each biome's tint swatch name by id, for the scene code that resolves them; biomes without one are left out.
+static func tint_swatches() -> Dictionary:
+	var out: Dictionary = {}
+	for id: StringName in defs():
+		var d: BiomeDef = defs()[id]
+		if d.ground_tint != &"":
+			out[id] = d.ground_tint
+	return out
+
+
+## One biome's [constant CH] floats. [param tints] maps biome id to its tint colour; a biome missing from it is neutral.
+static func of(def: BiomeDef, tints: Dictionary) -> PackedFloat32Array:
 	var v: PackedFloat32Array = neutral()
 	if def == null:
 		return v
 	for q: int in range(mini(def.layer_bias.size(), TerrainLayerWeights.COUNT)):
 		v[BIAS + q] = maxf(def.layer_bias[q], 0.0)
-	if def.ground_tint != &"" and pal != null and pal.has(def.ground_tint):
-		var c: Color = pal.color(def.ground_tint)
+	if tints.get(def.id) is Color:
+		var c: Color = tints[def.id]
 		v[TINT] = c.r
 		v[TINT + 1] = c.g
 		v[TINT + 2] = c.b
@@ -50,11 +62,11 @@ static func neutral() -> PackedFloat32Array:
 
 ## [constant CH] floats per cell of [param bm], each biome's values weighted by its share of the cell. Biomes the
 ## defs do not know count as neutral.
-static func blend(bm: BiomeMap.Result, by_id: Dictionary, pal: Palette) -> PackedFloat32Array:
+static func blend(bm: BiomeMap.Result, by_id: Dictionary, tints: Dictionary) -> PackedFloat32Array:
 	var slots: int = bm.ids.size()
 	var per: Array[PackedFloat32Array] = []
 	for s: int in range(slots):
-		per.append(of(by_id.get(bm.ids[s]) as BiomeDef, pal))
+		per.append(of(by_id.get(bm.ids[s]) as BiomeDef, tints))
 	var cells: int = bm.nx * bm.nz
 	var out: PackedFloat32Array = PackedFloat32Array()
 	out.resize(cells * CH)

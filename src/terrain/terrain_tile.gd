@@ -204,7 +204,12 @@ static func ground_colors(ground: PackedFloat32Array, count: int) -> PackedColor
 	out.resize(count)
 	for k: int in range(count):
 		var b: int = k * BiomeGround.LOOK
-		out[k] = Color(ground[b], ground[b + 1], ground[b + 2], ground[b + 3])
+		var c: Color = Color.WHITE
+		c.r = ground[b]
+		c.g = ground[b + 1]
+		c.b = ground[b + 2]
+		c.a = ground[b + 3]
+		out[k] = c
 	return out
 
 

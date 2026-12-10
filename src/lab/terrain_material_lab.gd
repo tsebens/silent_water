@@ -234,7 +234,9 @@ func build_mesh() -> ArrayMesh:
 	if ripple < 1.0:
 		var colors: PackedColorArray = PackedColorArray()
 		colors.resize(cols * rows)
-		colors.fill(Color(1.0, 1.0, 1.0, ripple))
+		var c: Color = Color.WHITE
+		c.a = ripple
+		colors.fill(c)
 		arrays[Mesh.ARRAY_COLOR] = colors
 	var m: ArrayMesh = ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, TerrainTile.CUSTOM_FLAGS)

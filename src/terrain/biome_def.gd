@@ -28,7 +28,7 @@ extends Resource
 ## Multipliers on the five terrain layers' weights (mud, sand, gravel, rock, cliff rock; see [TerrainLayerWeights]).
 ## 1 is neutral; a mud flat raises mud, a vent field gravel and rock.
 @export var layer_bias: PackedFloat32Array = PackedFloat32Array([1.0, 1.0, 1.0, 1.0, 1.0])
-## Palette swatch multiplied over the floor's colour here (a near-white tint); empty is neutral. The look is Tristan's:
+## A palette swatch multiplied over the floor's colour here (a near-white tint); empty is neutral. The look is Tristan's:
 ## set by a look pass, not by code (docs/palette.md).
 @export var ground_tint: StringName = &""
 ## How strongly sand's current ripples show, 0 (smoothed flat) to 1 (as the texture has them).

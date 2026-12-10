@@ -59,14 +59,20 @@ func _layer_sum(t: TerrainDetailTile.Tile, layer: int) -> float:
 
 
 func test_a_biome_def_gives_its_own_values_and_a_missing_one_is_neutral() -> void:
-	expect_eq(BiomeGround.of(null, null), BiomeGround.neutral(), "no def is neutral")
-	var v: PackedFloat32Array = BiomeGround.of(_def(&"x", [2.0, 0.5, 1.0, 1.0, 1.0], 1.4), null)
+	expect_eq(BiomeGround.of(null, {}), BiomeGround.neutral(), "no def is neutral")
+	var v: PackedFloat32Array = BiomeGround.of(_def(&"x", [2.0, 0.5, 1.0, 1.0, 1.0], 1.4), {})
 	expect_near(v[BiomeGround.BIAS], 2.0, 0.0001, "mud bias")
 	expect_near(v[BiomeGround.BIAS + 1], 0.5, 0.0001, "sand bias")
 	expect_near(v[BiomeGround.RIPPLE], 1.0, 0.0001, "ripple is clamped to 1")
 	var d: BiomeDef = _def(&"y", [1.0, 1.0, 1.0, 1.0, 1.0], 0.5)
-	d.ground_tint = &"no_such_swatch_2333"
-	expect_near(BiomeGround.of(d, Palette.main())[BiomeGround.TINT], 1.0, 0.0001, "an unknown tint swatch is neutral")
+	expect_near(BiomeGround.of(d, {})[BiomeGround.TINT], 1.0, 0.0001, "a biome with no tint colour is neutral")
+	var tint: Color = Color.WHITE
+	tint.g = 0.5
+	expect_near(BiomeGround.of(d, {&"y": tint})[BiomeGround.TINT + 1], 0.5, 0.0001, "the tint colour handed in is used")
+	var got: Dictionary = TerrainSite.biome_tints(Palette.main())
+	for id: StringName in got:
+		expect(got[id] is Color and BiomeGround.tint_swatches().has(id), "%s's tint comes from its swatch" % id)
+	expect(TerrainSite.biome_tints(null).is_empty(), "no palette, no tints")
 
 
 func test_blend_weights_each_biome_by_its_share() -> void:
@@ -77,7 +83,7 @@ func test_blend_weights_each_biome_by_its_share() -> void:
 	# Cell 0: a quarter a, three quarters b. Cell 1: no weight at all.
 	bm.weights = PackedFloat32Array([0.25, 0.75, 0.0, 0.0])
 	var by_id: Dictionary = {&"a": _def(&"a", [2.0, 1.0, 1.0, 1.0, 1.0], 0.0), &"b": _def(&"b", [1.0, 1.0, 1.0, 1.0, 1.0], 1.0)}
-	var g: PackedFloat32Array = BiomeGround.blend(bm, by_id, null)
+	var g: PackedFloat32Array = BiomeGround.blend(bm, by_id, {})
 	expect_eq(g.size(), 2 * BiomeGround.CH)
 	expect_near(g[BiomeGround.BIAS], 1.25, 0.0001, "mud bias is the weighted mean")
 	expect_near(g[BiomeGround.RIPPLE], 0.75, 0.0001, "ripple is the weighted mean")

@@ -106,8 +106,9 @@ static func tile_origin(preset: MapPreset, tx: int, tz: int) -> Vector2:
 
 
 ## The macro fields every tile reads. Build once, hand to every [method build].
+## [param tints] maps biome id to its ground tint colour, resolved from the palette by scene code (#2333).
 static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules,
-		bias: TerrainLayerWeights.Bias = null) -> Context:
+		bias: TerrainLayerWeights.Bias = null, tints: Dictionary = {}) -> Context:
 	var t0: int = Time.get_ticks_msec()
 	var d: DetailRules = rules.detail
 	var c: Context = Context.new()
@@ -170,7 +171,7 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 			c.mat[b + _SLOPE] = s
 	var bm: BiomeMap.Result = out.biome_map
 	if bm != null and bm.nx == c.nx and bm.nz == c.nz and not bm.ids.is_empty():
-		c.ground = BiomeGround.blend(bm, BiomeGround.defs(), Palette.main())
+		c.ground = BiomeGround.blend(bm, BiomeGround.defs(), tints)
 	for s: StationEntry in stations.stations:
 		c.stations[s.id] = s
 	# In station-list order, so overlapping pads are applied in the same order everywhere.
