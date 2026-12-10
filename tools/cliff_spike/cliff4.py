@@ -584,7 +584,7 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
             out = []
             for face in f:
                 a = face["pts"]
-                if len(a) < 3 or ((a[:, 2] < -L + 1.0).all() and not short):
+                if len(a) < 3 or ((a[:, 2] < -L + 1.0).all() and (not short or os.environ.get("NOBACK"))):
                     continue
                 if any(abs(face["n"] @ nn_) > 0.9999 and (np.abs(a @ nn_ - hh_) < 1e-6).all() for nn_, hh_ in inner):
                     continue                           # a wall between two pieces of the same cell
