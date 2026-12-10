@@ -239,6 +239,9 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         return raw(u, v) - base(u)
 
     G = np.minimum.accumulate(R0 - base_u[:, None], axis=1)
+    # behind the guide: the lowest the ground gets going back from it (a wall on a ridge has ground falling away behind)
+    j0b = int(np.clip(np.searchsorted(vs, 0.0), 0, len(vs) - 1))
+    Gb = np.minimum.accumulate((R0 - base_u[:, None])[:, j0b::-1], axis=1)   # column k is v = vs[j0b - k]
     ft_u = bot_u - 0.5; footf = lambda u: ip(u, ft_u)   # the foot along the guide
     foot = float(ft_u.min()); y0 = foot - 4.0            # the lowest foot: where the batter is measured from
     w_end = (lambda u: np.ones(np.shape(u))) if closed else (lambda u: np.clip(np.minimum(np.asarray(u) - u_lo, u_hi - np.asarray(u)) / Q["taper"], 0, 1) ** 0.7)
@@ -464,6 +467,9 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         return bool((e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0] >= -1e-9).all())
 
     for ci, c in enumerate(cells):
+        xz_ = np.asarray(XZ(c["m"][0], float(wall(c["m"][0])))).ravel()
+        if not (rect[0] + 4 < xz_[0] < rect[2] - 4 and rect[1] + 4 < xz_[1] < rect[3] - 4):   # past the edge of the area: no ground to meet
+            continue
         if float(w_end(np.array([c["m"][0]]))[0]) < 0.25:   # where the rock has faded out, stray pieces would stand alone
             continue
         p = c["p"]; m = c["m"]; span = float(np.sqrt(area(p))); N0 = len(p)
@@ -493,10 +499,19 @@ def build(t, rect, seed=0, style="bedded", bevels=True, SC=1.0, which=0):
         i0_, i1_ = (int(np.clip(np.rint((x_ - us[0]) / ds), 0, n_l - 1)) for x_ in (P[:, 0].min(), P[:, 0].max()))
         cmax = float(curv[i0_:i1_ + 1].max()) if i1_ >= i0_ else float(curv[i0_])
         short = False
+        y_ref = min(box_of(c)[3], float(top_u[i0_:i1_ + 1].min())) - 1.0     # the block is buried behind up to here
+        vb_ = -np.inf
+        for iu_ in range(i0_, i1_ + 1):
+            k_ = np.flatnonzero(Gb[iu_] < y_ref)
+            if len(k_):
+                vb_ = max(vb_, float(vs[j0b - k_[0]]))
+        if np.isfinite(vb_):                           # stop the block where the ground behind falls below it
+            Lg_ = max(4.0, float(wall(m[0])) + z0 - vb_ + 1.0)
+            short = Lg_ < L; L = min(L, Lg_)
         rb_ = float(room_b[i0_:i1_ + 1].min()) if i1_ >= i0_ else float(room_b[i0_])
         if np.isfinite(rb_):                           # half the room behind, less a margin, so the far side's blocks fit too
             Lr_ = max(2.0, 0.45 * rb_ + float(wall(m[0])) + z0)
-            short = Lr_ < L; L = min(L, Lr_)
+            short = short or Lr_ < L; L = min(L, Lr_)
         if cmax > 1e-4:                                # round a bend the lines going back close on each other and would cross:
             Lb = max(2.0, 0.7 * (float(wall(m[0])) + z0 + 1.0 / cmax))           # stop well short of where they meet,
             short = short or Lb < L; L = min(L, Lb)                                       # and keep the back, which may then show
@@ -730,6 +745,8 @@ if __name__ == "__main__":
     # LINES=n dresses the n longest contour lines at the level (both walls of a chasm, say), each its own formation
     built = []
     for k_ in range(int(os.environ.get("LINES", "1"))):
+        if os.environ.get("ONLY") and int(os.environ["ONLY"]) != k_:
+            continue
         b_ = build(t, rect, seed + 101 * k_, style, SC=S, which=k_)
         if b_ is None:
             break
