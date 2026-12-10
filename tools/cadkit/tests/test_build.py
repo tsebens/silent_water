@@ -206,3 +206,78 @@ def build() -> dict:
     assert build.run("build", scenes, models)["ok"]
     assert "rest_coords" in read_glb(models / "organics" / "a_fish" / "a_fish.glb")
     assert "rest_coords" not in read_glb(models / "kit" / "a_knob" / "a_knob.glb")
+
+
+# --- scoped runs -----------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def scoped(tree):
+    """plate <- knob <- panel; panel also uses `rail` (outside plate's graph); `other` is unrelated; `base` is used by `knob2`."""
+    scenes, models = tree
+    write_scene(scenes, "rail", width=200)
+    write_scene(scenes, "panel", uses=["knob", "rail"], width=30)
+    write_scene(scenes, "other", width=10)
+    return scenes, models
+
+
+def test_scope_is_named_then_users_then_dependencies(scoped):
+    scenes, _ = scoped
+    write_scene(scenes, "base", width=300)
+    write_scene(scenes, "knob2", uses=["base", "plate"], width=20)
+    got = build.scope(build.discover(scenes), ["plate"])
+    assert got == {"plate": "named", "knob": "user", "knob2": "user", "panel": "user", "base": "dependency", "rail": "dependency"}
+    assert list(got) == [s for s in build.order(build.discover(scenes)) if s in got]
+    assert build.scope(build.discover(scenes), ["knob"]) == {"plate": "dependency", "knob": "named", "panel": "user", "rail": "dependency"}
+
+
+def test_a_scoped_build_builds_only_the_closure_and_reports_reasons(scoped):
+    scenes, models = scoped
+    out = build.run("build", scenes, models, ["knob"])
+    assert out["ok"]
+    assert out["reasons"] == {"plate": "dependency", "knob": "named", "rail": "dependency", "panel": "user"}
+    assert set(out["scenes"]) == set(out["reasons"])
+    assert not (models / "kit" / "other").exists()          # the user's second dependency was built; the unrelated scene was not
+    assert (models / "kit" / "rail" / "rail.glb").is_file()
+
+
+def test_a_scoped_build_and_verify_leave_unrelated_scenes_alone(scoped):
+    scenes, models = scoped
+    assert build.run("build", scenes, models)["ok"]
+    other = models / "kit" / "other" / "other.glb"
+    stale = models / "kit" / "other" / "component.yaml"
+    stale.write_text(stale.read_text().replace("width: 10", "width: 11"))
+    other.unlink()
+    before = snapshot(models)
+    out = build.run("build", scenes, models, ["plate"])
+    assert out["ok"] and out["changed"] == [] and snapshot(models) == before
+    ver = build.run("verify", scenes, models, ["plate"])
+    assert ver["ok"] and ver["problems"] == []
+    assert not build.run("verify", scenes, models)["ok"]      # the unscoped verify still sees it
+
+
+def test_a_scoped_build_of_a_part_fails_when_a_user_breaks_and_writes_nothing(scoped):
+    scenes, models = scoped
+    build.run("build", scenes, models)
+    before = snapshot(models)
+    write_scene(scenes, "plate", width=20)
+    out = build.run("build", scenes, models, ["plate"])
+    assert not out["ok"] and out["failed"] == "knob" and "fits what it uses (20 mm)" in out["error"]
+    assert snapshot(models) == before
+
+
+@pytest.mark.parametrize("mode", ["check", "build", "verify"])
+def test_an_unknown_slug_fails_naming_it_and_writes_nothing(scoped, mode):
+    scenes, models = scoped
+    out = build.run(mode, scenes, models, ["plate", "nope"])
+    assert not out["ok"] and out["failed"] == "nope" and "'nope'" in out["error"]
+    assert snapshot(models) == {}
+
+
+def test_the_cli_takes_slugs(scoped, monkeypatch, capsys):
+    from cadkit import cli
+    scenes, models = scoped
+    seen = []
+    monkeypatch.setattr(build, "run", lambda mode, slugs=None: seen.append((mode, slugs)) or {"ok": True})
+    for mode in ("check", "build", "verify"):
+        assert cli.main([mode, "a", "b"]) == 0 and cli.main([mode]) == 0
+    assert seen[0] == ("check", ["a", "b"]) and seen[1] == ("check", [])
