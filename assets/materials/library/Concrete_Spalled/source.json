@@ -1,0 +1,12 @@
+{
+  "source": "generated",
+  "generator": "tools/kiln_spike/plant/concrete_gen.py",
+  "kind": "spalled",
+  "seed": 2376,
+  "size_px": 1024,
+  "tile_m": 2.0,
+  "height_range_m": 0.03,
+  "normal": "OpenGL (green up)",
+  "notes": "Broken concrete: a terraced fracture through the aggregate, with a part-exposed rusting bar.",
+  "issue": 2373
+}

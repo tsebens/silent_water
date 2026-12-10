@@ -1,5 +1,7 @@
 """power_plant: a standalone power plant on the seabed network, an unmanned exterior site (M34.1 #2361, decision #2360,
-program `program.yaml`). Greybox: the massing and the parts the network uses; concept art and the final model follow (#2364).
+program `program.yaml`). The building is the final model (concept v6, #2364; look #2373), modelled in kiln and baked
+(`hall/`, built by `tools/kiln_spike/`: see its README); this script places it with the parts the network uses, and
+checks the program against its own massing solids, which also give the collision boxes.
 
 A ribbed concrete reactor hall half-sunk in the seabed, its containment drum and shallow dome and a vent stack (an amber
 lamp band near its top) on the roof, a screened cooling-water intake on the east side and the warm outfall's mouth on the
@@ -10,7 +12,10 @@ No cable runs or route markers: the network draws those. The layout is the progr
 script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z, the
-cables leaving toward +z. The exterior is one GLB (hall, dome, stack, intake, outfall, annex, hatch, cube plinth, link).
+cables leaving toward +z. The exterior is the baked building (`hall/power_plant_hall.tscn`: hall, dome, stack, intake,
+outfall, annex and both hatches, in concrete_wear materials) and one generated GLB beside it (the cube plinth, its work
+light and the cube_link conduit). The massing solids below are not exported: they are the program's checks and the
+collision boxes, and the building must stay within them (`HALL_FIT`).
 Anchors: every service point by id (`plant_hatch`, `breaker_bay`, `readout`), `hall` (the roof's centre), `vault` (the
 annex roof, where the network's hum sits, as on a junction), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle
 top) and `beacon`. The breaker hatch, readout and dock make it a node the runtime network treats like a junction.
@@ -23,7 +28,7 @@ import build123d as bd
 from cadkit import library, site as cadsite
 from cadkit.facility_checks import _hits, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "power_plant", "facilities"
@@ -31,10 +36,12 @@ USES: list[str] = ["cable_gland", "marker_mast", "readout_housing", "dry_cube"]
 PROGRAM = library.REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
 M = 1000.0
 
-CAP_T, CAP_OVER = 250.0, 150.0              # the hall's roof cap and how far it overhangs
+CAP_T, CAP_OVER = 250.0, 150.0              # the annex's roof cap and how far it overhangs
 RIB_W, RIB_T = 500.0, 250.0                 # buttress ribs on the hall's long walls
 RIB_PITCH = 4400.0                          # rib spacing along the long walls
-DOME_RISE = 1800.0                          # the containment dome above its drum
+DOME_RISE = 2400.0                          # the containment dome above its drum
+FIN_T, FIN_H = 250.0, 500.0                 # fins under the roof's overhang: thickness, and depth below the slab
+FIN_PITCH = 1500.0                          # fin spacing along each wall
 DOME_RINGS = 4                              # frustums the dome is stacked from
 STACK_BAND = 300.0                          # the amber lamp band on the stack, below its top lip
 HATCH_W, HATCH_H = 1100.0, 1500.0           # the personnel hatch leaf
@@ -47,6 +54,9 @@ FRONT_DEPTH = 1500.0                        # clear water in front of a service 
 SCREEN_SLOTS = 4                            # screened mouths on the intake's outer face
 DIVER_W, DIVER_H = 1000.0, 1900.0           # the column a diver needs between hall and cube
 BUDGET = 60000
+HALL_SCENE = "res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn"
+HALL_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "hall" / "power_plant_hall.glb"
+HALL_FIT = 400.0                            # how far (mm) the baked building's bounds may differ from the massing solids'
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -85,10 +95,28 @@ def capped(s, id_: str) -> tuple[bd.Shape, bd.Shape]:
     return body + cap, body
 
 
+def hall_and_roof(s) -> tuple[bd.Shape, bd.Shape]:
+    """(the hall's walls up to its roof slab, the slab overhanging them as the program draws it, and fins under the
+    overhang from the walls to the slab's edge; the walls alone)."""
+    x0, x1, y0, _, z0, z1 = box_of(s, "hall")
+    rx0, rx1, ry0, ry1, rz0, rz1 = box_of(s, "roof")
+    body = bx(x0, x1, y0, ry0, z0, z1)
+    fins = []
+    for k in range(int((x1 - x0) // FIN_PITCH) + 1):            # front and back walls
+        x = min(max(x0 + k * FIN_PITCH + FIN_PITCH / 2, x0 + FIN_T), x1 - FIN_T)
+        fins.append(bx(x - FIN_T / 2, x + FIN_T / 2, ry0 - FIN_H, ry0, rz0, z0))
+        fins.append(bx(x - FIN_T / 2, x + FIN_T / 2, ry0 - FIN_H, ry0, z1, rz1))
+    for k in range(int((z1 - z0) // FIN_PITCH) + 1):            # the two ends
+        z = min(max(z0 + k * FIN_PITCH + FIN_PITCH / 2, z0 + FIN_T), z1 - FIN_T)
+        fins.append(bx(rx0, x0, ry0 - FIN_H, ry0, z - FIN_T / 2, z + FIN_T / 2))
+        fins.append(bx(x1, rx1, ry0 - FIN_H, ry0, z - FIN_T / 2, z + FIN_T / 2))
+    return union([body, bx(rx0, rx1, ry0, ry1, rz0, rz1)] + fins), body
+
+
 def hall_ribs(s) -> bd.Shape:
     """Buttress ribs up the hall's two long walls (front and back), clear of the hatch and the readout."""
-    x0, x1, _, y1, z0, z1 = box_of(s, "hall")
-    top = y1 - CAP_T
+    x0, x1, _, _, z0, z1 = box_of(s, "hall")
+    top = box_of(s, "roof")[2] - FIN_H
     widths = {"plant_hatch": HATCH_W, "breaker_bay": BAY_W}
     keep = [(p["at"][0] * M, (widths.get(p["id"]) or p.get("size", [0.5])[0] * M) / 2 + FRAME + 300.0)
             for p in s.p["service_points"] if p["element"] == "hall"]
@@ -205,9 +233,10 @@ def link_conduit(s, c: dict) -> bd.Shape:
     return union([run, rise, over])
 
 
-def colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth) -> list[tuple[str, bd.Shape]]:
-    """The massing solids that get a collision box each, by node name."""
-    return [("Hall", hall), ("Annex", annex), ("Containment", dome), ("Stack", shaft), ("Intake", intake_block),
+def colliders(hall, roof, annex, dome, shaft, intake_block, outfall_block, plinth) -> list[tuple[str, bd.Shape]]:
+    """The massing solids that get a collision box each, by node name: the hall's walls and its roof slab apart, so the
+    water under the overhang stays open."""
+    return [("Hall", hall), ("Roof", roof), ("Annex", annex), ("Containment", dome), ("Stack", shaft), ("Intake", intake_block),
             ("Outfall", outfall_block), ("Plinth", plinth)]
 
 
@@ -229,7 +258,7 @@ def build() -> dict:
     gland, mast_e, readout = (entry(k) for k in ("cable_gland", "marker_mast", "readout_housing"))
     cube_mod = library.scene_module("dry_cube")
 
-    hall, hall_body = capped(s, "hall")
+    hall, hall_body = hall_and_roof(s)
     hall = hall + hall_ribs(s)
     annex, annex_body = capped(s, "switch_vault")
     dome = containment(s)
@@ -249,6 +278,12 @@ def build() -> dict:
     expect(abs(lo[0] - hx0) <= 1 and abs(hi[0] - hx1) <= 1 and abs(lo[2] - hz0) <= 1 and abs(hi[2] - hz1) <= 1,
            "the hall body is the program's footprint")
     expect(abs(bbox_mm(hall)[1][1] - hy1) <= 1, "the hall's roof is the program's height")
+    rx0, rx1, ry0, ry1, rz0, rz1 = box_of(s, "roof")
+    expect(abs(ry1 - hy1) <= 1 and rx0 < hx0 and rx1 > hx1 and rz0 < hz0 and rz1 > hz1,
+           "the roof slab tops the hall and overhangs every wall")
+    rlo, rhi = bbox_mm(hall)
+    expect(abs(rlo[0] - rx0) <= 1 and abs(rhi[0] - rx1) <= 1 and abs(rlo[2] - rz0) <= 1 and abs(rhi[2] - rz1) <= 1,
+           "the overhang is the program's roof")
     expect_grounded(annex_body, "switchyard annex, half-sunk", ground_y=box_of(s, "switch_vault")[2])
     expect(dome.distance_to(hall) <= 1.0, "the containment drum stands on the hall's roof")
     expect(shaft.distance_to(hall) <= 1.0, "the vent stack stands on the hall's roof")
@@ -314,7 +349,8 @@ def build() -> dict:
     cx, cz = ce.centre()
     cube_y = ce.base
     docked = cube_mod.anchors_m()["dock_saddle"]
-    expect(abs(cx - 0.0) <= 0.01 and abs(cz - (-12.1)) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include [0, -12.1]")
+    want = next(i["at"] for i in s.p["include"] if i["id"] == "cube")
+    expect(abs(cx - want[0]) <= 0.01 and abs(cz - want[1]) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include {want}")
     expect(abs(cube_y + docked[1] - saddle.top) <= 0.1, f"the cube instance's saddle top is {cube_y + docked[1]:.2f} m; the program's is {saddle.top:.2f}")
     lock = cube_mod.anchors_m()["diver_lock"]
     sp_lock = next(p for p in s.p["service_points"] if p["id"] == "cube_diver_lock")
@@ -333,26 +369,31 @@ def build() -> dict:
     ap = s.p["approach"]
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (sx * M, top, sz * M), under, what="power plant", heading=heading)
 
+    # the baked building stands where the massing does: its bounds are the massing's, within HALL_FIT
+    built = read_glb(HALL_GLB)
+    mass = bd.Compound([hall, annex, dome, shaft, intake_block, outfall_block])
+    mlo, mhi = bbox_mm(mass)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    for ax, name in enumerate("xyz"):
+        expect(abs(blo[ax] - mlo[ax]) <= HALL_FIT and abs(bhi[ax] - mhi[ax]) <= HALL_FIT,
+               f"the baked building spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_spike/power_plant.kiln.js)")
+    hall_tris = sum(built["surfaces"].values())
+
     # ---- files ----
-    ext_solids = [Solid(hall, "concrete"), Solid(annex, "concrete"), Solid(dome, "concrete_dark"),
-                  Solid(shaft, "concrete_dark"),
-                  Solid(intake_block, "concrete_dark"), Solid(intake_mouths, "trim_black"),
-                  Solid(outfall_block, "concrete_dark"), Solid(outfall_mouth, "trim_black"),
-                  Solid(hatch["frame"], "trim_black"), Solid(hatch["leaf"], "infra_metal"),
-                  Solid(hatch["bar"], "infra_metal_light"), Solid(hatch["lamp"], "infra_lamp_amber"),
-                  Solid(bay["frame"], "trim_black"), Solid(bay["leaf"], "infra_metal"),
-                  Solid(bay["handle"], "infra_metal_light"), Solid(bay["lamps"], "infra_lamp_amber"),
-                  Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
-                  Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "PowerPlantExterior")
+    site_solids = [Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
+                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
+    site_glb = export_solids_glb(site_solids, d / f"{SLUG}_site.glb", "PowerPlantSite")
     # The stack's lamp band is its own mesh, so the dive can darken it when the plant has no power (JunctionLamp).
     lamp = export_solids_glb([Solid(band, "infra_lamp_amber")], d / f"{SLUG}_lamp.glb", "PowerPlantLamp")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + lamp["triangles"] + parts
+    triangles = hall_tris + site_glb["triangles"] + lamp["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("PowerPlant", script=None)
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=HALL_SCENE)
+    sc.node("Site", parent="Exterior", instance=site_glb["glb"])
     sc.node("Lamp", instance=lamp["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in glands:
@@ -376,7 +417,7 @@ def build() -> dict:
     # One box per massing element, so the sub can hover over the plinth and past the stack: the plant is too large and
     # too uneven for the single bounding box a junction's vault gets (JunctionVault uses this body where present).
     sc.node("Collision", type_="StaticBody3D")
-    for name, shape in colliders(hall, annex, dome, shaft, intake_block, outfall_block, plinth):
+    for name, shape in colliders(hall_body, prog_box(s, "roof"), annex, dome, shaft, intake_block, outfall_block, plinth):
         bb = shape.bounding_box()
         size = (bb.size.X / M, bb.size.Y / M, bb.size.Z / M)
         centre = (bb.center().X / M, bb.center().Y / M, bb.center().Z / M)
@@ -392,7 +433,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Power plant site (greybox): a ribbed concrete reactor hall half-sunk in the seabed with a containment drum and dome "
+        "summary": "Power plant site: a baked concrete reactor hall (pilastered, corbelled roof, kiln-modelled after concept v6) half-sunk in the seabed with a containment drum and dome "
                    "and a vent stack on its roof, a cooling-water intake and an outfall on its sides, a switchyard annex at the back "
                    "with two hub cable_gland instances, a personnel hatch and a readout_housing on its front, a marker mast with its "
                    "strobe, the cube_link conduit and the shared dry_cube on its plinth in front, where the sub docks on the roof "
