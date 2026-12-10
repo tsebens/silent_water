@@ -85,13 +85,13 @@ func test_gate_passes_at_or_over_the_minimum() -> void:
 	expect(r.ok and r.reasons.is_empty(), "passes with no reasons")
 
 
-func _check_seed(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int) -> bool:
+func _check_seed(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int, min_share: float = 0.07) -> bool:
 	var out: TerrainOutput = TerrainGenerator.generate(preset, stations, rules, seed_value, null, false)
 	if not out.ok:
 		expect(out.stopped_at != &"shallow" or not "; ".join(out.reasons).contains("shallow share"),
 				"seed %d never fails the share gate" % seed_value)
 		return false
-	expect(ShallowRemap.share_within(out.height, 50.0) >= 0.07, "seed %d has 7 %% within 50 m" % seed_value)
+	expect(ShallowRemap.share_within(out.height, 50.0) >= min_share, "seed %d has %.0f %% within 50 m" % [seed_value, min_share * 100.0])
 	var deepest: float = 0.0
 	for v: float in out.height.data:
 		deepest = minf(deepest, v)
@@ -100,7 +100,9 @@ func _check_seed(preset: MapPreset, stations: StationList, rules: TerrainRules, 
 
 
 func test_default_seed_reaches_the_share() -> void:
-	expect(_check_seed(DiveTerrain.preset(), DiveTerrain.stations(), DiveTerrain.dive_rules(DiveTerrain.DEFAULT_SEED), DiveTerrain.DEFAULT_SEED),
+	# The dive grows its shallows (#2311) and does not remap; its gate asks for the rules' minimum share.
+	var rules: TerrainRules = DiveTerrain.dive_rules(DiveTerrain.DEFAULT_SEED)
+	expect(_check_seed(DiveTerrain.preset(), DiveTerrain.stations(), rules, DiveTerrain.DEFAULT_SEED, rules.shallow.min_share),
 			"the default seed is viable")
 
 
