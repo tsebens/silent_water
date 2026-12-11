@@ -11,10 +11,17 @@ Frame (mm in the script, metres in the scene): the mount face on Z=0, centred on
 (the structure kit's socket frame: +Z out of the wall). The bore runs along Z. `Seal` is the centre of the seal's face,
 where the sub's hatch ring comes to rest; `Hatch` is the bore's centre on the mount face, where the structure's own
 hatch or shaft begins. Static; no script. The docking behaviour and the structure's hatch are other arcs.
+
+The drum and lugs are painted orange (`control_interface`: a point of interaction, Tristan 2026-12-11) and the flange is
+painted steel (`hull_metal`); both roles have a worn look, fed by baked maps. The game mesh stays the low-poly built
+here: the maps (normal, AO, edge mask) are baked onto it from a high-poly of the same solids with every edge filleted
+(HI_FILLET), by cadkit's map bake (docs/asset_process.md, 8.3). This is not the `bake=` option, which would re-mesh the
+game GLB from the filleted shapes.
 """
 import json
 import math
 
+from cadkit import bake as bake_stage, blender_bake
 from cadkit import facility_checks as fc
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, prism
 from cadkit.library import note, out_dir, res, write_entry
@@ -38,6 +45,7 @@ LAMP_R_IN, LAMP_R_OUT, LAMP_T = 800.0, 880.0, 8.0
 BOLTS, BOLT_R, BOLT_H, BOLT_AT = 12, 36.0, 26.0, 1030.0
 LUGS, LUG_W, LUG_T, LUG_PROUD = 4, 240.0, 110.0, 80.0   # each stands LUG_PROUD past the drum's face
 LUG_GAP = 20.0                    # between the tower top and each lug
+HI_FILLET = 10.0                  # every edge of the high-poly the maps are baked from
 
 
 def ring(r_out: float, r_in: float, height: float, z: float, chamfer_top: float = 0.0):
@@ -58,8 +66,8 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     lugs = [at(at(box(LUG_T, LUG_W, BODY_L + LUG_PROUD, chamfer_mm=18.0), x=lug_in + LUG_T / 2, z=FLANGE_T), rz=45.0 + 90.0 * i)
             for i in range(LUGS)]
 
-    body = [Solid(flange, "infra_metal"), Solid(drum, "infra_metal"), Solid(seal, "trim_black")]
-    body += [Solid(b, "infra_metal_light") for b in bolts] + [Solid(l, "infra_metal_light") for l in lugs]
+    body = [Solid(flange, "hull_metal"), Solid(drum, "control_interface"), Solid(seal, "trim_black")]
+    body += [Solid(b, "infra_metal_light") for b in bolts] + [Solid(l, "control_interface") for l in lugs]
     lit = [Solid(lamp, "infra_lamp_amber")]
 
     lo = [min(bbox_mm(s.shape)[0][i] for s in body + lit) for i in range(3)]
@@ -104,6 +112,9 @@ def build() -> dict:
     body, lit = solids()
     rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "DockingCollarBody")
     lrep = export_solids_glb(lit, d / f"{SLUG}_lamp.glb", "DockingCollarLamp")
+    hi, _ = bake_stage.filleted(body, HI_FILLET)
+    high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
+    blender_bake.bake_maps(d / f"{SLUG}_body.glb", high)
     tris = rep["triangles"] + lrep["triangles"]
     expect(tris <= BUDGET, f"{tris} triangles; facility_parts budget {BUDGET}")
     face = FLANGE_T + BODY_L
@@ -118,8 +129,8 @@ def build() -> dict:
     stand_out = face + LUG_PROUD
     write_entry(GROUP, SLUG, {
         "kind": "element",
-        "summary": "Docking collar, the mating ring of a closed dock: a bolted steel flange (2.2 m across) on the structure, a "
-                   "drum standing 0.32 m out, a rubber seal ring round the 1.1 m clear bore, a lit amber ring outside the seal "
+        "summary": "Docking collar, the mating ring of a closed dock: a bolted steel flange (2.2 m across) on the structure, an "
+                   "orange-painted drum standing 0.32 m out (worn look, baked maps), a rubber seal ring round the 1.1 m clear bore, a lit amber ring outside the seal "
                    "(its own node, Lamp) and four guide lugs. Takes the workhorse's tower top and the scout's roof insert. "
                    "Static; no script. Place it facing down under a docking arm, or up on a lock point.",
         "tags": ["dock", "docking", "collar", "facility", "station", "sub", "hatch", "lamp", "static"],

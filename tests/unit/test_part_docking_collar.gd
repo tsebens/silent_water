@@ -97,3 +97,19 @@ func test_bore_takes_the_dorsal_hatch_and_the_seal_takes_both_subs() -> void:
 	expect(past >= TOWER_TOP_M / 2.0, "the lugs stand outside the %.1f m tower top: nearest %.3f m from the axis" % [TOWER_TOP_M, past])
 	expect(SCOUT_INSERT_M / 2.0 > 0.58 and SCOUT_INSERT_M / 2.0 < 0.76, "the scout's insert rim lands on the seal ring")
 	n.queue_free()
+
+
+func test_baked_maps_feed_the_worn_looks() -> void:
+	for kind: String in ["normal", "ao", "edges"]:
+		expect(ResourceLoader.exists("res://assets/models/facility_parts/docking_collar/docking_collar_body_%s.png" % kind), "the body has its baked %s map" % kind)
+	var n: Node3D = _make()
+	var worn: int = 0
+	for m: Node in n.get_node(^"Body").find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		for s: int in mi.mesh.get_surface_count():
+			var mat: MaterialInstance = mi.get_active_material(s) as MaterialInstance
+			if mat != null:
+				worn += 1
+				expect(mat.overrides.has(&"edge_map"), "surface %d: the look has this part's edge map" % s)
+	expect_eq(worn, 3, "the painted drum, the flange and the seal use worn looks fed by the maps")
+	n.queue_free()

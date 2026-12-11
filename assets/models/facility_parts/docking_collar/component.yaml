@@ -2,9 +2,9 @@ slug: docking_collar
 group: facility_parts
 kind: element
 summary: 'Docking collar, the mating ring of a closed dock: a bolted steel flange (2.2 m across) on the structure,
-  a drum standing 0.32 m out, a rubber seal ring round the 1.1 m clear bore, a lit amber ring outside the seal (its
-  own node, Lamp) and four guide lugs. Takes the workhorse''s tower top and the scout''s roof insert. Static; no
-  script. Place it facing down under a docking arm, or up on a lock point.'
+  an orange-painted drum standing 0.32 m out (worn look, baked maps), a rubber seal ring round the 1.1 m clear bore,
+  a lit amber ring outside the seal (its own node, Lamp) and four guide lugs. Takes the workhorse''s tower top and
+  the scout''s roof insert. Static; no script. Place it facing down under a docking arm, or up on a lock point.'
 tags:
 - dock
 - docking
@@ -41,6 +41,9 @@ files:
 - component.yaml
 - docking_collar.tscn
 - docking_collar_body.glb
+- docking_collar_body_ao.png
+- docking_collar_body_edges.png
+- docking_collar_body_normal.png
 - docking_collar_lamp.glb
 - review/.gdignore
 - review/cameras.json
