@@ -14,6 +14,11 @@ extends Node
 ## `--floor [<m>]` sits the sub <m> metres (default 4) over the seabed, at the terrain sample nearest the start whose
 ## ground is at each --depth (so a sheet of depths shows each band's floor); without it the sub floats in open water.
 ## Depth is metres below the physical surface (0). `--sheet` tiles one shot per depth, with captions, into --out.
+## `biome_<id>` (#2379) stands in the heart of that biome's ground (`assets/biomes/<id>.tres`: mud_flat, reef,
+## sediment_plain, vent_field, hard_ground) on the 2 m detail ground, to judge the terrain material where the game draws
+## it. `--views diver,sub,far` (default all three) tiles one shot per view: a diver's eye (1.7 m over the floor, looking
+## 8 m ahead), the sub's (10 m, 30 m ahead) and a long view (20 m, 120 m ahead, past the material's detail distance).
+## The sub waits 25 m behind and 4 m above the eye, its headlight aimed at the view's target; they ignore --depth.
 
 const GAME_SCENE: PackedScene = preload("res://src/game/game.tscn")
 const LAYOUT_PATH: String = "res://assets/models/vehicles/sub_interior/layout.json"
@@ -27,6 +32,13 @@ const BANK_EDGE_DEPTH_M: float = 50.0
 const BANK_LOOK_M: float = 40.0
 const BANK_SUB_BEHIND_M: float = 30.0
 const FLOOR_DEFAULT_HEIGHT_M: float = 4.0
+const BIOME_PREFIX: String = "biome_"
+## Per view: [eye height over the floor (m), how far ahead the view's target lies on the floor (m)].
+const BIOME_VIEWS: Dictionary = {"diver": [1.7, 8.0], "sub": [10.0, 30.0], "far": [20.0, 120.0]}
+const BIOME_SUB_BEHIND_M: float = 25.0
+const BIOME_SUB_ABOVE_M: float = 4.0
+## Cells this close to the map's edge are never picked, so a view does not look off the map.
+const BIOME_EDGE_CELLS: int = 16
 
 var _game: Game
 var _cam: Camera3D
@@ -36,13 +48,14 @@ var _bank_look: Vector3 = Vector3.ZERO
 var _banked: bool = false
 var _floor_height: float = -1.0
 var _floor_out: TerrainOutput
+var _sub_angles: Vector3 = Vector3.ZERO
 
 
 ## Parsed command line. `errors` is empty when the arguments are usable.
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {
 		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "lamps": "", "out": "",
-		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "seed": -1, "floor": -1.0, "errors": [] as Array[String],
+		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "seed": -1, "floor": -1.0, "views": [] as Array[String], "errors": [] as Array[String],
 	}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
@@ -103,6 +116,14 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 						out["floor"] = float(val)
 				else:
 					out["floor"] = FLOOR_DEFAULT_HEIGHT_M
+			"--views":
+				var views: Array[String] = []
+				for v: String in val.split(",", false):
+					if BIOME_VIEWS.has(v):
+						views.append(v)
+					else:
+						errors.append("--views takes %s, got '%s'" % [", ".join(PackedStringArray(BIOME_VIEWS.keys())), v])
+				out["views"] = views
 			"--seed":
 				if not val.is_valid_int():
 					errors.append("--seed needs an integer, got '%s'" % val)
@@ -137,6 +158,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 		pass
 	else:
 		out["depths"] = [float(out["depth"])] as Array[float]
+	if String(out["camera"]).begins_with(BIOME_PREFIX) and (out["views"] as Array).is_empty():
+		out["views"] = Array(BIOME_VIEWS.keys(), TYPE_STRING, "", null)
 	return out
 
 
@@ -145,6 +168,12 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 static func camera_spec(id: String) -> Dictionary:
 	if id in BANK_CAMERAS:
 		return {"bank": id.trim_prefix("bank_"), "fov": 60.0}
+	if id.begins_with(BIOME_PREFIX):
+		var biome: String = id.trim_prefix(BIOME_PREFIX)
+		for d: BiomeDef in BiomeMap.load_defs():
+			if String(d.id) == biome:
+				return {"biome": biome, "fov": 70.0}
+		return {}
 	if id.begins_with("outside_"):
 		return _outside_spec(id.trim_prefix("outside_"))
 	var cams: Array = _layout_cameras()
@@ -171,6 +200,8 @@ static func camera_names() -> PackedStringArray:
 		out.append(String(c["id"]))
 	out.append("pilot_eye")
 	out.append_array(PackedStringArray(BANK_CAMERAS))
+	for d: BiomeDef in BiomeMap.load_defs():
+		out.append(BIOME_PREFIX + String(d.id))
 	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom", "up"]:
 		out.append("outside_" + d)
 	return out
@@ -231,6 +262,64 @@ static func bank_view(out: TerrainOutput, which: String) -> Dictionary:
 	var ahead: Vector2 = at + dir * BANK_LOOK_M
 	var look: Vector3 = Vector3(ahead.x, h.sample(ahead.x, ahead.y) + BANK_EYE_M, ahead.y)
 	return {"pos": pos, "look": look, "found": found}
+
+
+## World-space view in the heart of [param biome]'s ground: {pos, look, found, weight}. The cell is the one where the
+## biome's weight, averaged over its 3 by 3 neighbours, is highest (gentler ground and then the start's nearness break
+## ties); the view faces whichever of eight headings stays in the biome longest over the view's reach.
+static func biome_view(out: TerrainOutput, biome: StringName, view: String) -> Dictionary:
+	var res: BiomeMap.Result = out.biome_map
+	var none: Dictionary = {"pos": Vector3.ZERO, "look": Vector3.FORWARD, "found": false, "weight": 0.0}
+	if res == null or not res.ids.has(biome) or not BIOME_VIEWS.has(view):
+		return none
+	var h: TerrainGrid = out.height
+	var eye: float = float((BIOME_VIEWS[view] as Array)[0])
+	var reach: float = float((BIOME_VIEWS[view] as Array)[1])
+	var start: Vector3 = DiveTerrain.sub_start(out)
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_score: float = -INF
+	var best_w: float = 0.0
+	var edge: int = mini(BIOME_EDGE_CELLS, mini(h.nx, h.nz) / 4)
+	for j: int in range(edge, h.nz - edge):
+		for i: int in range(edge, h.nx - edge):
+			if res.weight_of(i, j, biome) < 0.5:
+				continue
+			var w: float = 0.0
+			for dj: int in range(-1, 2):
+				for di: int in range(-1, 2):
+					w += res.weight_of(i + di, j + dj, biome)
+			w /= 9.0
+			var at: Vector2 = h.cell_to_world(i, j)
+			var score: float = w - 0.001 * BiomeMap.slope_deg(h, i, j) - 1.0e-6 * Vector2(at.x - start.x, at.y - start.z).length()
+			if score > best_score:
+				best_score = score
+				best = Vector2i(i, j)
+				best_w = w
+	if best.x < 0:
+		return none
+	var at: Vector2 = h.cell_to_world(best.x, best.y)
+	var heading: Vector2 = Vector2(0.0, -1.0)
+	var heading_score: float = -INF
+	for k: int in range(8):
+		var dir: Vector2 = Vector2.from_angle(TAU * k / 8.0)
+		var s: float = 0.0
+		var step: float = maxf(h.cell_m, reach / 8.0)
+		var d: float = step
+		while d <= maxf(reach, 40.0):
+			var c: Vector2i = h.world_to_cell(at.x + dir.x * d, at.y + dir.y * d)
+			if h.in_bounds(c.x, c.y):
+				s += res.weight_of(c.x, c.y, biome)
+			d += step
+		if s > heading_score + 0.001:
+			heading_score = s
+			heading = dir
+	var ground: float = h.sample(at.x, at.y)
+	var ahead: Vector2 = at + heading * reach
+	return {
+		"pos": Vector3(at.x, ground + eye, at.y),
+		"look": Vector3(ahead.x, h.sample(ahead.x, ahead.y), ahead.y),
+		"found": true, "weight": best_w,
+	}
 
 
 static func _outside_spec(dir: String) -> Dictionary:
@@ -316,6 +405,9 @@ func _apply_lamps(mode: String) -> void:
 
 func _run(cfg: Dictionary) -> void:
 	var spec: Dictionary = camera_spec(String(cfg["camera"]))
+	if spec.has("biome"):
+		await _run_biome(cfg, StringName(spec["biome"]), float(spec["fov"]))
+		return
 	if spec.has("bank"):
 		if not _place_bank_camera(String(spec["bank"])):
 			get_tree().quit(1)
@@ -365,6 +457,63 @@ func _run(cfg: Dictionary) -> void:
 	get_tree().quit(0 if err == OK else 1)
 
 
+## The `biome_<id>` cameras: one shot per view, on the finished detail ground, tiled with captions when there are several.
+func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
+	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
+	if out == null:
+		printerr("[shot] no terrain for seed %d" % _game.site_seed)
+		get_tree().quit(1)
+		return
+	var t0: int = Time.get_ticks_msec()
+	# Every detail tile, so the view stands on the 2 m ground with its decoration wherever the biome lies.
+	_game.site.finish_detail()
+	print("[shot] detail ground built in %d ms" % (Time.get_ticks_msec() - t0))
+	_cam.fov = fov
+	_cam.near = 0.02
+	_cam.far = 400.0
+	var views: Array = cfg["views"]
+	var shots: Array[Image] = []
+	var captions: Array[String] = []
+	for view: Variant in views:
+		var v: Dictionary = biome_view(out, biome, String(view))
+		if not bool(v["found"]):
+			printerr("[shot] seed %d has no %s ground" % [_game.site_seed, biome])
+			get_tree().quit(1)
+			return
+		var pos: Vector3 = v["pos"]
+		var look: Vector3 = v["look"]
+		var flat: Vector3 = Vector3(look.x - pos.x, 0.0, look.z - pos.z).normalized()
+		_bank_sub = pos - flat * BIOME_SUB_BEHIND_M + Vector3(0.0, BIOME_SUB_ABOVE_M, 0.0)
+		_banked = true
+		# Turn the sub to the view and pitch it so its headlight lands on the target.
+		var aim: Vector3 = look - _bank_sub
+		_sub_angles = Vector3(atan2(aim.y, Vector2(aim.x, aim.z).length()), atan2(-aim.x, -aim.z), 0.0)
+		_depth = -_bank_sub.y
+		var sub_t: Transform3D = Transform3D(Basis.from_euler(_sub_angles), _bank_sub)
+		var cam_t: Transform3D = Transform3D(Basis.looking_at(look - pos, Vector3.UP), pos)
+		_cam.transform = sub_t.affine_inverse() * cam_t
+		var ground: float = pos.y - float((BIOME_VIEWS[String(view)] as Array)[0])
+		print("[shot] %s %s at x=%.0f z=%.0f, ground %.1f m down, weight %.2f" % [biome, view, pos.x, pos.z, -ground, float(v["weight"])])
+		var frames: int = int(cfg["frames"])
+		for i: int in range(frames):
+			_pin()
+			if i == frames / 2:
+				_game.site.finish_decoration()
+			await RenderingServer.frame_post_draw
+		shots.append(get_viewport().get_texture().get_image())
+		captions.append("%s, %s, ground %.0f m" % [String(cfg["camera"]), view, -ground])
+	var out_path: String = String(cfg["out"])
+	if out_path == "":
+		out_path = "res://shot.png"
+	var final: Image = shots[0]
+	if shots.size() > 1:
+		final = await _sheet_captioned(shots, captions)
+	var err: Error = final.save_png(out_path)
+	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
+	await get_tree().create_timer(QUIT_GRACE_S).timeout
+	get_tree().quit(0 if err == OK else 1)
+
+
 ## Puts the sub BANK_SUB_BEHIND_M behind a world camera on the bank and sets `_bank_world`/`_bank_look`; false if the
 ## terrain has no shallow ground (the log says to try another seed).
 func _place_bank_camera(which: String) -> bool:
@@ -396,12 +545,22 @@ func _pin() -> void:
 	var c: SubController = _game.get_node("SubController") as SubController
 	c.model.position = _bank_sub if _banked else Vector3(0.0, -_depth, 0.0)
 	c.model.velocity = Vector3.ZERO
+	c.model.angles = _sub_angles
+	c.model.angular_velocity = Vector3.ZERO
 	c.model.tank_water_t = c.model.tank_capacity_t * 0.5
 	_cam.current = true
 
 
 ## Tile the shots left to right, each under a caption saying camera, depth, light and the renderer.
 func _sheet(shots: Array[Image], depths: Array, camera: String, light: String) -> Image:
+	var captions: Array[String] = []
+	for i: int in range(shots.size()):
+		captions.append("%s, %.0f m, %s" % [camera, float(depths[i]), light])
+	return await _sheet_captioned(shots, captions)
+
+
+## Tile the shots left to right, each under its caption and the renderer.
+func _sheet_captioned(shots: Array[Image], captions: Array[String]) -> Image:
 	var w: int = shots[0].get_width()
 	var h: int = shots[0].get_height()
 	var vp: SubViewport = SubViewport.new()
@@ -419,7 +578,7 @@ func _sheet(shots: Array[Image], depths: Array, camera: String, light: String) -
 		tr.position = Vector2(i * w, CAPTION_HEIGHT)
 		vp.add_child(tr)
 		var label: Label = Label.new()
-		label.text = "%s, %.0f m, %s\n%s" % [camera, float(depths[i]), light, renderer_label()]
+		label.text = "%s\n%s" % [captions[i], renderer_label()]
 		label.position = Vector2(i * w + 8, 4)
 		label.add_theme_font_size_override(&"font_size", 16)
 		vp.add_child(label)
