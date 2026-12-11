@@ -1,0 +1,12 @@
+{
+  "source": "generated",
+  "generator": "tools/kiln_spike/plant/concrete_gen.py",
+  "kind": "panel",
+  "seed": 2378,
+  "size_px": 2048,
+  "tile_m": 4.8,
+  "height_range_m": 0.03,
+  "normal": "OpenGL (green up)",
+  "notes": "Cast against 2.4 x 1.2 m steel form panels: smooth face, joint fins, plugged form-tie cones on a 600 mm grid.",
+  "issue": 2373
+}

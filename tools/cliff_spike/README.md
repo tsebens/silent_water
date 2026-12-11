@@ -45,3 +45,23 @@ north-west flank). The whole ring: `LEVEL=-40 SCALE=4`, rectangle `-440 -1420 68
 The patch used so far is seed 1, `60 -660 240 -540` (a seamount's south flank). Earlier attempts stay for reference:
 `cliff.py` (stacked blocks; still supplies the terrain reader) and `cliff3.py` (a height-field slab; `DECIMATE`
 simplifies it in the render script).
+
+## Chasms (both walls, spurs, the rim)
+
+- `LINES=n` dresses the `n` longest contour lines at `LEVEL` (both walls of a chasm), each its own formation;
+  `ONLY=k` builds just one. Each point of seabed takes the cut of the wall it is nearest to.
+- Blocks that run back through a thin spur, or round a sharp nose, are trimmed at the face of the opposing stretch
+  of the same wall, so the nose comes out as a rock prow.
+- `RIM=<share>` caps the rim with very large horizontal slabs (their size that share of the wall height, 0.5 say):
+  the same jointing, cracks, bevels and chipped corners as the face, laid flat on bedding planes. The silt is
+  cleared down to the tops of the slabs near the rim; further back they sink under it. No slab is laid where it would be squeezed or sheared behind a bend
+  of the wall, reach past where the ground falls away on a ridge, or sit in a pit. `BANK=<slope>` sets how steeply
+  the silt climbs behind the rim (0.8 with a cap).
+- A wall is not built where the ground behind cannot hold it up (the ramp at the head of a side pocket): the rock
+  fades out there as at an open end. Faces are cut into narrow strips round a tight bend so they follow it, and the
+  silt behind a block's own top edge comes up to that block. `BANK_REACH` and `RIM_CLEAR` limit how far the silt is
+  dug back behind the rim; `PROBE=x0,z0,x1,z1` prints each stage of the seabed along a line.
+- After everything else a cleanup removes any block that neither reaches the seabed nor touches one that does
+  (pieces a trim or a limit cut loose). `KEEP_LOOSE=1` skips it.
+- `CAM=x,y,z,tx,ty,tz` (world metres, y up) in `render_cliff.py` adds a view from anywhere.
+- `DUMP=<prefix>` writes the along-wall profiles, the seabed cut and the rock mesh, for checking.

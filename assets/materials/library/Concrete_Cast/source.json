@@ -1,0 +1,12 @@
+{
+  "source": "generated",
+  "generator": "tools/kiln_spike/plant/concrete_gen.py",
+  "kind": "cast",
+  "seed": 2373,
+  "size_px": 1024,
+  "tile_m": 2.0,
+  "height_range_m": 0.03,
+  "normal": "OpenGL (green up)",
+  "notes": "Clean smooth cast concrete: formwork undulation, cement-cream mottling, clustered bugholes.",
+  "issue": 2373
+}
