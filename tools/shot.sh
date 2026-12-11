@@ -13,6 +13,8 @@
 #          --tiling on|off (stochastic tiling) and --bench <n> (mean frame time over n frames), and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>,
 #          bank_top / bank_edge (world cameras on the shallowest bank: use with --banks --seed 11; they ignore --depth).
+#          biome_<mud_flat|reef|sediment_plain|vent_field|hard_ground> (world cameras in the heart of that biome on the 2 m
+#          detail ground; --views diver,sub,far picks the views, default all three, tiled with captions; they ignore --depth).
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.
 # Env:   GODOT  Godot binary (default: godot).  SHOT_TIMEOUT  hard timeout in seconds (default 240, --timeout wins).
 # Output: the PNG at --out (default .asset_work/shots/<camera>_<depth>m.png) and the Godot log beside it as <png>.log.
@@ -31,7 +33,7 @@ while [ $# -gt 0 ]; do
     --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
     --out) out="${2:?--out needs a path}"; shift 2 ;;
     --size) size="${2:?--size needs WxH}"; args+=(--size "$size"); shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,21p' "$0"; exit 0 ;;
     *) args+=("$1"); shift ;;
   esac
 done
