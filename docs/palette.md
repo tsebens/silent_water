@@ -116,7 +116,9 @@ A **look** is a `ShaderMaterial` on the shared wear shader (`wear_blend.gdshader
 (hull and panel paint wearing to bare steel), `orange_paint` (`control_interface`) and `dark_paint` (`interior_dark`,
 `trim_black`). It holds a base surface, a worn surface, and the wear knobs: `edge_lo`/`edge_hi`/`edge_strength` (where the
 baked edge mask starts and ends wear), `base_wear`, `ao_protects`, the noise `breakup_strength` (patchy, not an even band)
-and the `show_mask` debug view. Colours come from palette swatches. Tristan owns the looks.
+and the `show_mask` debug view. Paint colours come from palette swatches. The worn surface is the same worn metal
+the sub's coats wear down to (#2388): the library surface `Metal055A`, laid on in model space and fully metallic, and
+the paint fades into it across the edge band. Tristan owns the looks.
 
 The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark`, on `assets/palette/shaders/edge_wear_paint.gdshader`
 (#2388). A part's material is a `MaterialInstance` of one that overrides only `wear_map` (`tools/template_fit/godot_export.py`

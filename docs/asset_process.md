@@ -592,6 +592,11 @@ tessellation aims for (within 10 %). Maps are named `<part>_{normal,ao,edges}.pn
 `<slug>_<side>_leaf.glb` gives `<slug>_<side>_leaf_normal.png`), at about 1024 px per metre of the part's longest side. The
 asset's materials are `materials/<part>_<role>.tres`. High-poly meshes stay in the git-ignored `.asset_work/`.
 
+**The edge mask on large parts.** The bake's default edge mask is a hard line about 1 cm wide, right for hand-sized
+hardware. On a part a metre or more across it leaves next to no wear. Such a part asks for a wider, softer mask:
+`blender_bake.bake_maps(..., extra=["--edge-radius", "0.04", "--edge-gain", "8"])`, and may close and blur the result
+(`tools/cadkit/scenes/docking_collar.py`, `_soften_edges`).
+
 **Walkthrough 1: opt an asset in.**
 1. Add `bake={"target_triangles": N, "cap": M, "fillet_mm": r}` to each `export_solids_glb(...)` call of the scene (the
    scene's own `TRIANGLE_BUDGET` is the cap, as in the hatch script). Remove `wear=` if it was set.

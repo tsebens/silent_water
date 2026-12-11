@@ -125,10 +125,11 @@ def write_import(png: Path, normal: bool) -> None:
 
 
 def bake_maps(glb: Path, high: Path, work: Path | None = None, runner: Runner | None = None,
-              root: Path | None = None) -> list[Path]:
+              root: Path | None = None, extra: list[str] | None = None) -> list[Path]:
     """Bake the three maps for the game GLB `glb` from the high-poly `high`. The maps (and a GLB with UVs) are written
     beside `glb`; returns the map paths. Work happens in a folder under `.asset_work/bake/` (inside the repo, so Docker
-    can mount it), which is removed afterwards."""
+    can mount it), which is removed afterwards. `extra` is more arguments for the bake script
+    (blender_bake_bpy.py), e.g. a wider, softer edge mask for a large part."""
     runner = runner or resolve_runner()
     root = root or library.REPO
     base = work or (root / ".asset_work" / "bake" / "_run")
@@ -141,7 +142,7 @@ def bake_maps(glb: Path, high: Path, work: Path | None = None, runner: Runner | 
         shutil.copyfile(high, hi)
         out = tmp / "out"
         out.mkdir()
-        run_blender(command(runner, root, out, hi, low))
+        run_blender(command(runner, root, out, hi, low, extra))
         maps = [out / f"{glb.stem}_{k}.png" for k in KINDS]
         missing = [m.name for m in maps if not m.is_file()]
         if missing or not (out / glb.name).is_file():

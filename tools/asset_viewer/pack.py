@@ -32,7 +32,7 @@ MAP_PX = 1024
 DETAIL_PX = 256
 METAL = {"infra_metal": 0.6, "infra_metal_light": 0.6, "pipe_metal": 0.6}
 # The wear shader's own defaults (assets/palette/shaders/wear_blend.gdshader), for parameters a look leaves alone.
-WEAR_DEFAULTS = {"base_color": [0.42, 0.44, 0.46], "worn_color": [0.78, 0.78, 0.76], "base_roughness": 0.7, "worn_roughness": 0.3,
+WEAR_DEFAULTS = {"base_color": [0.42, 0.44, 0.46], "worn_color": [0.78, 0.78, 0.76], "base_roughness": 0.7, "worn_roughness": 1.0, "worn_albedo_mean": 0.8,
                  "base_metallic": 0.0, "worn_metallic": 1.0, "tile": 6.0, "edge_lo": 0.15, "edge_hi": 0.55, "edge_strength": 1.0,
                  "base_wear": 0.0, "ao_protects": 0.6, "breakup_scale": 3.0, "breakup_strength": 0.6, "ao_darken": 0.5}
 

@@ -164,9 +164,9 @@ function start() {
       m += (valueNoise(u * k.breakup_scale * k.tile, v * k.breakup_scale * k.tile) - 0.5) * 2 * k.breakup_strength * m;
       m = Math.min(1, Math.max(m, k.base_wear, 0));
       const shade = mix(1, ao, k.ao_darken);
-      for (let c = 0; c < 3; c++) cd.data[i + c] = 255 * toSrgb(mix(base[c] * tap(dBase, u * k.tile, v * k.tile, c), bare[c] * tap(dWorn, u * k.tile, v * k.tile, c), m) * shade);
+      for (let c = 0; c < 3; c++) cd.data[i + c] = 255 * toSrgb(mix(base[c] * tap(dBase, u * k.tile, v * k.tile, c), bare[c] * tap(dWorn, u * k.tile, v * k.tile, c) / k.worn_albedo_mean, m) * shade);
       cd.data[i + 3] = 255;
-      od.data[i] = 255; od.data[i + 1] = 255 * mix(k.base_roughness, k.worn_roughness, m); od.data[i + 2] = 255 * mix(k.base_metallic, k.worn_metallic, m); od.data[i + 3] = 255;
+      od.data[i] = 255; od.data[i + 1] = 255 * mix(k.base_roughness, Math.min(1, k.worn_roughness * 0.35), m); od.data[i + 2] = 255 * mix(k.base_metallic, k.worn_metallic, m); od.data[i + 3] = 255;
     }
     col.getContext('2d').putImageData(cd, 0, 0); orm.getContext('2d').putImageData(od, 0, 0);
     return { map: texture(col, true), orm: texture(orm, false) };

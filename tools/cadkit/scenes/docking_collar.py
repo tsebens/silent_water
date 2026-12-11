@@ -22,7 +22,7 @@ game GLB from the filleted shapes.
 import json
 import math
 
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from cadkit import bake as bake_stage, blender_bake, drift
 from cadkit import facility_checks as fc
@@ -49,6 +49,12 @@ BOLTS, BOLT_R, BOLT_H, BOLT_AT = 12, 36.0, 26.0, 1030.0
 LUGS, LUG_W, LUG_T, LUG_PROUD = 4, 240.0, 110.0, 80.0   # each stands LUG_PROUD past the drum's face
 LUG_GAP = 20.0                    # between the tower top and each lug
 HI_FILLET = 10.0                  # every edge of the high-poly the maps are baked from
+# The edge mask, baked wide and soft as the sub's parts are (tools/template_fit/bake_parts_bpy.py), so the paint fades
+# into worn metal over a few centimetres. cadkit's default is a hard 1 cm line, which on a part this size leaves next
+# to no wear. The gain is higher than the sub's 3.5 because these edges are chamfered: a 45 degree edge turns the
+# normal half as far as a square one, and must still pass the looks' edge_hi (0.55) on its crest.
+EDGE_BAKE = ["--edge-radius", "0.04", "--edge-gain", "8"]
+EDGE_GROW_PX, EDGE_BLUR_PX = 17, 7   # _soften_edges, in map pixels (about 1 per mm)
 
 
 def ring(r_out: float, r_in: float, height: float, z: float, chamfer_top: float = 0.0):
@@ -94,6 +100,16 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     return body, lit
 
 
+def _soften_edges(d) -> None:
+    """Close and soften the baked edge mask. Baked from the filleted high-poly, each edge comes out as two thin lines
+    (the mask is zero along a fillet's middle, where the rounded normal is the true one) with a ragged outline. Grow
+    them into one band, then blur it, so wear is widest on the crest and fades out over about 3 cm."""
+    glb, dest = d / f"{SLUG}_body.glb", d / f"{SLUG}_body_edges.png"
+    edges = Image.open(dest).convert("L")
+    edges.filter(ImageFilter.MaxFilter(EDGE_GROW_PX)).filter(ImageFilter.GaussianBlur(EDGE_BLUR_PX)).save(dest, optimize=True)
+    drift.stamp_map(dest, glb)
+
+
 def _wear_map(d) -> None:
     """The flange wears as the sub's hull does (Tristan 2026-12-11): its material, materials/docking_collar_body_hull_metal.tres,
     is an instance of the shared grey coat look (assets/palette/looks/coat_grey.tres, the sub hull's paint) on
@@ -132,7 +148,8 @@ def build() -> dict:
     lrep = export_solids_glb(lit, d / f"{SLUG}_lamp.glb", "DockingCollarLamp")
     hi, _ = bake_stage.filleted(body, HI_FILLET)
     high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
-    blender_bake.bake_maps(d / f"{SLUG}_body.glb", high)
+    blender_bake.bake_maps(d / f"{SLUG}_body.glb", high, extra=EDGE_BAKE)
+    _soften_edges(d)
     _wear_map(d)
     tris = rep["triangles"] + lrep["triangles"]
     expect(tris <= BUDGET, f"{tris} triangles; this collar's budget is {BUDGET}")

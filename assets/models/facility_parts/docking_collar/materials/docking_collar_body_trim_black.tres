@@ -10,6 +10,7 @@
 script = ExtResource("5_pblo8")
 parent = ExtResource("4_xm6su")
 overrides = {
+&"edge_strength": 0.0,
 &"ao_map": ExtResource("2_aktu0"),
 &"baked_normal": ExtResource("1_4mmuk"),
 &"edge_map": ExtResource("3_3vkmn")

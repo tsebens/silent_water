@@ -90,16 +90,7 @@ float value_noise(vec3 p) {
 	return total / 0.8775;
 }
 
-// The two planes that face the surface most squarely, and their weights (after Inigo Quilez's biplanar mapping).
-void biplanar_axes(vec3 n, out ivec3 major, out ivec3 median, out vec2 weight) {
-	n = abs(n);
-	major = (n.x > n.y && n.x > n.z) ? ivec3(0, 1, 2) : (n.y > n.z) ? ivec3(1, 2, 0) : ivec3(2, 0, 1);
-	ivec3 minor = (n.x < n.y && n.x < n.z) ? ivec3(0, 1, 2) : (n.y < n.z) ? ivec3(1, 2, 0) : ivec3(2, 0, 1);
-	median = ivec3(3) - minor - major;
-	weight = clamp((vec2(n[major.x], n[median.x]) - 0.5773) / (1.0 - 0.5773), 0.0, 1.0);
-	weight = weight * weight;
-	weight /= max(weight.x + weight.y, 1e-4);
-}
+#include "res://assets/palette/shaders/biplanar.gdshaderinc"
 
 void fragment() {
 	vec3 p = model_pos / metres_per_repeat;
