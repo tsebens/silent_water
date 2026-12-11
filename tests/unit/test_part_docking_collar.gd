@@ -3,7 +3,7 @@ extends TestCase
 ## seal ring round the clear bore, the lit ring as its own node, and the Seal and Hatch anchors.
 
 const SCENE: String = "res://assets/models/facility_parts/docking_collar/docking_collar.tscn"
-const TRIANGLE_BUDGET: int = 2000
+const TRIANGLE_BUDGET: int = 5200
 ## The sub's dorsal hatch (m) and the margin a collar's bore keeps round it (cadkit facility_checks).
 const DORSAL_HATCH_M: float = 0.75
 const COLLAR_MARGIN_M: float = 0.2

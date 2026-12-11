@@ -35,7 +35,8 @@ seal_ring_mm:
 - 1160.0
 - 1520.0
 uses: []
-triangles: 1232
+triangle_budget: 5200
+triangles: 4768
 built_by: tools/cadkit/scenes/docking_collar.py
 files:
 - component.yaml

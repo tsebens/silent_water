@@ -29,8 +29,8 @@ from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "docking_collar", "facility_parts"
 USES: list[str] = []
-SIDES = 24
-BUDGET = 2000                     # the facility_parts budget
+SIDES = 128
+BUDGET = 5200                     # approved above the facility_parts 2,000: four times the first build, for a round silhouette (Tristan 2026-12-11)
 
 DORSAL_HATCH = 750.0              # the sub's dorsal hatch (sub_interior program: hatch_width_m)
 SCOUT_INSERT_D = 1300.0           # the scout's roof insert (scout program: hatches.collar_diameter_m)
@@ -116,7 +116,7 @@ def build() -> dict:
     high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
     blender_bake.bake_maps(d / f"{SLUG}_body.glb", high)
     tris = rep["triangles"] + lrep["triangles"]
-    expect(tris <= BUDGET, f"{tris} triangles; facility_parts budget {BUDGET}")
+    expect(tris <= BUDGET, f"{tris} triangles; this collar's budget is {BUDGET}")
     face = FLANGE_T + BODY_L
     seal_z = (face + SEAL_T) / 1000
     s = Scene("DockingCollar", script=None)
@@ -146,6 +146,7 @@ def build() -> dict:
         "clear_bore_mm": CLEAR,
         "seal_ring_mm": [2 * SEAL_R_IN, 2 * SEAL_R_OUT],
         "uses": USES,
+        "triangle_budget": BUDGET,
         "triangles": tris,
     })
     return {"slug": SLUG, "triangles": tris}
