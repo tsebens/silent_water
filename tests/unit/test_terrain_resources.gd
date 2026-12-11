@@ -59,7 +59,7 @@ func test_placeholder_list_loads_and_is_valid() -> void:
 		expect(s.depth_band.x >= -520.0 and s.depth_band.y <= -60.0, "%s band inside the preset range" % s.id)
 	expect_eq(list.stations[0].id, &"station_a")
 	expect_eq(list.stations[0].attractors[0].feature, &"chasm")
-	expect_near(list.stations[0].attractors[0].max_m, 200.0)
+	expect_near(list.stations[0].attractors[0].max_m, -1.0)  # a pull, not a requirement (#2311)
 	expect(list.stations[1].attractors.is_empty(), "station_b has none")
 	expect_eq(list.stations[7].attractors[0].feature, &"vent")
 

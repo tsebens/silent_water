@@ -35,14 +35,15 @@ var stage: StringName = &"landforms"
 
 
 ## Run [method TerrainGenerator.generate] with these inputs on a worker.
+## With [param retry_seeds], a rejected seed is followed by those in turn ([method TerrainGenerator.generate_first_viable]).
 static func start(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int,
-		network_tuning: NetworkTuning = null, with_network: bool = true) -> TerrainJob:
+		network_tuning: NetworkTuning = null, with_network: bool = true, retry_seeds: Array[int] = []) -> TerrainJob:
 	var job: TerrainJob = TerrainJob.new()
 	job._with_network = with_network
 	job._hook_drain()
 	_live.append(job)
 	job._task_id = WorkerThreadPool.add_task(
-			job._run.bind(preset, stations, rules, seed_value, network_tuning), false, "terrain generation")
+			job._run.bind(preset, stations, rules, seed_value, network_tuning, retry_seeds), false, "terrain generation")
 	return job
 
 
@@ -121,12 +122,22 @@ func _total_weight() -> float:
 
 
 func _run(preset: MapPreset, stations: StationList, rules: TerrainRules, seed_value: int,
-		network_tuning: NetworkTuning) -> void:
-	var out: TerrainOutput = TerrainGenerator.generate(preset, stations, rules, seed_value, network_tuning,
-			_with_network, _on_stage)
+		network_tuning: NetworkTuning, retry_seeds: Array[int]) -> void:
+	var seeds: Array[int] = [seed_value]
+	seeds.append_array(retry_seeds)
+	var out: TerrainOutput = TerrainGenerator.generate_first_viable(preset, stations, rules, seeds, network_tuning,
+			_with_network, _on_stage, _on_attempt)
 	_mutex.lock()
 	_output = out
 	_finished = true
+	_mutex.unlock()
+
+
+## Runs on the worker before each retry: the progress starts over.
+func _on_attempt(_index: int) -> void:
+	_mutex.lock()
+	_completed.clear()
+	stage = STAGES[0]
 	_mutex.unlock()
 
 

@@ -3,14 +3,14 @@ extends Node
 ## Renders a review shot of the game scene from a named viewpoint at a chosen depth (needs a display server; see
 ## tools/shot.sh, which wraps this). Single player, no networking, no input; it quits on its own.
 ##   godot --path . res://tests/world_shot.tscn -- <camera> [--depth <m>] [--light day|night] [--out <png>]
-##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures] [--lamps on|off] [--seed <n>] [--banks]
+##       [--size WxH] [--frames <n>] [--sheet <d1,d2,...>] [--no-creatures] [--lamps on|off] [--seed <n>]
 ##       [--floor [<m>]]
 ## Cameras: the program's cameras by id (assets/models/vehicles/sub_interior/program.yaml, via layout.json),
 ## `pilot_eye` (seated at the helm, level) and `outside_<dir>` (dir: bow, stern, port, starboard, top, bottom).
-## `bank_top` and `bank_edge` are world cameras on the shallowest bank of the terrain (use with `--banks` and a seed
-## that has banks, e.g. `--seed 11`): 3 m over the bank's highest ground looking down its slope, and 3 m over the
+## `bank_top` and `bank_edge` are world cameras on the terrain's shallows (the names date from the flat-topped banks,
+## #2311): 3 m over the highest ground looking down its slope, and 3 m over the
 ## ground where it falls below BANK_EDGE_DEPTH_M looking back up. They ignore --depth (the sub sits 30 m behind).
-## `--banks` keeps the shallow banks that the dive map leaves out (DiveTerrain.with_banks); `--seed` picks the terrain.
+## `--seed` picks the terrain.
 ## `--floor [<m>]` sits the sub <m> metres (default 4) over the seabed, at the terrain sample nearest the start whose
 ## ground is at each --depth (so a sheet of depths shows each band's floor); without it the sub floats in open water.
 ## Depth is metres below the physical surface (0). `--sheet` tiles one shot per depth, with captions, into --out.
@@ -42,7 +42,7 @@ var _floor_out: TerrainOutput
 static func parse_args(args: PackedStringArray) -> Dictionary:
 	var out: Dictionary = {
 		"camera": "", "depth": 0.0, "depths": [] as Array[float], "light": "day", "lamps": "", "out": "",
-		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "banks": false, "seed": -1, "floor": -1.0, "errors": [] as Array[String],
+		"size": Vector2i(1280, 720), "frames": DEFAULT_FRAMES, "sheet": false, "no_creatures": false, "seed": -1, "floor": -1.0, "errors": [] as Array[String],
 	}
 	var errors: Array[String] = out["errors"]
 	var i: int = 0
@@ -91,10 +91,6 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 				if took_next:
 					i -= 1
 				out["no_creatures"] = true
-			"--banks":
-				if took_next:
-					i -= 1
-				out["banks"] = true
 			"--floor":
 				# The height is optional: a following option or camera name is not its value.
 				if took_next and not val.is_valid_float():
@@ -291,7 +287,6 @@ func _ready() -> void:
 	get_window().size = size
 	DevSettings.night = String(cfg["light"]) == "night"
 	DevSettings.no_creatures = bool(cfg["no_creatures"])
-	DiveTerrain.with_banks = bool(cfg["banks"])
 	_game = GAME_SCENE.instantiate() as Game
 	# Build the terrain on this thread, as headless runs do: a rendered run would otherwise start it on a worker
 	# behind the loading screen (#1808), and the shot would capture the loading screen, or quit mid-job and abort.
@@ -371,15 +366,15 @@ func _run(cfg: Dictionary) -> void:
 
 
 ## Puts the sub BANK_SUB_BEHIND_M behind a world camera on the bank and sets `_bank_world`/`_bank_look`; false if the
-## terrain has no bank (the log says to pass --banks and a seed that has one).
+## terrain has no shallow ground (the log says to try another seed).
 func _place_bank_camera(which: String) -> bool:
 	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
 	if out == null:
-		printerr("[shot] no terrain for seed %d (try --banks --seed 11)" % _game.site_seed)
+		printerr("[shot] no terrain for seed %d (try another --seed)" % _game.site_seed)
 		return false
 	var v: Dictionary = bank_view(out, which)
 	if not bool(v["found"]):
-		printerr("[shot] seed %d has no bank (pass --banks and a seed with banks, e.g. --seed 11)" % _game.site_seed)
+		printerr("[shot] seed %d has no shallow ground (try another --seed)" % _game.site_seed)
 		return false
 	var pos: Vector3 = v["pos"]
 	var look: Vector3 = v["look"]

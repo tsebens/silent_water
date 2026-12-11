@@ -5,8 +5,10 @@ extends TestCase
 ## route (raw cell path, after shortcut and chaikin, draped), to find which stage adds climb.
 
 const SEEDS: int = 3
-## Total line length may rise by this factor against cost 0.
-const MAX_LENGTH_RATIO: float = 1.25
+## Total line length may rise by this factor against cost 0. It was 1.25 before the maps had shallows (#2311): with a
+## shallow terrace in the map a line can save far more climb by going round (seed 4: 915 to 269 m/km for 1.42 times
+## the length).
+const MAX_LENGTH_RATIO: float = 1.5
 ## Sampling step along a cable when measuring (m).
 const STEP_M: float = 1.0
 
