@@ -104,12 +104,16 @@ func test_baked_maps_feed_the_worn_looks() -> void:
 		expect(ResourceLoader.exists("res://assets/models/facility_parts/docking_collar/docking_collar_body_%s.png" % kind), "the body has its baked %s map" % kind)
 	var n: Node3D = _make()
 	var worn: int = 0
+	var sub_paints: int = 0
 	for m: Node in n.get_node(^"Body").find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = m as MeshInstance3D
 		for s: int in mi.mesh.get_surface_count():
 			var mat: MaterialInstance = mi.get_active_material(s) as MaterialInstance
 			if mat != null:
 				worn += 1
-				expect(mat.overrides.has(&"edge_map"), "surface %d: the look has this part's edge map" % s)
+				var sub_paint: bool = mat.get_parent_shader().resource_path.ends_with("edge_wear_paint.gdshader")
+				sub_paints += 1 if sub_paint else 0
+				expect(mat.overrides.has(&"wear_map" if sub_paint else &"edge_map"), "surface %d: the look has this part's wear mask" % s)
+	expect_eq(sub_paints, 1, "the flange wears as the sub's hull does (edge_wear_paint)")
 	expect_eq(worn, 3, "the painted drum, the flange and the seal use worn looks fed by the maps")
 	n.queue_free()

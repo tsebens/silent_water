@@ -13,7 +13,8 @@ where the sub's hatch ring comes to rest; `Hatch` is the bore's centre on the mo
 hatch or shaft begins. Static; no script. The docking behaviour and the structure's hatch are other arcs.
 
 The drum and lugs are painted orange (`control_interface`: a point of interaction, Tristan 2026-12-11) and the flange is
-painted steel (`hull_metal`); both roles have a worn look, fed by baked maps. The game mesh stays the low-poly built
+painted steel (`hull_metal`); both have a worn look fed by baked maps. The flange's is the sub hull's own paint
+(`_wear_map`); the drum, lugs and seal use the cadkit looks. The game mesh stays the low-poly built
 here: the maps (normal, AO, edge mask) are baked onto it from a high-poly of the same solids with every edge filleted
 (HI_FILLET), by cadkit's map bake (docs/asset_process.md, 8.3). This is not the `bake=` option, which would re-mesh the
 game GLB from the filleted shapes.
@@ -21,7 +22,9 @@ game GLB from the filleted shapes.
 import json
 import math
 
-from cadkit import bake as bake_stage, blender_bake
+from PIL import Image
+
+from cadkit import bake as bake_stage, blender_bake, drift
 from cadkit import facility_checks as fc
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, prism
 from cadkit.library import note, out_dir, res, write_entry
@@ -91,6 +94,20 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     return body, lit
 
 
+def _wear_map(d) -> None:
+    """The flange wears as the sub's hull does (Tristan 2026-12-11): its material, materials/docking_collar_body_hull_metal.tres,
+    is an instance of the scout's hull paint on edge_wear_paint.gdshader. That shader reads one map per part, R occlusion
+    and G the convex-edge mask, so pack the two baked maps into it."""
+    glb = d / f"{SLUG}_body.glb"
+    ao = Image.open(d / f"{SLUG}_body_ao.png").convert("L")
+    edges = Image.open(d / f"{SLUG}_body_edges.png").convert("L")
+    dest = d / f"{SLUG}_body_wear.png"
+    Image.merge("RGB", (ao, edges, Image.new("L", ao.size, 0))).save(dest, optimize=True)
+    blender_bake.write_import(dest, normal=False)
+    drift.stamp_map(dest, glb)
+    note(dest)
+
+
 def _review(d, face_m: float) -> None:
     c = [0.0, 0.0, face_m / 2]
     cams = [
@@ -115,6 +132,7 @@ def build() -> dict:
     hi, _ = bake_stage.filleted(body, HI_FILLET)
     high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
     blender_bake.bake_maps(d / f"{SLUG}_body.glb", high)
+    _wear_map(d)
     tris = rep["triangles"] + lrep["triangles"]
     expect(tris <= BUDGET, f"{tris} triangles; this collar's budget is {BUDGET}")
     face = FLANGE_T + BODY_L
