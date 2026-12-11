@@ -94,6 +94,27 @@ func test_golden_digest_guards_generator_version() -> void:
 			"GENERATOR_VERSION changed: update GOLDEN_VERSION and GOLDEN_DIGEST here together")
 	expect_eq(digest, GOLDEN_DIGEST,
 			"generator output changed: bump TerrainCache.GENERATOR_VERSION, then update GOLDEN_VERSION and GOLDEN_DIGEST")
+	if digest != GOLDEN_DIGEST:
+		# Which part moved: compare these between two machines, or before and after a change.
+		print("golden parts: ", _golden_parts(out))
+
+
+## A short hash of each part of the golden digest, by name.
+func _golden_parts(out: TerrainOutput) -> Dictionary:
+	var named: Dictionary = {"height": out.height.data, "sediment": out.sediment.data,
+			"accumulation": out.accumulation.data, "start": out.start, "territory": out.territory,
+			"pad_levels": out.pad_levels, "landform_classes": out.landform_classes,
+			"placements": str(out.placements.keys()), "network": out.network.digest() if out.network != null else ""}
+	var res: Dictionary = {}
+	for k: String in named:
+		res[k] = var_to_bytes(named[k]).hex_encode().sha256_text().left(12)
+	var lo: float = INF
+	var hi: float = -INF
+	for v: float in out.height.data:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	res["height_range"] = "%.9f..%.9f" % [lo, hi]
+	return res
 
 
 func test_hit_equals_fresh_run() -> void:
