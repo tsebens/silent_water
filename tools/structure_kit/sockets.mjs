@@ -28,7 +28,7 @@ for (const node of nodes) {
   const r = recorded.get(node.name) ?? {};
   sockets.push({ name: node.name, kind: m[1], id: m[2], position: (node.translation ?? [0, 0, 0]).map(round), normal,
     size: r.size ?? null, live: r.live ?? null, mass: r.mass ?? null, side: r.side ?? null,
-    ...(r.gauge ? { gauge: r.gauge } : {}), ...(r.rise ? { rise: r.rise } : {}) });
+    ...(r.gauge ? { gauge: r.gauge } : {}), ...(r.rise ? { rise: r.rise } : {}), ...(r.rungs ? { rungs: r.rungs } : {}) });
 }
 for (const s of sockets) {
   const size = s.size ? `${s.size[0]} x ${s.size[1]} m` : 'size not recorded';

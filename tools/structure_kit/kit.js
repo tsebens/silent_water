@@ -688,11 +688,16 @@ function structureKit(root, roles = KIT_ROLES) {
   // opts: id, at [u, v of its foot], to (v of its head; default the wall's top), width. Ribs keep clear of it.
   // `Socket_ladder_<id>` at its foot on the wall, +Z out of the wall, with its rise recorded.
   function ladder(f, opts = {}) {
-    const { id = fail('ladder: give an id'), at, width = 0.5 } = opts, to = opts.to ?? f.height;
-    if (to <= at[1]) fail(`ladder '${id}': its head is not above its foot`);
+    // The shared ladder asset (assets/models/facility_parts/ladder) is 0.4 m wide with a rung every 0.3 m, so the
+    // rise is taken to the nearest whole number of rungs and the socket records the count.
+    const PITCH = 0.3;
+    const { id = fail('ladder: give an id'), at, width = 0.4 } = opts, want = opts.to ?? f.height;
+    if (want <= at[1]) fail(`ladder '${id}': its head is not above its foot`);
+    const rungs = Math.max(2, Math.round((want - at[1]) / PITCH)), to = at[1] + rungs * PITCH;
     f.openings.push({ id, u0: at[0] - width / 2 - 0.1, u1: at[0] + width / 2 + 0.1, v0: at[1], v1: to });
     const socket = addSocket(f, 'ladder', id, at[0], at[1], [width, +(to - at[1]).toFixed(3)], true);
     socket.rise = socket.size[1];
+    socket.rungs = rungs;
     return socket;
   }
 

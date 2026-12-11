@@ -1,6 +1,6 @@
 // Write the Godot scene for a baked structure-kit model (#2377): the baked GLB under a SurfaceMaterialMap
 // (src/lab/surface_material_map.gd), and one Marker3D per socket under `Sockets`, +Z out of the wall, with the
-// socket's record (kind, size, live, gauge, rise) as node metadata. The baker joins the model into one mesh and
+// socket's record (kind, size, live, gauge, rise, rungs) as node metadata. The baker joins the model into one mesh and
 // drops its empty nodes, so the sockets come from the kit's own GLB (sockets.mjs writes the list).
 //   node tools/structure_kit/scene.mjs <scene.json> <sockets.json> <out.tscn>
 // scene.json: { "root": "PowerPlantHallKit", "model": "res://…/model.glb",
@@ -49,6 +49,7 @@ for (const s of sockets) {
   if (s.live !== null) lines.push(`metadata/live = ${s.live}`);
   if (s.gauge) lines.push(`metadata/gauge = &"${s.gauge}"`);
   if (s.rise) lines.push(`metadata/rise = ${num(s.rise)}`);
+  if (s.rungs) lines.push(`metadata/rungs = ${s.rungs}`);
 }
 writeFileSync(out, lines.join('\n') + '\n');
 console.log(`${out}: ${Object.keys(spec.materials).length} materials, ${sockets.length} sockets`);

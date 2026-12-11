@@ -30,7 +30,7 @@ hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing 
 | `kit.gantry(name, a, b, opts)` | A steel truss beam on a splayed trestle at each end |
 | `kit.tunnelPort(face, opts)` | A heavy concrete portal, blank until a tunnel is fitted, and its socket |
 | `kit.mount(face, opts)` | A socket on a wall and nothing else: the place for an existing part or scene |
-| `kit.ladder(face, opts)` | The place for the shared ladder asset: a socket with its rise recorded; nothing built |
+| `kit.ladder(face, opts)` | The place for the shared ladder asset (`assets/models/facility_parts/ladder`): a socket with its rise, taken to a whole number of 0.3 m rungs, and the rung count; nothing built |
 | `kit.envelope(mass, opts)` | The room inside a mass, one box per level; recorded for layouts, not built |
 | `kit.anchor(kind, id, at, opts)` | A socket that is not on a wall: where a mast or other existing part stands |
 | `kit.strut(name, from, to, opts)` | A round or square brace between two points, with landing pads |
@@ -56,8 +56,9 @@ hall (#2364's concept and program) rebuilt with the kit: 69 lines against the ha
   a gland socket (`Socket_gland_<id>`, +Z out along the cable, with the gland part's gauge recorded) and nothing more.
   `pipeRun` is for the structure's own fixed plumbing.
 - **Where the kit stops.** Anything with behaviour, or that many structures share, is its own scene and the kit only
-  marks its place: tunnel segments (`tunnelPort`), the docking collar (`mount` or `anchor`, kind `collar`), ladders
-  (`ladder`: rung spacing, collision and the climb animation belong to one shared asset), the cable gland, the marker
+  marks its place: tunnel segments (`tunnelPort`), the docking collar (`mount` or `anchor`, kind `collar`; the scene is
+  `assets/models/facility_parts/docking_collar`, placed with its +Z on the socket's), ladders (`ladder`: rung spacing,
+  collision and the climb belong to the shared `assets/models/facility_parts/ladder`, which takes the socket's `rungs`), the cable gland, the marker
   mast, the readout housing and the service hatch. The scene that uses the model fits them on the sockets.
 - **Walls are never cut.** An opening is a leaf in a proud frame. `live: false` blanks it with a plate.
 - **Sockets:** every opening adds an empty node `Socket_<kind>_<id>` at its centre on the wall, +Z out of the wall and
