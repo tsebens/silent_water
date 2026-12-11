@@ -4,8 +4,10 @@ extends Node3D
 ## presets and palette colours, and an orbit camera (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the
 ## pivot) that Tab swaps with a free-flying one (WASD moves, Q and E go down and up, Shift is fast, hold the
 ## right mouse button to look; Home resets). N switches between the day and night presets, B adds or frees the decorations, Escape quits. It reads the handoff the
-## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and draws the macro grid with the map-view mesh
-## builder. The detail pass is not run. No autoload is needed, and nothing in the game refers to this scene.
+## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and builds the dive's ground as the game does
+## (#2390): a [TerrainSite] on the game's terrain material, its 2 m detail tiles filled in on the worker pool nearest
+## the start first (the hint counts them), and the game's decoration streamed in around the orbit pivot (or the
+## flying camera). No autoload is needed, and nothing in the game refers to this scene.
 
 const FOV_DEG: float = 70.0
 const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Home resets, N day/night, B decorations, G Lab/full water, [ ] fog, - = darkening, Esc quits"
@@ -28,12 +30,18 @@ var sub_frame: SubFrame
 var lighting: SurfaceLighting
 var water_path: WaterPath
 var water: TerrainLabWaterSettings = TerrainLabWaterSettings.new()
-## Decoration is placed within this of the camera's focus (the start point) (m).
+## Decoration is placed within this of the focus, the orbit pivot or the flying camera (m): the game's radius around the sub.
 const DECORATION_RADIUS_M: float = 100.0
-## Whether the decorated tile is shown; B toggles it.
+## The preview shows the whole map from above with a fraction of the game's fog, so the site culls no tile by distance.
+const NO_CULL_M: float = 1.0e7
+## Whether decoration is placed; B toggles it.
 var decorations_on: bool = false
-var decor_tile: DecoratorTile = null
-var _decor_cache: Dictionary = {}
+## The dive's ground, built as the game builds it.
+var site: TerrainSite = null
+## Whether to fill in the 2 m detail tiles. False keeps the macro ground: for tests about the camera or the handoff,
+## which would otherwise pay the detail pass's whole-map preparation on every scene.
+var detail: bool = true
+var _progress: Vector2i = Vector2i(-1, -1)
 ## What went wrong, or "" when the scene built.
 var problem: String = ""
 
@@ -60,13 +68,16 @@ func build(c: TerrainConfiguration) -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	var terrain: MeshInstance3D = MeshInstance3D.new()
-	terrain.name = "Terrain"
-	terrain.mesh = TerrainLabMesh.build(output.height)
-	var mat: WorldRoleMaterial = WorldRoleMaterial.make(&"", 0.95)
-	mat.vertex_color = true
-	terrain.material_override = mat
-	world.add_child(terrain)
+	site = TerrainSite.new()
+	site.name = "Site"
+	site.fog_distance = NO_CULL_M
+	# Nothing in the preview collides, so only the tile under the focus gets a body.
+	site.collision_range = 0.0
+	site.decoration_radius = 0.0
+	world.add_child(site)
+	site.build(output)
+	if detail:
+		site.begin_detail(c.stations, c.preset, c.rules, c.seed_value)
 
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -120,29 +131,24 @@ func build(c: TerrainConfiguration) -> void:
 	set_decorations(c.decorations)
 
 
-## Adds (on) or frees (off) the decorated tile: the registry's props for the area around the start, placed from the
-## map's seed. Needs the generator's biome map; without one nothing is placed.
+## Turns the site's decoration on (the game's props streamed in around the focus) or off (every prop freed).
 func set_decorations(on: bool) -> void:
 	decorations_on = on
-	if decor_tile != null:
-		decor_tile.free()
-		decor_tile = null
-	if not on or output == null or output.height == null or world == null:
+	if site == null:
 		return
-	var rect: Rect2 = decoration_rect()
-	var placed: Array[Decorator.Placed] = Decorator.place(output, DecorationRegistry.load_dir(), rect)
-	decor_tile = DecoratorTile.new()
-	decor_tile.name = "Decoration"
-	decor_tile.build(placed, _decor_cache)
-	world.add_child(decor_tile)
+	site.decoration_radius = DECORATION_RADIUS_M if on else 0.0
+	focus_site()
 
 
-## World x, z rectangle that is decorated: a square of [constant DECORATION_RADIUS_M] around the start, kept on the map.
-func decoration_rect() -> Rect2:
-	var g: TerrainGrid = output.height
-	var r: float = DECORATION_RADIUS_M
-	var rect: Rect2 = Rect2(output.start.x - r, output.start.y - r, 2.0 * r, 2.0 * r)
-	return rect.intersection(Rect2(-g.width_m() / 2.0, -g.length_m() / 2.0, g.width_m(), g.length_m()))
+## The point decoration is placed around: the orbit pivot, or the flying camera's position.
+func focus_point() -> Vector3:
+	return orbit_model.pivot if orbit_mode else camera_model.position
+
+
+## Tells the site where the view is, as the game does each frame with the sub: decoration follows the focus.
+func focus_site() -> void:
+	if site != null and site.output != null:
+		site.update_focus(focus_point(), [focus_point()] as Array[Vector3])
 
 
 ## Puts the camera in the map view's default view of the generated map.
@@ -222,7 +228,17 @@ func set_pivot_at(pos: Vector2) -> bool:
 
 func _update_hint() -> void:
 	if hint_label != null:
-		hint_label.text = (HINT_ORBIT if orbit_mode else HINT_FLY) + " [" + water.summary() + "]"
+		hint_label.text = (HINT_ORBIT if orbit_mode else HINT_FLY) + " [" + water.summary() + "]" + detail_summary()
+
+
+## " [detail 120/400]" while the detail tiles fill in, " [detail done]" once they are all in.
+func detail_summary() -> String:
+	if site == null:
+		return ""
+	var p: Vector2i = site.detail_progress()
+	if p.y > 0 and p.x >= p.y:
+		return " [detail done]"
+	return " [detail %d/%d]" % [p.x, p.y]
 
 
 ## Switches between the game's day and night presets.
@@ -311,6 +327,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if site != null:
+		focus_site()
+		var p: Vector2i = site.detail_progress()
+		if p != _progress:
+			_progress = p
+			_update_hint()
 	if orbit_mode or not camera_model.look_held:
 		return
 	var move: Vector3 = Vector3(
