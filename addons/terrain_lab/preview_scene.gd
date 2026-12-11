@@ -4,10 +4,11 @@ extends Node3D
 ## presets and palette colours, and an orbit camera (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the
 ## pivot) that Tab swaps with a free-flying one (WASD moves, Q and E go down and up, Shift is fast, hold the
 ## right mouse button to look; Home resets). N switches between the day and night presets, B adds or frees the decorations, Escape quits. It reads the handoff the
-## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and builds the dive's ground as the game does
-## (#2390): a [TerrainSite] on the game's terrain material, its 2 m detail tiles filled in on the worker pool nearest
-## the start first (the hint counts them), and the game's decoration streamed in around the orbit pivot (or the
-## flying camera). No autoload is needed, and nothing in the game refers to this scene.
+## lab wrote ([TerrainLabPreviewLauncher]), runs the generator on it, and builds the dive as the game does
+## ([TerrainLabDiveBuild], #2389): the 2 m detail ground filled in nearest the start first (the hint counts the tiles),
+## the game's decoration streamed in around the orbit pivot (or the flying camera), the cables, junction vaults and
+## power plant, the objective's sensor array, and a pad outline at every other placed site. No autoload is needed, and
+## nothing in the game refers to this scene.
 
 const FOV_DEG: float = 70.0
 const HINT_ORBIT: String = "Orbit: middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets the pivot, Tab flies, Home resets, N day/night, B decorations, G Lab/full water, [ ] fog, - = darkening, Esc quits"
@@ -30,13 +31,11 @@ var sub_frame: SubFrame
 var lighting: SurfaceLighting
 var water_path: WaterPath
 var water: TerrainLabWaterSettings = TerrainLabWaterSettings.new()
-## Decoration is placed within this of the focus, the orbit pivot or the flying camera (m): the game's radius around the sub.
-const DECORATION_RADIUS_M: float = 100.0
-## The preview shows the whole map from above with a fraction of the game's fog, so the site culls no tile by distance.
-const NO_CULL_M: float = 1.0e7
 ## Whether decoration is placed; B toggles it.
 var decorations_on: bool = false
-## The dive's ground, built as the game builds it.
+## The dive as the game builds it: ground, decoration, network and structures.
+var dive: TerrainLabDiveBuild = null
+## The dive's ground ([member TerrainLabDiveBuild.site]).
 var site: TerrainSite = null
 ## Whether to fill in the 2 m detail tiles. False keeps the macro ground: for tests about the camera or the handoff,
 ## which would otherwise pay the detail pass's whole-map preparation on every scene.
@@ -68,16 +67,11 @@ func build(c: TerrainConfiguration) -> void:
 	world = Node3D.new()
 	world.name = "World"
 	add_child(world)
-	site = TerrainSite.new()
-	site.name = "Site"
-	site.fog_distance = NO_CULL_M
-	# Nothing in the preview collides, so only the tile under the focus gets a body.
-	site.collision_range = 0.0
-	site.decoration_radius = 0.0
-	world.add_child(site)
-	site.build(output)
-	if detail:
-		site.begin_detail(c.stations, c.preset, c.rules, c.seed_value)
+	dive = TerrainLabDiveBuild.new()
+	dive.name = "Dive"
+	world.add_child(dive)
+	dive.build(c, output, detail)
+	site = dive.site
 
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -134,9 +128,9 @@ func build(c: TerrainConfiguration) -> void:
 ## Turns the site's decoration on (the game's props streamed in around the focus) or off (every prop freed).
 func set_decorations(on: bool) -> void:
 	decorations_on = on
-	if site == null:
+	if dive == null:
 		return
-	site.decoration_radius = DECORATION_RADIUS_M if on else 0.0
+	dive.set_decorations(on)
 	focus_site()
 
 
@@ -145,10 +139,10 @@ func focus_point() -> Vector3:
 	return orbit_model.pivot if orbit_mode else camera_model.position
 
 
-## Tells the site where the view is, as the game does each frame with the sub: decoration follows the focus.
+## Tells the dive where the view is, as the game does each frame with the sub: decoration follows the focus.
 func focus_site() -> void:
-	if site != null and site.output != null:
-		site.update_focus(focus_point(), [focus_point()] as Array[Vector3])
+	if dive != null:
+		dive.focus(focus_point())
 
 
 ## Puts the camera in the map view's default view of the generated map.
@@ -228,17 +222,20 @@ func set_pivot_at(pos: Vector2) -> bool:
 
 func _update_hint() -> void:
 	if hint_label != null:
-		hint_label.text = (HINT_ORBIT if orbit_mode else HINT_FLY) + " [" + water.summary() + "]" + detail_summary()
+		hint_label.text = (HINT_ORBIT if orbit_mode else HINT_FLY) + " [" + water.summary() + "]" + gate_summary() + detail_summary()
 
 
 ## " [detail 120/400]" while the detail tiles fill in, " [detail done]" once they are all in.
 func detail_summary() -> String:
-	if site == null:
+	return dive.detail_summary() if dive != null else ""
+
+
+## " [stopped at late_gate: no network]" when the map failed a gate after its ground was made, so the network stage
+## never ran; "" when the map passed.
+func gate_summary() -> String:
+	if output == null or output.ok:
 		return ""
-	var p: Vector2i = site.detail_progress()
-	if p.y > 0 and p.x >= p.y:
-		return " [detail done]"
-	return " [detail %d/%d]" % [p.x, p.y]
+	return " [stopped at %s: no network]" % output.stopped_at
 
 
 ## Switches between the game's day and night presets.
