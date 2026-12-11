@@ -186,6 +186,14 @@ func _process(_delta: float) -> void:
 	if _scheduler == null:
 		set_process(false)
 		return
+	step()
+
+
+## One frame of the detail fill: create tiles within [member tile_build_budget_ms], apply the finished ones. The site
+## calls it each frame; an owner whose site gets no frames (the Terrain Lab's map view, in the editor) calls it itself.
+func step() -> void:
+	if _scheduler == null:
+		return
 	build_tiles(tile_build_budget_ms)
 	_scheduler.poll()
 	_check_done()

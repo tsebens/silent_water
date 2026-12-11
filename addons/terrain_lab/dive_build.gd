@@ -8,7 +8,9 @@ extends Node3D
 ## - the network: a [NetworkSite] with every cable, junction vault and power plant of the generator's record;
 ## - structures: the scan objective's sensor array on its pad, and a pad outline at every other placed site (station
 ##   sites have no buildings in a dive yet).
-## The preview builds one ([TerrainLabPreviewScene]); nothing in the game refers to it.
+## The preview builds one ([TerrainLabPreviewScene]), and so does the map view when its full-build layer is on
+## ([TerrainLabMapView]); nothing in the game refers to it. In the editor the site gets no frames of its own, so the
+## owner calls [method step] each frame.
 
 ## Decoration is placed within this of the focus (m): the game's radius around the sub.
 const DECORATION_RADIUS_M: float = 100.0
@@ -52,6 +54,9 @@ func build(c: TerrainConfiguration, out: TerrainOutput, detail: bool = true) -> 
 
 
 func clear() -> void:
+	# Wait out the site's worker jobs first: in the editor its own exit notifications do not run (not a tool script).
+	if site != null:
+		site.clear()
 	for n: Node in [network, sensor_array, pads, site]:
 		if n != null:
 			remove_child(n)
@@ -75,6 +80,12 @@ func focus(point: Vector3) -> void:
 	site.update_focus(point, [point] as Array[Vector3])
 	if network != null:
 		network.update_focus(point)
+
+
+## One frame of the detail fill, for an owner in the editor, where the site's own frame callback does not run.
+func step() -> void:
+	if site != null:
+		site.step()
 
 
 ## " [detail 120/400]" while the detail tiles fill in, " [detail done]" once they are in, "" with no detail pass.

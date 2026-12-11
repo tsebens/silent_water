@@ -53,6 +53,11 @@ The depth tint is always on. These toggles are drawn over it, in this order:
 
 Toggles are remembered per machine.
 
+Two toggles draw nothing themselves:
+
+- **decorations**: the game's decoration (boulders, rock litter, biotic props, vents) in the preview, and in the map view while **full_build** is on.
+- **full_build** (#2392), off by default: each run's map is also built in the map view as the preview builds it (`TerrainLabDiveBuild`): the 2 m detail ground filling in nearest the start first, decoration within 100 m of the orbit pivot, the cables, vaults and power plant, the sensor array and the pad outlines. The macro mesh hides under it, and the lines and overlays still draw on top. It costs a few seconds a run, and a new run replaces a build still filling in. While a build stands, the editor's `water_view_strength` and `water_absorb_strength` globals are set to the Lab's 5 % and 10 %, as in the preview, so deep ground stays readable; they go back to 100 % when it is switched off. Those globals are shared, so other 3D views in the editor see the lighter water meanwhile.
+
 ## Network stage
 
 The last stage of a run is the network layout (`NetworkStage`, the same call the generator makes), from the placed sites, the finished heights, the feature fields, the **Network** group of the input tree and the seed. Editing a network parameter re-runs only this stage. The results panel has a **Network** section: junctions by size, lines and total length by gauge, dead lines (breaks and faulted breakers), route markers, sources, the longest line and the steepest 10 m of any line. The Lab passes no plants or composed work, as the generator does not yet either, so the sources are the external trunks.

@@ -152,3 +152,41 @@ func test_map_view_starts_in_orbit_and_tab_swaps_without_a_jump() -> void:
 	view.toggle_camera_mode()
 	expect(view.orbit_model.transform().is_equal_approx(t), "back to orbit, unchanged")
 	view.free()
+
+
+func test_full_build_layer_builds_the_dive_into_the_view_and_frees_it() -> void:
+	var m: TerrainLabConfigModel = TerrainLabConfigModel.new("user://terrain_lab_map_full_build_dir")
+	m.load_placeholder_stations()
+	m.preset.cell_m = 40.0  # coarse: the suite is near its time limit
+	var cfg: TerrainConfiguration = m.snapshot()
+	var out: TerrainOutput = TerrainGenerator.generate(cfg.preset, cfg.stations, cfg.rules, cfg.seed_value, cfg.network)
+	var view: TerrainLabMapView = TerrainLabMapView.new()
+	runner.add_child(view)
+	view.show_output(out, cfg)
+	expect(view.dive == null, "off by default: no build")
+	view.layers.set_on(TerrainLabLayerModel.FULL_BUILD, true)
+	view.refresh_full_build()
+	expect(view.dive != null and view.dive.site != null, "the layer builds the dive")
+	expect(view.dive.site.detail_progress().y > 0, "its detail fill has begun")
+	expect(not view._mesh_instance.visible, "the macro mesh hides under the build's own ground")
+	expect_eq(view.dive.site.decoration_radius, 0.0, "no decoration while the decorations layer is off")
+	view.layers.set_on(TerrainLabLayerModel.DECORATIONS, true)
+	view.refresh_full_build()
+	expect(view.dive.site.decoration_radius > 0.0, "decoration follows its layer")
+	var first: TerrainLabDiveBuild = view.dive
+	view.show_output(out, cfg)
+	expect(view.dive != null and view.dive != first, "a new map replaces the build")
+	view.layers.set_on(TerrainLabLayerModel.FULL_BUILD, false)
+	view.refresh_full_build()
+	expect(view.dive == null, "off frees it")
+	expect(view._mesh_instance.visible, "and the macro mesh comes back")
+	view.free()
+
+
+func test_full_build_needs_the_runs_configuration() -> void:
+	var view: TerrainLabMapView = TerrainLabMapView.new()
+	runner.add_child(view)
+	view.layers.set_on(TerrainLabLayerModel.FULL_BUILD, true)
+	view.show_output(_out(20, 20))
+	expect(view.dive == null, "no configuration, no build (and no error)")
+	view.free()
