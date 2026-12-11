@@ -96,7 +96,8 @@ def solids() -> tuple[list[Solid], list[Solid]]:
 
 def _wear_map(d) -> None:
     """The flange wears as the sub's hull does (Tristan 2026-12-11): its material, materials/docking_collar_body_hull_metal.tres,
-    is an instance of the scout's hull paint on edge_wear_paint.gdshader. That shader reads one map per part, R occlusion
+    is an instance of the shared grey coat look (assets/palette/looks/coat_grey.tres, the sub hull's paint) on
+    edge_wear_paint.gdshader. That shader reads one map per part, R occlusion
     and G the convex-edge mask, so pack the two baked maps into it."""
     glb = d / f"{SLUG}_body.glb"
     ao = Image.open(d / f"{SLUG}_body_ao.png").convert("L")

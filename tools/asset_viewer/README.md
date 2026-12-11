@@ -31,7 +31,7 @@ game's own shaders and lights, so read colour and wear from this view. It needs 
 and adds about 4 MB.
 
 The live views use the same light rig (`LIGHTS` in `pack.py` mirrors `tests/scene_shot.gd`; change both together),
-Godot's filmic tonemapper, and the wear shader's mask and colours read from the role's look (`assets/materials/looks/`).
+Godot's filmic tonemapper, and the wear shader's mask and colours read from the role's look (`assets/palette/looks/`).
 What they leave out: the look's tiling normal and roughness details, glow, and reflections of the ambient light on
 metal, so bare metal reads darker than in Godot. Switching from the Godot view to a live view keeps the camera where
 the frame's camera stood.

@@ -31,7 +31,7 @@ from cadkit import library
 MAP_PX = 1024
 DETAIL_PX = 256
 METAL = {"infra_metal": 0.6, "infra_metal_light": 0.6, "pipe_metal": 0.6}
-# The wear shader's own defaults (assets/materials/shaders/wear_blend.gdshader), for parameters a look leaves alone.
+# The wear shader's own defaults (assets/palette/shaders/wear_blend.gdshader), for parameters a look leaves alone.
 WEAR_DEFAULTS = {"base_color": [0.42, 0.44, 0.46], "worn_color": [0.78, 0.78, 0.76], "base_roughness": 0.7, "worn_roughness": 0.3,
                  "base_metallic": 0.0, "worn_metallic": 1.0, "tile": 6.0, "edge_lo": 0.15, "edge_hi": 0.55, "edge_strength": 1.0,
                  "base_wear": 0.0, "ao_protects": 0.6, "breakup_scale": 3.0, "breakup_strength": 0.6, "ao_darken": 0.5}
@@ -79,7 +79,7 @@ def role_looks() -> dict[str, str]:
 
 def look(name: str) -> dict | None:
     """A look's wear-shader parameters and its two tiling albedo details, read from its .tres."""
-    path = REPO / f"assets/materials/looks/{name}.tres"
+    path = REPO / f"assets/palette/looks/{name}.tres"
     if not path.is_file():
         return None
     src = path.read_text()

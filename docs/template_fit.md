@@ -102,7 +102,7 @@ baked from the source mesh.
 ### 7. Export to Godot
 
 `godot_export.py <work_dir> <asset_dir>` writes the mesh, one wear map per part, one material per part and finish,
-and a scene that assigns them. The materials use `assets/materials/shaders/edge_wear_paint.gdshader`: the finish's
+and a scene that assigns them. The materials use `assets/palette/shaders/edge_wear_paint.gdshader`: the finish's
 coat, worn to bare metal where the edge mask passes a noisy threshold and occlusion does not protect it.
 
 Check the result with `tests/material_stills.tscn`, which renders a scene from five sun angles (and, with `--mask`,

@@ -137,7 +137,7 @@ function start() {
     t.anisotropy = 8; t.needsUpdate = true; return t; };
   const pixels = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
     g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
-  // The game's wear shader (assets/materials/shaders/wear_blend.gdshader), run once per role into textures: the same
+  // The game's wear shader (assets/palette/shaders/wear_blend.gdshader), run once per role into textures: the same
   // mask from the edge map, occlusion and noise, the look's own colours and tiling albedo details. Its tiling normal
   // and roughness details are left out.
   const fract = (x) => x - Math.floor(x), mix = (a, b, t) => a + (b - a) * t;

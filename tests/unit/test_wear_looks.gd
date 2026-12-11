@@ -1,8 +1,8 @@
 extends TestCase
-## The shared wear shader and its parent looks (assets/materials/): each look is a ShaderMaterial on wear_blend.gdshader,
+## The shared wear shader and its parent looks (assets/palette/): each look is a ShaderMaterial on wear_blend.gdshader,
 ## the noise breakup is on by default, and the colours are palette swatches.
 
-const SHADER_PATH: String = "res://assets/materials/shaders/wear_blend.gdshader"
+const SHADER_PATH: String = "res://assets/palette/shaders/wear_blend.gdshader"
 const LOOKS: Dictionary[String, StringName] = {
 	"painted_steel": &"sub_grey",
 	"orange_paint": &"sub_orange",
@@ -25,7 +25,7 @@ func test_shader_is_at_the_shared_path_only() -> void:
 
 func test_each_look_is_a_wear_blend_shader_material() -> void:
 	for look: String in LOOKS:
-		var m: ShaderMaterial = load("res://assets/materials/looks/%s.tres" % look) as ShaderMaterial
+		var m: ShaderMaterial = load("res://assets/palette/looks/%s.tres" % look) as ShaderMaterial
 		expect(m != null, "%s loads as a ShaderMaterial" % look)
 		if m == null:
 			continue
@@ -37,7 +37,7 @@ func test_each_look_is_a_wear_blend_shader_material() -> void:
 func test_look_colours_are_palette_swatches() -> void:
 	var palette: Palette = Palette.main()
 	for look: String in LOOKS:
-		var m: ShaderMaterial = load("res://assets/materials/looks/%s.tres" % look) as ShaderMaterial
+		var m: ShaderMaterial = load("res://assets/palette/looks/%s.tres" % look) as ShaderMaterial
 		var base: Color = m.get_shader_parameter(&"base_color")
 		var worn: Color = m.get_shader_parameter(&"worn_color")
 		expect(base.is_equal_approx(palette.color(LOOKS[look])), "%s base_color is %s" % [look, LOOKS[look]])

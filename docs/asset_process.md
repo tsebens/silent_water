@@ -403,7 +403,7 @@ The split is the same for every generated asset, and it is what lets Tristan's c
 | Owner | Owns | Never |
 | --- | --- | --- |
 | **Agents** | Geometry: the build scripts, and the **default role** each part is given (`Solid(back, "upholstery")`). | Change a role `.tres`, `assets/palette/lookdev/look_dev.tscn` or an Import-dock override (an `.import` that names an external material) unless the arc or issue asks for it. |
-| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/materials/looks/`), the look-dev scene `res://assets/palette/lookdev/look_dev.tscn`, and Import-dock material overrides. | |
+| **Tristan** | The look: the role files `assets/palette/roles/*.tres` (and the looks in `assets/palette/looks/`), the look-dev scene `res://assets/palette/lookdev/look_dev.tscn`, and Import-dock material overrides. | |
 
 A look pass is a Backlog issue assigned to Tristan, never an arc. If an agent's PR does change a role file, the
 look-dev scene or an `.import` override (the arc asked for it), the PR body says so and review calls it out
@@ -598,7 +598,7 @@ asset's materials are `materials/<part>_<role>.tres`. High-poly meshes stay in t
 2. Run `cadkit build` (Blender must be available: `ASSET_BLENDER_RUNNER`, 8.3). It writes the GLBs, the three maps per
    part and each map's `.import`. Commit the maps; they are generated, never edited.
 3. Open the project once so Godot imports. For each surface named after a role that has a look (a file
-   `assets/materials/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `hull_metal` and
+   `assets/palette/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `hull_metal` and
    `interior_panel` take `painted_steel`, `control_interface` takes `orange_paint`, `interior_dark` and `trim_black`
    take `dark_paint`), the import creates `materials/<part>_<role>.tres` once: a `MaterialInstance` whose parent is the
    look and whose overrides are the part's three maps. Commit those files. A role with no look keeps its projected role
@@ -608,12 +608,12 @@ asset's materials are `materials/<part>_<role>.tres`. High-poly meshes stay in t
    and off.
 
 **Walkthrough 2: make a new look.** (A look pass is Tristan's: `docs/asset_process.md` 6.8; do it only when asked.)
-1. Duplicate the nearest look in `assets/materials/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it
+1. Duplicate the nearest look in `assets/palette/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it
    after the surface (`brushed_aluminium.tres`), never after an asset.
 2. Set its colours from palette swatches, its textures from `assets/palette/textures/<surface>/`, and the wear knobs
    (`edge_lo`, `edge_hi`, `edge_strength`, `base_wear`, `ao_protects`, `breakup_strength`). Tick `show_mask` to see the
    wear mask alone, then clear it.
-3. To give a role this look, name the file after the role (`assets/materials/looks/<role>.tres`), or add the role to
+3. To give a role this look, name the file after the role (`assets/palette/looks/<role>.tres`), or add the role to
    `VertexColorFix.ROLE_LOOKS`. Existing instances already made for that role keep their old parent: re-point their
    `parent` in the Inspector.
 4. Tune it in the editor with an asset in view: every `MaterialInstance` below it updates live.

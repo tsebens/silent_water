@@ -1,7 +1,7 @@
 [gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://bu53upuly0m5u"]
 
 [ext_resource type="Texture2D" path="res://assets/models/facility_parts/docking_collar/docking_collar_body_wear.png" id="1_wear"]
-[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/hull__paint.tres" id="2_hull"]
+[ext_resource type="Material" path="res://assets/palette/looks/coat_grey.tres" id="2_hull"]
 [ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="3_mi"]
 
 [resource]
