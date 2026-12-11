@@ -525,7 +525,9 @@ static func _assign_glands(res: Result, j: NetworkJunction, aims: Dictionary = {
 		if k != up:
 			lines.append(k)
 			others.append(reach[k])
-	var straight: float = wrapf(atan2(reach[up].x, reach[up].y) - GlandTable.heading_of(j.size, 0), -PI, PI)
+	# Snapped to a microradian: atan2's last bit differs between CPUs, and the facing goes into the record's digest,
+	# which every peer must agree on (#2311).
+	var straight: float = snappedf(wrapf(atan2(reach[up].x, reach[up].y) - GlandTable.heading_of(j.size, 0), -PI, PI), 1.0e-6)
 	var vault: float = _vault_radius(j.size)
 	var best: Array = [INF, PackedInt32Array(), straight]
 	for step: int in FACING_STEPS:

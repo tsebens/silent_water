@@ -6,7 +6,7 @@ extends TestCase
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
 const GOLDEN_VERSION: int = 8
-const GOLDEN_DIGEST: String = "42b254c7a72d7dd365a0890003aa667b5ebea4be59687a0ae353bc0466f15bf9"
+const GOLDEN_DIGEST: String = "81b39893e424e93c8ccf104e15fcfecc1ba389a0ca350cc5d593155700e0a22f"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0
@@ -114,6 +114,17 @@ func _golden_parts(out: TerrainOutput) -> Dictionary:
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
 	res["height_range"] = "%.9f..%.9f" % [lo, hi]
+	if out.network != null:
+		var items: PackedStringArray = PackedStringArray()
+		for j: NetworkJunction in out.network.junctions:
+			items.append("J%d:%s facing %s" % [j.id, j.canonical().sha256_text().left(8), var_to_str(j.facing)])
+		for l: NetworkLine in out.network.lines:
+			items.append("L%d:%s" % [l.id, l.canonical().sha256_text().left(8)])
+		for src: NetworkSource in out.network.sources:
+			items.append("S:%s" % src.canonical().sha256_text().left(8))
+		for bind: NetworkBinding in out.network.bindings:
+			items.append("B:%s" % bind.canonical().sha256_text().left(8))
+		res["network_items"] = ", ".join(items)
 	return res
 
 
