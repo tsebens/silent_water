@@ -17,3 +17,21 @@ uv run --project tools/cadkit python tools/asset_viewer/pack.py assets/models/fa
 - A scene whose parts are laid out by a script at runtime (the ladder) shows its parts at their own origins, not
   assembled.
 - The page loads three.js r128 from cdnjs and jsDelivr, so it needs a network connection to open.
+
+## Godot frames (`--godot`)
+
+```bash
+uv run --project tools/cadkit python tools/asset_viewer/pack.py assets/models/facility_parts/docking_collar out.html --godot
+```
+
+`--godot [scene.tscn]` renders the asset's scene in Godot with the review renderer (`tests/scene_shot.tscn`, "white"
+light) from `--frames` angles (default 36) at each of `--elevations` (default `-20,15,50`), and embeds the frames. The
+page opens on them ("Godot render (exact)"): drag or use the arrow keys to step round and up or down. These are the
+game's own shaders and lights, so read colour and wear from this view. It needs `godot`, `xvfb-run` and a Vulkan driver,
+and adds about 4 MB.
+
+The live views use the same light rig (`LIGHTS` in `pack.py` mirrors `tests/scene_shot.gd`; change both together),
+Godot's filmic tonemapper, and the wear shader's mask and colours read from the role's look (`assets/materials/looks/`).
+What they leave out: the look's tiling normal and roughness details, glow, and reflections of the ambient light on
+metal, so bare metal reads darker than in Godot. Switching from the Godot view to a live view keeps the camera where
+the frame's camera stood.
