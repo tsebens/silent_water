@@ -1,0 +1,187 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="__SEARCH__">
+<style>
+/* Layout: one full-height stage for the model, a slim header with the asset's name and counts, and a control strip under it. */
+:root {
+  --bg: #e9edee; --stage: #dfe5e7; --fg: #142025; --muted: #55676e; --line: #c2ccd0; --panel: #f5f7f8; --accent: #c2571a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #071013; --stage: #0b181c; --fg: #e3ecee; --muted: #8fa3aa; --line: #22343a; --panel: #0f1f24; --accent: #ff9040; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #071013; --stage: #0b181c; --fg: #e3ecee; --muted: #8fa3aa; --line: #22343a; --panel: #0f1f24; --accent: #ff9040; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); display: flex; flex-direction: column; }
+.bar { padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; border-bottom: 1px solid var(--line); }
+h1 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; margin: 0; text-wrap: balance; }
+.facts { font-family: var(--font-data); font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.controls { background: var(--panel); gap: 8px 14px; align-items: center; }
+.controls label { font-size: 0.82rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+select, button { font: inherit; font-size: 0.82rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { flex: 1; min-height: 0; position: relative; background: var(--stage); }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.note { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 10px; right: max(16px, env(safe-area-inset-right, 0px));
+  font-size: 0.74rem; color: var(--muted); pointer-events: none; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.9rem; padding: 16px; text-align: center; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono&family=Space+Grotesk:wght@600&display=swap">
+
+<div class="bar">
+  <h1>__TITLE__</h1>
+  <span class="facts" id="facts"></span>
+</div>
+<div class="bar controls">
+  <label>View
+    <select id="view">
+      <option value="look">Worn look</option>
+      <option value="plain">Role colours, no maps</option>
+      <option value="edges">Edge mask</option>
+      <option value="ao">Occlusion</option>
+      <option value="normal">Baked normals</option>
+    </select>
+  </label>
+  <button id="wire" aria-pressed="false">Wireframe</button>
+  <button id="spin" aria-pressed="false">Turntable</button>
+  <button id="reset">Reset view</button>
+</div>
+<div class="stage">
+  <canvas id="c"></canvas>
+  <div id="status">Loading the model…</div>
+  <div class="note">Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan. The game mesh and its baked maps are exact; the worn paint here approximates the Godot shader.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const ASSET = __DATA__;
+const status = document.getElementById('status');
+try { start(); } catch (e) { status.textContent = 'The viewer could not start: ' + e.message; }
+
+function start() {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.9;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 500);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.autoRotateSpeed = 1.5;
+  scene.add(new THREE.HemisphereLight(0xdfeaf0, 0x30383c, 0.5));
+  const key = new THREE.DirectionalLight(0xffffff, 0.95);
+  const fill = new THREE.DirectionalLight(0xbcd6e0, 0.3);
+  camera.add(key); camera.add(fill); scene.add(camera);
+  key.position.set(1.2, 1.6, 1); fill.position.set(-1.5, -0.4, 0.6);
+
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const setGround = () => renderer.setClearColor(new THREE.Color(css('--stage')), 1);
+  setGround();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setGround);
+  new MutationObserver(setGround).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const image = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('a map did not load')); i.src = src; });
+  const texture = (source, srgb) => { const t = new THREE.Texture(source); t.flipY = false; t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding;
+    t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const pixels = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+  // Value noise over UV space, to break the worn band up as the game's shader does.
+  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const noise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return (hash(xi, yi) * (1 - u) + hash(xi + 1, yi) * u) * (1 - v) + (hash(xi, yi + 1) * (1 - u) + hash(xi + 1, yi + 1) * u) * v; };
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+  // The worn surface of one role: paint wearing through to bare steel where the edge mask is high.
+  function worn(edges, role) {
+    const w = edges.width, h = edges.height, col = document.createElement('canvas'), orm = document.createElement('canvas');
+    col.width = orm.width = w; col.height = orm.height = h;
+    const cd = new ImageData(w, h), od = new ImageData(w, h), p = role.color, s = ASSET.bare;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, e = edges.data[i] / 255;
+      const n = 0.55 * noise(x / 9, y / 9) + 0.45 * noise(x / 37, y / 37);
+      const k = smooth(0.04, 0.3, e * (0.35 + 1.5 * n)) * role.wear + 0.08 * smooth(0.62, 0.8, noise(x / 60, y / 60)) * role.wear;
+      const m = Math.min(1, k);
+      for (let c = 0; c < 3; c++) cd.data[i + c] = 255 * (p[c] * (1 - m) + s[c] * m);
+      cd.data[i + 3] = 255;
+      od.data[i] = 255; od.data[i + 1] = 255 * (role.roughness * (1 - m) + 0.38 * m); od.data[i + 2] = 255 * (role.metalness * (1 - m) + 0.55 * m); od.data[i + 3] = 255;
+    }
+    col.getContext('2d').putImageData(cd, 0, 0); orm.getContext('2d').putImageData(od, 0, 0);
+    return { map: texture(col, true), orm: texture(orm, false) };
+  }
+
+  const group = new THREE.Group(); scene.add(group);
+  const entries = [];   // one per mesh surface: the mesh and its material for each view
+  let triangles = 0;
+  const loader = new THREE.GLTFLoader();
+  const load = (part) => new Promise((ok, bad) => loader.load(part.glb, (g) => ok(g.scene), undefined, () => bad(new Error(part.name + ' did not load'))));
+
+  (async () => {
+    for (const part of ASSET.parts) {
+      const root = await load(part);
+      const maps = {};
+      if (part.maps) for (const k of ['normal', 'ao', 'edges']) maps[k] = await image(part.maps[k]);
+      const edgePixels = part.maps ? pixels(maps.edges) : null;
+      const shared = part.maps ? { normal: texture(maps.normal, false), ao: texture(maps.ao, false), edges: texture(maps.edges, false) } : null;
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        if (o.geometry.attributes.uv) o.geometry.setAttribute('uv2', o.geometry.attributes.uv);
+        const role = ASSET.roles[o.material.name] || { color: [0.5, 0.5, 0.5], roughness: 0.7, metalness: 0, wear: 0 };
+        const base = new THREE.Color().setRGB(role.color[0], role.color[1], role.color[2]).convertSRGBToLinear();
+        const plain = new THREE.MeshStandardMaterial({ color: base, roughness: role.roughness, metalness: role.metalness, flatShading: true });
+        if (role.glow) { plain.emissive = new THREE.Color().setRGB(role.glow[0], role.glow[1], role.glow[2]).convertSRGBToLinear(); plain.emissiveIntensity = 1.6; }
+        const views = { plain, look: plain, edges: plain, ao: plain, normal: plain };
+        if (shared) {
+          const look = new THREE.MeshStandardMaterial({ color: base, roughness: role.roughness, metalness: role.metalness, normalMap: shared.normal, aoMap: shared.ao, aoMapIntensity: 1.0 });
+          if (role.wear > 0) { const t = worn(edgePixels, role); look.color.set(0xffffff); look.map = t.map; look.roughnessMap = t.orm; look.metalnessMap = t.orm; look.roughness = 1; look.metalness = 1; }
+          views.look = look;
+          views.edges = new THREE.MeshBasicMaterial({ map: shared.edges });
+          views.ao = new THREE.MeshBasicMaterial({ map: shared.ao });
+          views.normal = new THREE.MeshStandardMaterial({ color: 0xb9c2c6, roughness: 0.55, metalness: 0, normalMap: shared.normal });
+        }
+        entries.push({ mesh: o, views });
+      });
+      group.add(root);
+    }
+    document.getElementById('facts').textContent = `${Math.round(triangles).toLocaleString()} triangles · ${ASSET.size} · ${ASSET.note}`;
+    frame(); apply(); status.hidden = true;
+  })().catch((e) => { status.textContent = 'The model could not be shown: ' + e.message; });
+
+  let home = null;
+  function frame() {
+    const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+    controls.target.copy(c);
+    camera.position.copy(c).add(new THREE.Vector3(0.9, 0.55, 1.25).normalize().multiplyScalar(r / Math.sin(THREE.MathUtils.degToRad(20)) * 1.05));
+    camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+    controls.minDistance = r * 0.3; controls.maxDistance = r * 12; controls.update();
+    home = { pos: camera.position.clone(), target: c.clone() };
+  }
+  const view = document.getElementById('view'), wire = document.getElementById('wire'), spin = document.getElementById('spin');
+  function apply() {
+    for (const e of entries) { e.mesh.material = e.views[view.value]; e.mesh.material.wireframe = wire.getAttribute('aria-pressed') === 'true'; }
+  }
+  const toggle = (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return on; };
+  view.addEventListener('change', apply);
+  wire.addEventListener('click', () => { toggle(wire); for (const e of entries) for (const m of new Set(Object.values(e.views))) m.wireframe = false; apply(); });
+  spin.addEventListener('click', () => { controls.autoRotate = toggle(spin); });
+  document.getElementById('reset').addEventListener('click', () => { if (home) { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); } });
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+    }
+  }
+  (function tick() { resize(); controls.update(); renderer.render(scene, camera); requestAnimationFrame(tick); })();
+}
+</script>
