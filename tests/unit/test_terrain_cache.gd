@@ -97,6 +97,9 @@ func test_golden_digest_guards_generator_version() -> void:
 	if digest != GOLDEN_DIGEST:
 		# Which part moved: compare these between two machines, or before and after a change.
 		print("golden parts: ", _golden_parts(out))
+		if out.network != null:
+			for l: NetworkLine in out.network.lines:
+				print("golden line: ", l.canonical())
 
 
 ## A short hash of each part of the golden digest, by name.
