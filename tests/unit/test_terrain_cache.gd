@@ -6,7 +6,7 @@ extends TestCase
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
 const GOLDEN_VERSION: int = 8
-const GOLDEN_DIGEST: String = "81b39893e424e93c8ccf104e15fcfecc1ba389a0ca350cc5d593155700e0a22f"
+const GOLDEN_DIGEST: String = "501c38ada2b1bcd2cd852c2b198460e0673f5efce0c2daa5754832d90d89a25a"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0
@@ -67,6 +67,26 @@ func _small_output() -> TerrainOutput:
 	return _small
 
 
+## What the golden digest holds of the network: everything the stage decides, with each cable as its ends, its point
+## count and its length to 0.1 m rather than its points. A lead's points come from single-precision sin and cos, whose
+## last bit differs between machines (#2385), so the points themselves cannot be in a digest two machines must share.
+func _network_guard(rec: NetworkRecord) -> String:
+	var items: PackedStringArray = PackedStringArray()
+	for j: NetworkJunction in rec.junctions:
+		items.append(j.canonical())
+	for l: NetworkLine in rec.lines:
+		var length: float = 0.0
+		for i: int in range(1, l.polyline.size()):
+			length += l.polyline[i - 1].distance_to(l.polyline[i])
+		items.append("L|%d|%d|%d|%d|%d|%.1f|%s|%.1f|%d" % [l.id, l.from_junction, l.to_junction, l.gauge,
+				l.polyline.size(), length, str(l.live), l.break_at_m, l.markers.size()])
+	for src: NetworkSource in rec.sources:
+		items.append(src.canonical())
+	for bind: NetworkBinding in rec.bindings:
+		items.append(bind.canonical())
+	return "\n".join(items)
+
+
 ## Stable digest of the parts of an output that the generator decides (timings and elapsed times left out).
 func _golden(out: TerrainOutput) -> String:
 	var parts: Array = [out.ok, out.stopped_at, out.height.data, out.sediment.data, out.accumulation.data,
@@ -77,7 +97,7 @@ func _golden(out: TerrainOutput) -> String:
 		var p: TerrainPlacement.Placed = out.placements[id]
 		parts.append([str(id), p.x, p.y, p.z, p.footprint_m])
 	if out.network != null:
-		parts.append(out.network.digest())
+		parts.append(_network_guard(out.network))
 	var ctx: HashingContext = HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
@@ -97,9 +117,6 @@ func test_golden_digest_guards_generator_version() -> void:
 	if digest != GOLDEN_DIGEST:
 		# Which part moved: compare these between two machines, or before and after a change.
 		print("golden parts: ", _golden_parts(out))
-		if out.network != null:
-			for l: NetworkLine in out.network.lines:
-				print("golden line: ", l.canonical())
 
 
 ## A short hash of each part of the golden digest, by name.
@@ -107,7 +124,7 @@ func _golden_parts(out: TerrainOutput) -> Dictionary:
 	var named: Dictionary = {"height": out.height.data, "sediment": out.sediment.data,
 			"accumulation": out.accumulation.data, "start": out.start, "territory": out.territory,
 			"pad_levels": out.pad_levels, "landform_classes": out.landform_classes,
-			"placements": str(out.placements.keys()), "network": out.network.digest() if out.network != null else ""}
+			"placements": str(out.placements.keys()), "network": _network_guard(out.network).sha256_text().left(12) if out.network != null else ""}
 	var res: Dictionary = {}
 	for k: String in named:
 		res[k] = var_to_bytes(named[k]).hex_encode().sha256_text().left(12)
@@ -118,16 +135,7 @@ func _golden_parts(out: TerrainOutput) -> Dictionary:
 		hi = maxf(hi, v)
 	res["height_range"] = "%.9f..%.9f" % [lo, hi]
 	if out.network != null:
-		var items: PackedStringArray = PackedStringArray()
-		for j: NetworkJunction in out.network.junctions:
-			items.append("J%d:%s facing %s" % [j.id, j.canonical().sha256_text().left(8), var_to_str(j.facing)])
-		for l: NetworkLine in out.network.lines:
-			items.append("L%d:%s" % [l.id, l.canonical().sha256_text().left(8)])
-		for src: NetworkSource in out.network.sources:
-			items.append("S:%s" % src.canonical().sha256_text().left(8))
-		for bind: NetworkBinding in out.network.bindings:
-			items.append("B:%s" % bind.canonical().sha256_text().left(8))
-		res["network_items"] = ", ".join(items)
+		res["network_guard"] = _network_guard(out.network)
 	return res
 
 
