@@ -147,7 +147,9 @@
     ],
     "radius": 0.18
    },
-   "height": 9.0
+   "base_y": 8.5,
+   "height": 5.7,
+   "notes": "marker_mast_trunk standing on the hall's roof (#2386): 6.1 m from the roof to the strobe's top."
   },
   {
    "id": "strobe",
@@ -159,7 +161,7 @@
     ],
     "radius": 0.3
    },
-   "base_y": 9.0,
+   "base_y": 14.2,
    "height": 0.4
   },
   {
