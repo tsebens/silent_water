@@ -1,10 +1,10 @@
 [
  {
   "name": "diver_lock",
-  "kind": "lock_door",
+  "kind": "capsule_wall_hatch",
   "at": [
-   3.45,
-   1.23,
+   3.5,
+   1.2,
    0
   ],
   "normal": [
@@ -13,16 +13,16 @@
    0
   ],
   "size": [
-   1.1,
-   2.06
+   0.89,
+   1.36
   ]
  },
  {
-  "name": "roof_hatch",
-  "kind": "roof_hatch",
+  "name": "dock",
+  "kind": "docking_collar",
   "at": [
    0,
-   3.3,
+   3,
    0
   ],
   "normal": [
@@ -31,26 +31,8 @@
    0
   ],
   "size": [
-   1,
-   1
-  ]
- },
- {
-  "name": "dock_saddle",
-  "kind": "dock",
-  "at": [
-   0,
-   3.35,
-   0
-  ],
-  "normal": [
-   0,
-   1,
-   0
-  ],
-  "size": [
-   3.2,
-   2.4
+   2.2,
+   2.2
   ]
  }
 ]
