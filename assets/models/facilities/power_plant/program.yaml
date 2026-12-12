@@ -44,8 +44,9 @@ elements:
      notes: "The switchyard annex at the back, half-sunk: the plant's breakers, and the glands its hub cables leave by."}
   - {id: gland_out_1, role: cable_bay, cylinder: {at: [-2, 10.5], radius: 0.518}, height: 1.08}
   - {id: gland_out_2, role: cable_bay, cylinder: {at: [2, 10.5], radius: 0.518}, height: 1.08}
-  - {id: marker_mast, role: mast, cylinder: {at: [9.6, -6.0], radius: 0.18}, height: 9.0}
-  - {id: strobe, role: light, cylinder: {at: [9.6, -6.0], radius: 0.3}, base_y: 9.0, height: 0.4}
+  - {id: marker_mast, role: mast, cylinder: {at: [9.6, -6.0], radius: 0.18}, base_y: 8.5, height: 5.7,
+     notes: "marker_mast_trunk standing on the hall's roof (#2386): 6.1 m from the roof to the strobe's top."}
+  - {id: strobe, role: light, cylinder: {at: [9.6, -6.0], radius: 0.3}, base_y: 14.2, height: 0.4}
 
 cables:
   - {id: cube_link, from: hall, to: cube_chamber, gauge_m: 0.2, path: [[1.4, -7], [1.4, -11.5]],

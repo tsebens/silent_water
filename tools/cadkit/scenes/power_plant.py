@@ -7,7 +7,8 @@ A ribbed concrete reactor hall half-sunk in the seabed, its containment drum and
 lamp band near its top) on the roof, a screened cooling-water intake on the east side and the warm outfall's mouth on the
 west, and a low switchyard annex at the back, where two hub `cable_gland` instances take the plant's cables out. On the
 hall's front, a heavy personnel hatch, the breaker hatch (an amber lamp per outgoing line) and a `readout_housing`; in front of it, the `cube_link` conduit and the shared
-`dry_cube` on its plinth, where the sub docks on the roof saddle. A `marker_mast` (its strobe is the part's own node).
+`dry_cube` on its plinth, where the sub docks on the roof saddle. A `marker_mast` stands on the hall's roof (its strobe
+is the part's own node; the variant is the one whose height is the program's, roof to strobe top).
 No cable runs or route markers: the network draws those. The layout is the program's (`cadkit.site.load`). Static; no
 script; anchors only.
 
@@ -54,6 +55,7 @@ FRONT_DEPTH = 1500.0                        # clear water in front of a service 
 SCREEN_SLOTS = 4                            # screened mouths on the intake's outer face
 DIVER_W, DIVER_H = 1000.0, 1900.0           # the column a diver needs between hall and cube
 BUDGET = 60000
+STROBE_CLEAR = 3000.0                       # the strobe stands at least this far above the roof, clear of the parapet
 HALL_SCENE = "res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn"
 HALL_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "hall" / "power_plant_hall.glb"
 HALL_FIT = 400.0                            # how far (mm) the baked building's bounds may differ from the massing solids'
@@ -300,9 +302,18 @@ def build() -> dict:
            "the intake and the outfall meet the hall")
     expect_grounded(plinth, "cube plinth")
     expect_grounded(union([pole, head]), "cube work light", ground_y=box_of(s, "cube_plinth")[3])
-    mast = s.els["marker_mast"]
-    mproxy = column(8, mast.r * M, 0.0, mast.top * M, mast.at[0] * M, mast.at[1] * M)
-    expect_grounded(mproxy, "marker mast")
+    mast, strobe = s.els["marker_mast"], s.els["strobe"]
+    mproxy = column(8, mast.r * M, mast.base * M, strobe.top * M, mast.at[0] * M, mast.at[1] * M)
+    expect_grounded(mproxy, "marker mast, on the hall's roof", ground_y=ry1)
+    expect(rx0 < mast.at[0] * M < rx1 and rz0 < mast.at[1] * M < rz1, "the marker mast stands within the roof")
+    expect(abs(strobe.base - mast.top) <= 1e-6 and strobe.at == mast.at, "the strobe tops the marker mast")
+    tall = strobe.top - mast.base
+    mast_heights = library.scene_module("marker_mast").HEIGHTS
+    mast_variant = next((n for n, h in mast_heights.items() if abs(h / M - tall) <= 0.01), None)
+    expect(mast_variant is not None, f"the marker mast is {tall:.2f} m from roof to strobe top; marker_mast comes in "
+           + ", ".join(f"{n} {h / M:g} m" for n, h in mast_heights.items()))
+    expect(strobe.base * M >= ry1 + STROBE_CLEAR, f"the strobe's base is {strobe.base * M - ry1:.0f} mm above the roof; "
+           f"it must clear it by {STROBE_CLEAR:.0f} mm")
     glands = sorted((e for e in s.els.values() if e.id.startswith("gland_")), key=lambda e: e.id)
     expect(len(glands) == 2, f"{len(glands)} glands; the plant has 2")
     vault_bounds = s.els["switch_vault"].bounds()
@@ -400,7 +411,7 @@ def build() -> dict:
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
                 props={"transform": Xform(rot_y(wall_heading_deg(e.at[0], e.at[1], vault_bounds)), (e.at[0], 0.0, e.at[1]))})
     mx, mz = mast.at
-    sc.node("MarkerMast", instance=mast_e["scene"], props={"transform": Xform(origin=(mx, 0.0, mz))})
+    sc.node("MarkerMast", instance=mast_e["variants"][mast_variant], props={"transform": Xform(origin=(mx, mast.base, mz))})
     rp = next(p for p in s.p["service_points"] if p["id"] == "readout")
     sc.node("Readout", instance=readout["scene"],
             props={"transform": Xform(rot_y(180.0), (rp["at"][0], rp["y"], rp["at"][1] - READOUT_DEPTH / M))})
