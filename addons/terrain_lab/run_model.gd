@@ -153,19 +153,14 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.accumulation = eroded.accumulation
 	out.log.append_array(eroded.log)
 
-	# Shallow remap and its share gate.
+	# The shallow gate.
 	var k_shal: int = TerrainLabStageCache.combine([k_eros, h.call(rules.shallow)])
-	var shallow: ShallowRemap.Result = _stage(&"shallow", k_shal, ms, computed, func() -> Variant:
-		return ShallowRemap.run(eroded.height, rules.shallow)) as ShallowRemap.Result
-	out.height = shallow.height
+	var shallow: ShallowGate.Result = _stage(&"shallow", k_shal, ms, computed, func() -> Variant:
+		return ShallowGate.check(eroded.height, rules.shallow)) as ShallowGate.Result
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
 		return _stopped(out, &"shallow", shallow.reasons, ms, computed)
-	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
-	out.log.append_array(bank.log)
-	if not bank.ok:
-		return _stopped(out, &"shallow", bank.reasons, ms, computed)
-	var surface: TerrainGrid = shallow.height
+	var surface: TerrainGrid = eroded.height
 
 	# Features.
 	var k_feat: int = TerrainLabStageCache.combine([k_shal, k_forms, k_preset, h.call(rules.feature), seed_value])

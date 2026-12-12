@@ -1,9 +1,9 @@
 class_name TerrainGenerator
 extends RefCounted
-## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow remap, feature fields, landform classes, biomes, start and
+## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow gate, feature fields, landform classes, biomes, start and
 ## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
-## The same inputs give the same output. A failed gate stops the run and the output says which and why; whether to
-## try the next seed is the constructor's policy (#981).
+## The same inputs give the same output. A failed gate stops the run and the output says which and why;
+## [method generate_first_viable] tries a list of seeds in turn.
 ## [param on_stage] (optional) is called with each stage's name as it finishes, in order, then once with
 ## [code]&"done"[/code] when the run ends (viable or rejected). See [TerrainJob].
 
@@ -35,18 +35,13 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.accumulation = eroded.accumulation
 	out.log.append_array(eroded.log)
 
-	var shallow: ShallowRemap.Result = ShallowRemap.run(eroded.height, rules.shallow)
+	var shallow: ShallowGate.Result = ShallowGate.check(eroded.height, rules.shallow)
 	t = _mark(out, &"shallow", t)
 	_report(on_stage, &"shallow")
-	out.height = shallow.height
 	out.log.append_array(shallow.log)
 	if not shallow.ok:
 		return _stop(out, &"shallow", shallow.reasons, t0, on_stage)
-	var bank: ShallowGate.Result = ShallowGate.check(shallow.height, rules.shallow, shallow)
-	out.log.append_array(bank.log)
-	if not bank.ok:
-		return _stop(out, &"shallow", bank.reasons, t0, on_stage)
-	var surface: TerrainGrid = shallow.height
+	var surface: TerrainGrid = eroded.height
 
 	var feat: TerrainFeatures.Result = TerrainFeatures.run(surface, forms.forms, preset, rules, seed_value)
 	t = _mark(out, &"features", t)
@@ -107,6 +102,31 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.timings_ms[&"total"] = Time.get_ticks_msec() - t0
 	out.log.append("terrain: seed %d viable, %d ms" % [seed_value, out.timings_ms[&"total"]])
 	return out
+
+
+## Runs [method generate] on each of [param seeds] in turn and returns the first viable output; if none is, the
+## first seed's (rejected) output. [member TerrainOutput.seed_value] says which seed the output is of.
+## [param on_attempt] (optional) is called with the attempt's index before each run after the first, so a progress
+## display can start over.
+static func generate_first_viable(preset: MapPreset, stations: StationList, rules: TerrainRules, seeds: Array[int],
+		network_tuning: NetworkTuning = null, with_network: bool = true, on_stage: Callable = Callable(),
+		on_attempt: Callable = Callable()) -> TerrainOutput:
+	var first: TerrainOutput = null
+	var tried: PackedStringArray = PackedStringArray()
+	for k: int in range(seeds.size()):
+		if k > 0 and on_attempt.is_valid():
+			on_attempt.call(k)
+		var out: TerrainOutput = generate(preset, stations, rules, seeds[k], network_tuning, with_network, on_stage)
+		if out.ok:
+			if k > 0:
+				out.log.append("terrain: seed %d used after %s" % [seeds[k], "; ".join(tried)])
+			return out
+		tried.append("seed %d rejected at the %s" % [seeds[k], out.stopped_at])
+		if first == null:
+			first = out
+	if first != null and seeds.size() > 1:
+		first.log.append("terrain: no viable seed in %d tries (%s)" % [seeds.size(), "; ".join(tried)])
+	return first
 
 
 ## Tell the progress callback that [param stage] finished; [code]&"done"[/code] closes the run, rejected or not.

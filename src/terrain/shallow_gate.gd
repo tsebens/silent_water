@@ -1,7 +1,8 @@
 class_name ShallowGate
 extends RefCounted
-## Stage 3b gates after the share gate: the shallow ground must form compact banks, and the remap must not have
-## stretched or flattened the terrain too much. Shallow means at or above [code]-band_m[/code]. Patches are
+## Stage 3b, the shallow gate (#2311). The generator grows its shallows (the terrace, its ramp and the grade, see
+## [LandformRules]); nothing is stretched afterwards. This only checks what came out: enough of the map is shallow,
+## and the shallow ground is not scattered in slivers. Shallow means at or above [code]-band_m[/code]. Patches are
 ## 4-connected components found by a flood fill in cell order, so the result is deterministic.
 
 class Result:
@@ -9,6 +10,8 @@ class Result:
 	var ok: bool = true
 	var reasons: PackedStringArray = PackedStringArray()
 	var log: PackedStringArray = PackedStringArray()
+	## Share of the map that is shallow.
+	var share: float = 0.0
 	## Shallow cells, and cells in the largest patch.
 	var shallow_cells: int = 0
 	var largest_cells: int = 0
@@ -16,24 +19,31 @@ class Result:
 	var patches: int = 0
 	## Largest patch's share of the shallow area.
 	var patch_share: float = 0.0
-	## Largest patch's area over perimeter (m). The map border does not count as perimeter: a bank may run off it.
+	## Largest patch's area over perimeter (m). The map border does not count as perimeter: the shallows may run off it.
 	var thickness_m: float = 0.0
 	## Cells of the largest patch, row-major mask (1 inside). Empty when there is no shallow ground.
 	var largest_mask: PackedByteArray = PackedByteArray()
 
 
-## Gate [param height] (the remapped surface) against [param rules]; the remap's slope factors come from [param remap].
-static func check(height: TerrainGrid, rules: ShallowRules, remap: ShallowRemap.Result = null) -> Result:
+## Share of cells at or above [code]-band_m[/code].
+static func share_within(height: TerrainGrid, band_m: float) -> float:
+	var n: int = height.size()
+	if n == 0:
+		return 0.0
+	var c: int = 0
+	for v: float in height.data:
+		if v >= -band_m:
+			c += 1
+	return float(c) / float(n)
+
+
+## Gate [param height] (the eroded surface) against [param rules].
+static func check(height: TerrainGrid, rules: ShallowRules) -> Result:
 	var r: Result = Result.new()
-	if remap != null:
-		if remap.max_slope_factor > rules.max_slope_factor:
-			r.ok = false
-			r.reasons.append("shallow remap slope factor %.2f is over the %.2f maximum" % [remap.max_slope_factor,
-					rules.max_slope_factor])
-		if remap.min_slope_factor < rules.min_slope_factor:
-			r.ok = false
-			r.reasons.append("shallow remap slope factor %.2f is under the %.2f minimum" % [remap.min_slope_factor,
-					rules.min_slope_factor])
+	r.share = share_within(height, rules.band_m)
+	if r.share < rules.min_share:
+		r.ok = false
+		r.reasons.append("shallow share %.1f %% is under the %.1f %% minimum" % [r.share * 100.0, rules.min_share * 100.0])
 	_patches(height, rules.band_m, r)
 	if r.shallow_cells > 0:
 		if r.patch_share < rules.min_patch_share:
@@ -44,8 +54,8 @@ static func check(height: TerrainGrid, rules: ShallowRules, remap: ShallowRemap.
 			r.ok = false
 			r.reasons.append("largest shallow patch is %.1f m thick (area / perimeter), under the %.1f m minimum" % [
 					r.thickness_m, rules.min_patch_thickness_m])
-	r.log.append("shallow gate: %d patches, largest %.0f %% of the shallow area, %.1f m thick%s" % [
-			r.patches, r.patch_share * 100.0, r.thickness_m, "" if r.ok else " (rejected)"])
+	r.log.append("shallow gate: %.1f %% of the map, %d patches, largest %.0f %% of the shallow area, %.1f m thick%s" % [
+			r.share * 100.0, r.patches, r.patch_share * 100.0, r.thickness_m, "" if r.ok else " (rejected)"])
 	return r
 
 

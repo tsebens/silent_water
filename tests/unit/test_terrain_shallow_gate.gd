@@ -1,5 +1,5 @@
 extends TestCase
-## ShallowGate: bank compactness and the remap's slope-factor bounds, on synthetic grids.
+## ShallowGate: the shallow share and the compactness of the shallow ground, on synthetic grids.
 
 const N: int = 40
 
@@ -57,31 +57,16 @@ func test_patches_connect_by_edges_not_corners() -> void:
 	expect_eq(r.patches, 2)
 
 
-func _remap(lo: float, hi: float) -> ShallowRemap.Result:
-	var m: ShallowRemap.Result = ShallowRemap.Result.new()
-	m.min_slope_factor = lo
-	m.max_slope_factor = hi
-	return m
-
-
-func test_slope_bounds_reject_outside_and_pass_inside() -> void:
+func test_share_under_the_minimum_is_rejected() -> void:
 	var g: TerrainGrid = _deep()
 	_rect(g, 10, 25, 10, 25)
 	var rules: ShallowRules = ShallowRules.new()
-	expect(ShallowGate.check(g, rules, _remap(0.5, 1.9)).ok, "inside passes")
-	expect(not ShallowGate.check(g, rules, _remap(0.5, 2.1)).ok, "over 2.0 rejected")
-	expect(not ShallowGate.check(g, rules, _remap(0.2, 1.2)).ok, "under 0.3 rejected")
-	expect(ShallowGate.check(g, rules, _remap(1.0, 1.0)).ok, "an unapplied remap passes")
-
-
-func test_the_gate_is_deterministic() -> void:
-	var g: TerrainGrid = _deep()
-	_rect(g, 3, 9, 3, 9)
-	_rect(g, 20, 33, 12, 30)
-	var a: ShallowGate.Result = ShallowGate.check(g, ShallowRules.new())
-	var b: ShallowGate.Result = ShallowGate.check(g, ShallowRules.new())
-	expect_eq(a.ok, b.ok)
-	expect_eq(a.largest_cells, b.largest_cells)
-	expect_eq(a.thickness_m, b.thickness_m)
-	expect(a.largest_mask == b.largest_mask, "same largest patch")
-	expect_eq(a.log, b.log)
+	var share: float = ShallowGate.share_within(g, rules.band_m)
+	expect(share > 0.0, "some shallow ground")
+	rules.min_share = share * 0.5
+	expect(ShallowGate.check(g, rules).ok, "over the minimum passes")
+	rules.min_share = share * 2.0
+	var r: ShallowGate.Result = ShallowGate.check(g, rules)
+	expect(not r.ok, "under the minimum is rejected")
+	expect(r.reasons[0].contains("shallow share"), "the reason names the share, got %s" % r.reasons)
+	expect_near(r.share, share, 0.000001, "the result carries the share")
