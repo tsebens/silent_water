@@ -36,6 +36,9 @@ const SIZE_NAMES: Array[String] = ["field", "trunk", "hub", "plant"]
 const SIZE_SWATCHES: Array[StringName] = [&"light_warn", &"sub_orange", &"life_magenta", &"life_jade"]
 ## Not drawn by the model: the preview adds or frees the decorated tiles by this toggle.
 const DECORATIONS: StringName = &"decorations"
+## Not drawn by the model: the map view builds the whole dive (detail ground, decoration, network, structures) by this
+## toggle, as the preview does (#2392). Off by default: it costs seconds a run.
+const FULL_BUILD: StringName = &"full_build"
 ## Per-layer terrain weight overlays (mud, sand, gravel, rock, cliff rock), in [TerrainLayerWeights] order.
 const WEIGHT_LAYERS: Array[StringName] = [&"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff"]
 ## Palette swatch each weight overlay is drawn in.
@@ -43,7 +46,7 @@ const WEIGHT_SWATCHES: Array[StringName] = [&"floor_silt", &"floor_sand", &"flor
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
 const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave",
 		&"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS,
-		PLACEMENTS, MARKERS, NETWORK, ROUTE_MARKERS, DECORATIONS]
+		PLACEMENTS, MARKERS, NETWORK, ROUTE_MARKERS, DECORATIONS, FULL_BUILD]
 ## Layers drawn into the texture (the rest are line geometry).
 const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
 
