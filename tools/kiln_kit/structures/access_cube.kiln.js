@@ -28,17 +28,23 @@ function build(opts = {}) {
   west.slab('SeamW', [-1.4, 1.4], yy(1.55, 1.57), [0, 0.012], 'concrete_dark');
 
   // The diver's lock: a lower block on the east side with two ribs over its roof. Its outer wall has a niche where
-  // the game places the capsule wall hatch (0.6 x 1.2 m clear, its collar 0.89 x 1.36 m): 0.8 x 1.3 m, so the collar
+  // the game places the capsule wall hatch (0.6 x 1.2 m clear): a capsule 0.68 x 1.28 m, so the hatch's collar
   // covers its edge, and 0.7 m deep, so the leaf can swing in. A concrete lintel with a lamp bar over it, grab rungs
   // up the lock's front, a hazard plate each side.
-  const HATCH_Y = 1.2, NICHE_W = 0.8, NICHE_H = 1.3, LOCK_X = 3.5, NICHE_X = 2.8;
-  const n0 = HATCH_Y - NICHE_H / 2, n1 = HATCH_Y + NICHE_H / 2;
+  const HATCH_Y = 1.2, NICHE_W = 0.68, NICHE_H = 1.28, LOCK_X = 3.5, NICHE_X = 2.8;
   const lock = kit.mass('Lock', { x: [2, NICHE_X], y: yy(0, 2.4), z: [-1, 1] });
-  kit.block('LockFrontFoot', [NICHE_X, LOCK_X], yy(0, n0), [-1, 1], 'concrete');
-  kit.block('LockFrontHead', [NICHE_X, LOCK_X], yy(n1, 2.4), [-1, 1], 'concrete');
-  kit.block('LockFrontS', [NICHE_X, LOCK_X], yy(n0, n1), [-1, -NICHE_W / 2], 'concrete');
-  kit.block('LockFrontN', [NICHE_X, LOCK_X], yy(n0, n1), [NICHE_W / 2, 1], 'concrete');
-  kit.face(lock, 'east').slab('NicheBack', [-NICHE_W / 2, NICHE_W / 2], yy(n0, n1), [0, 0.006], 'trim_black');
+  // The outer wall round the niche, in two pours that meet at the hatch's mid height. The niche is a capsule, as the
+  // hatch is, so no corner of it shows past the hatch's collar.
+  const r = NICHE_W / 2, straight = NICHE_H / 2 - r, hy = Y + HATCH_Y;
+  const arc = (cy, from, to) => Array.from({ length: 13 }, (_, i) => {
+    const t = (from + (to - from) * i / 12) * Math.PI / 180;
+    return [r * Math.cos(t), cy + r * Math.sin(t)];
+  });
+  const foot = [[-1, Y], [1, Y], [1, hy], ...arc(hy - straight, 0, -180), [-1, hy]];
+  const head = [[1, Y + 2.4], [-1, Y + 2.4], [-1, hy], ...arc(hy + straight, 180, 0), [1, hy]];
+  kit.part('LockFrontFoot', kit.prismGeo(foot, 'x', NICHE_X, LOCK_X), 'concrete');
+  kit.part('LockFrontHead', kit.prismGeo(head, 'x', NICHE_X, LOCK_X), 'concrete');
+  kit.face(lock, 'east').slab('NicheBack', [-r, r], [hy - NICHE_H / 2, hy + NICHE_H / 2], [0, 0.006], 'trim_black');
   const whole = { x: [2, LOCK_X], y: yy(0, 2.4), z: [-1, 1], chamfer: null, parent: root };
   const lockEast = kit.face(whole, 'east'), lockSouth = kit.face(whole, 'south'), lockNorth = kit.face(whole, 'north');
   [2.4, 2.9].forEach((x, i) => kit.block(`LockRoofRib_${i}`, [x - 0.1, x + 0.1], yy(2.4, 2.5), [-1, 1], 'concrete_dark'));
