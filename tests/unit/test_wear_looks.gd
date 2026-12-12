@@ -8,7 +8,7 @@ const LOOKS: Dictionary[String, StringName] = {
 	"orange_paint": &"sub_orange",
 	"dark_paint": &"sub_grey_dark",
 }
-const WORN_SURFACE: String = "Metal055A"
+const WORN_SURFACE: String = "polished_steel"
 
 
 func _param(m: ShaderMaterial, name: StringName) -> Variant:

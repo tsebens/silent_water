@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm0wfycsk0prv"
-path="res://.godot/imported/basecolor.jpg-52b260a5bb06b242e2e62ec402641aa1.ctex"
+uid="uid://bthkjpcpjwy5k"
+path="res://.godot/imported/polished_steel_roughness.jpg-bc3541d6f7fb915a454e77d34f8b9a0f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal055A/basecolor.jpg"
-dest_files=["res://.godot/imported/basecolor.jpg-52b260a5bb06b242e2e62ec402641aa1.ctex"]
+source_file="res://assets/palette/textures/polished_steel/polished_steel_roughness.jpg"
+dest_files=["res://.godot/imported/polished_steel_roughness.jpg-bc3541d6f7fb915a454e77d34f8b9a0f.ctex"]
 
 [params]
 

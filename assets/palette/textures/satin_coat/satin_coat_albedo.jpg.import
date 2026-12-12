@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bthkjpcpjwy5k"
-path="res://.godot/imported/roughness.jpg-e377a08d1b4260094a2e863a55010ace.ctex"
+uid="uid://becj0e5s2oe4r"
+path="res://.godot/imported/satin_coat_albedo.jpg-09a91edcfe4bac7767b471a4509469ff.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal055A/roughness.jpg"
-dest_files=["res://.godot/imported/roughness.jpg-e377a08d1b4260094a2e863a55010ace.ctex"]
+source_file="res://assets/palette/textures/satin_coat/satin_coat_albedo.jpg"
+dest_files=["res://.godot/imported/satin_coat_albedo.jpg-09a91edcfe4bac7767b471a4509469ff.ctex"]
 
 [params]
 

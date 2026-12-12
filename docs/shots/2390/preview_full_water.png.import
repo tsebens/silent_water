@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8smhysfsvy3u"
-path="res://.godot/imported/roughness.jpg-84a367e87d37179accb2c35e528146d2.ctex"
+uid="uid://6iejd1rma4ux"
+path="res://.godot/imported/preview_full_water.png-9d9572c096d345dace13e8fc76c57b26.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal046B/roughness.jpg"
-dest_files=["res://.godot/imported/roughness.jpg-84a367e87d37179accb2c35e528146d2.ctex"]
+source_file="res://docs/shots/2390/preview_full_water.png"
+dest_files=["res://.godot/imported/preview_full_water.png-9d9572c096d345dace13e8fc76c57b26.ctex"]
 
 [params]
 

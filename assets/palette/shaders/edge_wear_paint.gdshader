@@ -2,7 +2,7 @@ shader_type spatial;
 // Painted metal that wears to polished metal on exposed edges (#2262). For meshes built by tools/template_fit, which
 // bakes one mask map per part from the part's own geometry (bake_parts.py, godot_export.py):
 //   wear_map: R ambient occlusion (1 open, 0 enclosed), G convex-edge mask (0 open faces and creases, 1 outside edges).
-// A material is one finish: a coat (its colour, and a pre-made surface from assets/materials/library for the grain)
+// A material is one finish: a coat (its colour, and a pre-made surface from assets/palette/textures for the grain)
 // over the worn metal underneath (another library surface). The surfaces' base colour maps are used as brightness
 // only (divided by *_albedo_mean) and tinted by the colours here, so the colours stay knobs.
 // The surfaces are laid on in model space, two planes per fragment (biplanar), so every part has the same grain size

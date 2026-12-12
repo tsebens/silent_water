@@ -159,3 +159,31 @@ def bake_maps(glb: Path, high: Path, work: Path | None = None, runner: Runner | 
         return dests
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def pack_wear_map(glb: Path) -> Path:
+    """Pack a part's baked occlusion and edge maps into `<stem>_wear.png` (R occlusion, G convex edges): the one map a
+    look on the edge-wear paint shader reads (the coats in assets/palette/looks). Call it after `bake_maps`."""
+    from PIL import Image
+    ao = Image.open(glb.with_name(f"{glb.stem}_ao.png")).convert("L")
+    edges = Image.open(glb.with_name(f"{glb.stem}_edges.png")).convert("L")
+    dest = glb.with_name(f"{glb.stem}_wear.png")
+    Image.merge("RGB", (ao, edges, Image.new("L", ao.size, 0))).save(dest, optimize=True)
+    write_import(dest, normal=False)
+    drift.stamp_map(dest, glb)
+    library.note(dest)
+    return dest
+
+
+def set_looks(glb: Path, looks: dict[str, str]) -> Path:
+    """Name the look each role takes on this part, e.g. {"hull_metal": "coat_grey"}: written to `<stem>_looks.json`,
+    which the import reads before the role's own look (VertexColorFix.part_look). A look is a file in
+    assets/palette/looks; a coat look also needs `pack_wear_map`."""
+    import json
+    for role, look in looks.items():
+        if not (library.REPO / "assets/palette/looks" / f"{look}.tres").is_file():
+            raise ValueError(f"{glb.name}: no look called {look!r} in assets/palette/looks (for role {role!r})")
+    dest = glb.with_name(f"{glb.stem}_looks.json")
+    dest.write_text(json.dumps(looks, indent=1, sort_keys=True) + "\n")
+    library.note(dest)
+    return dest

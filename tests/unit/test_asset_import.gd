@@ -142,6 +142,28 @@ func test_part_with_maps_gets_material_instance_of_the_look() -> void:
 	_clean()
 
 
+func test_part_that_names_a_coat_look_gets_it_with_the_packed_wear_map() -> void:
+	var glb: String = _fixture("collar", ["normal", "ao", "edges", "wear"])
+	var f: FileAccess = FileAccess.open(_DIR + "/collar_looks.json", FileAccess.WRITE)
+	f.store_string(JSON.stringify({"hull_metal": "coat_grey"}))
+	f.close()
+	var root: Node3D = Node3D.new()
+	var flange: MeshInstance3D = _surface_named("hull_metal")
+	var drum: MeshInstance3D = _surface_named("control_interface")
+	root.add_child(flange)
+	root.add_child(drum)
+	VertexColorFix.apply(root, glb)
+	var coat: MaterialInstance = flange.mesh.surface_get_material(0) as MaterialInstance
+	expect(coat != null, "the named surface has a MaterialInstance")
+	if coat != null:
+		expect(coat.parent != null and coat.parent.resource_path.ends_with("looks/coat_grey.tres"), "its parent is the look the part names")
+		expect(coat.overrides.has(&"wear_map") and coat.overrides.size() == 1, "only the packed wear map is overridden")
+	var paint: MaterialInstance = drum.mesh.surface_get_material(0) as MaterialInstance
+	expect(paint != null and paint.parent == VertexColorFix.look_for("control_interface"), "a role the part does not name keeps its own look")
+	root.free()
+	_clean()
+
+
 func test_existing_instance_file_is_not_overwritten() -> void:
 	var glb: String = _fixture("hatch", ["normal", "ao", "edges"])
 	DirAccess.make_dir_recursive_absolute(_DIR + "/materials")

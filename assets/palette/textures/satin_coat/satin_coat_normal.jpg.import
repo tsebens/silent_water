@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d33x1gs4t16up"
-path="res://.godot/imported/basecolor.jpg-0de93428c209d5e765af6f63bda64aba.ctex"
+uid="uid://h6factwf48jx"
+path="res://.godot/imported/satin_coat_normal.jpg-85273870704eb6892c5452c42e4257ce.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal046B/basecolor.jpg"
-dest_files=["res://.godot/imported/basecolor.jpg-0de93428c209d5e765af6f63bda64aba.ctex"]
+source_file="res://assets/palette/textures/satin_coat/satin_coat_normal.jpg"
+dest_files=["res://.godot/imported/satin_coat_normal.jpg-85273870704eb6892c5452c42e4257ce.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://becj0e5s2oe4r"
-path="res://.godot/imported/basecolor.jpg-6af661261d1cc6ed081b3b64e2a8aa49.ctex"
+uid="uid://b8smhysfsvy3u"
+path="res://.godot/imported/matte_coat_roughness.jpg-980ca332f49e1e8a8e4519f86a5cf102.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal045B/basecolor.jpg"
-dest_files=["res://.godot/imported/basecolor.jpg-6af661261d1cc6ed081b3b64e2a8aa49.ctex"]
+source_file="res://assets/palette/textures/matte_coat/matte_coat_roughness.jpg"
+dest_files=["res://.godot/imported/matte_coat_roughness.jpg-980ca332f49e1e8a8e4519f86a5cf102.ctex"]
 
 [params]
 

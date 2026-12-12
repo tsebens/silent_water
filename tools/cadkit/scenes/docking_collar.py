@@ -14,7 +14,7 @@ hatch or shaft begins. Static; no script. The docking behaviour and the structur
 
 The drum and lugs are painted orange (`control_interface`: a point of interaction, Tristan 2026-12-11) and the flange is
 painted steel (`hull_metal`); both have a worn look fed by baked maps. The flange's is the sub hull's own paint
-(`_wear_map`); the drum, lugs and seal use the cadkit looks. The game mesh stays the low-poly built
+(`set_looks`); the drum, lugs and seal use the cadkit looks. The game mesh stays the low-poly built
 here: the maps (normal, AO, edge mask) are baked onto it from a high-poly of the same solids with every edge filleted
 (HI_FILLET), by cadkit's map bake (docs/asset_process.md, 8.3). This is not the `bake=` option, which would re-mesh the
 game GLB from the filleted shapes.
@@ -123,21 +123,6 @@ def _soften_edges(d) -> None:
     drift.stamp_map(dest, glb)
 
 
-def _wear_map(d) -> None:
-    """The flange wears as the sub's hull does (Tristan 2026-12-11): its material, materials/docking_collar_body_hull_metal.tres,
-    is an instance of the shared grey coat look (assets/palette/looks/coat_grey.tres, the sub hull's paint) on
-    edge_wear_paint.gdshader. That shader reads one map per part, R occlusion
-    and G the convex-edge mask, so pack the two baked maps into it."""
-    glb = d / f"{SLUG}_body.glb"
-    ao = Image.open(d / f"{SLUG}_body_ao.png").convert("L")
-    edges = Image.open(d / f"{SLUG}_body_edges.png").convert("L")
-    dest = d / f"{SLUG}_body_wear.png"
-    Image.merge("RGB", (ao, edges, Image.new("L", ao.size, 0))).save(dest, optimize=True)
-    blender_bake.write_import(dest, normal=False)
-    drift.stamp_map(dest, glb)
-    note(dest)
-
-
 def _review(d, face_m: float) -> None:
     c = [0.0, 0.0, face_m / 2]
     cams = [
@@ -163,7 +148,10 @@ def build() -> dict:
     high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
     blender_bake.bake_maps(d / f"{SLUG}_body.glb", high, extra=EDGE_BAKE)
     _soften_edges(d)
-    _wear_map(d)
+    # The flange wears as the sub's hull does (Tristan 2026-12-11): it takes the shared grey coat look, which reads one
+    # packed wear map. The import makes materials/docking_collar_body_hull_metal.tres from these two files.
+    blender_bake.pack_wear_map(d / f"{SLUG}_body.glb")
+    blender_bake.set_looks(d / f"{SLUG}_body.glb", {"hull_metal": "coat_grey"})
     tris = rep["triangles"] + lrep["triangles"]
     expect(tris <= BUDGET, f"{tris} triangles; this collar's budget is {BUDGET}")
     face = FLANGE_T + BODY_L
