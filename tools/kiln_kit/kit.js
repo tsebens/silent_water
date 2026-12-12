@@ -60,7 +60,11 @@ function structureKit(root) {
       tri(P(a, a0), P(b, a0), P(b, a1));
       tri(P(a, a0), P(b, a1), P(a, a1));
     }
-    const faces = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+    // The triangulation's triangles turn one way whatever way the outline runs; turn each to run as the outline does.
+    const turn = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    const way = axis === 'z' ? 1 : -1;
+    const faces = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), [])
+      .map(f => turn(pts[f[0]], pts[f[1]], pts[f[2]]) * way < 0 ? [f[0], f[2], f[1]] : f);
     for (const f of faces) {
       tri(P(pts[f[0]], a1), P(pts[f[1]], a1), P(pts[f[2]], a1));
       tri(P(pts[f[2]], a0), P(pts[f[1]], a0), P(pts[f[0]], a0));

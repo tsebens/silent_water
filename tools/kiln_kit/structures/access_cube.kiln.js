@@ -40,8 +40,8 @@ function build(opts = {}) {
     const t = (from + (to - from) * i / 12) * Math.PI / 180;
     return [r * Math.cos(t), cy + r * Math.sin(t)];
   });
-  const foot = [[-1, Y], [1, Y], [1, hy], ...arc(hy - straight, 0, -180), [-1, hy]];
-  const head = [[1, Y + 2.4], [-1, Y + 2.4], [-1, hy], ...arc(hy + straight, 180, 0), [1, hy]];
+  const foot = [[-1, Y], [1, Y], [1, hy], [r, hy], ...arc(hy - straight, 0, -180), [-r, hy], [-1, hy]];
+  const head = [[1, Y + 2.4], [-1, Y + 2.4], [-1, hy], [-r, hy], ...arc(hy + straight, 180, 0), [r, hy], [1, hy]];
   kit.part('LockFrontFoot', kit.prismGeo(foot, 'x', NICHE_X, LOCK_X), 'concrete');
   kit.part('LockFrontHead', kit.prismGeo(head, 'x', NICHE_X, LOCK_X), 'concrete');
   kit.face(lock, 'east').slab('NicheBack', [-r, r], [hy - NICHE_H / 2, hy + NICHE_H / 2], [0, 0.006], 'trim_black');

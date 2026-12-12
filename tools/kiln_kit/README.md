@@ -57,8 +57,9 @@ xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn
   instances it as `Exterior/Building`, beside `Exterior/Site` (the hatch, cube plinth, link and work light).
 - **Access cube** (#2403): `structures/access_cube.kiln.js` (the cube, its lock and the docking saddle, no slab),
   baked to `assets/models/facilities/dry_cube/shell/`, and `structures/access_cube_slab.kiln.js` (the same on its
-  0.5 m slab), baked to `assets/models/facilities/dry_cube/shell_slab/`. Both are baked with `--metal-wear`. Not yet
-  instanced by `dry_cube.tscn`.
+  0.5 m slab), baked to `assets/models/facilities/dry_cube/shell_slab/`. Both are baked with `--metal-wear`. The
+  generated `dry_cube.tscn` (`tools/cadkit/scenes/dry_cube.py`) instances the first as `Exterior` and places the
+  docking collar and the capsule wall hatch on its `dock` and `diver_lock` sockets; no site uses the slab one yet.
 
 ## A structure built from another
 

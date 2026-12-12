@@ -1,8 +1,8 @@
 {
  "structure": "access_cube",
- "triangles": 652,
+ "triangles": 748,
  "triangles_by_role": {
-  "concrete": 48,
+  "concrete": 168,
   "concrete_dark": 220,
   "hazard_stripe": 12,
   "infra_lamp_amber": 12,
