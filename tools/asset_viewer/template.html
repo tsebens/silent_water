@@ -1,0 +1,286 @@
+<title>__TITLE__</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="__SEARCH__">
+<style>
+/* Layout: one full-height stage for the model, a slim header with the asset's name and counts, and a control strip under it. */
+:root {
+  --bg: #e9edee; --stage: #dfe5e7; --fg: #142025; --muted: #55676e; --line: #c2ccd0; --panel: #f5f7f8; --accent: #c2571a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #071013; --stage: #0b181c; --fg: #e3ecee; --muted: #8fa3aa; --line: #22343a; --panel: #0f1f24; --accent: #ff9040; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #071013; --stage: #0b181c; --fg: #e3ecee; --muted: #8fa3aa; --line: #22343a; --panel: #0f1f24; --accent: #ff9040; color-scheme: dark }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); display: flex; flex-direction: column; }
+.bar { padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: baseline; border-bottom: 1px solid var(--line); }
+h1 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; margin: 0; text-wrap: balance; }
+.facts { font-family: var(--font-data); font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; }
+.controls { background: var(--panel); gap: 8px 14px; align-items: center; }
+.controls label { font-size: 0.82rem; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+select, button { font: inherit; font-size: 0.82rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; }
+button { cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+select:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage { flex: 1; min-height: 0; position: relative; background: var(--stage); }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+#shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #050d0f; touch-action: none; cursor: grab; user-select: none; -webkit-user-drag: none; }
+#shot:active { cursor: grabbing; }
+[hidden] { display: none !important; }
+.note { position: absolute; left: max(16px, env(safe-area-inset-left, 0px)); bottom: 10px; right: max(16px, env(safe-area-inset-right, 0px));
+  font-size: 0.74rem; color: var(--muted); pointer-events: none; }
+#status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.9rem; padding: 16px; text-align: center; }
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono&family=Space+Grotesk:wght@600&display=swap">
+
+<div class="bar">
+  <h1>__TITLE__</h1>
+  <span class="facts" id="facts"></span>
+</div>
+<div class="bar controls">
+  <label>View
+    <select id="view">
+      <option value="godot" id="optgodot">Godot render (exact)</option>
+      <option value="look">Worn look</option>
+      <option value="plain">Role colours, no maps</option>
+      <option value="edges">Edge mask</option>
+      <option value="ao">Occlusion</option>
+      <option value="normal">Baked normals</option>
+    </select>
+  </label>
+  <label id="lightlabel">Light
+    <select id="light">
+      <option value="white">Review light, white</option>
+      <option value="red">Review light, red</option>
+      <option value="head">Headlamp (follows the camera)</option>
+    </select>
+  </label>
+  <button id="wire" aria-pressed="false">Wireframe</button>
+  <button id="spin" aria-pressed="false">Turntable</button>
+  <button id="reset">Reset view</button>
+</div>
+<div class="stage">
+  <canvas id="c"></canvas>
+  <img id="shot" alt="The asset rendered in Godot" draggable="false" hidden>
+  <div id="status">Loading the model…</div>
+  <div class="note" id="note"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const ASSET = __DATA__;
+const status = document.getElementById('status');
+try { start(); } catch (e) { status.textContent = 'The viewer could not start: ' + e.message; }
+
+function start() {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  // Godot's filmic tonemapper (white = 1), so the live view rolls highlights off as the review renderer does.
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+    'vec3 CustomToneMapping( vec3 color ) { return color; }',
+    `vec3 gdFilmic( vec3 c ) { const float A = 0.88; const float B = 0.60; const float C = 0.10; const float D = 0.20; const float E = 0.01; const float F = 0.30;
+       return ( ( c * ( A * c + C * B ) + D * E ) / ( c * ( A * c + B ) + D * F ) ) - E / F; }
+     vec3 CustomToneMapping( vec3 color ) { return gdFilmic( max( color * toneMappingExposure, vec3( 0.0 ) ) ) / gdFilmic( vec3( 1.0 ) ); }`);
+  renderer.toneMapping = THREE.CustomToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(ASSET.fov, 1, 0.01, 500);
+  const controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.autoRotateSpeed = 1.5;
+  // Two rigs. The review rig copies tests/scene_shot.gd: a shadowed key, an omni fill and flat ambient, fixed in the world.
+  // The headlamp rides the camera, for looking into corners the review rig leaves dark.
+  const L = ASSET.lights, lin = (c) => new THREE.Color().setRGB(c[0], c[1], c[2]).convertSRGBToLinear();
+  const ambient = new THREE.AmbientLight(0xffffff, 1), key = new THREE.DirectionalLight(0xffffff, 1), fill = new THREE.PointLight(0xffffff, 1, L.fill_range, 1);
+  const rx = THREE.MathUtils.degToRad(L.key_dir[0]), ry = THREE.MathUtils.degToRad(L.key_dir[1]);
+  const toKey = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(rx, ry, 0, 'YXZ'));   // a Godot light shines along its -Z
+  key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
+  fill.position.fromArray(L.fill_pos);
+  scene.add(ambient, key, key.target, fill);
+  const hemi = new THREE.HemisphereLight(0xdfeaf0, 0x30383c, 0.5), headKey = new THREE.DirectionalLight(0xffffff, 0.95), headFill = new THREE.DirectionalLight(0xbcd6e0, 0.3);
+  camera.add(headKey); camera.add(headFill); scene.add(camera, hemi);
+  headKey.position.set(1.2, 1.6, 1); headFill.position.set(-1.5, -0.4, 0.6);
+  const light = document.getElementById('light');
+  let radius = 1;
+  function setLight() {
+    const head = light.value === 'head', p = L[head ? 'white' : light.value];
+    for (const o of [ambient, key, fill]) o.visible = !head;
+    for (const o of [hemi, headKey, headFill]) o.visible = head;
+    ambient.color.copy(lin(p.ambient)); ambient.intensity = p.ambient_energy;
+    key.color.copy(lin(p.color)); key.intensity = p.key; fill.color.copy(lin(p.color)); fill.intensity = p.fill;
+    renderer.toneMappingExposure = head ? 0.8 : 1.0;
+    setGround();
+  }
+  function aimKey(c, r) {
+    radius = r; key.target.position.copy(c); key.position.copy(c).addScaledVector(toKey, r * 4);
+    const s = key.shadow.camera; s.left = s.bottom = -r * 1.2; s.right = s.top = r * 1.2; s.near = r; s.far = r * 7; s.updateProjectionMatrix();
+  }
+  light.addEventListener('change', setLight);
+
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function setGround() { renderer.setClearColor(light.value === 'head' ? new THREE.Color(css('--stage')) : new THREE.Color().setRGB(L.ground[0], L.ground[1], L.ground[2]), 1); }
+  setLight();
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setGround);
+  new MutationObserver(setGround).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  const image = (src) => new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('a map did not load')); i.src = src; });
+  const texture = (source, srgb) => { const t = new THREE.Texture(source); t.flipY = false; t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding;
+    t.anisotropy = 8; t.needsUpdate = true; return t; };
+  const pixels = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height); };
+  // The game's wear shader (assets/palette/shaders/wear_blend.gdshader), run once per role into textures: the same
+  // mask from the edge map, occlusion and noise, the look's own colours and tiling albedo details. Its tiling normal
+  // and roughness details are left out.
+  const fract = (x) => x - Math.floor(x), mix = (a, b, t) => a + (b - a) * t;
+  const hash21 = (x, y) => { let px = fract(x * 123.34), py = fract(y * 456.21); const d = px * (px + 45.32) + py * (py + 45.32); px += d; py += d; return fract(px * py); };
+  const valueNoise = (x, y) => { let total = 0, amp = 0.65;
+    for (let i = 0; i < 2; i++) { const cx = Math.floor(x), cy = Math.floor(y); let fx = x - cx, fy = y - cy; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      total += mix(mix(hash21(cx, cy), hash21(cx + 1, cy), fx), mix(hash21(cx, cy + 1), hash21(cx + 1, cy + 1), fx), fy) * amp; x *= 2.13; y *= 2.13; amp *= 0.35; }
+    return total / 0.8775; };
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const toLin = (v) => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4), toSrgb = (v) => v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  const LIN = new Float32Array(256); for (let i = 0; i < 256; i++) LIN[i] = toLin(i / 255);
+  const detailCache = {};
+  const detail = async (src) => src ? (detailCache[src] = detailCache[src] || pixels(await image(src))) : null;
+  const tap = (d, u, v, c) => { if (!d) return 1; const x = Math.floor(fract(u) * d.width), y = Math.floor(fract(v) * d.height); return LIN[d.data[(y * d.width + x) * 4 + c]]; };
+
+  async function worn(edges, aoPix, k) {
+    const w = edges.width, h = edges.height, col = document.createElement('canvas'), orm = document.createElement('canvas');
+    col.width = orm.width = w; col.height = orm.height = h;
+    const cd = new ImageData(w, h), od = new ImageData(w, h), base = k.base_color.map(toLin), bare = k.worn_color.map(toLin);
+    const dBase = await detail(k.base_albedo), dWorn = await detail(k.worn_albedo);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, u = (x + 0.5) / w, v = (y + 0.5) / h, ao = aoPix.data[i] / 255;
+      let m = smooth(k.edge_lo, k.edge_hi, edges.data[i] / 255) * k.edge_strength * mix(1, ao, k.ao_protects);
+      m += (valueNoise(u * k.breakup_scale * k.tile, v * k.breakup_scale * k.tile) - 0.5) * 2 * k.breakup_strength * m;
+      m = Math.min(1, Math.max(m, k.base_wear, 0));
+      const shade = mix(1, ao, k.ao_darken);
+      for (let c = 0; c < 3; c++) cd.data[i + c] = 255 * toSrgb(mix(base[c] * tap(dBase, u * k.tile, v * k.tile, c), bare[c] * tap(dWorn, u * k.tile, v * k.tile, c) / k.worn_albedo_mean, m) * shade);
+      cd.data[i + 3] = 255;
+      od.data[i] = 255; od.data[i + 1] = 255 * mix(k.base_roughness, Math.min(1, k.worn_roughness * 0.35), m); od.data[i + 2] = 255 * mix(k.base_metallic, k.worn_metallic, m); od.data[i + 3] = 255;
+    }
+    col.getContext('2d').putImageData(cd, 0, 0); orm.getContext('2d').putImageData(od, 0, 0);
+    return { map: texture(col, true), orm: texture(orm, false) };
+  }
+
+  const group = new THREE.Group(); scene.add(group);
+  const entries = [];   // one per mesh surface: the mesh and its material for each view
+  let triangles = 0;
+  const loader = new THREE.GLTFLoader();
+  const load = (part) => new Promise((ok, bad) => loader.load(part.glb, (g) => ok(g.scene), undefined, () => bad(new Error(part.name + ' did not load'))));
+
+  (async () => {
+    for (const part of ASSET.parts) {
+      const root = await load(part);
+      const maps = {};
+      if (part.maps) for (const k of ['normal', 'ao', 'edges']) maps[k] = await image(part.maps[k]);
+      const edgePixels = part.maps ? pixels(maps.edges) : null, aoPixels = part.maps ? pixels(maps.ao) : null;
+      const wornByRole = {};
+      const shared = part.maps ? { normal: texture(maps.normal, false), ao: texture(maps.ao, false), edges: texture(maps.edges, false) } : null;
+      const named = new Set(); root.traverse((o) => { if (o.isMesh) named.add(o.material.name); });
+      if (shared) for (const n of named) if (ASSET.roles[n] && ASSET.roles[n].look) wornByRole[n] = await worn(edgePixels, aoPixels, ASSET.roles[n].look);
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = o.receiveShadow = true;
+        triangles += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+        if (o.geometry.attributes.uv) o.geometry.setAttribute('uv2', o.geometry.attributes.uv);
+        const role = ASSET.roles[o.material.name] || { color: [0.5, 0.5, 0.5], roughness: 0.7, metalness: 0, look: null };
+        const base = new THREE.Color().setRGB(role.color[0], role.color[1], role.color[2]).convertSRGBToLinear();
+        const plain = new THREE.MeshStandardMaterial({ color: base, roughness: role.roughness, metalness: role.metalness, flatShading: true });
+        if (role.glow) { plain.emissive = new THREE.Color().setRGB(role.glow[0], role.glow[1], role.glow[2]).convertSRGBToLinear(); plain.emissiveIntensity = 1.6; }
+        const views = { plain, look: plain, edges: plain, ao: plain, normal: plain };
+        if (shared) {
+          const look = new THREE.MeshStandardMaterial({ color: base, roughness: role.roughness, metalness: role.metalness, normalMap: shared.normal, aoMap: shared.ao, aoMapIntensity: 1.0 });
+          if (role.look) { const t = wornByRole[o.material.name]; look.color.set(0xffffff); look.map = t.map; look.roughnessMap = t.orm; look.metalnessMap = t.orm; look.roughness = 1; look.metalness = 1; }
+          views.look = look;
+          views.edges = new THREE.MeshBasicMaterial({ map: shared.edges });
+          views.ao = new THREE.MeshBasicMaterial({ map: shared.ao });
+          views.normal = new THREE.MeshStandardMaterial({ color: 0xb9c2c6, roughness: 0.55, metalness: 0, normalMap: shared.normal });
+        }
+        entries.push({ mesh: o, views });
+      });
+      group.add(root);
+    }
+    document.getElementById('facts').textContent = `${Math.round(triangles).toLocaleString()} triangles · ${ASSET.size} · ${ASSET.note}`;
+    frame(); apply(); status.hidden = true;
+  })().catch((e) => { status.textContent = 'The model could not be shown: ' + e.message; });
+
+  let home = null;
+  function frame() {
+    const box = new THREE.Box3().setFromObject(group), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2;
+    aimKey(c, r);
+    controls.target.copy(c);
+    camera.position.copy(c).add(new THREE.Vector3(0.9, 0.55, 1.25).normalize().multiplyScalar(r / Math.sin(THREE.MathUtils.degToRad(20)) * 1.05));
+    camera.near = r / 100; camera.far = r * 100; camera.updateProjectionMatrix();
+    controls.minDistance = r * 0.3; controls.maxDistance = r * 12; controls.update();
+    home = { pos: camera.position.clone(), target: c.clone() };
+  }
+  const view = document.getElementById('view'), wire = document.getElementById('wire'), spin = document.getElementById('spin');
+  // The Godot frames: a ring of renders at each elevation. Dragging steps through them; the lights stay put.
+  const G = ASSET.godot, shot = document.getElementById('shot'), note = document.getElementById('note');
+  let az = G ? Math.round(G.n / 10) : 0, el = G ? Math.min(1, G.elevations.length - 1) : 0, azf = az;
+  const showFrame = () => { if (G) shot.src = G.frames[el * G.n + ((az % G.n) + G.n) % G.n]; };
+  const poseFromFrame = () => {   // put the live camera where the current frame's camera stood
+    const a = 2 * Math.PI * az / G.n, p = THREE.MathUtils.degToRad(G.elevations[el]), c = new THREE.Vector3().fromArray(G.center);
+    controls.target.copy(c);
+    camera.position.set(c.x + G.dist * Math.cos(p) * Math.sin(a), c.y + G.dist * Math.sin(p), c.z + G.dist * Math.cos(p) * Math.cos(a));
+    controls.update();
+  };
+  if (G) {
+    G.frames.forEach((f) => { new Image().src = f; });
+    let drag = null;
+    shot.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, az: azf, el }; shot.setPointerCapture(e.pointerId); });
+    shot.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      azf = drag.az - (e.clientX - drag.x) / (shot.clientWidth / G.n * 0.6); az = Math.round(azf);
+      el = Math.min(G.elevations.length - 1, Math.max(0, drag.el + Math.round((e.clientY - drag.y) / (shot.clientHeight / 4))));
+      showFrame();
+    });
+    const end = () => { drag = null; };
+    shot.addEventListener('pointerup', end); shot.addEventListener('pointercancel', end);
+    shot.addEventListener('keydown', () => {});
+    window.addEventListener('keydown', (e) => {
+      if (view.value !== 'godot' || e.target.tagName === 'SELECT') return;
+      const d = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      if (!d) return;
+      az += d[0]; azf = az; el = Math.min(G.elevations.length - 1, Math.max(0, el + d[1])); showFrame(); e.preventDefault();
+    });
+  } else { document.getElementById('optgodot').remove(); }
+  let wasGodot = false;
+  function apply() {
+    const godot = view.value === 'godot';
+    shot.hidden = !godot;
+    for (const id of ['wire', 'reset', 'lightlabel']) document.getElementById(id).hidden = godot;
+    note.textContent = godot
+      ? `Rendered in Godot with the game's shaders and the review light: ${G.n} angles at ${G.elevations.length} heights. Drag or use the arrow keys to step round and up or down. The lights stay fixed, as in the game.`
+      : 'Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan. The mesh, baked maps and light rig are the game\'s; the wear mask is computed as the game computes it, without the fine surface grain.';
+    if (godot) { showFrame(); wasGodot = true; return; }
+    if (wasGodot) { poseFromFrame(); wasGodot = false; }
+    for (const e of entries) { e.mesh.material = e.views[view.value]; e.mesh.material.wireframe = wire.getAttribute('aria-pressed') === 'true'; }
+  }
+  apply();
+  const toggle = (b) => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); return on; };
+  view.addEventListener('change', apply);
+  wire.addEventListener('click', () => { toggle(wire); for (const e of entries) for (const m of new Set(Object.values(e.views))) m.wireframe = false; apply(); });
+  spin.addEventListener('click', () => { controls.autoRotate = toggle(spin); });
+  if (G) setInterval(() => { if (controls.autoRotate && view.value === 'godot') { az -= 1; azf = az; showFrame(); } }, 110);
+  document.getElementById('reset').addEventListener('click', () => { if (home) { camera.position.copy(home.pos); controls.target.copy(home.target); controls.update(); } });
+
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.floor(w * renderer.getPixelRatio()) || canvas.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false); camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+    }
+  }
+  (function tick() { if (view.value !== 'godot') { resize(); controls.update(); renderer.render(scene, camera); } requestAnimationFrame(tick); })();
+}
+</script>

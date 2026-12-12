@@ -1,11 +1,11 @@
 {
- "about": "The finishes a part script may name in MATERIALS (godot_export.py). A coat finish is a colour over a surface from material_library.json, worn through to the worn surface on edges; glass is a plain glossy material. A solid that names nothing gets the default.",
+ "about": "The finishes a part script may name in MATERIALS (godot_export.py). A coat finish is a shared look (assets/palette/looks/<look>.tres, on the edge-wear paint shader): a colour over a surface from material_library.json, worn through to the worn surface on edges. The colour and surface here only seed a look that does not exist yet; after that the look file is the truth. glass is a plain glossy material. A solid that names nothing gets the default.",
  "default": "paint",
  "worn_surface": "Metal055A",
  "finishes": {
-  "paint": {"surface": "Metal045B", "colour": "#686c6f"},
-  "trim": {"surface": "Metal045B", "colour": "#956d3c"},
-  "dark": {"surface": "Metal046B", "colour": "#2a2d30"},
+  "paint": {"look": "coat_grey", "surface": "Metal045B", "colour": "#686c6f"},
+  "trim": {"look": "coat_ochre", "surface": "Metal045B", "colour": "#956d3c"},
+  "dark": {"look": "coat_dark", "surface": "Metal046B", "colour": "#2a2d30"},
   "glass": {"glass": true, "colour": "#191b1d", "roughness": 0.06, "clearcoat": 0.6}
  }
 }

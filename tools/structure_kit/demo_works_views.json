@@ -1,0 +1,7 @@
+[
+  {"name": "works_front_three_quarter_from_south_west", "eye": [-27, 11, -27], "target": [-1, 6, 0], "fov": 50},
+  {"name": "works_back_cables_from_north_east", "eye": [22, 9, 26], "target": [0, 3, 6], "fov": 55},
+  {"name": "works_intake_and_stack_from_east", "eye": [24, 7, -8], "target": [4, 7, 1], "fov": 55},
+  {"name": "works_drum_close_from_south_west", "eye": [-13, 12.5, -11], "target": [-3.5, 10.5, 0], "fov": 50},
+  {"name": "works_gland_close_from_north", "eye": [-2, 2.2, 13], "target": [-5.2, 1.0, 6], "fov": 55}
+]

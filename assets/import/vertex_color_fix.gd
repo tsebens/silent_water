@@ -15,7 +15,7 @@ extends RefCounted
 ## - Any other surface shows its vertex colours: Godot imports glTF vertex colours but does not apply them to the
 ##   albedo by default (assets from the image-to-3D route and the Onshape import).
 
-const LOOKS_DIR: String = "res://assets/materials/looks/"
+const LOOKS_DIR: String = "res://assets/palette/looks/"
 ## Roles that wear, by the look they take, when no look file is named after the role itself. Tristan owns the looks.
 const ROLE_LOOKS: Dictionary = {
 	&"hull_metal": &"painted_steel",
