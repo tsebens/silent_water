@@ -33,7 +33,7 @@ footprint_mm:
 - 5500.0
 - 3000.0
 mount: floor at Y=0, cube centred on X and Z, lock and its hatch toward +X
-triangles: 26126
+triangles: 26200
 built_by: tools/cadkit/scenes/dry_cube.py
 files:
 - component.yaml
