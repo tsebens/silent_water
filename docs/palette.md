@@ -122,7 +122,8 @@ the paint fades into it across the edge band. Tristan owns the looks.
 
 The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark`, on `assets/palette/shaders/edge_wear_paint.gdshader`
 (#2388). A part's material is a `MaterialInstance` of one that overrides only `wear_map` (`tools/template_fit/godot_export.py`
-writes them for the sub; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
+writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,
+`docs/asset_process.md` 8.4; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
 
 `MaterialInstance` (`src/palette/material_instance.gd`) is a `ShaderMaterial` that **inherits** from another: `parent` is a
 look or another instance (they nest) and `overrides` holds only what differs, typically an asset's three baked maps

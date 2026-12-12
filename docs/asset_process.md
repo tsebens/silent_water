@@ -612,6 +612,12 @@ hardware. On a part a metre or more across it leaves next to no wear. Such a par
    the maps exist and the surfaces use `MaterialInstance`, and the PR shows sheets and in-game shots with `show_mask` on
    and off.
 
+**A different look for a role on one asset, from the build script.** A part may name the look a role takes on it:
+`blender_bake.set_looks(glb, {"hull_metal": "coat_grey"})` writes `<part>_looks.json` beside the GLB, and the import
+uses that look instead of the role's own. The coat looks (`coat_grey`, `coat_ochre`, `coat_dark`: the sub's finishes,
+on `edge_wear_paint.gdshader`) read one packed map, so the script also calls `blender_bake.pack_wear_map(glb)` after
+the bake; the instance then overrides `wear_map` only. The docking collar's flange is the example.
+
 **Walkthrough 2: make a new look.** (A look pass is Tristan's: `docs/asset_process.md` 6.8; do it only when asked.)
 1. Duplicate the nearest look in `assets/palette/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it
    after the surface (`brushed_aluminium.tres`), never after an asset.

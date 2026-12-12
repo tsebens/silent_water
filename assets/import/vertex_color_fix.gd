@@ -11,7 +11,10 @@ extends RefCounted
 ## - A role-named surface whose role has a look (LOOKS_DIR), on a part with baked maps beside its GLB
 ##   (<part>_normal.png, <part>_ao.png, <part>_edges.png; the part is the GLB's name), gets
 ##   <asset>/materials/<part>_<role>.tres: a MaterialInstance of the look with the three maps as overrides. The file
-##   is created only when absent and never overwritten, so tweaks made in the Inspector last.
+##   is created only when absent and never overwritten, so tweaks made in the Inspector last. A look on the edge-wear
+##   paint shader (the coats: coat_grey, ...) reads one packed map instead, <part>_wear.png (R occlusion, G edges).
+##   A part may name the look a role takes on it in <part>_looks.json beside its GLB ({"hull_metal": "coat_grey"},
+##   written by its build script); that wins over the role's own look.
 ## - Any other surface shows its vertex colours: Godot imports glTF vertex colours but does not apply them to the
 ##   albedo by default (assets from the image-to-3D route and the Onshape import).
 
@@ -29,6 +32,11 @@ const MAPS: Dictionary = {
 	"normal": &"baked_normal",
 	"ao": &"ao_map",
 	"edges": &"edge_map",
+}
+
+## The one map a look on the edge-wear paint shader reads (its `wear_map` uniform), by file suffix.
+const PACKED_MAPS: Dictionary = {
+	"wear": &"wear_map",
 }
 
 ## Loads a baked map by path; null if it is not imported yet (then the instance is made on the next import). A seam
@@ -62,11 +70,36 @@ static func apply(node: Node, glb_path: String = "") -> void:
 		apply(child, glb_path)
 
 
-## The look a role wears, or null.
-static func look_for(role: String) -> ShaderMaterial:
+## The look a part names for [param role] in <part>_looks.json beside [param glb_path], or "".
+static func part_look(glb_path: String, role: String) -> String:
+	if glb_path.is_empty():
+		return ""
+	var path: String = "%s/%s_looks.json" % [glb_path.get_base_dir(), glb_path.get_file().get_basename()]
+	if not FileAccess.file_exists(path):
+		return ""
+	var named: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path)) as Dictionary
+	var look: String = String(named.get(role, "")) if named != null else ""
+	return look if look.is_valid_filename() else ""
+
+
+## The baked maps a look reads, file suffix to shader parameter: the packed wear map for a look on the edge-wear paint
+## shader, the three separate maps otherwise.
+static func maps_for(look: ShaderMaterial) -> Dictionary:
+	var inst: MaterialInstance = look as MaterialInstance
+	var shader: Shader = inst.get_parent_shader() if inst != null else look.shader
+	if shader != null:
+		for u: Dictionary in shader.get_shader_uniform_list():
+			if u["name"] == "wear_map":
+				return PACKED_MAPS
+	return MAPS
+
+
+## The look a role wears, or null. On the part at [param glb_path], the look that part names for the role comes first.
+static func look_for(role: String, glb_path: String = "") -> ShaderMaterial:
 	if role.is_empty() or not role.is_valid_filename():
 		return null
-	var path: String = LOOKS_DIR + role + ".tres"
+	var named: String = part_look(glb_path, role)
+	var path: String = LOOKS_DIR + (named if not named.is_empty() else role) + ".tres"
 	if not ResourceLoader.exists(path) and ROLE_LOOKS.has(StringName(role)):
 		path = LOOKS_DIR + String(ROLE_LOOKS[StringName(role)]) + ".tres"
 	if not ResourceLoader.exists(path):
@@ -75,17 +108,18 @@ static func look_for(role: String) -> ShaderMaterial:
 
 
 ## The asset's MaterialInstance for [param role] on the part [param glb_path], made if absent; null when the role has
-## no look or the part lacks any of its three maps.
+## no look or the part lacks any of the maps that look reads.
 static func _wear_instance(glb_path: String, role: String) -> Material:
 	if glb_path.is_empty():
 		return null
-	var look: ShaderMaterial = look_for(role)
+	var look: ShaderMaterial = look_for(role, glb_path)
 	if look == null:
 		return null
+	var kinds: Dictionary = maps_for(look)
 	var dir: String = glb_path.get_base_dir()
 	var part: String = glb_path.get_file().get_basename()
 	var maps: Dictionary = {}
-	for kind: String in MAPS:
+	for kind: String in kinds:
 		var map_path: String = "%s/%s_%s.png" % [dir, part, kind]
 		if not FileAccess.file_exists(map_path):
 			return null
@@ -93,12 +127,12 @@ static func _wear_instance(glb_path: String, role: String) -> Material:
 	var out_path: String = "%s/materials/%s_%s.tres" % [dir, part, role]
 	if not FileAccess.file_exists(out_path):
 		var overrides: Dictionary = {}
-		for kind: String in MAPS:
+		for kind: String in kinds:
 			var tex: Texture2D = (map_loader.call(maps[kind]) if map_loader.is_valid() else load(maps[kind])) as Texture2D
 			if tex == null:
 				push_warning("VertexColorFix: cannot load baked map " + String(maps[kind]))
 				return null
-			overrides[MAPS[kind]] = tex
+			overrides[kinds[kind]] = tex
 		var inst: MaterialInstance = MaterialInstance.new()
 		inst.parent = look
 		inst.overrides = overrides

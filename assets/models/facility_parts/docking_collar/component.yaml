@@ -44,6 +44,7 @@ files:
 - docking_collar_body.glb
 - docking_collar_body_ao.png
 - docking_collar_body_edges.png
+- docking_collar_body_looks.json
 - docking_collar_body_normal.png
 - docking_collar_body_wear.png
 - docking_collar_lamp.glb
