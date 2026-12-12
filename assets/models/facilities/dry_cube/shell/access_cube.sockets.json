@@ -1,0 +1,56 @@
+[
+ {
+  "name": "diver_lock",
+  "kind": "lock_door",
+  "at": [
+   3.45,
+   1.23,
+   0
+  ],
+  "normal": [
+   1,
+   0,
+   0
+  ],
+  "size": [
+   1.1,
+   2.06
+  ]
+ },
+ {
+  "name": "roof_hatch",
+  "kind": "roof_hatch",
+  "at": [
+   0,
+   3.3,
+   0
+  ],
+  "normal": [
+   0,
+   1,
+   0
+  ],
+  "size": [
+   1,
+   1
+  ]
+ },
+ {
+  "name": "dock_saddle",
+  "kind": "dock",
+  "at": [
+   0,
+   3.35,
+   0
+  ],
+  "normal": [
+   0,
+   1,
+   0
+  ],
+  "size": [
+   3.2,
+   2.4
+  ]
+ }
+]

@@ -1,0 +1,31 @@
+{
+ "structure": "access_cube_slab",
+ "triangles": 848,
+ "triangles_by_role": {
+  "concrete": 44,
+  "concrete_dark": 220,
+  "hazard_stripe": 24,
+  "infra_lamp_amber": 12,
+  "infra_metal": 80,
+  "infra_metal_light": 108,
+  "trim_black": 108
+ },
+ "bounds_m": {
+  "min": [
+   -2.64,
+   -0.0,
+   -2.14
+  ],
+  "max": [
+   3.94,
+   3.852,
+   2.14
+  ]
+ },
+ "sockets": [
+  "diver_lock",
+  "roof_hatch",
+  "dock_saddle"
+ ],
+ "warnings": []
+}

@@ -1,6 +1,7 @@
 """Bake a structure built by `build.py` into a game asset, by the power plant's route (#2373).
 
     python3 tools/kiln_kit/bake.py <structure> <work_dir> <asset_dir> <stem> [--bevel 0.03] [--edge 0.12] [--size 2048]
+        [--metal-wear]
 
 <work_dir> holds `build.py`'s output (`<structure>.glb`, `.sockets.json`, `.report.json`). Writes into <asset_dir>
 (a folder under assets/models/): `<stem>.glb`, `maps/<stem>_{normal,ao,edges}.png`, `materials/concrete_cast.tres` and
@@ -8,7 +9,8 @@
 SurfaceMaterialMap), `<stem>.sockets.json` and `<stem>.report.json`. Then run `godot --headless --path . --import`.
 
 Steps: prep (join the parts, cull buried faces, bevel a high-poly), cadkit's baker (UVs, normal, AO), a wide edge
-mask at the structure's scale. `--bevel` is the high-poly's edge bevel, `--edge` the edge mask's radius, both metres.
+mask at the structure's scale. `--metal-wear` also writes `materials/steel_worn.tres` (the `painted_steel` look on this
+asset's maps, a MaterialInstance) and puts it on the `infra_metal` and `infra_metal_light` surfaces. `--bevel` is the high-poly's edge bevel, `--edge` the edge mask's radius, both metres.
 """
 import argparse
 import json
@@ -27,6 +29,28 @@ PLANT_MAPS = "res://assets/models/facilities/power_plant/hall/maps/power_plant_h
 # Palette role of each material name the kit writes, for the scene's SurfaceMaterialMap. The two concretes get this
 # asset's own wear materials; the rest are palette roles.
 ROLES = ["trim_black", "infra_metal", "infra_metal_light", "pipe_metal", "infra_lamp_amber", "infra_lamp_red", "hazard_stripe"]
+
+
+METAL_WEAR_ROLES = ("infra_metal", "infra_metal_light")
+# The worn steel material: the `painted_steel` look (wear_blend.gdshader) with this asset's baked maps (docs/palette.md).
+STEEL_WORN = """[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="{normal}" id="1"]
+[ext_resource type="Texture2D" path="{ao}" id="2"]
+[ext_resource type="Texture2D" path="{edges}" id="3"]
+[ext_resource type="Material" path="res://assets/materials/looks/painted_steel.tres" id="4"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="5"]
+
+[resource]
+resource_name = "steel_worn"
+script = ExtResource("5")
+parent = ExtResource("4")
+overrides = {{
+&"ao_map": ExtResource("2"),
+&"baked_normal": ExtResource("1"),
+&"edge_map": ExtResource("3")
+}}
+"""
 
 
 def blender(script: Path, *args: str) -> None:
@@ -50,6 +74,7 @@ def main() -> None:
     ap.add_argument("--bevel", type=float, default=0.03)
     ap.add_argument("--edge", type=float, default=0.12)
     ap.add_argument("--size", type=int, default=2048)
+    ap.add_argument("--metal-wear", action="store_true")
     a = ap.parse_args()
     work, asset = Path(a.work).resolve(), Path(a.asset).resolve()
     prep, maps = work / "prep", work / "maps"
@@ -77,7 +102,11 @@ def main() -> None:
            f'[ext_resource type="PackedScene" path="{res(asset / (a.stem + ".glb"))}" id="2"]']
     entries = []
     mats = [("concrete", res(asset / "materials" / "concrete_cast.tres")), ("concrete_dark", res(asset / "materials" / "concrete_cast_dark.tres"))]
-    mats += [(r, f"res://assets/palette/roles/{r}.tres") for r in ROLES]
+    steel = asset / "materials" / "steel_worn.tres"
+    if a.metal_wear:
+        m = res(asset / "maps" / a.stem)
+        steel.write_text(STEEL_WORN.format(normal=f"{m}_normal.png", ao=f"{m}_ao.png", edges=f"{m}_edges.png"))
+    mats += [(r, res(steel) if a.metal_wear and r in METAL_WEAR_ROLES else f"res://assets/palette/roles/{r}.tres") for r in ROLES]
     for role, path in mats:
         if role in used:
             i = len(ext) + 1

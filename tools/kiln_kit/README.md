@@ -55,6 +55,22 @@ xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn
 - **Trunk junction** (#2397): `structures/trunk_junction.kiln.js`, baked to
   `assets/models/facilities/trunk_junction/vault/` (`--bevel 0.035 --edge 0.15`); the generated `trunk_junction.tscn`
   instances it as `Exterior/Building`, beside `Exterior/Site` (the hatch, cube plinth, link and work light).
+- **Access cube** (#2403): `structures/access_cube.kiln.js` (the cube, its lock and the docking saddle, no slab),
+  baked to `assets/models/facilities/dry_cube/shell/`, and `structures/access_cube_slab.kiln.js` (the same on its
+  0.5 m slab), baked to `assets/models/facilities/dry_cube/shell_slab/`. Both are baked with `--metal-wear`. Not yet
+  instanced by `dry_cube.tscn`.
+
+## A structure built from another
+
+A program whose first line is `// kit:extends <base>` gets the base's program in front of it, with the base's
+`build` renamed `build_<base>` (and `meta`, `meta_<base>`). It calls the base's build, which may take options, and
+adds to the root it returns: `access_cube_slab` calls `build_access_cube({ lift: 0.5 })` and adds the slab.
+
+## Worn steel
+
+`bake.py --metal-wear` writes `materials/steel_worn.tres`, a `MaterialInstance` of the `painted_steel` look
+(`wear_blend.gdshader`) on the asset's baked maps, and puts it on the `infra_metal` and `infra_metal_light` surfaces.
+Without the flag those surfaces keep their palette role materials.
 
 After changing a structure's program, run `build.py` and `bake.py` again, then `cadkit build <slug>`: cadkit checks
 that the baked vault's bounds stay within 0.25 m of the program's massing.
