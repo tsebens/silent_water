@@ -22,6 +22,8 @@ game GLB from the filleted shapes.
 import json
 import math
 
+import build123d as bd
+
 from PIL import Image, ImageFilter
 
 from cadkit import bake as bake_stage, blender_bake, drift
@@ -32,14 +34,16 @@ from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "docking_collar", "facility_parts"
 USES: list[str] = []
-SIDES = 128
+SIDES = 128                       # segments round each ring in the game mesh (the rings are true cylinders in CAD)
+ROUND_TOL_MM, ROUND_ANG = 5.0, 4 * math.pi / SIDES   # tessellation of the rings: the angle sets the segment count (OCCT halves it)
 BUDGET = 5200                     # approved above the facility_parts 2,000: four times the first build, for a round silhouette (Tristan 2026-12-11)
 
 DORSAL_HATCH = 750.0              # the sub's dorsal hatch (sub_interior program: hatch_width_m)
 SCOUT_INSERT_D = 1300.0           # the scout's roof insert (scout program: hatches.collar_diameter_m)
 TOWER_TOP_D = 1700.0              # the workhorse's conning tower top (docs/sub_frame.md: 0.85 m radius)
 CLEAR = 1100.0                    # the bore's clear diameter, as the air depot's collar
-BORE_R = CLEAR / 2 / math.cos(math.pi / SIDES) + 2.0   # to the corners, so the flats clear CLEAR
+BORE_R = CLEAR / 2
+DRUM_BORE_STEP = 15.0             # the drum's bore is this much wider than the flange's: a ledge, not two flush walls
 FLANGE_R, FLANGE_T = 1100.0, 80.0
 BODY_R, BODY_L = 950.0, 240.0     # the drum, standing BODY_L out from the flange
 BODY_CHAMFER = 30.0
@@ -58,15 +62,24 @@ EDGE_GROW_PX, EDGE_BLUR_PX = 17, 7   # _soften_edges, in map pixels (about 1 per
 
 
 def ring(r_out: float, r_in: float, height: float, z: float, chamfer_top: float = 0.0):
-    outer = prism(SIDES, r_out, height, chamfer_top=chamfer_top)
-    return at(outer - at(prism(SIDES, r_in, height + 2.0), z=-1.0), z=z)
+    """A round ring along Z. A true cylinder, so the high-poly's fillets run only round its rims and the baked normals
+    are clean; the game mesh gets SIDES segments from the tessellation (ROUND_ANG) and smooth shading."""
+    low = (bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)
+    outer = bd.Cylinder(r_out, height, align=low)
+    if chamfer_top > 0:
+        outer = bd.chamfer(outer.faces().sort_by(bd.Axis.Z)[-1].edges(), chamfer_top)
+    return at(outer - at(bd.Cylinder(r_in, height + 2.0, align=low), z=-1.0), z=z)
+
+
+def round_solid(shape, role: str) -> Solid:
+    return Solid(shape, role, shading="smooth", crease_deg=30.0)
 
 
 def solids() -> tuple[list[Solid], list[Solid]]:
     """The collar (flange, drum, seal, bolts, lugs) and, apart, the lit ring."""
     face = FLANGE_T + BODY_L
     flange = ring(FLANGE_R, BORE_R, FLANGE_T, 0.0)
-    drum = ring(BODY_R, BORE_R, BODY_L, FLANGE_T, chamfer_top=BODY_CHAMFER)
+    drum = ring(BODY_R, BORE_R + DRUM_BORE_STEP, BODY_L, FLANGE_T, chamfer_top=BODY_CHAMFER)
     seal = ring(SEAL_R_OUT, SEAL_R_IN, SEAL_T, face)
     lamp = ring(LAMP_R_OUT, LAMP_R_IN, LAMP_T, face)
     bolts = [at(prism(6, BOLT_R, BOLT_H), x=BOLT_AT * math.cos(a), y=BOLT_AT * math.sin(a), z=FLANGE_T)
@@ -75,18 +88,18 @@ def solids() -> tuple[list[Solid], list[Solid]]:
     lugs = [at(at(box(LUG_T, LUG_W, BODY_L + LUG_PROUD, chamfer_mm=18.0), x=lug_in + LUG_T / 2, z=FLANGE_T), rz=45.0 + 90.0 * i)
             for i in range(LUGS)]
 
-    body = [Solid(flange, "hull_metal"), Solid(drum, "control_interface"), Solid(seal, "trim_black")]
+    body = [round_solid(flange, "hull_metal"), round_solid(drum, "control_interface"), round_solid(seal, "trim_black")]
     body += [Solid(b, "infra_metal_light") for b in bolts] + [Solid(l, "control_interface") for l in lugs]
-    lit = [Solid(lamp, "infra_lamp_amber")]
+    lit = [round_solid(lamp, "infra_lamp_amber")]
 
     lo = [min(bbox_mm(s.shape)[0][i] for s in body + lit) for i in range(3)]
     hi = [max(bbox_mm(s.shape)[1][i] for s in body + lit) for i in range(3)]
     expect(abs(lo[2]) < 0.01, f"the flange's back is on the mount face at Z=0; got {lo[2]:.2f}")
     expect(abs(lo[0] + hi[0]) < 0.5 and abs(lo[1] + hi[1]) < 0.5, "centred on the bore's axis")
     expect(abs(hi[2] - (face + LUG_PROUD)) < 0.01, f"the lugs stand {LUG_PROUD:g} mm past the drum's face; got {hi[2] - face:.1f}")
-    # The bore: its flats clear the stated diameter, which takes the dorsal hatch with the dock checks' margin.
-    flats = 2 * BORE_R * math.cos(math.pi / SIDES)
-    expect(flats >= CLEAR, f"the bore is {flats:.1f} mm across its flats; the clear diameter is {CLEAR:g}")
+    # The bore: it clears the stated diameter, which takes the dorsal hatch with the dock checks' margin.
+    expect(2 * BORE_R >= CLEAR, f"the bore is {2 * BORE_R:.1f} mm across; the clear diameter is {CLEAR:g}")
+    expect(BORE_R + DRUM_BORE_STEP < SEAL_R_IN, "the seal ring sits on the drum's face, outside its bore")
     expect(CLEAR >= DORSAL_HATCH + fc.COLLAR_MARGIN_MM,     # the rule of facility_checks.expect_collar_clear, for a part
            f"the {CLEAR:g} mm bore does not take the {DORSAL_HATCH:g} mm dorsal hatch with {fc.COLLAR_MARGIN_MM:g} mm margin")
     # The seal face: the scout's insert rim lands on the seal ring; the tower top covers the seal and fits between the lugs.
@@ -144,8 +157,8 @@ def _review(d, face_m: float) -> None:
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     body, lit = solids()
-    rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "DockingCollarBody")
-    lrep = export_solids_glb(lit, d / f"{SLUG}_lamp.glb", "DockingCollarLamp")
+    rep = export_solids_glb(body, d / f"{SLUG}_body.glb", "DockingCollarBody", smooth_tol_mm=ROUND_TOL_MM, smooth_ang=ROUND_ANG)
+    lrep = export_solids_glb(lit, d / f"{SLUG}_lamp.glb", "DockingCollarLamp", smooth_tol_mm=ROUND_TOL_MM, smooth_ang=ROUND_ANG)
     hi, _ = bake_stage.filleted(body, HI_FILLET)
     high = bake_stage.write_high(hi, SLUG, f"{SLUG}_body")
     blender_bake.bake_maps(d / f"{SLUG}_body.glb", high, extra=EDGE_BAKE)
