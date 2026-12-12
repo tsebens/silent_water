@@ -1,0 +1,7 @@
+[
+  {"name": "plant_three_quarter_from_front_west", "eye": [-34, 16, -34], "target": [0, 4, 0], "fov": 69},
+  {"name": "plant_approach_from_front", "eye": [14, 6, -55], "target": [0, 4, 0], "fov": 65},
+  {"name": "plant_back_annex_from_north_east", "eye": [16, 5, 34], "target": [0, 1.5, 9], "fov": 69},
+  {"name": "plant_hatches_close_from_front", "eye": [-2.5, 1.7, -12.5], "target": [-5.5, 1.6, -7], "fov": 70},
+  {"name": "plant_drum_and_stack_from_south_east", "eye": [22, 19, -20], "target": [1, 13, 1], "fov": 55}
+]

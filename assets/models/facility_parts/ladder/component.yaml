@@ -1,0 +1,54 @@
+slug: ladder
+group: facility_parts
+kind: element
+summary: 'Wall ladder of any height: a one-rung section (two steel rails, an orange rung) repeated every 0.3 m to
+  the instance''s `rungs`, with wall brackets, rail caps and optional rails above the top landing. 0.4 m wide, 0.205
+  m out from the wall. Root is Ladder: it lays out the parts and sizes the collision box and the ClimbTransit under
+  Climb (E to climb; one climber at a time).'
+tags:
+- ladder
+- rungs
+- climb
+- facility
+- station
+- sub
+- shaft
+- wall
+- access
+scene: res://assets/models/facility_parts/ladder/ladder.tscn
+behaviour:
+  script: Ladder
+  wiring: none; Climb is a ClimbTransit, and a hatch's gate() may be set as Climb.gate
+set_on_instance:
+  rungs: 2 to 80; the ladder is rungs x 0.3 m tall (Ladder.rungs_for_rise(rise) for a height to climb)
+  rails_above: 0 to 6 rail-only sections above the top landing
+  climbable: false for a ladder that is dressing only
+  step_off: where the climber steps to from the head of the climb, in the ladder's frame
+footprint_mm:
+- 400.0
+- 2400.0
+stand_out_mm: 205.0
+mount: the wall on Z=0, the foot on Y=0, centred on X, standing out along +Z; the top landing is rungs x 0.3 m up
+rung_pitch_mm: 300.0
+first_rung_mm: 150.0
+climb_line_mm: 500.0
+keep_clear_mm:
+  in_front: 750.0
+  note: the climber's body, from the wall, over the ladder's width
+uses: []
+triangles: 736
+triangles_per_rung: 52
+triangles_at:
+  '8': 736
+  '16': 1248
+  '32': 2272
+built_by: tools/cadkit/scenes/ladder.py
+files:
+- component.yaml
+- ladder.tscn
+- ladder_bracket.glb
+- ladder_cap.glb
+- ladder_rails.glb
+- ladder_section.glb
+- review/.gdignore
+- review/cameras.json

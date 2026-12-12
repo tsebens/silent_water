@@ -13,8 +13,15 @@ src/palette/                       code: how a surface is computed
 assets/palette/                    content: what surfaces look like
   palette.tres                       colour swatches
   roles/                             one material per role
-  looks/                             parent looks on a shared shader (painted_steel.tres, ...), and reusable
-                                     variants of them; named after the surface, never after an asset
+  shaders/                           the two wear shaders every look is built on: wear_blend.gdshader (paint over
+                                     metal, masks and normal baked per part: cadkit's baked route) and
+                                     edge_wear_paint.gdshader (a coat over worn metal, one wear map per part: the
+                                     sub's hull)
+  looks/                             parent looks on those shaders, shared by every asset group: painted_steel,
+                                     orange_paint, dark_paint (wear_blend) and coat_grey, coat_ochre, coat_dark
+                                     (edge_wear_paint, the sub's finishes). Named after the surface, never after
+                                     an asset. An asset's material is a MaterialInstance of a look that adds only
+                                     its own maps, so tuning a look changes every asset on it
   textures/<surface>/                shared tiling textures, one folder per surface:
                                      <surface>_albedo.png, _normal.png, _roughness.png
   lookdev/                           look-dev scenes for judging looks

@@ -1,14 +1,14 @@
 extends TestCase
-## The shared wear shader and its parent looks (assets/materials/): each look is a ShaderMaterial on wear_blend.gdshader,
-## the noise breakup is on by default, and the colours are palette swatches.
+## The shared wear shader and its parent looks (assets/palette/): each look is a ShaderMaterial on wear_blend.gdshader,
+## the noise breakup is on by default, the paint colours are palette swatches and worn areas are the shared worn metal.
 
-const SHADER_PATH: String = "res://assets/materials/shaders/wear_blend.gdshader"
+const SHADER_PATH: String = "res://assets/palette/shaders/wear_blend.gdshader"
 const LOOKS: Dictionary[String, StringName] = {
 	"painted_steel": &"sub_grey",
 	"orange_paint": &"sub_orange",
 	"dark_paint": &"sub_grey_dark",
 }
-const WORN_SWATCH: StringName = &"infra_metal"
+const WORN_SURFACE: String = "Metal055A"
 
 
 func _param(m: ShaderMaterial, name: StringName) -> Variant:
@@ -25,7 +25,7 @@ func test_shader_is_at_the_shared_path_only() -> void:
 
 func test_each_look_is_a_wear_blend_shader_material() -> void:
 	for look: String in LOOKS:
-		var m: ShaderMaterial = load("res://assets/materials/looks/%s.tres" % look) as ShaderMaterial
+		var m: ShaderMaterial = load("res://assets/palette/looks/%s.tres" % look) as ShaderMaterial
 		expect(m != null, "%s loads as a ShaderMaterial" % look)
 		if m == null:
 			continue
@@ -37,8 +37,10 @@ func test_each_look_is_a_wear_blend_shader_material() -> void:
 func test_look_colours_are_palette_swatches() -> void:
 	var palette: Palette = Palette.main()
 	for look: String in LOOKS:
-		var m: ShaderMaterial = load("res://assets/materials/looks/%s.tres" % look) as ShaderMaterial
+		var m: ShaderMaterial = load("res://assets/palette/looks/%s.tres" % look) as ShaderMaterial
 		var base: Color = m.get_shader_parameter(&"base_color")
-		var worn: Color = m.get_shader_parameter(&"worn_color")
 		expect(base.is_equal_approx(palette.color(LOOKS[look])), "%s base_color is %s" % [look, LOOKS[look]])
-		expect(worn.is_equal_approx(palette.color(WORN_SWATCH)), "%s worn_color is %s" % [look, WORN_SWATCH])
+		# Worn areas are the shared worn metal (#2388): the library surface the sub's coats wear to, in the shader's own tone.
+		expect(m.get_shader_parameter(&"worn_color") == null, "%s leaves worn_color to the shader, as the coat looks do" % look)
+		var worn: Texture2D = m.get_shader_parameter(&"worn_albedo") as Texture2D
+		expect(worn != null and worn.resource_path.contains(WORN_SURFACE), "%s wears to %s" % [look, WORN_SURFACE])

@@ -1,0 +1,133 @@
+[
+  {
+    "name": "Socket_hatch_plant_hatch",
+    "kind": "hatch",
+    "id": "plant_hatch",
+    "position": [
+      -5,
+      1.1,
+      -7
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      1.3,
+      1.7
+    ],
+    "live": true,
+    "mass": "Hall",
+    "side": "south"
+  },
+  {
+    "name": "Socket_hatch_breaker_bay",
+    "kind": "hatch",
+    "id": "breaker_bay",
+    "position": [
+      5,
+      0.975,
+      -7
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      1.3,
+      1.45
+    ],
+    "live": true,
+    "mass": "Hall",
+    "side": "south"
+  },
+  {
+    "name": "Socket_panel_readout",
+    "kind": "panel",
+    "id": "readout",
+    "position": [
+      -8.3,
+      1.125,
+      -7
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      0.9,
+      0.95
+    ],
+    "live": true,
+    "mass": "Hall",
+    "side": "south"
+  },
+  {
+    "name": "Socket_gland_out_1",
+    "kind": "gland",
+    "id": "out_1",
+    "position": [
+      -2,
+      0.8,
+      10.5
+    ],
+    "normal": [
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.036,
+      1.036
+    ],
+    "live": true,
+    "mass": "Annex",
+    "side": "north",
+    "gauge": "hub"
+  },
+  {
+    "name": "Socket_gland_out_2",
+    "kind": "gland",
+    "id": "out_2",
+    "position": [
+      2,
+      0.8,
+      10.5
+    ],
+    "normal": [
+      0,
+      0,
+      1
+    ],
+    "size": [
+      1.036,
+      1.036
+    ],
+    "live": true,
+    "mass": "Annex",
+    "side": "north",
+    "gauge": "hub"
+  },
+  {
+    "name": "Socket_mast_marker",
+    "kind": "mast",
+    "id": "marker",
+    "position": [
+      9.6,
+      8.5,
+      -6
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": null,
+    "live": true,
+    "mass": "HallRoof",
+    "side": "free"
+  }
+]

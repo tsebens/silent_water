@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" load_steps=8 format=3]
+
+[ext_resource type="Shader" path="res://assets/palette/shaders/wear_blend.gdshader" id="1_s"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/orange_paint/orange_paint_detail.png" id="2_bd"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/orange_paint/orange_paint_normal.png" id="3_bn"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/orange_paint/orange_paint_roughness.png" id="4_br"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/basecolor.jpg" id="5_wd"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/normal.jpg" id="6_wn"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/roughness.jpg" id="7_wr"]
+
+[resource]
+resource_name = "orange_paint"
+shader = ExtResource("1_s")
+shader_parameter/base_color = Color(1, 0.5647059, 0.2509804, 1)
+shader_parameter/base_albedo = ExtResource("2_bd")
+shader_parameter/base_normal = ExtResource("3_bn")
+shader_parameter/base_roughness_map = ExtResource("4_br")
+shader_parameter/use_base_roughness_map = true
+shader_parameter/base_roughness = 0.7
+shader_parameter/base_metallic = 0.0
+shader_parameter/worn_albedo = ExtResource("5_wd")
+shader_parameter/worn_normal = ExtResource("6_wn")
+shader_parameter/worn_roughness_map = ExtResource("7_wr")
+shader_parameter/use_worn_roughness_map = true
+shader_parameter/worn_roughness = 1.0
+shader_parameter/worn_albedo_mean = 0.5248
+shader_parameter/worn_metallic = 1.0
+shader_parameter/tile = 6.0
+shader_parameter/breakup_strength = 0.6
+shader_parameter/show_mask = false
