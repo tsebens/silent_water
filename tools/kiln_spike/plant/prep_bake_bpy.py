@@ -27,6 +27,11 @@ def load():
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.make_single_user(object=True, obdata=True)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # Kiln writes a vertex per face corner, so every edge arrives open; weld them, or the bevel finds no edge to cut.
+    for o in meshes:
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+        bm.to_mesh(o.data); bm.free()
     return meshes
 
 

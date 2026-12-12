@@ -1,0 +1,47 @@
+[gd_resource type="ShaderMaterial" load_steps=21 format=3]
+
+[ext_resource type="Shader" path="res://assets/materials/shaders/concrete_wear.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/field_junction/vault/maps/field_junction_vault_normal.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/field_junction/vault/maps/field_junction_vault_ao.png" id="3"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/field_junction/vault/maps/field_junction_vault_edges.png" id="4"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/basecolor.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/normal.png" id="6"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/roughness.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Cast/height.jpg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/basecolor.jpg" id="9"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/normal.png" id="10"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/roughness.jpg" id="11"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Pitted/height.jpg" id="12"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Spalled/basecolor.jpg" id="13"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Spalled/normal.png" id="14"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Spalled/roughness.jpg" id="15"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Spalled/height.jpg" id="16"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Silt/basecolor.jpg" id="17"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Silt/normal.png" id="18"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Silt/roughness.jpg" id="19"]
+[ext_resource type="Texture2D" path="res://assets/materials/library/Concrete_Silt/height.jpg" id="20"]
+
+[resource]
+resource_name = "concrete_cast"
+shader = ExtResource("1")
+shader_parameter/baked_normal = ExtResource("2")
+shader_parameter/ao_map = ExtResource("3")
+shader_parameter/edge_map = ExtResource("4")
+shader_parameter/base_albedo = ExtResource("5")
+shader_parameter/base_normal = ExtResource("6")
+shader_parameter/base_roughness = ExtResource("7")
+shader_parameter/base_height = ExtResource("8")
+shader_parameter/weathered_albedo = ExtResource("9")
+shader_parameter/weathered_normal = ExtResource("10")
+shader_parameter/weathered_roughness = ExtResource("11")
+shader_parameter/weathered_height = ExtResource("12")
+shader_parameter/broken_albedo = ExtResource("13")
+shader_parameter/broken_normal = ExtResource("14")
+shader_parameter/broken_roughness = ExtResource("15")
+shader_parameter/broken_height = ExtResource("16")
+shader_parameter/silt_albedo = ExtResource("17")
+shader_parameter/silt_normal = ExtResource("18")
+shader_parameter/silt_roughness = ExtResource("19")
+shader_parameter/silt_height = ExtResource("20")
+shader_parameter/base_tint = Color(1.06, 1.06, 1.05, 1)
+shader_parameter/base_tile_m = 2.0
