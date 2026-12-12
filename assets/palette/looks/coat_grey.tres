@@ -1,12 +1,12 @@
 [gd_resource type="ShaderMaterial" load_steps=8 format=3]
 
 [ext_resource type="Shader" path="res://assets/palette/shaders/edge_wear_paint.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/basecolor.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/normal.jpg" id="4"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/roughness.jpg" id="5"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/basecolor.jpg" id="6"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/normal.jpg" id="7"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/roughness.jpg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/satin_coat/satin_coat_albedo.jpg" id="3"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/satin_coat/satin_coat_normal.jpg" id="4"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/satin_coat/satin_coat_roughness.jpg" id="5"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/polished_steel/polished_steel_albedo.jpg" id="6"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/polished_steel/polished_steel_normal.jpg" id="7"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/polished_steel/polished_steel_roughness.jpg" id="8"]
 
 [resource]
 resource_name = "coat_grey"

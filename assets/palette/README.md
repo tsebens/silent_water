@@ -23,7 +23,9 @@ assets/palette/                    content: what surfaces look like
                                      an asset. An asset's material is a MaterialInstance of a look that adds only
                                      its own maps, so tuning a look changes every asset on it
   textures/<surface>/                shared tiling textures, one folder per surface:
-                                     <surface>_albedo.png, _normal.png, _roughness.png
+                                     <surface>_albedo.png, _normal.png, _roughness.png. Downloaded CC0 sets
+                                     (satin_coat, matte_coat, polished_steel: the coats and the worn metal) keep
+                                     their source.json (origin and licence) and are .jpg
   lookdev/                           look-dev scenes for judging looks
 
 assets/models/<group>/<slug>/      everything about one asset

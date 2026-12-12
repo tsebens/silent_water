@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ld322eiyajld"
-path="res://.godot/imported/normal.jpg-a10a377f180b8a7ac93019c332f7e9ea.ctex"
+uid="uid://d33x1gs4t16up"
+path="res://.godot/imported/matte_coat_albedo.jpg-bcbdeff6970450c1f0b1157405895523.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal055A/normal.jpg"
-dest_files=["res://.godot/imported/normal.jpg-a10a377f180b8a7ac93019c332f7e9ea.ctex"]
+source_file="res://assets/palette/textures/matte_coat/matte_coat_albedo.jpg"
+dest_files=["res://.godot/imported/matte_coat_albedo.jpg-bcbdeff6970450c1f0b1157405895523.ctex"]
 
 [params]
 

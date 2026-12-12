@@ -21,7 +21,8 @@
 - `<name>.tscn`, which instances the GLB and gives every mesh its material.
 
 Nothing here comes from the image-to-3D mesh: the model's look is the finishes its parts name, and nothing else.
-The library surfaces the finishes use are copied to assets/materials/library/<id>/ if they are not there yet.
+The library surfaces the finishes use are copied to assets/palette/textures/<surface>/ if they are not there yet
+(the palette's shared textures; `surface` is the material's project name in material_library.json).
 """
 import argparse
 import json
@@ -36,7 +37,8 @@ from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
 SHADER = "res://assets/palette/shaders/edge_wear_paint.gdshader"
-LIBRARY = REPO / "assets/materials/library"
+TEXTURES = REPO / "assets/palette/textures"
+MAPS = {"albedo": "basecolor", "normal": "normal", "roughness": "roughness"}   # project name: library file
 LOOKS = REPO / "assets/palette/looks"
 INSTANCE = "res://src/palette/material_instance.gd"
 STRIP = '''
@@ -71,6 +73,7 @@ def main() -> None:
     name = asset.name
     book = json.loads((Path(__file__).parent / "finishes.json").read_text())
     known, default = book["finishes"], book["default"]
+    surface_of = {m["id"]: m["surface"] for m in json.loads((Path(__file__).parent / "material_library.json").read_text())["materials"] if "surface" in m}
     (asset / "maps").mkdir(parents=True, exist_ok=True); (asset / "materials").mkdir(exist_ok=True)
 
     # The mesh.
@@ -93,11 +96,13 @@ def main() -> None:
     # The library surfaces in use, and the mean brightness of each (the shader reads the base colour as linear light).
     means = {}
     for mid in {book["worn_surface"]} | {known[f]["surface"] for f in finish_of.values() if "surface" in known[f]}:
-        dst = LIBRARY / mid; dst.mkdir(parents=True, exist_ok=True)
-        for f in ("basecolor.jpg", "normal.jpg", "roughness.jpg", "source.json"):
-            if not (dst / f).exists():
-                shutil.copy(work / "material_library" / mid / f, dst / f)
-        lin = (np.asarray(Image.open(dst / "basecolor.jpg").convert("RGB"), float) / 255.0) ** 2.2
+        if mid not in surface_of:
+            raise SystemExit(f"material_library.json gives {mid} no `surface` (its folder name in assets/palette/textures)")
+        dst = TEXTURES / surface_of[mid]; dst.mkdir(parents=True, exist_ok=True)
+        for f, to in [(f"{lib}.jpg", f"{surface_of[mid]}_{kind}.jpg") for kind, lib in MAPS.items()] + [("source.json", "source.json")]:
+            if not (dst / to).exists():
+                shutil.copy(work / "material_library" / mid / f, dst / to)
+        lin = (np.asarray(Image.open(dst / f"{surface_of[mid]}_albedo.jpg").convert("RGB"), float) / 255.0) ** 2.2
         means[mid] = float((lin @ [0.2126, 0.7152, 0.0722]).mean())
 
     # The wear maps and the materials.
@@ -118,7 +123,7 @@ def main() -> None:
                 body = [f"shader_parameter/coat_color = {colour(spec['colour'])}"]
                 for use, mid in (("coat", spec["surface"]), ("worn", book["worn_surface"])):
                     for kind in ("albedo", "normal", "roughness"):
-                        ext.append(f'[ext_resource type="Texture2D" path="{res(LIBRARY / mid)}/{"basecolor" if kind == "albedo" else kind}.jpg" id="{len(ext) + 1}"]')
+                        ext.append(f'[ext_resource type="Texture2D" path="{res(TEXTURES / surface_of[mid])}/{surface_of[mid]}_{kind}.jpg" id="{len(ext) + 1}"]')
                         body.append(f'shader_parameter/{use}_{kind} = ExtResource("{len(ext)}")')
                     body.append(f"shader_parameter/{use}_albedo_mean = {means[mid]:.4f}")
                 look.write_text(f'[gd_resource type="ShaderMaterial" load_steps={len(ext) + 1} format=3]\n\n' + "\n".join(ext)

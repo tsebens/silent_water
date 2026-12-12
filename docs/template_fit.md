@@ -88,7 +88,8 @@ to a triangle budget, applies the cuts, and writes one GLB per part, the whole m
 Each solid names its finish in its part script: `MATERIALS = {"Nozzle": "dark"}`. A solid that names nothing gets
 the default. The finishes are listed in `tools/template_fit/finishes.json`: a colour over a pre-made surface, worn
 through to a second surface on exposed edges; or glass. The pre-made surfaces are CC0 downloads
-(`material_library.json`, `fetch_materials.py`); the ones in use are committed under `assets/materials/library/`.
+(`material_library.json`, `fetch_materials.py`); the ones in use are committed with the palette's shared textures,
+`assets/palette/textures/<surface>/` (`satin_coat`, `matte_coat`, `polished_steel`), each with its `source.json`.
 
 `materials.py` reports what finish the art shows on each solid. That is a suggestion to read, not an input: the
 part script is the only authority.
