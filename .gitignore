@@ -24,5 +24,4 @@ __pycache__/
 /.claude/worktrees/
 /tools/terrain_sketch/.venv/
 /tools/terrain_sketch/*.egg-info/
-*.import
 project.godot

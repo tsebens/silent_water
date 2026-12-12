@@ -1,0 +1,7 @@
+[
+  {"name": "demo_front_three_quarter_from_south_west", "eye": [-17, 6.5, -19], "target": [0, 3.5, 0], "fov": 50},
+  {"name": "demo_east_three_quarter_from_south_east", "eye": [19, 5, -13], "target": [1, 3.5, 0], "fov": 50},
+  {"name": "demo_back_from_north_west", "eye": [-17, 9, 18], "target": [0, 3.5, 0], "fov": 50},
+  {"name": "demo_front_door_close_from_south", "eye": [-9.5, 1.8, -11], "target": [-4.5, 2.6, -5], "fov": 55},
+  {"name": "demo_soffit_looking_up_from_south_east", "eye": [9.5, 1.2, -8.5], "target": [4, 5.2, -5], "fov": 60}
+]

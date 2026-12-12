@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell_slab/maps/access_cube_slab_normal.png" id="1"]
 [ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell_slab/maps/access_cube_slab_ao.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell_slab/maps/access_cube_slab_edges.png" id="3"]
-[ext_resource type="Material" path="res://assets/materials/looks/painted_steel.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4"]
 [ext_resource type="Script" path="res://src/palette/material_instance.gd" id="5"]
 
 [resource]

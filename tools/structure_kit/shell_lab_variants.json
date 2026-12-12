@@ -1,0 +1,15 @@
+{
+  "camera": {"eye": [-30, 12, -32], "target": [0, 4.5, -1], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "lab_default", "params": {}},
+    {"name": "lab_wide", "params": {"width": 32, "reach": 4.5}},
+    {"name": "lab_compact", "params": {"width": 14, "depth": 9, "reach": 2, "mast": false}},
+    {"name": "lab_stilts", "params": {"stilt": 4, "reach": 4}},
+    {"name": "lab_tall_two_level", "params": {"height": 9.5, "levels": 2, "rib_pitch": 2.6}},
+    {"name": "lab_block_no_tier", "params": {"reach": 0, "overhang": 2.2, "soffit": "ribs"}},
+    {"name": "lab_deep_stilts_wide", "params": {"width": 28, "depth": 16, "stilt": 6.5, "reach": 5.5}},
+    {"name": "lab_fine_ribs", "params": {"rib_pitch": 2.4, "overhang": 0.8}},
+    {"name": "lab_long_low", "params": {"width": 34, "height": 5, "reach": 3, "rib_pitch": 5}}
+  ]
+}

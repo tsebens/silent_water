@@ -13,12 +13,16 @@
   them from baked/model_baked.glb). Nodes are named `<part>__<Solid>`.
 - `maps/<part>_wear.png`: R occlusion, G convex edges, both baked from the part's own geometry.
 - `materials/<part>__<finish>.tres`: one material for each finish a part uses. A finish is a name from finishes.json
-  beside this script: a coat (colour over a library surface, in the edge-wear paint shader with the part's wear map)
-  or glass. Each solid names its finish in its part script's MATERIALS; one that names nothing gets the default.
+  beside this script: a coat or glass. A coat is a shared look, `assets/palette/looks/<look>.tres` (a colour over a
+  library surface, in the edge-wear paint shader), and the part's material is a MaterialInstance of it that adds only
+  the part's wear map, so every asset on that look changes together. A look that does not exist yet is written from
+  finishes.json; an existing one is never touched (looks are tuned by hand). Each solid names its finish in its part
+  script's MATERIALS; one that names nothing gets the default.
 - `<name>.tscn`, which instances the GLB and gives every mesh its material.
 
 Nothing here comes from the image-to-3D mesh: the model's look is the finishes its parts name, and nothing else.
-The library surfaces the finishes use are copied to assets/materials/library/<id>/ if they are not there yet.
+The library surfaces the finishes use are copied to assets/palette/textures/<surface>/ if they are not there yet
+(the palette's shared textures; `surface` is the material's project name in material_library.json).
 """
 import argparse
 import json
@@ -32,8 +36,11 @@ import numpy as np
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
-SHADER = "res://assets/materials/shaders/edge_wear_paint.gdshader"
-LIBRARY = REPO / "assets/materials/library"
+SHADER = "res://assets/palette/shaders/edge_wear_paint.gdshader"
+TEXTURES = REPO / "assets/palette/textures"
+MAPS = {"albedo": "basecolor", "normal": "normal", "roughness": "roughness"}   # project name: library file
+LOOKS = REPO / "assets/palette/looks"
+INSTANCE = "res://src/palette/material_instance.gd"
 STRIP = '''
 import bpy, sys
 src, out = sys.argv[sys.argv.index("--") + 1:]
@@ -66,6 +73,7 @@ def main() -> None:
     name = asset.name
     book = json.loads((Path(__file__).parent / "finishes.json").read_text())
     known, default = book["finishes"], book["default"]
+    surface_of = {m["id"]: m["surface"] for m in json.loads((Path(__file__).parent / "material_library.json").read_text())["materials"] if "surface" in m}
     (asset / "maps").mkdir(parents=True, exist_ok=True); (asset / "materials").mkdir(exist_ok=True)
 
     # The mesh.
@@ -88,11 +96,13 @@ def main() -> None:
     # The library surfaces in use, and the mean brightness of each (the shader reads the base colour as linear light).
     means = {}
     for mid in {book["worn_surface"]} | {known[f]["surface"] for f in finish_of.values() if "surface" in known[f]}:
-        dst = LIBRARY / mid; dst.mkdir(parents=True, exist_ok=True)
-        for f in ("basecolor.jpg", "normal.jpg", "roughness.jpg", "source.json"):
-            if not (dst / f).exists():
-                shutil.copy(work / "material_library" / mid / f, dst / f)
-        lin = (np.asarray(Image.open(dst / "basecolor.jpg").convert("RGB"), float) / 255.0) ** 2.2
+        if mid not in surface_of:
+            raise SystemExit(f"material_library.json gives {mid} no `surface` (its folder name in assets/palette/textures)")
+        dst = TEXTURES / surface_of[mid]; dst.mkdir(parents=True, exist_ok=True)
+        for f, to in [(f"{lib}.jpg", f"{surface_of[mid]}_{kind}.jpg") for kind, lib in MAPS.items()] + [("source.json", "source.json")]:
+            if not (dst / to).exists():
+                shutil.copy(work / "material_library" / mid / f, dst / to)
+        lin = (np.asarray(Image.open(dst / f"{surface_of[mid]}_albedo.jpg").convert("RGB"), float) / 255.0) ** 2.2
         means[mid] = float((lin @ [0.2126, 0.7152, 0.0722]).mean())
 
     # The wear maps and the materials.
@@ -107,15 +117,22 @@ def main() -> None:
             text = (f'[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\nresource_name = "{mat}"\nalbedo_color = {colour(spec["colour"])}\n'
                     f'metallic = 0.0\nroughness = {spec["roughness"]}\nclearcoat_enabled = true\nclearcoat = {spec["clearcoat"]}\n')
         else:
-            ext = [f'[ext_resource type="Shader" path="{SHADER}" id="1"]', f'[ext_resource type="Texture2D" path="{res(asset / "maps" / (part + "_wear.png"))}" id="2"]']
-            body = ['shader_parameter/wear_map = ExtResource("2")', f"shader_parameter/coat_color = {colour(spec['colour'])}"]
-            for use, mid in (("coat", spec["surface"]), ("worn", book["worn_surface"])):
-                for kind in ("albedo", "normal", "roughness"):
-                    ext.append(f'[ext_resource type="Texture2D" path="{res(LIBRARY / mid)}/{"basecolor" if kind == "albedo" else kind}.jpg" id="{len(ext) + 1}"]')
-                    body.append(f'shader_parameter/{use}_{kind} = ExtResource("{len(ext)}")')
-                body.append(f"shader_parameter/{use}_albedo_mean = {means[mid]:.4f}")
-            text = (f'[gd_resource type="ShaderMaterial" load_steps={len(ext) + 1} format=3]\n\n' + "\n".join(ext)
-                    + f'\n\n[resource]\nresource_name = "{mat}"\nshader = ExtResource("1")\n' + "\n".join(body) + "\n")
+            look = LOOKS / f"{spec['look']}.tres"
+            if not look.exists():
+                ext = [f'[ext_resource type="Shader" path="{SHADER}" id="1"]']
+                body = [f"shader_parameter/coat_color = {colour(spec['colour'])}"]
+                for use, mid in (("coat", spec["surface"]), ("worn", book["worn_surface"])):
+                    for kind in ("albedo", "normal", "roughness"):
+                        ext.append(f'[ext_resource type="Texture2D" path="{res(TEXTURES / surface_of[mid])}/{surface_of[mid]}_{kind}.jpg" id="{len(ext) + 1}"]')
+                        body.append(f'shader_parameter/{use}_{kind} = ExtResource("{len(ext)}")')
+                    body.append(f"shader_parameter/{use}_albedo_mean = {means[mid]:.4f}")
+                look.write_text(f'[gd_resource type="ShaderMaterial" load_steps={len(ext) + 1} format=3]\n\n' + "\n".join(ext)
+                                + f'\n\n[resource]\nresource_name = "{look.stem}"\nshader = ExtResource("1")\n' + "\n".join(body) + "\n")
+            text = ('[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=4 format=3]\n\n'
+                    f'[ext_resource type="Texture2D" path="{res(asset / "maps" / (part + "_wear.png"))}" id="1"]\n'
+                    f'[ext_resource type="Material" path="{res(look)}" id="2"]\n[ext_resource type="Script" path="{INSTANCE}" id="3"]\n\n'
+                    f'[resource]\nresource_name = "{mat}"\nscript = ExtResource("3")\nparent = ExtResource("2")\n'
+                    'overrides = {\n&"wear_map": ExtResource("1")\n}\n')
         (asset / "materials" / f"{mat}.tres").write_text(text)
 
     # The scene.

@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" uid="uid://by8khw3pkmvc6" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right_leaf_normal.png" id="1_puryo"]
 [ext_resource type="Texture2D" uid="uid://csbwlq00itayo" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right_leaf_ao.png" id="2_0bx5e"]
 [ext_resource type="Texture2D" uid="uid://bwna5hlpiv36e" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right_leaf_edges.png" id="3_ntlor"]
-[ext_resource type="Material" path="res://assets/materials/looks/dark_paint.tres" id="4_c2eqc"]
+[ext_resource type="Material" path="res://assets/palette/looks/dark_paint.tres" id="4_c2eqc"]
 [ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_chdon"]
 
 [resource]

@@ -186,6 +186,14 @@ func _process(_delta: float) -> void:
 	if _scheduler == null:
 		set_process(false)
 		return
+	step()
+
+
+## One frame of the detail fill: create tiles within [member tile_build_budget_ms], apply the finished ones. The site
+## calls it each frame; an owner whose site gets no frames (the Terrain Lab's map view, in the editor) calls it itself.
+func step() -> void:
+	if _scheduler == null:
+		return
 	build_tiles(tile_build_budget_ms)
 	_scheduler.poll()
 	_check_done()
@@ -295,7 +303,12 @@ func _max_decoration_radius() -> float:
 
 
 func _update_decoration(focus: Vector3) -> void:
-	if output == null or decoration_radius <= 0.0:
+	if output == null:
+		return
+	if decoration_radius <= 0.0:
+		# Turned off: whatever was placed goes (the Terrain Lab preview's B key, #2390).
+		if not _decorated.is_empty() or not _pending.is_empty():
+			_clear_decoration()
 		return
 	if decoration_registry == null:
 		decoration_registry = DecorationRegistry.load_dir()

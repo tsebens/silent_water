@@ -38,7 +38,7 @@ STEEL_WORN = """[gd_resource type="ShaderMaterial" script_class="MaterialInstanc
 [ext_resource type="Texture2D" path="{normal}" id="1"]
 [ext_resource type="Texture2D" path="{ao}" id="2"]
 [ext_resource type="Texture2D" path="{edges}" id="3"]
-[ext_resource type="Material" path="res://assets/materials/looks/painted_steel.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4"]
 [ext_resource type="Script" path="res://src/palette/material_instance.gd" id="5"]
 
 [resource]
@@ -78,7 +78,7 @@ def main() -> None:
     a = ap.parse_args()
     work, asset = Path(a.work).resolve(), Path(a.asset).resolve()
     prep, maps = work / "prep", work / "maps"
-    blender(PLANT / "prep_bake_bpy.py", str(work / f"{a.structure}.glb"), str(prep), a.stem, str(a.bevel))
+    blender(PLANT / "prep_bake_bpy.py", str(work / f"{a.structure}.glb"), str(prep), a.stem, str(a.bevel), "0.001")
     blender(BAKER, str(prep / f"{a.stem}_hi.glb"), str(maps), "--low", str(prep / f"{a.stem}.glb"), "--size", str(a.size),
             "--edge-radius", str(a.bevel), "--cage", "0.02", "--ray", "0.08", "--smooth-angle", "30", "--hi-smooth-angle", "30")
     blender(PLANT / "bake_edges_bpy.py", str(prep / f"{a.stem}_hi.glb"), str(maps / f"{a.stem}.glb"),

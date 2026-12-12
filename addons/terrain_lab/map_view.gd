@@ -4,7 +4,8 @@ extends SubViewportContainer
 ## The Terrain Lab's centre 3D viewport: the macro grid as a plainly lit mesh with a depth tint, no water fog or
 ## colour. Orbit camera by default (middle-drag orbits, Shift+middle-drag pans, wheel zooms, F or double-click sets
 ## the pivot); Tab swaps to the fly camera (WASD to move, Q/E down/up, Shift for speed, hold the right mouse button
-## to look) and back, keeping the view. A new output keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the next arrives.
+## to look) and back, keeping the view. With the full-build layer on, the shown map is also built as a dive, as the
+## preview builds it ([TerrainLabDiveBuild]): detail ground, decoration around the pivot, network and structures. A new output keeps the camera; only the first map, or one of a different size, snaps it to the default view (Alt+Home resets it by hand). The previous map stays, marked stale, until the next arrives.
 
 const FOV_DEG: float = 60.0
 
@@ -46,6 +47,10 @@ var _overlay_mat: StandardMaterial3D
 var _lines: MeshInstance3D
 var _fills: MeshInstance3D
 var _legend: VBoxContainer
+## The full dive build (#2392) while the full-build layer is on and a map is shown; null otherwise.
+var dive: TerrainLabDiveBuild = null
+## The configuration the shown map was generated from (the full build needs its stations, preset and rules).
+var _config: TerrainConfiguration = null
 
 
 func _init() -> void:
@@ -124,9 +129,10 @@ func _init() -> void:
 
 ## Shows a finished output: the map is replaced and it is no longer stale. The camera stays where it is, except for
 ## the first map and a map of a different size, which snap it to the default view.
-func show_output(out: TerrainOutput) -> void:
+func show_output(out: TerrainOutput, cfg: TerrainConfiguration = null) -> void:
 	if out == null or out.height == null:
 		return
+	_config = cfg
 	var map_size: Vector2 = Vector2(out.height.width_m(), out.height.length_m())
 	var snap: bool = _grid == null or not map_size.is_equal_approx(_shown_size)
 	_shown_size = map_size
@@ -138,6 +144,28 @@ func show_output(out: TerrainOutput) -> void:
 	set_stale(false)
 	if snap:
 		snap_to_default()
+	refresh_full_build(true)
+
+
+## Builds the whole dive into the view as the preview does, or frees it, by the full-build layer; decoration follows
+## the decorations layer. A new map ([param rebuild]) replaces a build still filling in. The macro mesh hides while
+## the build stands, since the build has its own ground.
+func refresh_full_build(rebuild: bool = false) -> void:
+	var on: bool = layers.is_on(TerrainLabLayerModel.FULL_BUILD) and _out != null and _config != null
+	if dive != null and (not on or rebuild):
+		_free_dive()
+	if on and dive == null:
+		dive = TerrainLabDiveBuild.new()
+		dive.name = "Dive"
+		_viewport.add_child(dive)
+		dive.build(_config, _out)
+		# The game's material darkens ground by depth until deep ground is black; the Lab's light water keeps it
+		# readable, as in the preview. The globals are shared, so the game's values come back with the build's end.
+		TerrainLabWaterSettings.new().apply()
+	if dive != null:
+		dive.set_decorations(layers.is_on(TerrainLabLayerModel.DECORATIONS))
+	_mesh_instance.visible = dive == null
+
 
 
 ## Redraws the overlay texture and line layers from the layer toggles. Call after a toggle or a new mask.
@@ -394,7 +422,29 @@ func _gui_input(event: InputEvent) -> void:
 		hover_changed.emit(TerrainLabHoverModel.describe(readout_at(mm.position)))
 
 
+## A build's worker jobs must not outlive the view (the plugin disabled, the editor closing).
+func _exit_tree() -> void:
+	if dive != null:
+		_free_dive()
+
+
+## Frees the build, waiting out its worker jobs, and gives the water globals back their game values.
+func _free_dive() -> void:
+	dive.clear()
+	if dive.get_parent() != null:
+		dive.get_parent().remove_child(dive)
+	dive.free()
+	dive = null
+	RenderingServer.global_shader_parameter_set(&"water_view_strength", 1.0)
+	RenderingServer.global_shader_parameter_set(&"water_absorb_strength", 1.0)
+
+
 func _process(delta: float) -> void:
+	if dive != null:
+		# In the editor the build's site gets no frames of its own (not a tool script).
+		if Engine.is_editor_hint():
+			dive.step()
+		dive.focus(orbit_model.pivot if orbit_mode else camera_model.position)
 	if orbit_mode or not camera_model.look_held:
 		return
 	var move: Vector3 = Vector3(

@@ -88,7 +88,8 @@ to a triangle budget, applies the cuts, and writes one GLB per part, the whole m
 Each solid names its finish in its part script: `MATERIALS = {"Nozzle": "dark"}`. A solid that names nothing gets
 the default. The finishes are listed in `tools/template_fit/finishes.json`: a colour over a pre-made surface, worn
 through to a second surface on exposed edges; or glass. The pre-made surfaces are CC0 downloads
-(`material_library.json`, `fetch_materials.py`); the ones in use are committed under `assets/materials/library/`.
+(`material_library.json`, `fetch_materials.py`); the ones in use are committed with the palette's shared textures,
+`assets/palette/textures/<surface>/` (`satin_coat`, `matte_coat`, `polished_steel`), each with its `source.json`.
 
 `materials.py` reports what finish the art shows on each solid. That is a suggestion to read, not an input: the
 part script is the only authority.
@@ -102,7 +103,7 @@ baked from the source mesh.
 ### 7. Export to Godot
 
 `godot_export.py <work_dir> <asset_dir>` writes the mesh, one wear map per part, one material per part and finish,
-and a scene that assigns them. The materials use `assets/materials/shaders/edge_wear_paint.gdshader`: the finish's
+and a scene that assigns them. The materials use `assets/palette/shaders/edge_wear_paint.gdshader`: the finish's
 coat, worn to bare metal where the edge mask passes a noisy threshold and occlusion does not protect it.
 
 Check the result with `tests/material_stills.tscn`, which renders a scene from five sun angles (and, with `--mask`,

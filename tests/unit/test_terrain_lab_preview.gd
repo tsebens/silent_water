@@ -45,7 +45,9 @@ func test_scene_reads_the_handoff_to_the_same_inputs_and_builds() -> void:
 	expect_eq(scene.config.preset.cell_m, c.preset.cell_m)
 	var want: TerrainOutput = TerrainGenerator.generate(c.preset, c.stations, c.rules, 7)
 	expect_eq(scene.output.height.data, want.height.data)
-	expect(scene.world.get_node_or_null("Terrain") != null, "terrain mesh is in the world")
+	expect(scene.world.get_node_or_null("Dive/Site") == scene.site and scene.site != null, "the dive's terrain site is in the world")
+	expect(scene.site.output == scene.output, "the site is built from the preview's output")
+	expect(scene.site.detail_progress().y > 0, "the detail fill has begun")
 	expect(scene.camera != null and scene.lighting != null and scene.water_path != null, "camera, light and water built")
 	scene.free()
 
@@ -104,7 +106,7 @@ func _files(path: String) -> Array[String]:
 	return out
 
 
-func test_decorations_toggle_adds_and_frees_the_decorated_tile() -> void:
+func test_decorations_toggle_streams_and_frees_the_sites_decoration() -> void:
 	var c: TerrainConfiguration = _config(7)
 	c.decorations = true
 	TerrainLabPreviewLauncher.write_handoff(c, TMP)
@@ -113,12 +115,57 @@ func test_decorations_toggle_adds_and_frees_the_decorated_tile() -> void:
 	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
 	scene.handoff_path = TMP
 	runner.add_child(scene)
-	expect(scene.decor_tile != null, "decorated tile is added when the handoff asks for it")
+	expect(scene.decorations_on, "decoration is on when the handoff asks for it")
+	expect(scene.detail_summary().begins_with(" [detail "), "the hint counts the detail tiles")
+	# The first tile nodes, nearest the start, without waiting for their 2 m fill: decoration seats on the macro ground
+	# meanwhile, as in the game. (The whole map's tiles would take the suite's time.)
+	for i: int in range(4):
+		scene.site.build_tiles(0.0)
+	# Decorate around the start, where the generator's biomes have props.
+	scene.orbit_model.pivot = scene.site.start_point()
+	scene.focus_site()
+	scene.site.finish_decoration()
+	expect(scene.site.decorated_tile_count() > 0, "tiles round the focus are decorated")
 	scene.set_decorations(false)
-	expect(scene.decor_tile == null, "toggling off frees it")
+	expect_eq(scene.site.decorated_tile_count(), 0, "toggling off frees the decoration")
 	scene.set_decorations(true)
-	expect(scene.decor_tile != null, "toggling on adds it again")
+	scene.site.finish_decoration()
+	expect(scene.site.decorated_tile_count() > 0, "toggling on places it again")
 	scene.free()
+
+
+func test_dive_build_has_the_network_and_structures() -> void:
+	# The first seed whose map passes the gates: a map that fails one stops before the network stage.
+	var c: TerrainConfiguration = _config(1)
+	var seeds: Array[int] = []
+	for k: int in range(1, 13):
+		seeds.append(k)
+	var out: TerrainOutput = TerrainGenerator.generate_first_viable(c.preset, c.stations, c.rules, seeds, c.network)
+	expect(out.ok and out.network != null and not out.network.lines.is_empty(), "sanity: a seed laid a network")
+	if out.network == null:
+		return
+	var dive: TerrainLabDiveBuild = TerrainLabDiveBuild.new()
+	runner.add_child(dive)
+	dive.build(c, out, false)
+	expect(dive.network != null, "the network site is built")
+	expect_eq(dive.network.line_count(), out.network.lines.size())
+	expect_eq(dive.network.vault_count(), out.network.junctions.size())
+	var plants: int = 0
+	for j: NetworkJunction in out.network.junctions:
+		if j.size == NetworkJunction.Size.PLANT:
+			plants += 1
+	print("    network: %d lines, %d junctions (%d plants), %d placements" % [out.network.lines.size(), out.network.junctions.size(), plants, out.placements.size()])
+	var objective: TerrainPlacement.Placed = out.placements.get(DiveTerrain.OBJECTIVE_STATION) as TerrainPlacement.Placed
+	expect(objective != null, "sanity: the objective site is placed")
+	expect(dive.sensor_array != null, "the sensor array stands on the objective's pad")
+	if dive.sensor_array != null and objective != null:
+		expect_eq(dive.sensor_array.position, Vector3(objective.x, objective.y, objective.z))
+	expect(dive.pads != null, "the other placed sites are outlined")
+	if dive.pads != null:
+		# One ring and one post per placed site but the objective.
+		expect_eq((dive.pads.mesh as ImmediateMesh).get_surface_count(), 2 * (out.placements.size() - 1))
+	dive.queue_free()
+	await runner.get_tree().process_frame
 
 
 func test_preview_starts_in_orbit_and_tab_swaps() -> void:
@@ -131,10 +178,12 @@ func test_preview_starts_in_orbit_and_tab_swaps() -> void:
 	scene.free()
 
 
+## A preview of [param c] on the macro ground only (these tests are about the camera, not the ground).
 func _scene_from(c: TerrainConfiguration) -> TerrainLabPreviewScene:
 	TerrainLabPreviewLauncher.write_handoff(c, TMP)
 	var scene: TerrainLabPreviewScene = (load(TerrainLabPreviewLauncher.SCENE_PATH) as PackedScene).instantiate() as TerrainLabPreviewScene
 	scene.handoff_path = TMP
+	scene.detail = false
 	runner.add_child(scene)
 	return scene
 

@@ -1,0 +1,38 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/interact/ladder.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder_section.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder_rails.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder_bracket.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder_cap.glb" id="5"]
+[ext_resource type="Script" path="res://src/interact/climb_transit.gd" id="6"]
+
+[node name="Ladder" type="Node3D"]
+script = ExtResource("1")
+rungs = 8
+rung_pitch_m = 0.3
+first_rung_m = 0.15
+climb_line_m = 0.5
+bracket_every = 4
+body_size_m = Vector3(0.4, 0, 0.05)
+body_z_m = 0.18
+section_scene = ExtResource("2")
+rails_scene = ExtResource("3")
+bracket_scene = ExtResource("4")
+cap_scene = ExtResource("5")
+
+[node name="Parts" type="Node3D" parent="."]
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+
+[node name="Climb" type="Node3D" parent="."]
+script = ExtResource("6")
+label = "ladder"
+
+[node name="Grab" type="StaticBody3D" parent="Climb"]
+collision_layer = 2
+collision_mask = 0
+
+[node name="Shape" type="CollisionShape3D" parent="Climb/Grab"]

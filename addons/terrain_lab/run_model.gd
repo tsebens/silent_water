@@ -20,6 +20,8 @@ var config: TerrainLabConfigModel
 var cache: TerrainLabStageCache = TerrainLabStageCache.new()
 ## The newest delivered output; kept while a newer run is in flight.
 var output: TerrainOutput = null
+## The configuration [member output] was generated from (the run's snapshot of the inputs).
+var output_config: TerrainConfiguration = null
 ## True from the moment a run starts until its output is delivered (and before any run).
 var stale: bool = true
 ## Stages recomputed (not served from the cache) by the newest delivered run, in order.
@@ -78,7 +80,9 @@ func run_blocking() -> TerrainOutput:
 	_ticket += 1
 	var ticket: int = _ticket
 	stale = true
-	var res: Dictionary = compute(config.snapshot())
+	var snap: TerrainConfiguration = config.snapshot()
+	var res: Dictionary = compute(snap)
+	res["config"] = snap
 	_accept(ticket, res)
 	return output
 
@@ -92,6 +96,7 @@ func join_all() -> void:
 
 func _work(ticket: int, snap: TerrainConfiguration) -> void:
 	var res: Dictionary = compute(snap)
+	res["config"] = snap
 	_deliver.call_deferred(ticket, res)
 
 
@@ -107,6 +112,7 @@ func _accept(ticket: int, res: Dictionary) -> void:
 	if ticket != _ticket:
 		return
 	output = res["output"] as TerrainOutput
+	output_config = res.get("config") as TerrainConfiguration
 	_stage_ms = res["ms"] as Dictionary
 	last_computed.assign(res["computed"] as Array)
 	stale = false

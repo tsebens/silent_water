@@ -1,24 +1,13 @@
-[gd_resource type="ShaderMaterial" load_steps=9 format=3]
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=4 format=3]
 
-[ext_resource type="Shader" path="res://assets/materials/shaders/edge_wear_paint.gdshader" id="1"]
-[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/belly_port_wear.png" id="2"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/basecolor.jpg" id="3"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/normal.jpg" id="4"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal045B/roughness.jpg" id="5"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/basecolor.jpg" id="6"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/normal.jpg" id="7"]
-[ext_resource type="Texture2D" path="res://assets/materials/library/Metal055A/roughness.jpg" id="8"]
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/belly_port_wear.png" id="1"]
+[ext_resource type="Material" path="res://assets/palette/looks/coat_grey.tres" id="2"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="3"]
 
 [resource]
 resource_name = "belly_port__paint"
-shader = ExtResource("1")
-shader_parameter/wear_map = ExtResource("2")
-shader_parameter/coat_color = Color(0.4078, 0.4235, 0.4353, 1)
-shader_parameter/coat_albedo = ExtResource("3")
-shader_parameter/coat_normal = ExtResource("4")
-shader_parameter/coat_roughness = ExtResource("5")
-shader_parameter/coat_albedo_mean = 0.5438
-shader_parameter/worn_albedo = ExtResource("6")
-shader_parameter/worn_normal = ExtResource("7")
-shader_parameter/worn_roughness = ExtResource("8")
-shader_parameter/worn_albedo_mean = 0.5248
+script = ExtResource("3")
+parent = ExtResource("2")
+overrides = {
+&"wear_map": ExtResource("1")
+}

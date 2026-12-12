@@ -51,7 +51,7 @@ func _init() -> void:
 	map_view = TerrainLabMapView.new()
 	map_view.network_tuning = model.network
 	run_model.run_started.connect(func() -> void: map_view.set_stale(true))
-	run_model.run_finished.connect(map_view.show_output)
+	run_model.run_finished.connect(func(out: TerrainOutput) -> void: map_view.show_output(out, run_model.output_config))
 	run_model.run_finished.connect(func(_o: TerrainOutput) -> void: _refresh_stations())
 	shortcuts.from_dict(_load_shortcuts())
 	_collapsed = _load_collapsed()
@@ -405,7 +405,9 @@ func _load_shortcuts() -> Dictionary:
 func _on_layer_toggled(on: bool, layer: StringName) -> void:
 	map_view.layers.set_on(layer, on)
 	if layer == TerrainLabLayerModel.DECORATIONS:
-		_say("Decorations are drawn in the preview scene (they apply on the next launch)")
+		_say("Decorations are drawn in the preview, and in the map view with full build on")
+	if layer == TerrainLabLayerModel.FULL_BUILD or layer == TerrainLabLayerModel.DECORATIONS:
+		map_view.refresh_full_build()
 	if layer == TerrainLabLayerModel.CANDIDATES:
 		_refresh_candidates()
 	map_view.refresh_layers()
