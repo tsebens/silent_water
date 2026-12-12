@@ -6,6 +6,10 @@ toward -z, a lead socket on the east face and a `marker_mast` with its strobe on
 markers: the network draws those. The layout is the program's (`cadkit.site.load`); where the concept art disagrees, the
 program wins. Static; no script; anchors only.
 
+The exterior is the baked vault (`vault/field_junction_vault.tscn`, #2394): modelled in kiln with the structure kit
+and baked to concrete (`tools/kiln_kit/`: `structures/field_junction.kiln.js`, see its README). The solids here are
+the massing the checks measure, and the baked vault must stay within `VAULT_FIT` of them.
+
 Frame (site, `facilities`): the program's, metres, ground at Y=0, front toward -z. CAD dimensions are in millimetres;
 the scene is in metres.
 Anchors: `breaker_bay`, `readout` (facing -z), `lead_socket` (facing +x), `vault` (the roof's centre), `beacon` (the
@@ -21,7 +25,7 @@ import build123d as bd
 from cadkit import library, site as site_mod
 from cadkit.facility_checks import expect_grounded, expect_opening, wall_heading_deg
 from cadkit.library import REPO, entry, note, out_dir, res, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import at, bbox_mm, expect, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "field_junction", "facilities"
@@ -38,6 +42,9 @@ SOCKET_R, SOCKET_D = 175.0, 90.0             # the lead socket: octagonal housin
 SOCKET_RING_R = 120.0                        # its dark bore ring
 FRONT_DEPTH = 1500.0                         # clear water in front of a service point
 BUDGET = 60000
+VAULT_SCENE = "res://assets/models/facilities/field_junction/vault/field_junction_vault.tscn"
+VAULT_GLB = REPO / "assets" / "models" / "facilities" / SLUG / "vault" / "field_junction_vault.glb"
+VAULT_FIT = 250.0                            # how far (mm) the baked vault's bounds may differ from the massing vault's
 FACE_DIR = {"south": (0.0, -1.0), "north": (0.0, 1.0), "east": (1.0, 0.0), "west": (-1.0, 0.0)}
 FACE_YAW = {"south": 180.0, "north": 0.0, "east": 90.0, "west": -90.0}   # a part's outer face is +Z
 
@@ -259,18 +266,24 @@ def build() -> dict:
     parts = vault_parts(L)
     checks(L, parts)
 
-    ext = export_solids_glb([Solid(shape, role) for shape, role in parts.values()], d / f"{SLUG}_exterior.glb", "FieldJunctionExterior")
-    lo, hi = ext["bbox_m"]
+    # the baked vault stands where the massing does: its bounds are the massing vault's, within VAULT_FIT
+    built = read_glb(VAULT_GLB)
+    lo, hi = built["bounds"]
+    mlo, mhi = bbox_mm(parts["vault"][0])
+    for ax, name in enumerate("xyz"):
+        expect(abs(lo[ax] * 1000.0 - mlo[ax]) <= VAULT_FIT and abs(hi[ax] * 1000.0 - mhi[ax]) <= VAULT_FIT,
+               f"the baked vault spans {lo[ax] * 1000.0:.0f}..{hi[ax] * 1000.0:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_kit/structures/field_junction.kiln.js)")
     L.site.run()
     pad = L.site.pad
     expect(lo[0] >= pad[0] and hi[0] <= pad[1] and lo[2] >= pad[2] and hi[2] <= pad[3], "the exterior stands inside the program's pad")
     n_gl = len(L.ids("cable_bay"))
-    tris = (ext["triangles"] + n_gl * gland["sizes"]["field"]["triangles"] + hatch["triangles"]
+    tris = (sum(built["surfaces"].values()) + n_gl * gland["sizes"]["field"]["triangles"] + hatch["triangles"]
             + 72 + mast["triangles"])
     expect(tris <= BUDGET, f"{tris} triangles including the instanced parts; the facilities budget is {BUDGET}")
 
     s = Scene("FieldJunction", script=None)
-    s.node("Exterior", instance=ext["glb"])
+    s.node("Exterior", instance=VAULT_SCENE)
     for gid in L.ids("cable_bay"):
         e = L.el[gid]
         s.node("Gland_" + gid.removeprefix("gland_"), instance=gland["sizes"]["field"]["scene"],
@@ -298,7 +311,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Field junction (unmanned): a low concrete vault half-sunk in the seabed (1.4 m proud) with three cable_gland instances, "
+        "summary": "Field junction (unmanned): a baked concrete vault (kiln-modelled, portal ribs over chamfered shoulders) half-sunk in the seabed (1.4 m proud) with three cable_gland instances, "
                    "the breaker hatch (service_hatch) and readout (readout_housing field) on the front toward -z, a lead socket on the east "
                    "face, a marker_mast with strobe. No cable runs or route markers (the network draws those). "
                    "Static; anchors only (breaker_bay, readout, lead_socket, vault, beacon, sub_hover).",

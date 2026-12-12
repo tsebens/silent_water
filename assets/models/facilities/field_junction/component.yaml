@@ -1,10 +1,11 @@
 slug: field_junction
 group: facilities
 kind: facility
-summary: 'Field junction (unmanned): a low concrete vault half-sunk in the seabed (1.4 m proud) with three cable_gland
-  instances, the breaker hatch (service_hatch) and readout (readout_housing field) on the front toward -z, a lead
-  socket on the east face, a marker_mast with strobe. No cable runs or route markers (the network draws those).
-  Static; anchors only (breaker_bay, readout, lead_socket, vault, beacon, sub_hover).'
+summary: 'Field junction (unmanned): a baked concrete vault (kiln-modelled, portal ribs over chamfered shoulders)
+  half-sunk in the seabed (1.4 m proud) with three cable_gland instances, the breaker hatch (service_hatch) and
+  readout (readout_housing field) on the front toward -z, a lead socket on the east face, a marker_mast with strobe.
+  No cable runs or route markers (the network draws those). Static; anchors only (breaker_bay, readout, lead_socket,
+  vault, beacon, sub_hover).'
 tags:
 - facility
 - junction
@@ -35,11 +36,10 @@ uses:
 - service_hatch
 - readout_housing
 - marker_mast
-triangles: 1648
+triangles: 1832
 built_by: tools/cadkit/scenes/field_junction.py
 files:
 - component.yaml
 - field_junction.tscn
-- field_junction_exterior.glb
 - review/.gdignore
 - review/cameras.json

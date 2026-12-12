@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://assets/models/facilities/field_junction/field_junction_exterior.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/field_junction/vault/field_junction_vault.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/marker_mast/marker_mast_field.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/service_hatch/service_hatch.tscn" id="4"]

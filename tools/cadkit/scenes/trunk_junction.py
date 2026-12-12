@@ -7,8 +7,13 @@ the `cube_link` conduit (no cable runs or route markers: the network draws those
 `include` position, where the sub docks on its roof saddle. The layout is the program's (`cadkit.site.load`); where the
 concept art disagrees, the program wins. Static; no script; anchors only.
 
+The vault is the baked model (`vault/trunk_junction_vault.tscn`, #2397): modelled in kiln with the structure kit and
+baked to concrete (`tools/kiln_kit/`: `structures/trunk_junction.kiln.js`, see its README). The vault solids here are
+the massing the checks measure, and the baked vault must stay within `VAULT_FIT` of them.
+
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z. The
-exterior is one GLB (vault, hatch, cube plinth, link). The readout and the breaker hatch face -z.
+exterior is the baked vault (`Exterior/Building`) and one GLB of the rest (`Exterior/Site`: hatch, cube plinth, link,
+work light). The readout and the breaker hatch face -z.
 Anchors: every service point by id, `vault` (the roof's centre), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle top) and `beacon`.
 """
 import json
@@ -19,7 +24,7 @@ import build123d as bd
 from cadkit import library, site as cadsite
 from cadkit.facility_checks import _envelope, _hits, _march, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "trunk_junction", "facilities"
@@ -37,6 +42,11 @@ FRONT_DEPTH = 1500.0                        # clear water in front of a service 
 DIVER_W, DIVER_H = 1000.0, 1900.0           # the column a diver needs between vault and cube
 LINK_H = 100.0                              # the link conduit's half height on the seabed
 BUDGET = 60000
+VAULT_SCENE = "res://assets/models/facilities/trunk_junction/vault/trunk_junction_vault.tscn"
+VAULT_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "vault" / "trunk_junction_vault.glb"
+VAULT_FIT = 250.0                           # how far (mm) the baked vault's bounds may differ from the massing vault's
+SURROUND = 120.0                            # the baked vault's concrete surround beyond the hatch's dark frame
+LAMP_W, LAMP_H, LAMP_OUT = 160.0, 120.0, 30.0   # a line lamp on the vault front
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -78,16 +88,17 @@ def vault_parts(s) -> tuple[bd.Shape, bd.Shape]:
 
 def hatch_parts(s) -> dict[str, bd.Shape]:
     """The breaker hatch on the vault front: a dark frame, the leaf, its handle bar and a lamp per outgoing line (out_3, past its
-    break, is dead red)."""
+    break, is dead red). The lamps stand in a column east of the baked vault's concrete surround, line 1 at the top."""
     sp = next(p for p in s.p["service_points"] if p["id"] == "breaker_bay")
     x, y, z0 = sp["at"][0] * M, sp["y"] * M, box_of(s, "vault")[4]
     frame = bx(x - HATCH_W / 2 - FRAME, x + HATCH_W / 2 + FRAME, y - HATCH_H / 2 - FRAME, y + HATCH_H / 2 + FRAME, z0 - 15.0, z0)
     leaf = bx(x - HATCH_W / 2, x + HATCH_W / 2, y - HATCH_H / 2, y + HATCH_H / 2, z0 - LEAF_OUT, z0 - 15.0)
     handle = bx(x + HATCH_W / 2 - 280.0, x + HATCH_W / 2 - 180.0, y - 250.0, y + 250.0, z0 - LEAF_OUT - 40.0, z0 - LEAF_OUT)
     lamps = {}
+    lx = x + HATCH_W / 2 + FRAME + SURROUND + 100.0 + LAMP_W / 2
     for k in range(4):
-        lx = x - 450.0 + k * 300.0
-        lamps[k + 1] = bx(lx - 80.0, lx + 80.0, y + HATCH_H / 2 + FRAME + 70.0, y + HATCH_H / 2 + FRAME + 190.0, z0 - 30.0, z0)
+        ly = y + 330.0 - k * 220.0
+        lamps[k + 1] = bx(lx - LAMP_W / 2, lx + LAMP_W / 2, ly - LAMP_H / 2, ly + LAMP_H / 2, z0 - LAMP_OUT, z0)
     return {"frame": frame, "leaf": leaf, "handle": handle, "lamps": lamps}
 
 
@@ -222,18 +233,29 @@ def build() -> dict:
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (hx * M, top, hz * M), under, what="trunk junction", heading=heading)
 
     # ---- files ----
-    ext_solids = [Solid(vault, "concrete"), Solid(plinth, "concrete_dark"), Solid(hatch["frame"], "trim_black"),
+    # the baked vault stands where the massing does: its bounds are the massing vault's, within VAULT_FIT
+    built = read_glb(VAULT_GLB)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    mlo, mhi = bbox_mm(vault)
+    for ax, name in enumerate("xyz"):
+        expect(abs(blo[ax] - mlo[ax]) <= VAULT_FIT and abs(bhi[ax] - mhi[ax]) <= VAULT_FIT,
+               f"the baked vault spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_kit/structures/trunk_junction.kiln.js)")
+
+    ext_solids = [Solid(plinth, "concrete_dark"), Solid(hatch["frame"], "trim_black"),
                   Solid(hatch["leaf"], "infra_metal"), Solid(hatch["handle"], "infra_metal_light"),
                   Solid(hatch["lamps"][1] + hatch["lamps"][2] + hatch["lamps"][4], "infra_lamp_amber"),
                   Solid(hatch["lamps"][3], "infra_lamp_red"), Solid(conduit, "trim_black"),
                   Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "TrunkJunctionExterior")
+    ext = export_solids_glb(ext_solids, d / f"{SLUG}_site.glb", "TrunkJunctionSite")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + parts
+    triangles = sum(built["surfaces"].values()) + ext["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("TrunkJunction", script=None)
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=VAULT_SCENE)
+    sc.node("Site", parent="Exterior", instance=ext["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["trunk"]["scene"],
@@ -262,7 +284,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Trunk junction site: a ribbed concrete vault half-sunk in the seabed with a breaker hatch (four line lamps, the dead one "
+        "summary": "Trunk junction site: a baked concrete vault (kiln-modelled, portal ribs over chamfered shoulders) half-sunk in the seabed with a breaker hatch (four line lamps, the dead one "
                    "red) and a readout_housing on its front, five cable_gland instances, a marker mast with its strobe, the cube_link conduit and the shared "
                    "dry_cube on its plinth in front, where the sub docks on the roof saddle. Static; anchors only.",
         "tags": ["facility", "trunk junction", "junction", "unmanned", "site", "vault", "breaker", "readout", "dry cube"],

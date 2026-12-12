@@ -51,4 +51,10 @@ xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn
 ## Structures
 
 - **Field junction** (#2394): `structures/field_junction.kiln.js`, baked to
-  `assets/models/facilities/field_junction/vault/`. Not yet instanced by the game's `field_junction.tscn`.
+  `assets/models/facilities/field_junction/vault/`; the generated `field_junction.tscn` instances it as `Exterior`.
+- **Trunk junction** (#2397): `structures/trunk_junction.kiln.js`, baked to
+  `assets/models/facilities/trunk_junction/vault/` (`--bevel 0.035 --edge 0.15`); the generated `trunk_junction.tscn`
+  instances it as `Exterior/Building`, beside `Exterior/Site` (the hatch, cube plinth, link and work light).
+
+After changing a structure's program, run `build.py` and `bake.py` again, then `cadkit build <slug>`: cadkit checks
+that the baked vault's bounds stay within 0.25 m of the program's massing.

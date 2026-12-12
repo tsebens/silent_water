@@ -1,0 +1,7 @@
+[
+ {"name": "three_quarter", "pos": [-9.0, 4.6, -5.0], "look_at": [0, 0.6, 0], "fov": 40, "light": "sea", "reach": 60},
+ {"name": "front", "pos": [3.0, 2.0, -5.2], "look_at": [0, 0.8, -1.0], "fov": 50, "light": "sea", "reach": 60},
+ {"name": "east_end", "pos": [9.5, 2.6, -3.0], "look_at": [0, 0.7, 0], "fov": 40, "light": "sea", "reach": 60},
+ {"name": "back", "pos": [6.0, 3.8, 9.5], "look_at": [0, 0.6, 0], "fov": 40, "light": "sea", "reach": 60},
+ {"name": "site", "pos": [-14.0, 7.0, -16.0], "look_at": [0, 1.0, -3.5], "fov": 40, "light": "sea", "reach": 80}
+]
