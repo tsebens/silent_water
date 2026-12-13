@@ -3,8 +3,8 @@ group: facilities
 kind: facility
 summary: 'Trunk junction site: a baked concrete vault (kiln-modelled, portal ribs over chamfered shoulders) half-sunk
   in the seabed with a breaker hatch (four line lamps, the dead one red) and a readout_housing on its front, five
-  cable_gland instances, a marker mast with its strobe, the cube_link conduit and the shared dry_cube on its plinth
-  in front, where the sub docks on the roof saddle. Static; anchors only.'
+  cable_gland instances, a marker mast with its strobe, and the shared dry_cube standing on top of the vault, where
+  the sub docks on its roof collar. Static; anchors only.'
 tags:
 - facility
 - trunk junction
@@ -34,7 +34,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 2182
+triangles: 2082
 built_by: tools/cadkit/scenes/trunk_junction.py
 files:
 - component.yaml

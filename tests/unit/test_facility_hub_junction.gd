@@ -98,8 +98,8 @@ func test_bounds_and_seating() -> void:
 	expect(PAD.encloses(whole), "the scene's bounds %s sit inside the pad %s" % [whole, PAD])
 	var ext: AABB = _aabb_of(site, site.get_node("Exterior") as Node3D)
 	expect(absf(ext.position.y + 1.2) < 0.05, "the vault is half-sunk, its base at -1.2 m (%.3f)" % ext.position.y)
-	# the exterior also holds the cube's plinth and work light (top 2.1 m); the vault's roof is at 2.0 m
-	expect(ext.end.y >= 2.0 and absf(ext.end.y - 2.1) < 0.05, "the exterior tops out at the cube's work light, 2.1 m (%.3f)" % ext.end.y)
+	# the cube stands on the vault and is its own scene, so the exterior is the vault and its hatch
+	expect(absf(ext.end.y - 2.0) < 0.05, "the exterior tops out at the vault's roof, 2.0 m (%.3f)" % ext.end.y)
 	site.queue_free()
 
 
