@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dnjbcrgrt5tbf"
-path="res://.godot/imported/air_depot_exterior.glb-ea0cb9e61a7141a5850c485fc85cea36.scn"
+uid="uid://ds0ckvr0ybmea"
+path="res://.godot/imported/air_depot_site.glb-8dd299230ff1093efaacd7748a4f95f9.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/air_depot/air_depot_exterior.glb"
-dest_files=["res://.godot/imported/air_depot_exterior.glb-ea0cb9e61a7141a5850c485fc85cea36.scn"]
+source_file="res://assets/models/facilities/air_depot/air_depot_site.glb"
+dest_files=["res://.godot/imported/air_depot_site.glb-8dd299230ff1093efaacd7748a4f95f9.scn"]
 
 [params]
 
