@@ -14,14 +14,17 @@
    "id": "vault",
    "role": "node",
    "box": [
-    -3,
-    3,
+    -4.5,
+    4.5,
     -2,
     2
    ],
    "base_y": -1,
    "height": 2.6,
-   "notes": "Half-sunk in the seabed; 1.6 m stands proud. The breaker bay is behind the front hatch."
+   "notes": "Half-sunk in the seabed; 1.6 m stands proud. 9 m long",
+   "so the access cube on its roof": null,
+   "diver lock and hatch included": null,
+   "stands wholly inside its edge (#2403). The breaker bay is behind the front hatch.": null
   },
   {
    "id": "marker_mast",
@@ -65,7 +68,7 @@
    "role": "cable_bay",
    "cylinder": {
     "at": [
-     -3,
+     -4.5,
      0.68
     ],
     "radius": 0.324
@@ -101,7 +104,7 @@
    "role": "cable_bay",
    "cylinder": {
     "at": [
-     3,
+     4.5,
      0.68
     ],
     "radius": 0.324
@@ -158,7 +161,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     -26.08,
+     -27.58,
      10.36
     ],
     "radius": 0.25
@@ -173,7 +176,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     -49.57,
+     -51.07,
      18.91
     ],
     "radius": 0.25
@@ -188,7 +191,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     -73.07,
+     -74.57,
      27.46
     ],
     "radius": 0.25
@@ -293,7 +296,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     26.9,
+     28.4,
      8.11
     ],
     "radius": 0.25
@@ -308,7 +311,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     50.4,
+     51.9,
      16.66
     ],
     "radius": 0.25
@@ -323,7 +326,7 @@
    "role": "marker",
    "cylinder": {
     "at": [
-     73.89,
+     75.39,
      25.21
     ],
     "radius": 0.25
@@ -404,11 +407,11 @@
    "gauge_m": 0.3,
    "path": [
     [
-     -3,
+     -4.5,
      0.68
     ],
     [
-     -78.18,
+     -79.68,
      28.05
     ]
    ]
@@ -456,11 +459,11 @@
    "gauge_m": 0.3,
    "path": [
     [
-     3,
+     4.5,
      0.68
     ],
     [
-     78.18,
+     79.68,
      28.05
     ]
    ]
@@ -621,17 +624,17 @@
   {
    "id": "docked",
    "pos": [
-    13,
+    15,
     2.5,
-    -21.1
+    -17
    ],
    "look": [
     0,
-    3.0,
-    -5.6
+    3.6,
+    0
    ],
    "lens": 26,
-   "notes": "The sub docked on the access cube in front of the vault, from the seabed."
+   "notes": "The sub docked on the access cube on top of the vault, from the seabed."
   }
  ]
 }

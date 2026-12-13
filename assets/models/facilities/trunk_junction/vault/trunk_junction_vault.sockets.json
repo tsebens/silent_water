@@ -36,24 +36,6 @@
   ]
  },
  {
-  "name": "cube_link",
-  "kind": "conduit",
-  "at": [
-   1.4,
-   0.1,
-   -2
-  ],
-  "normal": [
-   0,
-   0,
-   -1
-  ],
-  "size": [
-   0.2,
-   0.2
-  ]
- },
- {
   "name": "gland_feed_in",
   "kind": "cable_gland",
   "at": [
@@ -111,7 +93,7 @@
   "name": "gland_out_1",
   "kind": "cable_gland",
   "at": [
-   -3,
+   -4.5,
    0,
    0.68
   ],
@@ -129,7 +111,7 @@
   "name": "gland_out_4",
   "kind": "cable_gland",
   "at": [
-   3,
+   4.5,
    0,
    0.68
   ],

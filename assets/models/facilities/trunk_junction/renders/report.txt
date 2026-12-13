@@ -1,4 +1,4 @@
-ok   needs a flat pad 17 x 16 m (x -8..9, z -7..8), front toward -z
+ok   needs a flat pad 20 x 16 m (x -10..10, z -7..8), front toward -z
 ok   service point breaker_bay sits on vault
 ok   service point breaker_bay: 0.9 m above where the diver hangs (band 0.6-1.8)
 ok   service point breaker_bay is within vault's height

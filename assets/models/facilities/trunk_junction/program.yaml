@@ -24,37 +24,37 @@ include:
      notes: "The hard dock (#1001, #2401): the shared access cube (#1007) stands on top of the vault, on the vault's roof ribs (1.73 m), without its own slab. The sub settles onto its roof for power and data, and the crew climbs down into it and out of its side lock; the vault is its podium."}
 
 elements:
-  - {id: vault, role: node, box: [-3, 3, -2, 2], base_y: -1, height: 2.6,
-     notes: Half-sunk in the seabed; 1.6 m stands proud. The breaker bay is behind the front hatch.}
+  - {id: vault, role: node, box: [-4.5, 4.5, -2, 2], base_y: -1, height: 2.6,
+     notes: Half-sunk in the seabed; 1.6 m stands proud. 9 m long, so the access cube on its roof, diver lock and hatch included, stands wholly inside its edge (#2403). The breaker bay is behind the front hatch.}
   - {id: marker_mast, role: mast, cylinder: {at: [3.4, 3.2], radius: 0.18}, height: 6.1}
   - {id: strobe, role: light, cylinder: {at: [3.4, 3.2], radius: 0.3}, base_y: 6.1, height: 0.4}
   - {id: gland_feed_in, role: cable_bay, cylinder: {at: [-1.5, 2], radius: 0.324}, height: 0.69}
-  - {id: gland_out_1, role: cable_bay, cylinder: {at: [-3, 0.68], radius: 0.324}, height: 0.69}
+  - {id: gland_out_1, role: cable_bay, cylinder: {at: [-4.5, 0.68], radius: 0.324}, height: 0.69}
   - {id: gland_out_2, role: cable_bay, cylinder: {at: [-1.27, 2], radius: 0.324}, height: 0.69}
   - {id: gland_out_3, role: cable_bay, cylinder: {at: [1.27, 2], radius: 0.324}, height: 0.69}
-  - {id: gland_out_4, role: cable_bay, cylinder: {at: [3, 0.68], radius: 0.324}, height: 0.69}
+  - {id: gland_out_4, role: cable_bay, cylinder: {at: [4.5, 0.68], radius: 0.324}, height: 0.69}
   - {id: marker_feed_in_1, role: marker, cylinder: {at: [-6.4, 26.54], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_feed_in_2, role: marker, cylinder: {at: [-12.46, 50.8], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_feed_in_3, role: marker, cylinder: {at: [-18.53, 75.05], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: marker_out_1_1, role: marker, cylinder: {at: [-26.08, 10.36], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: marker_out_1_2, role: marker, cylinder: {at: [-49.57, 18.91], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: marker_out_1_3, role: marker, cylinder: {at: [-73.07, 27.46], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_1, role: marker, cylinder: {at: [-27.58, 10.36], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_2, role: marker, cylinder: {at: [-51.07, 18.91], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_1_3, role: marker, cylinder: {at: [-74.57, 27.46], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_2_1, role: marker, cylinder: {at: [-10.75, 25.16], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_2_2, role: marker, cylinder: {at: [-21.31, 47.82], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_2_3, role: marker, cylinder: {at: [-31.88, 70.48], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_3_1, role: marker, cylinder: {at: [12.92, 24.15], radius: 0.25}, height: 1.3, tags: [live]}
   - {id: marker_out_3_2, role: marker, cylinder: {at: [23.49, 46.81], radius: 0.25}, height: 1.3, tags: [dead]}
   - {id: marker_out_3_3, role: marker, cylinder: {at: [34.05, 69.47], radius: 0.25}, height: 1.3, tags: [dead]}
-  - {id: marker_out_4_1, role: marker, cylinder: {at: [26.9, 8.11], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: marker_out_4_2, role: marker, cylinder: {at: [50.4, 16.66], radius: 0.25}, height: 1.3, tags: [live]}
-  - {id: marker_out_4_3, role: marker, cylinder: {at: [73.89, 25.21], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_4_1, role: marker, cylinder: {at: [28.4, 8.11], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_4_2, role: marker, cylinder: {at: [51.9, 16.66], radius: 0.25}, height: 1.3, tags: [live]}
+  - {id: marker_out_4_3, role: marker, cylinder: {at: [75.39, 25.21], radius: 0.25}, height: 1.3, tags: [live]}
 
 cables:
   - {id: feed_in, from: gland_feed_in, to: offsite, gauge_m: 0.45, path: [[-1.5, 2], [-20.9, 79.61]]}
-  - {id: out_1, from: gland_out_1, to: offsite, gauge_m: 0.3, path: [[-3, 0.68], [-78.18, 28.05]]}
+  - {id: out_1, from: gland_out_1, to: offsite, gauge_m: 0.3, path: [[-4.5, 0.68], [-79.68, 28.05]]}
   - {id: out_2, from: gland_out_2, to: offsite, gauge_m: 0.3, path: [[-1.27, 2], [-35.08, 74.5]]}
   - {id: out_3, from: gland_out_3, to: offsite, gauge_m: 0.3, path: [[1.27, 2], [35.08, 74.5]], break_at: [13.95, 29.19]}
-  - {id: out_4, from: gland_out_4, to: offsite, gauge_m: 0.3, path: [[3, 0.68], [78.18, 28.05]]}
+  - {id: out_4, from: gland_out_4, to: offsite, gauge_m: 0.3, path: [[4.5, 0.68], [79.68, 28.05]]}
 
 service_points:
   - {id: breaker_bay, element: vault, at: [0, -2], y: 0.9, stand_y: 0.0, faces: south,
