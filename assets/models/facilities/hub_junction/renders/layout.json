@@ -57,9 +57,9 @@
      -2.5,
      3
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_1",
@@ -69,9 +69,9 @@
      -5,
      0.78
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_2",
@@ -81,9 +81,9 @@
      -3.54,
      3
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_3",
@@ -93,9 +93,9 @@
      -1.29,
      3
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_4",
@@ -105,9 +105,9 @@
      1.29,
      3
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_5",
@@ -117,9 +117,9 @@
      3.54,
      3
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "gland_trunk_6",
@@ -129,9 +129,9 @@
      5,
      0.78
     ],
-    "radius": 1.43
+    "radius": 0.518
    },
-   "height": 1
+   "height": 1.08
   },
   {
    "id": "marker_feed_in_1",
@@ -449,27 +449,15 @@
    ]
   },
   {
-   "id": "cube_plinth",
-   "role": "plinth",
-   "box": [
-    -2.6,
-    3.9,
-    -10.2,
-    -6.0
-   ],
-   "height": 0.5,
-   "base_y": 0.0
-  },
-  {
    "id": "cube_chamber",
    "role": "chamber",
    "box": [
     -2,
     2,
-    -9.6,
-    -6.6
+    -1.5,
+    1.5
    ],
-   "base_y": 0.5,
+   "base_y": 2.0,
    "height": 3.0,
    "tags": [
     "objective_reboot",
@@ -486,10 +474,10 @@
    "box": [
     2,
     3.5,
-    -9.1,
-    -7.1
+    -1,
+    1
    ],
-   "base_y": 0.5,
+   "base_y": 2.0,
    "height": 2.5,
    "notes": "The diver's lock between the cube and the water."
   },
@@ -499,45 +487,15 @@
    "box": [
     -1.6,
     1.6,
-    -9.3,
-    -6.9
+    -1.2,
+    1.2
    ],
-   "base_y": 3.5,
+   "base_y": 5.0,
    "height": 0.35,
    "notes": "The dock on the roof: the sub settles onto it, the connector at its centre gives power and data, and the hatch there mates the sub's floor lock-out."
-  },
-  {
-   "id": "cube_work_light",
-   "role": "light",
-   "cylinder": {
-    "at": [
-     3.6,
-     -9.9
-    ],
-    "radius": 0.08
-   },
-   "base_y": 0.5,
-   "height": 1.6
   }
  ],
  "cables": [
-  {
-   "id": "cube_link",
-   "from": "vault",
-   "to": "cube_chamber",
-   "gauge_m": 0.2,
-   "path": [
-    [
-     1.4,
-     -3
-    ],
-    [
-     1.4,
-     -6.6
-    ]
-   ],
-   "notes": "Power and data between the vault and the access cube."
-  },
   {
    "id": "feed_in",
    "from": "gland_feed_in",
@@ -696,10 +654,10 @@
    "element": "cube_lock",
    "at": [
     3.5,
-    -8.1
+    0
    ],
-   "y": 1.7,
-   "stand_y": 0.5,
+   "y": 3.2,
+   "stand_y": 2.0,
    "faces": "east",
    "tags": [
     "objective_enter_dry"
@@ -710,7 +668,7 @@
  "sub_hover": {
   "at": [
    0,
-   -8.1
+   0
   ],
   "heading": "x",
   "dock": {
@@ -718,10 +676,10 @@
    "from": "below",
    "port_at": [
     0,
-    -8.1
+    0
    ]
   },
-  "keel_y": 3.85
+  "keel_y": 5.35
  },
  "sub": {
   "length_m": 10.0,

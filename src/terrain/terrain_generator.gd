@@ -1,7 +1,8 @@
 class_name TerrainGenerator
 extends RefCounted
 ## The terrain stages in order, behind one call: landforms, early gate, macro erosion, shallow gate, feature fields, landform classes, biomes, start and
-## territory, placement, late gate, network layout. Resources and a seed in, a [TerrainOutput] out; no scene tree, no autoload.
+## territory, placement, late gate, rock formations, network layout. Resources and a seed in, a [TerrainOutput] out;
+## no scene tree, no autoload.
 ## The same inputs give the same output. A failed gate stops the run and the output says which and why;
 ## [method generate_first_viable] tries a list of seeds in turn.
 ## [param on_stage] (optional) is called with each stage's name as it finishes, in order, then once with
@@ -87,6 +88,13 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.log.append_array(out.late_verdict.log)
 	if not out.late_verdict.ok:
 		return _stop(out, &"late_gate", out.late_verdict.reasons, t0, on_stage)
+
+	var found: RockFormations.Result = RockFormations.find(surface, forms.forms, feat.fields, placed.by_id,
+			rules.formation, seed_value)
+	t = _mark(out, &"formations", t)
+	_report(on_stage, &"formations")
+	out.formations = found.formations
+	out.log.append_array(found.log)
 
 	if with_network:
 		var sites: Array[TerrainPlacement.Placed] = []

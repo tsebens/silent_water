@@ -1,0 +1,23 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/field_junction/vault/field_junction_vault.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/field_junction/vault/materials/concrete_cast.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/field_junction/vault/materials/concrete_cast_dark.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/roles/trim_black.tres" id="5"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_metal.tres" id="6"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_lamp_amber.tres" id="7"]
+[ext_resource type="Material" path="res://assets/palette/roles/hazard_stripe.tres" id="8"]
+
+[node name="FieldJunctionVault" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"concrete_dark": ExtResource("4"),
+&"trim_black": ExtResource("5"),
+&"infra_metal": ExtResource("6"),
+&"infra_lamp_amber": ExtResource("7"),
+&"hazard_stripe": ExtResource("8")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]

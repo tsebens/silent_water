@@ -1,0 +1,34 @@
+{
+ "structure": "field_junction",
+ "triangles": 584,
+ "triangles_by_role": {
+  "concrete": 20,
+  "concrete_dark": 356,
+  "hazard_stripe": 24,
+  "infra_lamp_amber": 24,
+  "infra_metal": 32,
+  "trim_black": 68
+ },
+ "bounds_m": {
+  "min": [
+   -2.11,
+   -0.8,
+   -1.69
+  ],
+  "max": [
+   2.14,
+   1.51,
+   1.68
+  ]
+ },
+ "sockets": [
+  "breaker_bay",
+  "readout",
+  "lead_socket",
+  "gland_feed_in",
+  "gland_out_w",
+  "gland_out_e",
+  "marker_mast"
+ ],
+ "warnings": []
+}

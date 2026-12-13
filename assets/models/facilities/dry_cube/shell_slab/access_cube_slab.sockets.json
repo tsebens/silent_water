@@ -1,0 +1,38 @@
+[
+ {
+  "name": "diver_lock",
+  "kind": "capsule_wall_hatch",
+  "at": [
+   3.5,
+   1.7,
+   0
+  ],
+  "normal": [
+   1,
+   0,
+   0
+  ],
+  "size": [
+   1,
+   2
+  ]
+ },
+ {
+  "name": "dock",
+  "kind": "docking_collar",
+  "at": [
+   0,
+   3.5,
+   0
+  ],
+  "normal": [
+   0,
+   1,
+   0
+  ],
+  "size": [
+   2.2,
+   2.2
+  ]
+ }
+]

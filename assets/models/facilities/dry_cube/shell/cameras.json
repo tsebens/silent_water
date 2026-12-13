@@ -1,0 +1,6 @@
+[
+ {"name": "lock_three_quarter", "pos": [9.0, 3.6, -6.5], "look_at": [0.8, 1.6, 0], "fov": 40, "light": "sea", "reach": 60},
+ {"name": "lock_door", "pos": [8.0, 1.9, -2.2], "look_at": [3.0, 1.5, 0], "fov": 45, "light": "sea", "reach": 60},
+ {"name": "roof", "pos": [-4.5, 7.0, -5.5], "look_at": [0.2, 3.0, 0], "fov": 40, "light": "sea", "reach": 60},
+ {"name": "back", "pos": [-6.5, 3.0, 7.5], "look_at": [0.5, 1.5, 0], "fov": 42, "light": "sea", "reach": 60}
+]

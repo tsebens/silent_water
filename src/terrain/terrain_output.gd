@@ -36,6 +36,8 @@ var pad_levels: Dictionary = {}
 
 ## The seabed network layout; null when the run stopped at a gate. Not synced.
 var network: NetworkRecord = null
+## The cliff faces that carry a rock formation, in order ([RockFormations], M36). Empty before the late gate passes.
+var formations: Array[RockFormations.Formation] = []
 
 var early_verdict: TerrainEarlyGate.Verdict = null
 var late_verdict: TerrainLateGate.Verdict = null

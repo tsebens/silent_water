@@ -81,7 +81,12 @@ func test_each_line_takes_nearest_free_gland_and_facing_points_feed_at_upstream(
 		t.breaker_states.append(0)
 	JunctionLayout._assign_glands(res, t)
 	var tol: float = deg_to_rad(1.0)
-	expect(absf(angle_difference(GlandTable.heading_of(t.size, 0) + t.facing, PI / 2.0)) < tol, "feed gland faces upstream")
+	# The feed gland faces upstream, or is turned from it by whole steps up to a quarter turn where that serves the
+	# other lines better (on the 9 m trunk vault, #2403, one step does: the side glands stand further out).
+	var turn: float = angle_difference(GlandTable.heading_of(t.size, 0) + t.facing, PI / 2.0)
+	expect(absf(turn) < PI / 2.0 + tol, "feed gland faces within a quarter turn of upstream (%.1f deg)" % rad_to_deg(turn))
+	var steps: float = turn / JunctionLayout.FACING_STEP_RAD
+	expect(absf(steps - roundf(steps)) * JunctionLayout.FACING_STEP_RAD < tol, "the turn is a whole number of steps")
 	expect_eq(t.gland_ids[0], 0)
 	# No two leads, drawn out of their glands and on along their lines, cross; and swapping any two lines' glands
 	# does not make the leads shorter in all.
