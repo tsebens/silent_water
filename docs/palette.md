@@ -121,6 +121,8 @@ and the `show_mask` debug view. Paint colours come from palette swatches. The wo
 the sub's coats wear down to (#2388): the surface `polished_steel` (`assets/palette/textures/`), laid on in model space and fully metallic, and
 the paint fades into it across the edge band. Tristan owns the looks.
 
+`bare_steel` is `painted_steel` worn through everywhere (a `MaterialInstance` of it with `base_wear` 1): bare steel a hand polishes, as on the ladder's rungs (#2406).
+
 The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark`, on `assets/palette/shaders/edge_wear_paint.gdshader`
 (#2388). A part's material is a `MaterialInstance` of one that overrides only `wear_map` (`tools/template_fit/godot_export.py`
 writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,

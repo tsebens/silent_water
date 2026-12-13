@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://cix6hi3r4rkbq"]
+
+[ext_resource type="Texture2D" uid="uid://c7418p6cldj5v" path="res://assets/models/facility_parts/ladder/ladder_bracket_normal.png" id="1_4nlpm"]
+[ext_resource type="Texture2D" uid="uid://dlemm538omxm4" path="res://assets/models/facility_parts/ladder/ladder_bracket_ao.png" id="2_21hrj"]
+[ext_resource type="Texture2D" uid="uid://d0v6otj7oqh6x" path="res://assets/models/facility_parts/ladder/ladder_bracket_edges.png" id="3_gvk0a"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4_b5q3b"]
+[ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_32bqr"]
+
+[resource]
+script = ExtResource("5_32bqr")
+parent = ExtResource("4_b5q3b")
+overrides = {
+&"ao_map": ExtResource("2_21hrj"),
+&"baked_normal": ExtResource("1_4nlpm"),
+&"edge_map": ExtResource("3_gvk0a")
+}
+shader_parameter/baked_normal = ExtResource("1_4nlpm")
+shader_parameter/ao_map = ExtResource("2_21hrj")
+shader_parameter/edge_map = ExtResource("3_gvk0a")
