@@ -1,10 +1,10 @@
 slug: ladder
 group: facility_parts
 kind: element
-summary: 'Wall ladder of any height: a one-rung section (two steel rails, an orange rung) repeated every 0.3 m to
-  the instance''s `rungs`, with wall brackets, rail caps and optional rails above the top landing. 0.4 m wide, 0.205
-  m out from the wall. Root is Ladder: it lays out the parts and sizes the collision box and the ClimbTransit under
-  Climb (E to climb; one climber at a time).'
+summary: 'Wall ladder of any height: a one-rung section (two steel rails, a steel rung in orange sockets) repeated
+  every 0.3 m to the instance''s `rungs`, with wall brackets, rail caps and optional rails above the top landing.
+  0.4 m wide, 0.205 m out from the wall. Root is Ladder: it lays out the parts and sizes the collision box and the
+  ClimbTransit under Climb (E to climb; one climber at a time).'
 tags:
 - ladder
 - rungs
@@ -36,12 +36,12 @@ keep_clear_mm:
   in_front: 750.0
   note: the climber's body, from the wall, over the ladder's width
 uses: []
-triangles: 736
-triangles_per_rung: 52
+triangles: 1184
+triangles_per_rung: 108
 triangles_at:
-  '8': 736
-  '16': 1248
-  '32': 2272
+  '8': 1184
+  '16': 2144
+  '32': 4064
 built_by: tools/cadkit/scenes/ladder.py
 files:
 - component.yaml
