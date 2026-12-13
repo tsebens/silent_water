@@ -97,6 +97,14 @@ func _same(a: TerrainOutput, b: TerrainOutput) -> void:
 		expect_eq(a.network.digest(), b.network.digest(), "network digest")
 		expect_eq(a.network.site_junctions, b.network.site_junctions, "site junctions")
 		expect_eq(a.network.bindings.size(), b.network.bindings.size(), "bindings")
+	expect_eq(a.formations.size(), b.formations.size(), "formation count")
+	for i: int in mini(a.formations.size(), b.formations.size()):
+		var fa: RockFormations.Formation = a.formations[i]
+		var fb: RockFormations.Formation = b.formations[i]
+		expect(fa.index == fb.index and fa.seed_value == fb.seed_value and fa.kind == fb.kind
+				and fa.closed == fb.closed and fa.step_m == fb.step_m and fa.line == fb.line
+				and fa.tangent == fb.tangent and fa.normal == fb.normal and fa.top == fb.top and fa.foot == fb.foot
+				and fa.foot_v == fb.foot_v, "formation %d" % i)
 	expect_eq(a.early_verdict == null, b.early_verdict == null, "early verdict null-ness")
 	if a.early_verdict != null and b.early_verdict != null:
 		var ea: TerrainEarlyGate.Verdict = a.early_verdict

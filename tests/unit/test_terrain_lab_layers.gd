@@ -357,3 +357,28 @@ func test_readout_names_the_nearest_line_or_junction() -> void:
 	expect(TerrainLabHoverModel.nearest_network(_out(), 0.0, 0.0).is_empty(), "no network")
 	var text: String = TerrainLabHoverModel.describe(TerrainLabHoverModel.read(far, -5.0, 3.0))
 	expect(text.contains("trunk line 0, live"), text)
+
+
+func test_formations_layer_draws_each_guide_on_the_ground_with_ticks_to_its_foot() -> void:
+	var m: TerrainLabLayerModel = TerrainLabLayerModel.new()
+	expect(TerrainLabLayerModel.ORDER.has(TerrainLabLayerModel.FORMATIONS), "a layer")
+	expect(not TerrainLabLayerModel.TEXTURED.has(TerrainLabLayerModel.FORMATIONS), "drawn as geometry")
+	var g: TerrainGrid = TerrainGrid.create(40, 30, 10.0)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			g.set_cell(i, j, -100.0 - 50.0 * smoothstep(-20.0, 20.0, g.z_of(j)))
+	var o: TerrainOutput = TerrainOutput.new()
+	o.height = g
+	o.formations = RockFormations.find(g, [], {}, {}, RockFormationRules.new(), 3).formations
+	expect(not o.formations.is_empty(), "the scarp has a formation")
+	var rows: Array[Dictionary] = m.formation_rows(o, g)
+	expect_eq(rows.size(), o.formations.size(), "one row per formation")
+	if rows.is_empty():
+		return
+	var pts: PackedVector3Array = rows[0]["points"] as PackedVector3Array
+	expect_eq(pts.size(), o.formations[0].size(), "a point per guide sample")
+	expect(absf(pts[pts.size() / 2].y - g.sample(pts[pts.size() / 2].x, pts[pts.size() / 2].z)) < 1.0e-3, "on the ground")
+	var ticks: PackedVector3Array = rows[0]["ticks"] as PackedVector3Array
+	expect(ticks.size() >= 2 and ticks.size() % 2 == 0, "ticks come in pairs")
+	expect(ticks[1].y < ticks[0].y, "a tick runs down to the foot")
+	expect(m.formation_rows(null, g).is_empty(), "no output, no rows")

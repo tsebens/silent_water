@@ -10,3 +10,5 @@ extends Resource
 @export var layout: LayoutRules = LayoutRules.new()
 @export var gate: GateRules = GateRules.new()
 @export var detail: DetailRules = DetailRules.new()
+## Cliff faces that carry a carved rock formation (M36).
+@export var formation: RockFormationRules = RockFormationRules.new()
