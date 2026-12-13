@@ -105,7 +105,8 @@ cockpit corner, a station and a seat, under switchable cabin, stealth-red and wo
 A part (a GLB named `<part>.glb`) with `<part>_normal.png`, `<part>_ao.png` and `<part>_edges.png` beside it gets, for
 each surface named after a role that has a look, `materials/<part>_<role>.tres` next to the GLB: a `MaterialInstance`
 whose parent is the look and whose overrides are the three maps (`baked_normal`, `ao_map`, `edge_map`). A role has a
-look when `assets/palette/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. The import creates the
+look when `assets/palette/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. `hull_metal` takes the grey
+coat (`coat_grey`) on a part that also has the packed `<part>_wear.png`, and `painted_steel` on one that does not (#2405). The import creates the
 file only when absent and never overwrites it, so tweaks in the Inspector last. If the maps are not imported yet the
 surface keeps its role material until the next import. Parts without all three maps are unchanged, and an Import-dock
 override still wins.

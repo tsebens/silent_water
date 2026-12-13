@@ -1,6 +1,6 @@
 shader_type spatial;
 // Layered concrete (#2373, the power plant's kiln trial). Four surfaces, each a generated set in
-// assets/materials/library/Concrete_<Kind>/ (basecolor, normal, roughness, height; tools/kiln_spike/plant/concrete_gen.py):
+// assets/palette/textures/concrete_<kind>/ (albedo, normal, roughness, height; tools/kiln_spike/plant/concrete_gen.py):
 //   base       the cast face: steel-panel formed, board-marked or smooth (whichever set the material gives it)
 //   weathered  the cement skin eroded into pits and pinholes: flat faces weather this way, in broad patches
 //   broken     a spalled, cracked fracture, lighter than the face: arrises and corners break this way (Tristan,
