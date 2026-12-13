@@ -21,6 +21,7 @@ const STAGE_NAMES: Dictionary = {
 	&"territory": "Marking territory",
 	&"placement": "Placing sites",
 	&"late_gate": "Checking the map",
+	&"formations": "Finding the cliffs",
 	&"network": "Routing the network",
 	&"placing": "Placing sites",
 	&"detail": "Building the seabed near the start",

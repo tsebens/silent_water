@@ -228,6 +228,18 @@ func _line_mesh() -> ArrayMesh:
 			pts.append(p + Vector3(0.0, 120.0, 0.0))
 			cols.append(c)
 			cols.append(c)
+	if layers.is_on(TerrainLabLayerModel.FORMATIONS):
+		var tc: Color = Palette.main().color(TerrainLabLayerModel.FORMATION_TICK_SWATCH)
+		for row: Dictionary in layers.formation_rows(_out, _grid):
+			var ticks: PackedVector3Array = row["ticks"] as PackedVector3Array
+			for p: Vector3 in ticks:
+				pts.append(p + Vector3(0.0, LINE_LIFT_M, 0.0))
+				cols.append(tc)
+			var first: Vector3 = (row["points"] as PackedVector3Array)[0]
+			pts.append(first)
+			pts.append(first + Vector3(0.0, MARKER_POST_M * 3.0, 0.0))
+			cols.append(row["color"] as Color)
+			cols.append(row["color"] as Color)
 	if layers.is_on(TerrainLabLayerModel.NETWORK):
 		_add_network(pts, cols)
 	if layers.is_on(TerrainLabLayerModel.ROUTE_MARKERS):
@@ -288,11 +300,15 @@ func _add_network(pts: PackedVector3Array, cols: PackedColorArray) -> void:
 		cols.append(sc)
 
 
-## Filled geometry over the terrain: with the network layer on, a ribbon per line (width and colour by gauge, dark
-## when dead) and a disc per junction over its footprint.
+## Filled geometry over the terrain: with the formations layer on, a ribbon along each guide; with the network layer
+## on, a ribbon per line (width and colour by gauge, dark when dead) and a disc per junction over its footprint.
 func _fill_mesh() -> ArrayMesh:
 	var verts: PackedVector3Array = PackedVector3Array()
 	var cols: PackedColorArray = PackedColorArray()
+	if layers.is_on(TerrainLabLayerModel.FORMATIONS):
+		for row: Dictionary in layers.formation_rows(_out, _grid):
+			TerrainLabLayerModel.add_ribbon(verts, cols, row["points"] as PackedVector3Array,
+					TerrainLabLayerModel.FORMATION_WIDTH_M, LINE_LIFT_M, row["color"] as Color)
 	if layers.is_on(TerrainLabLayerModel.NETWORK):
 		for row: Dictionary in layers.network_lines(_out):
 			TerrainLabLayerModel.add_ribbon(verts, cols, row["points"] as PackedVector3Array, row["width"] as float,
