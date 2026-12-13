@@ -151,7 +151,7 @@ Draft (#1917, #2265; concepts #2267 and its sister plates, #2365). The sub carri
 | Dredge pump (#2289) | Sweep the nozzle through the layers shown on a sub-bottom profile; flush clogs; ease off near the target. |
 | Manipulator arm (#2298) | Drive the hand like a vehicle (WASD, Q/E) watching two grainy video feeds, wide and wrist; GRAB when in range. A held object never slips. The arm is a crane, not a fine instrument: tolerances are generous. |
 
-Still to design: the cutting arm, sonic repeller, welding arm and cable reel plates, and the small control units.
+Still to design: the cutting arm, welding arm and cable reel plates. The sonic repeller's plate and all eight small control units have art (`assets/models/concepts/sub/control_module/concept/`).
 
 ### Controls
 
