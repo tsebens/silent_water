@@ -105,6 +105,14 @@ func _same(a: TerrainOutput, b: TerrainOutput) -> void:
 				and fa.closed == fb.closed and fa.step_m == fb.step_m and fa.line == fb.line
 				and fa.tangent == fb.tangent and fa.normal == fb.normal and fa.top == fb.top and fa.foot == fb.foot
 				and fa.foot_v == fb.foot_v, "formation %d" % i)
+		var ca: RockCut.Profile = fa.cut
+		var cb: RockCut.Profile = fb.cut
+		expect_eq(ca == null, cb == null, "formation %d cut null-ness" % i)
+		if ca != null and cb != null:
+			expect(ca.closed == cb.closed and ca.step_m == cb.step_m and ca.line == cb.line and ca.tangent == cb.tangent
+					and ca.normal == cb.normal and ca.base == cb.base and ca.wall == cb.wall and ca.foot == cb.foot
+					and ca.yq == cb.yq and ca.top == cb.top and ca.foot_v == cb.foot_v and ca.w == cb.w
+					and ca.foot_min == cb.foot_min and ca.tanb == cb.tanb, "formation %d cut" % i)
 	expect_eq(a.early_verdict == null, b.early_verdict == null, "early verdict null-ness")
 	if a.early_verdict != null and b.early_verdict != null:
 		var ea: TerrainEarlyGate.Verdict = a.early_verdict

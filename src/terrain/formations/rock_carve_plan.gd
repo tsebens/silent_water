@@ -41,8 +41,10 @@ var room_b: PackedFloat32Array = PackedFloat32Array()
 ## within the block's reach plus 60 m: sample index -> PackedInt32Array. [member opp_near] marks those within 40 m.
 var opp: Dictionary = {}
 var opp_near: PackedByteArray = PackedByteArray()
-## The ground on lines out from the guide: [member n_v] samples from [member v_lo] every [constant V_STEP_M].
+## The ground on lines out from the guide: [member n_v] samples from [member v_lo] every [member v_step]. (Coarser in
+## the seabed cut's plan moved its wall line from the carve's by a metre, enough to bury the foot of a block's side.)
 var n_v: int = 0
+var v_step: float = V_STEP_M
 var v_lo: float = 0.0
 ## Raw world heights, row-major by u sample (n_l rows of n_v).
 var ground: PackedFloat32Array = PackedFloat32Array()
@@ -73,7 +75,8 @@ var top_max: float = 0.0
 var w_ground: PackedFloat32Array = PackedFloat32Array()
 
 
-static func build(fm: RockFormations.Formation, grid: TerrainGrid, carve_style: RockCarveStyle) -> RockCarvePlan:
+## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).
+static func build(fm: RockFormations.Formation, grid: TerrainGrid, carve_style: RockCarveStyle, lite: bool = false) -> RockCarvePlan:
 	var p: RockCarvePlan = RockCarvePlan.new()
 	p.formation = fm
 	p.height = grid
@@ -89,7 +92,7 @@ static func build(fm: RockFormations.Formation, grid: TerrainGrid, carve_style: 
 	p.u_lo = 0.0
 	p.u_hi = p.length_m if p.closed else p.us[p.n_l - 1]
 	p._curvature()
-	p._room_and_opposites()
+	p._room_and_opposites(not lite)
 	p._sample_ground()
 	p._profiles()
 	return p
@@ -145,7 +148,7 @@ func ground_at(i: int, k: int) -> float:
 
 
 func v_of(k: int) -> float:
-	return v_lo + k * V_STEP_M
+	return v_lo + k * v_step
 
 
 ## The wall's v at height y (above the base) at u: its foot line leaning back by the batter.
@@ -181,7 +184,7 @@ func _du(i: int, j: int) -> float:
 	return minf(d, length_m - d) if closed else d
 
 
-func _room_and_opposites() -> void:
+func _room_and_opposites(lists: bool = true) -> void:
 	var fm: RockFormations.Formation = formation
 	room_b.resize(n_l)
 	room_b.fill(INF)
@@ -196,29 +199,46 @@ func _room_and_opposites() -> void:
 		var l: PackedInt32Array = bins[key] as PackedInt32Array
 		l.append(j)
 		bins[key] = l
-	var reach: float = maxf(style.deep + 60.0, ROOM_MAX_M)
-	var r: int = ceili(reach / bin_m)
 	var opp_reach: float = style.deep + 60.0
 	var near_reach: float = style.deep + 40.0
+	var r_opp: int = ceili(opp_reach / bin_m)
 	for i: int in n_l:
 		var p: Vector2 = fm.line[i]
 		var t: Vector2 = fm.tangent[i]
 		var n: Vector2 = fm.normal[i]
+		# The room behind: the bins along the lane straight back from the sample.
+		var seen: Dictionary = {}
+		var back_t: float = 0.0
+		while back_t <= ROOM_MAX_M + bin_m and back_t < room_b[i] + bin_m:
+			for side: float in [-ROOM_SIDE_M, 0.0, ROOM_SIDE_M]:
+				var x: Vector2 = p - n * back_t + t * side
+				var key: Vector2i = Vector2i(floori(x.x / bin_m), floori(x.y / bin_m))
+				if seen.has(key) or not bins.has(key):
+					continue
+				seen[key] = true
+				for j: int in bins[key] as PackedInt32Array:
+					var w: Vector2 = fm.line[j] - p
+					var back: float = -w.dot(n)
+					if back > 0.0 and back < room_b[i] and absf(w.dot(t)) < ROOM_SIDE_M and _du(i, j) > ROOM_FAR_M:
+						room_b[i] = back
+			back_t += ROOM_SIDE_M
+		if not lists:
+			continue
+		# Stretches facing another way close behind.
 		var c: Vector2i = Vector2i(floori(p.x / bin_m), floori(p.y / bin_m))
 		var mine: PackedInt32Array = PackedInt32Array()
-		for bz: int in range(c.y - r, c.y + r + 1):
-			for bx: int in range(c.x - r, c.x + r + 1):
+		for bz: int in range(c.y - r_opp, c.y + r_opp + 1):
+			for bx: int in range(c.x - r_opp, c.x + r_opp + 1):
 				var key: Vector2i = Vector2i(bx, bz)
 				if not bins.has(key):
 					continue
 				for j: int in bins[key] as PackedInt32Array:
 					var w: Vector2 = fm.line[j] - p
 					var back: float = -w.dot(n)
-					var du: float = _du(i, j)
-					if du > ROOM_FAR_M and back > 0.0 and absf(w.dot(t)) < ROOM_SIDE_M and back < room_b[i]:
-						room_b[i] = back
+					if back <= 0.0 or n.dot(fm.normal[j]) >= 0.5:
+						continue
 					var dist: float = w.length()
-					if dist < opp_reach and back > 0.0 and du > 6.0 and n.dot(fm.normal[j]) < 0.5:
+					if dist < opp_reach and _du(i, j) > 6.0:
 						mine.append(j)
 						if dist < near_reach:
 							opp_near[i] = 1
@@ -228,14 +248,33 @@ func _room_and_opposites() -> void:
 
 func _sample_ground() -> void:
 	v_lo = -V_REACH_M
-	n_v = int(2.0 * V_REACH_M / V_STEP_M) + 1
-	j0 = int(V_REACH_M / V_STEP_M)
+	n_v = int(2.0 * V_REACH_M / v_step) + 1
+	j0 = int(V_REACH_M / v_step)
 	ground.resize(n_l * n_v)
 	var fm: RockFormations.Formation = formation
+	# [method TerrainGrid.sample] inline: this is most of the plan's time.
+	var data: PackedFloat32Array = height.data
+	var gnx: int = height.nx
+	var gnz: int = height.nz
+	var inv: float = 1.0 / height.cell_m
+	var ox: float = height.width_m() * 0.5
+	var oz: float = height.length_m() * 0.5
 	for i: int in n_l:
+		var p: Vector2 = fm.line[i]
+		var nrm: Vector2 = fm.normal[i]
 		for k: int in n_v:
-			var q: Vector2 = fm.line[i] + fm.normal[i] * v_of(k)
-			ground[i * n_v + k] = height.sample(q.x, q.y)
+			var v: float = v_lo + k * v_step
+			var fx: float = clampf((p.x + nrm.x * v + ox) * inv, 0.0, gnx - 1.0)
+			var fz: float = clampf((p.y + nrm.y * v + oz) * inv, 0.0, gnz - 1.0)
+			var i0: int = mini(int(fx), gnx - 2)
+			var jz: int = mini(int(fz), gnz - 2)
+			var tx: float = fx - i0
+			var tz: float = fz - jz
+			var r0: int = jz * gnx + i0
+			var r1: int = r0 + gnx
+			var a: float = data[r0] + (data[r0 + 1] - data[r0]) * tx
+			var b: float = data[r1] + (data[r1 + 1] - data[r1]) * tx
+			ground[i * n_v + k] = a + (b - a) * tz
 
 
 func _smooth(a: PackedFloat32Array, sigma_m: float) -> PackedFloat32Array:

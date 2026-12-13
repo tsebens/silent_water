@@ -54,6 +54,8 @@ class Formation:
 	var foot: PackedFloat32Array = PackedFloat32Array()
 	## How far out along the normal the foot is, metres (negative: behind the guide).
 	var foot_v: PackedFloat32Array = PackedFloat32Array()
+	## The seabed cut back to the rock (M36.3), set by the cut stage; null before it.
+	var cut: RockCut.Profile = null
 
 	func size() -> int:
 		return line.size()
@@ -92,6 +94,33 @@ class Formation:
 		var p: Vector2 = line[i0].lerp(line[i1], a)
 		var nn: Vector2 = normal[i0].lerp(normal[i1], a).normalized()
 		return p + nn * v
+
+	## Every k-th sample, k times as far apart. Not the cut.
+	func decimated(k: int) -> Formation:
+		if k <= 1:
+			return self
+		var f: Formation = Formation.new()
+		f.index = index
+		f.seed_value = seed_value
+		f.kind = kind
+		f.closed = closed
+		var n: int = line.size()
+		var idx: PackedInt32Array = PackedInt32Array()
+		for i: int in range(0, n, k):
+			idx.append(i)
+		if closed:
+			# A ring keeps whole steps round: k must divide the count for the spacing to stay even; near enough if not.
+			f.step_m = length_m() / idx.size()
+		else:
+			f.step_m = step_m * k  # (the last k - 1 samples go, so the spacing stays even)
+		for i: int in idx:
+			f.line.append(line[i])
+			f.tangent.append(tangent[i])
+			f.normal.append(normal[i])
+			f.top.append(top[i])
+			f.foot.append(foot[i])
+			f.foot_v.append(foot_v[i])
+		return f
 
 	## The guide's extent in plan, grown by `margin` metres.
 	func bounds(margin: float = 0.0) -> Rect2:
