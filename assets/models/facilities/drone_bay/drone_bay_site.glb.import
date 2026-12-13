@@ -1,0 +1,13 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+
+[deps]
+
+source_file="res://assets/models/facilities/drone_bay/drone_bay_site.glb"
+
+[params]
+
+import_script/path="res://assets/import/vertex_color_import.gd"
