@@ -35,13 +35,36 @@ func relief_radius_m() -> float:
 	return core_m if core_m > 0.0 else footprint_m
 
 
-## Radius in grid cells of the disc of nodes whose range the relief test reads, at least one cell. A core reaches one
-## cell further, so it holds every node a bilinear sample inside the core can read: the ground there stays inside the
-## limit wherever it is sampled.
-func relief_cells(cell_m: float) -> int:
-	if core_m > 0.0:
-		return int(ceil(core_m / cell_m)) + 1
-	return maxi(int(round(footprint_m / cell_m)), 1)
+## Per row offset -r..r of the window of grid nodes whose height range the relief test reads: the half-width of the
+## row, or -1 where the row has none. For a footprint, the disc of its radius in cells (at least one cell). For a
+## core, exactly the nodes a bilinear sample inside the core can read (a corner of a cell the core overlaps), so the
+## ground stays inside the limit wherever the core is sampled.
+func relief_window(cell_m: float) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	if core_m <= 0.0:
+		var r: int = maxi(int(round(footprint_m / cell_m)), 1)
+		for dj: int in range(-r, r + 1):
+			out.append(int(floor(sqrt(float(r * r - dj * dj)))))
+		return out
+	var rc: float = core_m / cell_m
+	var r: int = int(ceil(rc))
+	for dj: int in range(-r, r + 1):
+		var half: int = -1
+		for di: int in range(0, r + 1):
+			if _touches(di, dj, rc):
+				half = di
+		out.append(half)
+	return out
+
+
+## True when node (di, dj) is a corner of a cell that overlaps the disc of [param rc] cells about node (0, 0).
+static func _touches(di: int, dj: int, rc: float) -> bool:
+	for a: int in [di - 1, di]:
+		for b: int in [dj - 1, dj]:
+			var nearest: Vector2 = Vector2(clampf(0.0, a, a + 1), clampf(0.0, b, b + 1))
+			if nearest.length() < rc:
+				return true
+	return false
 
 
 ## "8 m relief over a 20 m footprint", or "12 m relief over a 15 m core" for a loose site: for gate reasons.

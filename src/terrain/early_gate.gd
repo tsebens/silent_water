@@ -44,19 +44,16 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 
 
 ## One byte per cell: 1 where the station could be placed (band, edge margin and pad relief), row-major like
-## [TerrainGrid]. The relief window is the disc of [method StationEntry.relief_cells]: the footprint, or a loose
-## site's core.
+## [TerrainGrid]. The relief window is [method StationEntry.relief_window]: the footprint, or a loose site's core.
 static func candidate_mask(height: TerrainGrid, preset: MapPreset, s: StationEntry, edge_margin_m: float) -> PackedByteArray:
 	var nx: int = height.nx
 	var nz: int = height.nz
 	var out: PackedByteArray = PackedByteArray()
 	out.resize(nx * nz)
-	var r: int = s.relief_cells(preset.cell_m)
+	# The window as one half-width per row offset (-1: none in that row).
+	var half: PackedInt32Array = s.relief_window(preset.cell_m)
+	var r: int = half.size() / 2
 	var edge: int = int(ceil(edge_margin_m / preset.cell_m))
-	# The disc as one half-width per row offset.
-	var half: PackedInt32Array = PackedInt32Array()
-	for dj: int in range(-r, r + 1):
-		half.append(int(floor(sqrt(float(r * r - dj * dj)))))
 	var d: PackedFloat32Array = height.data
 	for j: int in range(edge, nz - edge):
 		for i: int in range(edge, nx - edge):
