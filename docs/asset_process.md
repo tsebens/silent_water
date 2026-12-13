@@ -603,9 +603,10 @@ hardware. On a part a metre or more across it leaves next to no wear. Such a par
 2. Run `cadkit build` (Blender must be available: `ASSET_BLENDER_RUNNER`, 8.3). It writes the GLBs, the three maps per
    part and each map's `.import`. Commit the maps; they are generated, never edited.
 3. Open the project once so Godot imports. For each surface named after a role that has a look (a file
-   `assets/palette/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `hull_metal` and
-   `interior_panel` take `painted_steel`, `control_interface` takes `orange_paint`, `interior_dark` and `trim_black`
-   take `dark_paint`), the import creates `materials/<part>_<role>.tres` once: a `MaterialInstance` whose parent is the
+   `assets/palette/looks/<role>.tres`, or one of the roles in `VertexColorFix.ROLE_LOOKS`: `interior_panel` takes
+   `painted_steel`, `control_interface` takes `orange_paint`, `interior_dark` and `trim_black` take `dark_paint`, and
+   `hull_metal` takes the sub's grey coat `coat_grey` on a part that has the packed wear map (below), `painted_steel`
+   otherwise; #2405), the import creates `materials/<part>_<role>.tres` once: a `MaterialInstance` whose parent is the
    look and whose overrides are the part's three maps. Commit those files. A role with no look keeps its projected role
    material.
 4. `cadkit verify` must be clean (maps present, stamped for the committed GLB, not stale), the scene's Godot test checks
@@ -616,7 +617,8 @@ hardware. On a part a metre or more across it leaves next to no wear. Such a par
 `blender_bake.set_looks(glb, {"hull_metal": "coat_grey"})` writes `<part>_looks.json` beside the GLB, and the import
 uses that look instead of the role's own. The coat looks (`coat_grey`, `coat_ochre`, `coat_dark`: the sub's finishes,
 on `edge_wear_paint.gdshader`) read one packed map, so the script also calls `blender_bake.pack_wear_map(glb)` after
-the bake; the instance then overrides `wear_map` only. The docking collar's flange is the example.
+the bake; the instance then overrides `wear_map` only. The docking collar's flange is the example. `hull_metal`
+needs no `set_looks`: packing the wear map is enough for it to take `coat_grey`.
 
 **Walkthrough 2: make a new look.** (A look pass is Tristan's: `docs/asset_process.md` 6.8; do it only when asked.)
 1. Duplicate the nearest look in `assets/palette/looks/` (a `ShaderMaterial` on `wear_blend.gdshader`) and name it

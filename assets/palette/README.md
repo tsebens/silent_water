@@ -18,14 +18,17 @@ assets/palette/                    content: what surfaces look like
                                      edge_wear_paint.gdshader (a coat over worn metal, one wear map per part: the
                                      sub's hull)
   looks/                             parent looks on those shaders, shared by every asset group: painted_steel,
-                                     orange_paint, dark_paint (wear_blend) and coat_grey, coat_ochre, coat_dark
+                                     orange_paint, dark_paint (wear_blend), bare_steel (painted_steel worn through
+                                     everywhere: a MaterialInstance of it) and coat_grey, coat_ochre, coat_dark
                                      (edge_wear_paint, the sub's finishes). Named after the surface, never after
                                      an asset. An asset's material is a MaterialInstance of a look that adds only
                                      its own maps, so tuning a look changes every asset on it
   textures/<surface>/                shared tiling textures, one folder per surface:
                                      <surface>_albedo.png, _normal.png, _roughness.png. Downloaded CC0 sets
                                      (satin_coat, matte_coat, polished_steel: the coats and the worn metal) keep
-                                     their source.json (origin and licence) and are .jpg
+                                     their source.json (origin and licence) and are .jpg. The generated concrete sets
+                                     (concrete_<kind>: _albedo.jpg, _normal.png, _roughness.jpg, _height.jpg) are
+                                     written by tools/kiln_spike/plant/concrete_gen.py
   lookdev/                           look-dev scenes for judging looks
 
 assets/models/<group>/<slug>/      everything about one asset

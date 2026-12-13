@@ -1,0 +1,12 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3]
+
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="1_p"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="2_s"]
+
+[resource]
+resource_name = "bare_steel"
+script = ExtResource("2_s")
+parent = ExtResource("1_p")
+overrides = {
+&"base_wear": 1.0
+}

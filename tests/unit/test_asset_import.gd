@@ -142,6 +142,36 @@ func test_part_with_maps_gets_material_instance_of_the_look() -> void:
 	_clean()
 
 
+func test_hull_takes_the_grey_coat_when_the_part_has_a_packed_wear_map() -> void:
+	var glb: String = _fixture("plate", ["normal", "ao", "edges", "wear"])
+	var root: Node3D = Node3D.new()
+	var hull: MeshInstance3D = _surface_named("hull_metal")
+	root.add_child(hull)
+	VertexColorFix.apply(root, glb)
+	var coat: MaterialInstance = hull.mesh.surface_get_material(0) as MaterialInstance
+	expect(coat != null, "the hull surface has a MaterialInstance")
+	if coat != null:
+		expect(coat.parent != null and coat.parent.resource_path.ends_with("looks/coat_grey.tres"), "its parent is the grey coat")
+		expect(coat.overrides.has(&"wear_map") and coat.overrides.size() == 1, "only the packed wear map is overridden")
+	root.free()
+	_clean()
+
+
+func test_hull_without_a_packed_wear_map_keeps_the_steel_look() -> void:
+	var glb: String = _fixture("plate", ["normal", "ao", "edges"])
+	var root: Node3D = Node3D.new()
+	var hull: MeshInstance3D = _surface_named("hull_metal")
+	root.add_child(hull)
+	VertexColorFix.apply(root, glb)
+	var steel: MaterialInstance = hull.mesh.surface_get_material(0) as MaterialInstance
+	expect(steel != null, "the hull surface has a MaterialInstance")
+	if steel != null:
+		expect(steel.parent != null and steel.parent.resource_path.ends_with("looks/painted_steel.tres"), "its parent is the steel look")
+		expect(steel.overrides.size() == 3 and steel.overrides.has(&"edge_map"), "the three maps are overridden")
+	root.free()
+	_clean()
+
+
 func test_part_that_names_a_coat_look_gets_it_with_the_packed_wear_map() -> void:
 	var glb: String = _fixture("collar", ["normal", "ao", "edges", "wear"])
 	var f: FileAccess = FileAccess.open(_DIR + "/collar_looks.json", FileAccess.WRITE)

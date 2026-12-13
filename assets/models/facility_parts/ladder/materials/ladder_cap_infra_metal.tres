@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://db551k7rb5ix7"]
+
+[ext_resource type="Texture2D" uid="uid://bblbguhu8whke" path="res://assets/models/facility_parts/ladder/ladder_cap_normal.png" id="1_lesmh"]
+[ext_resource type="Texture2D" uid="uid://be2m11dpl01x5" path="res://assets/models/facility_parts/ladder/ladder_cap_ao.png" id="2_rcwtr"]
+[ext_resource type="Texture2D" uid="uid://cfhkbrgw5ulcm" path="res://assets/models/facility_parts/ladder/ladder_cap_edges.png" id="3_cjpv3"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4_wbbe8"]
+[ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_uiuuf"]
+
+[resource]
+script = ExtResource("5_uiuuf")
+parent = ExtResource("4_wbbe8")
+overrides = {
+&"ao_map": ExtResource("2_rcwtr"),
+&"baked_normal": ExtResource("1_lesmh"),
+&"edge_map": ExtResource("3_cjpv3")
+}
+shader_parameter/baked_normal = ExtResource("1_lesmh")
+shader_parameter/ao_map = ExtResource("2_rcwtr")
+shader_parameter/edge_map = ExtResource("3_cjpv3")

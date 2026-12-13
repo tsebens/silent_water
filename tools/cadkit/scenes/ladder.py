@@ -10,24 +10,44 @@ line are written onto the scene, and a climb animation takes its stride from the
 Frame (mm in the script, metres in the scene): the wall on Z=0, the ladder standing out along +Z, its foot on Y=0,
 centred on X. Sizes: 0.4 m wide over the rails and 0.205 m out from the wall, so it fits the 0.4 x 0.35 m footprint the
 sub's program keeps for a ladder; 0.34 m clear between the rails; rungs every 0.3 m, the bottom one 0.15 m up; at least
-0.15 m of toe room behind a rung. Rungs are orange (`control_interface`: something a player uses); rails, brackets and
-caps are `infra_metal`.
+0.15 m of toe room behind a rung.
+
+The look (Tristan 2026-12-13, #2406): a climber's face is at the rungs, so every part is on the baked route (a filleted
+high-poly baked onto the game mesh, docs/asset_process.md 8.4) and the rungs and sockets are round (ROUND_SIDES
+segments, smooth). Rungs are bare worn steel all over (`infra_metal_light`, the look `bare_steel`); the orange
+(`control_interface`: something a player uses, the look `orange_paint`) is a socket at each end of a rung, where it
+anchors into the rail; rails, brackets and caps are grey paint wearing to steel at the edges (`infra_metal`, the look
+`painted_steel`).
 """
 import json
+import math
 
-from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, prism
+import build123d as bd
+
+from cadkit import bake as bake_stage, blender_bake
+from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb
 from cadkit.library import note, out_dir, res, write_entry
 from cadkit.tscn import Scene
 
 SLUG, GROUP = "ladder", "facility_parts"
 USES: list[str] = []
-BUDGET = 2000                        # the facility_parts budget, for a ladder of DEFAULT_RUNGS
+BUDGET = 2600                        # this ladder's own budget at DEFAULT_RUNGS: round rungs and bevelled rails, seen from a hand's reach (#2406)
 
 PITCH = 300.0                        # rung to rung
 RAIL_W, RAIL_D = 30.0, 50.0          # a flat bar, its wide side along Z
 RAIL_X = 185.0                       # each rail's centre from the centreline
 RAIL_Z = 155.0                       # the rails' back face from the wall
-RUNG_R, RUNG_SIDES = 16.0, 8
+RUNG_R = 16.0
+ROUND_SIDES = 16                     # segments round a rung or a socket in the game mesh
+ROUND_TOL_MM, ROUND_ANG = 5.0, 4 * math.pi / ROUND_SIDES   # the tessellation that gives ROUND_SIDES segments
+FILLET, CAP_FILLET = 4.0, 1.0        # the high-poly's edge radius; a cap is already chamfered
+RAIL_BEVEL = 4.0                     # the game mesh's rails are chamfered along their length to match
+HI_OVERRUN = 40.0                    # the high-poly's rails run past the section's ends, so no rounded end bakes into a joint
+# The bake smooths the game mesh only across edges flatter than this, so a rail's bevels stay hard: smoothed, each end of
+# a rail gets a different normal (the corner triangles differ) and the sections show a step where they butt.
+BAKE_ARGS = ["--smooth-angle", "40"]
+LOOKS = {"infra_metal": "painted_steel", "infra_metal_light": "bare_steel"}   # the sockets take their role's own look
+SOCKET_R, SOCKET_L = 24.0, 28.0      # the orange socket a rung end sits in, against the rail's inner face
 PAD_W, PAD_H, PAD_T = 60.0, 110.0, 12.0   # a bracket's wall pad, set inward so it stays within the rails' width
 ARM_H = 40.0                         # a bracket arm's height
 CAP_T = 12.0                         # a cap is a plate the rail's own section
@@ -38,13 +58,30 @@ TOE_ROOM = 150.0                     # least clear depth behind a rung
 FOOTPRINT = (400.0, 350.0)           # the sub program's ladder footprint (sub_interior/program.yaml, tower_ladder)
 
 
-def rails() -> list:
-    return [at(box(RAIL_W, PITCH, RAIL_D), x=sx * RAIL_X, y=PITCH / 2, z=RAIL_Z) for sx in (-1, 1)]
+def rails(overrun: float = 0.0, bevel: float = 0.0) -> list:
+    """The two rail lengths of a section. `bevel` chamfers the long edges only (the game mesh, so the baked rounding has
+    a face to sit on); the ends stay square so sections butt."""
+    bar = box(RAIL_W, PITCH + 2 * overrun, RAIL_D)
+    if bevel > 0:
+        bar = bd.chamfer(bar.edges().filter_by(bd.Axis.Y), bevel)
+    return [at(bar, x=sx * RAIL_X, y=PITCH / 2, z=RAIL_Z) for sx in (-1, 1)]
+
+
+def _bar(radius: float, length: float, x0: float):
+    """A round bar along X from x0, on the rungs' line."""
+    low = (bd.Align.CENTER, bd.Align.CENTER, bd.Align.MIN)
+    return at(bd.Cylinder(radius, length, align=low), x=x0, y=PITCH / 2, z=RAIL_Z + RAIL_D / 2, ry=90.0)
 
 
 def rung():
     length = 2 * RAIL_X - RAIL_W
-    return at(prism(RUNG_SIDES, RUNG_R, length), x=-length / 2, y=PITCH / 2, z=RAIL_Z + RAIL_D / 2, ry=90.0)
+    return _bar(RUNG_R, length, -length / 2)
+
+
+def sockets() -> list:
+    """A collar round each end of the rung, against the rail it anchors into."""
+    inner = RAIL_X - RAIL_W / 2
+    return [_bar(SOCKET_R, SOCKET_L, x0) for x0 in (-inner, inner - SOCKET_L)]
 
 
 def bracket() -> list:
@@ -75,6 +112,10 @@ def checks() -> None:
     rlo, rhi = bbox_mm(rung())
     expect(abs((rlo[1] + rhi[1]) / 2 - PITCH / 2) < 0.01, "the rung is at mid-pitch, so sections stack to an even pitch")
     expect(rhi[0] - rlo[0] >= 300.0, f"{rhi[0] - rlo[0]:.0f} mm clear between the rails; a boot needs 300")
+    slo, shi = extent(sockets())
+    expect(abs(slo[0] - rlo[0]) < 0.01 and abs(shi[0] - rhi[0]) < 0.01, "the sockets sit against the rails' inner faces")
+    expect(rhi[0] - rlo[0] - 2 * SOCKET_L >= 280.0, f"{rhi[0] - rlo[0] - 2 * SOCKET_L:.0f} mm of bare rung between the sockets; a boot needs 280")
+    expect(slo[2] >= lo[2] - 0.01 and shi[2] <= hi[2] + 0.01, "the sockets lie within the rails' depth")
     expect(rlo[2] >= TOE_ROOM, f"{rlo[2]:.0f} mm of toe room behind a rung; the least is {TOE_ROOM:g}")
     expect(lo[2] >= RAIL_Z - 0.01 and rlo[2] >= lo[2] and rhi[2] <= hi[2], "the rung lies within the rails' depth")
     blo, bhi = extent(bracket())
@@ -104,21 +145,37 @@ def _review(d) -> None:
         note(review / n)
 
 
+def _round(shape, role: str) -> Solid:
+    return Solid(shape, role, shading="smooth", crease_deg=30.0)
+
+
+def _baked(d, name: str, node: str, low: list[Solid], high: list[Solid], fillet: float = FILLET) -> dict:
+    """Write one part's game GLB, bake the filleted `high` onto it and name its looks."""
+    glb = d / f"{SLUG}_{name}.glb"
+    rep = export_solids_glb(low, glb, node, smooth_tol_mm=ROUND_TOL_MM, smooth_ang=ROUND_ANG)
+    hi, _ = bake_stage.filleted(high, fillet)
+    blender_bake.bake_maps(glb, bake_stage.write_high(hi, SLUG, glb.stem), extra=BAKE_ARGS)
+    blender_bake.set_looks(glb, LOOKS)
+    return rep
+
+
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     checks()
     metal = "infra_metal"
-    section = export_solids_glb([Solid(r, metal) for r in rails()] + [Solid(rung(), "control_interface")], d / f"{SLUG}_section.glb", "LadderSection")
-    rails_only = export_solids_glb([Solid(r, metal) for r in rails()], d / f"{SLUG}_rails.glb", "LadderRails")
-    brk = export_solids_glb([Solid(b, metal) for b in bracket()], d / f"{SLUG}_bracket.glb", "LadderBracket")
-    capr = export_solids_glb([Solid(c, metal) for c in cap()], d / f"{SLUG}_cap.glb", "LadderCap")
+    round_parts = [_round(rung(), "infra_metal_light")] + [_round(k, "control_interface") for k in sockets()]
+    section = _baked(d, "section", "LadderSection", [Solid(r, metal) for r in rails(bevel=RAIL_BEVEL)] + round_parts,
+                     [Solid(r, metal) for r in rails(HI_OVERRUN)] + round_parts)
+    rails_only = _baked(d, "rails", "LadderRails", [Solid(r, metal) for r in rails(bevel=RAIL_BEVEL)], [Solid(r, metal) for r in rails(HI_OVERRUN)])
+    brk = _baked(d, "bracket", "LadderBracket", [Solid(b, metal) for b in bracket()], [Solid(b, metal) for b in bracket()])
+    capr = _baked(d, "cap", "LadderCap", [Solid(c, metal) for c in cap()], [Solid(c, metal) for c in cap()], CAP_FILLET)
 
     def count(rungs: int, above: int = 0) -> int:
         brackets = len({0, rungs - 1} | {i for i in range(rungs) if i % BRACKET_EVERY == 0})
         return rungs * section["triangles"] + above * rails_only["triangles"] + brackets * brk["triangles"] + 2 * capr["triangles"]
 
     tris = count(DEFAULT_RUNGS)
-    expect(tris <= BUDGET, f"{tris} triangles at {DEFAULT_RUNGS} rungs; facility_parts budget {BUDGET}")
+    expect(tris <= BUDGET, f"{tris} triangles at {DEFAULT_RUNGS} rungs; this ladder's budget is {BUDGET}")
     width = 2 * RAIL_X + RAIL_W
     s = Scene("Ladder", script="res://src/interact/ladder.gd")
     s.set(".", rungs=DEFAULT_RUNGS, rung_pitch_m=PITCH / 1000, first_rung_m=PITCH / 2000, climb_line_m=CLIMB_LINE / 1000,
@@ -135,12 +192,13 @@ def build() -> dict:
     _review(d)
     write_entry(GROUP, SLUG, {
         "kind": "element",
-        "summary": "Wall ladder of any height: a one-rung section (two steel rails, an orange rung) repeated every 0.3 m to the "
+        "summary": "Wall ladder of any height: a one-rung section (two grey-painted rails, a round bare-steel rung in orange sockets; baked wear) repeated every 0.3 m to the "
                    "instance's `rungs`, with wall brackets, rail caps and optional rails above the top landing. 0.4 m wide, "
                    "0.205 m out from the wall. Root is Ladder: it lays out the parts and sizes the collision box and the "
                    "ClimbTransit under Climb (E to climb; one climber at a time).",
         "tags": ["ladder", "rungs", "climb", "facility", "station", "sub", "shaft", "wall", "access"],
         "scene": res(d / f"{SLUG}.tscn"),
+        "triangle_budget": BUDGET,
         "behaviour": {"script": "Ladder", "wiring": "none; Climb is a ClimbTransit, and a hatch's gate() may be set as Climb.gate"},
         "set_on_instance": {
             "rungs": "2 to 80; the ladder is rungs x 0.3 m tall (Ladder.rungs_for_rise(rise) for a height to climb)",

@@ -105,7 +105,8 @@ cockpit corner, a station and a seat, under switchable cabin, stealth-red and wo
 A part (a GLB named `<part>.glb`) with `<part>_normal.png`, `<part>_ao.png` and `<part>_edges.png` beside it gets, for
 each surface named after a role that has a look, `materials/<part>_<role>.tres` next to the GLB: a `MaterialInstance`
 whose parent is the look and whose overrides are the three maps (`baked_normal`, `ao_map`, `edge_map`). A role has a
-look when `assets/palette/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. The import creates the
+look when `assets/palette/looks/<role>.tres` exists, or it is in `VertexColorFix.ROLE_LOOKS`. `hull_metal` takes the grey
+coat (`coat_grey`) on a part that also has the packed `<part>_wear.png`, and `painted_steel` on one that does not (#2405). The import creates the
 file only when absent and never overwrites it, so tweaks in the Inspector last. If the maps are not imported yet the
 surface keeps its role material until the next import. Parts without all three maps are unchanged, and an Import-dock
 override still wins.
@@ -119,6 +120,8 @@ baked edge mask starts and ends wear), `base_wear`, `ao_protects`, the noise `br
 and the `show_mask` debug view. Paint colours come from palette swatches. The worn surface is the same worn metal
 the sub's coats wear down to (#2388): the surface `polished_steel` (`assets/palette/textures/`), laid on in model space and fully metallic, and
 the paint fades into it across the edge band. Tristan owns the looks.
+
+`bare_steel` is `painted_steel` worn through everywhere (a `MaterialInstance` of it with `base_wear` 1): bare steel a hand polishes, as on the ladder's rungs (#2406).
 
 The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark`, on `assets/palette/shaders/edge_wear_paint.gdshader`
 (#2388). A part's material is a `MaterialInstance` of one that overrides only `wear_map` (`tools/template_fit/godot_export.py`

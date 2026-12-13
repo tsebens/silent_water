@@ -13,19 +13,22 @@ extends RefCounted
 ##   <asset>/materials/<part>_<role>.tres: a MaterialInstance of the look with the three maps as overrides. The file
 ##   is created only when absent and never overwritten, so tweaks made in the Inspector last. A look on the edge-wear
 ##   paint shader (the coats: coat_grey, ...) reads one packed map instead, <part>_wear.png (R occlusion, G edges).
+##   The hull role (hull_metal) takes the grey coat on any part that has the packed map, the cadkit steel otherwise.
 ##   A part may name the look a role takes on it in <part>_looks.json beside its GLB ({"hull_metal": "coat_grey"},
 ##   written by its build script); that wins over the role's own look.
 ## - Any other surface shows its vertex colours: Godot imports glTF vertex colours but does not apply them to the
 ##   albedo by default (assets from the image-to-3D route and the Onshape import).
 
 const LOOKS_DIR: String = "res://assets/palette/looks/"
-## Roles that wear, by the look they take, when no look file is named after the role itself. Tristan owns the looks.
+## Roles that wear, by the looks they take, when no look file is named after the role itself: the first look whose
+## baked maps the part has. The hull takes the sub's grey coat (Tristan 2026-12-13, #2405), which reads the packed wear
+## map; a part baked without one keeps the cadkit steel. Tristan owns the looks.
 const ROLE_LOOKS: Dictionary = {
-	&"hull_metal": &"painted_steel",
-	&"interior_panel": &"painted_steel",
-	&"control_interface": &"orange_paint",
-	&"interior_dark": &"dark_paint",
-	&"trim_black": &"dark_paint",
+	&"hull_metal": [&"coat_grey", &"painted_steel"],
+	&"interior_panel": [&"painted_steel"],
+	&"control_interface": [&"orange_paint"],
+	&"interior_dark": [&"dark_paint"],
+	&"trim_black": [&"dark_paint"],
 }
 ## Shader parameter each baked map fills, by the map's file suffix.
 const MAPS: Dictionary = {
@@ -94,36 +97,63 @@ static func maps_for(look: ShaderMaterial) -> Dictionary:
 	return MAPS
 
 
-## The look a role wears, or null. On the part at [param glb_path], the look that part names for the role comes first.
-static func look_for(role: String, glb_path: String = "") -> ShaderMaterial:
+## The looks a role may wear, best first; empty when it has none. On the part at [param glb_path], the look that part
+## names for the role is the only one; otherwise a look file named after the role, then the role's looks in ROLE_LOOKS.
+static func looks_for(role: String, glb_path: String = "") -> Array[ShaderMaterial]:
+	var out: Array[ShaderMaterial] = []
 	if role.is_empty() or not role.is_valid_filename():
-		return null
+		return out
+	var names: Array[String] = []
 	var named: String = part_look(glb_path, role)
-	var path: String = LOOKS_DIR + (named if not named.is_empty() else role) + ".tres"
-	if not ResourceLoader.exists(path) and ROLE_LOOKS.has(StringName(role)):
-		path = LOOKS_DIR + String(ROLE_LOOKS[StringName(role)]) + ".tres"
-	if not ResourceLoader.exists(path):
-		return null
-	return load(path) as ShaderMaterial
+	if not named.is_empty():
+		names.append(named)
+	else:
+		names.append(role)
+		for look: StringName in ROLE_LOOKS.get(StringName(role), []):
+			names.append(String(look))
+	for n: String in names:
+		var path: String = LOOKS_DIR + n + ".tres"
+		if ResourceLoader.exists(path):
+			var look: ShaderMaterial = load(path) as ShaderMaterial
+			if look != null:
+				out.append(look)
+	return out
+
+
+## The look a role wears first (see [method looks_for]), or null.
+static func look_for(role: String, glb_path: String = "") -> ShaderMaterial:
+	var looks: Array[ShaderMaterial] = looks_for(role, glb_path)
+	return looks[0] if not looks.is_empty() else null
+
+
+## The paths of the baked maps [param look] reads on the part at [param glb_path], by file suffix; empty if any is missing.
+static func _part_maps(glb_path: String, look: ShaderMaterial) -> Dictionary:
+	var maps: Dictionary = {}
+	for kind: String in maps_for(look):
+		var map_path: String = "%s/%s_%s.png" % [glb_path.get_base_dir(), glb_path.get_file().get_basename(), kind]
+		if not FileAccess.file_exists(map_path):
+			return {}
+		maps[kind] = map_path
+	return maps
 
 
 ## The asset's MaterialInstance for [param role] on the part [param glb_path], made if absent; null when the role has
-## no look or the part lacks any of the maps that look reads.
+## no look or the part lacks the maps every one of its looks reads.
 static func _wear_instance(glb_path: String, role: String) -> Material:
 	if glb_path.is_empty():
 		return null
-	var look: ShaderMaterial = look_for(role, glb_path)
+	var look: ShaderMaterial = null
+	var maps: Dictionary = {}
+	for candidate: ShaderMaterial in looks_for(role, glb_path):
+		maps = _part_maps(glb_path, candidate)
+		if not maps.is_empty():
+			look = candidate
+			break
 	if look == null:
 		return null
 	var kinds: Dictionary = maps_for(look)
 	var dir: String = glb_path.get_base_dir()
 	var part: String = glb_path.get_file().get_basename()
-	var maps: Dictionary = {}
-	for kind: String in kinds:
-		var map_path: String = "%s/%s_%s.png" % [dir, part, kind]
-		if not FileAccess.file_exists(map_path):
-			return null
-		maps[kind] = map_path
 	var out_path: String = "%s/materials/%s_%s.tres" % [dir, part, role]
 	if not FileAccess.file_exists(out_path):
 		var overrides: Dictionary = {}

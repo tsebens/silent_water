@@ -1,10 +1,10 @@
 slug: ladder
 group: facility_parts
 kind: element
-summary: 'Wall ladder of any height: a one-rung section (two steel rails, an orange rung) repeated every 0.3 m to
-  the instance''s `rungs`, with wall brackets, rail caps and optional rails above the top landing. 0.4 m wide, 0.205
-  m out from the wall. Root is Ladder: it lays out the parts and sizes the collision box and the ClimbTransit under
-  Climb (E to climb; one climber at a time).'
+summary: 'Wall ladder of any height: a one-rung section (two grey-painted rails, a round bare-steel rung in orange
+  sockets; baked wear) repeated every 0.3 m to the instance''s `rungs`, with wall brackets, rail caps and optional
+  rails above the top landing. 0.4 m wide, 0.205 m out from the wall. Root is Ladder: it lays out the parts and
+  sizes the collision box and the ClimbTransit under Climb (E to climb; one climber at a time).'
 tags:
 - ladder
 - rungs
@@ -16,6 +16,7 @@ tags:
 - wall
 - access
 scene: res://assets/models/facility_parts/ladder/ladder.tscn
+triangle_budget: 2600
 behaviour:
   script: Ladder
   wiring: none; Climb is a ClimbTransit, and a hatch's gate() may be set as Climb.gate
@@ -36,19 +37,35 @@ keep_clear_mm:
   in_front: 750.0
   note: the climber's body, from the wall, over the ladder's width
 uses: []
-triangles: 736
-triangles_per_rung: 52
+triangles: 2208
+triangles_per_rung: 236
 triangles_at:
-  '8': 736
-  '16': 1248
-  '32': 2272
+  '8': 2208
+  '16': 4192
+  '32': 8160
 built_by: tools/cadkit/scenes/ladder.py
 files:
 - component.yaml
 - ladder.tscn
 - ladder_bracket.glb
+- ladder_bracket_ao.png
+- ladder_bracket_edges.png
+- ladder_bracket_looks.json
+- ladder_bracket_normal.png
 - ladder_cap.glb
+- ladder_cap_ao.png
+- ladder_cap_edges.png
+- ladder_cap_looks.json
+- ladder_cap_normal.png
 - ladder_rails.glb
+- ladder_rails_ao.png
+- ladder_rails_edges.png
+- ladder_rails_looks.json
+- ladder_rails_normal.png
 - ladder_section.glb
+- ladder_section_ao.png
+- ladder_section_edges.png
+- ladder_section_looks.json
+- ladder_section_normal.png
 - review/.gdignore
 - review/cameras.json
