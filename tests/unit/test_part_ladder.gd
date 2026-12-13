@@ -124,3 +124,19 @@ func test_a_dressing_ladder_cannot_be_climbed() -> void:
 	n.rebuild()
 	expect_eq((n.get_node(^"Climb/Grab") as StaticBody3D).collision_layer, 0, "no grab box to press E on")
 	n.queue_free()
+
+
+func test_every_surface_wears_a_baked_look() -> void:
+	# #2406: grey-painted rails, bare-steel rungs, orange sockets, all fed by each part's baked maps
+	var n: Ladder = _make(4, 1)
+	var looks: Dictionary = {}
+	for m: Node in n.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = m as MeshInstance3D
+		for s: int in mi.mesh.get_surface_count():
+			var mat: MaterialInstance = mi.get_active_material(s) as MaterialInstance
+			expect(mat != null and mat.overrides.has(&"edge_map"), "%s surface %d has a look fed by its baked maps" % [mi.name, s])
+			if mat != null and mat.parent != null:
+				looks[mat.parent.resource_path.get_file().get_basename()] = true
+	for look: String in ["painted_steel", "bare_steel", "orange_paint"]:
+		expect(looks.has(look), "a surface wears %s: %s" % [look, looks.keys()])
+	n.queue_free()

@@ -74,7 +74,15 @@ def role_looks() -> dict[str, str]:
     """Role -> look name, read from the import script that binds them (VertexColorFix.ROLE_LOOKS)."""
     src = (REPO / "assets/import/vertex_color_fix.gd").read_text()
     block = src[src.index("const ROLE_LOOKS"):]
-    return dict(re.findall(r'&"(\w+)": &"(\w+)"', block[:block.index("}")]))
+    looks = {role: re.findall(r'&"(\w+)"', names) for role, names in re.findall(r'&"(\w+)": \[([^\]]*)\]', block[:block.index("}")])}
+    # a role lists its looks best first; the viewer draws the first one it can (a wear_blend look)
+    return {role: next((n for n in names if look_is_drawable(n)), names[0]) for role, names in looks.items() if names}
+
+
+def look_is_drawable(name: str) -> bool:
+    """Whether the viewer's live shading can draw this look: it ports wear_blend only."""
+    path = REPO / f"assets/palette/looks/{name}.tres"
+    return path.is_file() and "wear_blend.gdshader" in path.read_text()
 
 
 def look(name: str) -> dict | None:

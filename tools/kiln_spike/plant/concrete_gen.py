@@ -1,6 +1,6 @@
 """Generated concrete surfaces for the power plant's look trial (#2373): tileable PBR sets, one tile = TILE_M metres.
 
-Writes assets/materials/library/Concrete_<Kind>/{basecolor.jpg, normal.png, roughness.jpg, height.jpg, source.json}:
+Writes assets/palette/textures/concrete_<kind>/concrete_<kind>_{albedo.jpg, normal.png, roughness.jpg, height.jpg} and source.json:
   cast       clean smooth cast concrete: formwork undulation, cement-cream mottling, clustered bugholes
   board      board-marked concrete: 125 mm planks with grain imprint, staggered ends, grout fins at the seams
   aggregate  worn concrete with the stones exposed (edges and corners worn back by the current)
@@ -28,7 +28,7 @@ from PIL import Image
 TILE_M = 2.0
 HEIGHT_RANGE_M = 0.03          # height.jpg spans 30 mm
 ROOT = Path(__file__).resolve().parents[3]
-OUT = ROOT / "assets/materials/library"
+OUT = ROOT / "assets/palette/textures"
 
 
 # ---------------------------------------------------------------- periodic noise
@@ -323,13 +323,13 @@ def write(kind: str, size: int, seed: int):
     size = SIZES.get(kind, size)
     nz = Noise(size, seed)
     alb, h, rough, strength = KINDS[kind](nz)
-    d = OUT / f"Concrete_{kind.capitalize()}"
+    d = OUT / f"concrete_{kind}"
     d.mkdir(parents=True, exist_ok=True)
-    Image.fromarray((to_srgb(alb) * 255 + 0.5).astype(np.uint8)).save(d / "basecolor.jpg", quality=93)
-    Image.fromarray((normal_from_height(h, strength) * 255 + 0.5).astype(np.uint8)).save(d / "normal.png")
-    Image.fromarray((np.clip(rough, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d / "roughness.jpg", quality=93)
+    Image.fromarray((to_srgb(alb) * 255 + 0.5).astype(np.uint8)).save(d / f"concrete_{kind}_albedo.jpg", quality=93)
+    Image.fromarray((normal_from_height(h, strength) * 255 + 0.5).astype(np.uint8)).save(d / f"concrete_{kind}_normal.png")
+    Image.fromarray((np.clip(rough, 0, 1) * 255 + 0.5).astype(np.uint8)).save(d / f"concrete_{kind}_roughness.jpg", quality=93)
     hn = np.clip(h / HEIGHT_RANGE_M + 0.5, 0, 1)
-    Image.fromarray((hn * 255 + 0.5).astype(np.uint8)).save(d / "height.jpg", quality=93)
+    Image.fromarray((hn * 255 + 0.5).astype(np.uint8)).save(d / f"concrete_{kind}_height.jpg", quality=93)
     (d / "source.json").write_text(json.dumps({
         "source": "generated", "generator": "tools/kiln_spike/plant/concrete_gen.py", "kind": kind, "seed": seed,
         "size_px": size, "tile_m": TILE_M, "height_range_m": HEIGHT_RANGE_M, "normal": "OpenGL (green up)",

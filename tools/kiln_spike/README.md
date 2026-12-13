@@ -141,7 +141,7 @@ dry cube and its plinth, work light and `cube_link` conduit), so the kiln progra
 the baked building's bounds match the program's massing solids (`HALL_FIT`, 0.4 m); those solids also give the
 collision boxes. After changing the kiln program, run every step below again, then `cadkit build power_plant`. The route:
 
-1. **Concrete sets.** `plant/concrete_gen.py` writes tileable sets to `assets/materials/library/Concrete_*`: steel-panel
+1. **Concrete sets.** `plant/concrete_gen.py` writes tileable sets to `assets/palette/textures/concrete_*`: steel-panel
    formed (4.8 m tile: 2.4 x 1.2 m panels, joint fins, plugged tie cones), cast, board-marked, pitted (weathered face),
    worn aggregate, spalled (lighter fracture) and a silt overlay; each has basecolor, normal (OpenGL), roughness and
    height, from periodic spectral noise and toroidal Worley cells. `python3 tools/kiln_spike/plant/concrete_gen.py`.

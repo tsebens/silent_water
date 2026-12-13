@@ -1,0 +1,128 @@
+[
+ {
+  "name": "breaker_bay",
+  "kind": "service_hatch",
+  "at": [
+   0,
+   0.9,
+   -1.5
+  ],
+  "normal": [
+   0,
+   0,
+   -1
+  ],
+  "size": [
+   1,
+   0.8
+  ]
+ },
+ {
+  "name": "readout",
+  "kind": "readout_housing",
+  "at": [
+   -1.2,
+   1.1,
+   -1.5
+  ],
+  "normal": [
+   0,
+   0,
+   -1
+  ],
+  "size": [
+   0.626,
+   0.476
+  ]
+ },
+ {
+  "name": "lead_socket",
+  "kind": "lead_socket",
+  "at": [
+   2,
+   0.9,
+   -0.95
+  ],
+  "normal": [
+   1,
+   0,
+   0
+  ],
+  "size": [
+   0.42,
+   0.42
+  ]
+ },
+ {
+  "name": "gland_feed_in",
+  "kind": "cable_gland",
+  "at": [
+   -1,
+   0,
+   1.5
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   0.39,
+   0.43
+  ]
+ },
+ {
+  "name": "gland_out_w",
+  "kind": "cable_gland",
+  "at": [
+   -2,
+   0,
+   0.75
+  ],
+  "normal": [
+   -1,
+   0,
+   0
+  ],
+  "size": [
+   0.39,
+   0.43
+  ]
+ },
+ {
+  "name": "gland_out_e",
+  "kind": "cable_gland",
+  "at": [
+   2,
+   0,
+   0.75
+  ],
+  "normal": [
+   1,
+   0,
+   0
+  ],
+  "size": [
+   0.39,
+   0.43
+  ]
+ },
+ {
+  "name": "marker_mast",
+  "kind": "marker_mast",
+  "at": [
+   1.4,
+   1.4,
+   0.9
+  ],
+  "normal": [
+   0,
+   1,
+   0
+  ],
+  "size": [
+   0.5,
+   0.5
+  ]
+ }
+]

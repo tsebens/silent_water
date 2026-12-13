@@ -1,0 +1,17 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell/maps/access_cube_normal.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell/maps/access_cube_ao.png" id="2"]
+[ext_resource type="Texture2D" path="res://assets/models/facilities/dry_cube/shell/maps/access_cube_edges.png" id="3"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="5"]
+
+[resource]
+resource_name = "steel_worn"
+script = ExtResource("5")
+parent = ExtResource("4")
+overrides = {
+&"ao_map": ExtResource("2"),
+&"baked_normal": ExtResource("1"),
+&"edge_map": ExtResource("3")
+}

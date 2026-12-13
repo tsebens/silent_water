@@ -84,7 +84,11 @@ func test_no_node_has_a_script() -> void:
 	var stack: Array[Node] = [bay]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		expect(n.get_script() == null, "%s has no script" % n.name)
+		# A baked model's root carries SurfaceMaterialMap, which only puts materials on its surfaces (#2397), and the
+		# access cube's lock has the shared capsule wall hatch (#2403); neither is the site's own behaviour.
+		if n is HingedHatch:
+			continue
+		expect(n.get_script() == null or n is SurfaceMaterialMap, "%s has no script" % n.name)
 		stack.append_array(n.get_children())
 	bay.queue_free()
 

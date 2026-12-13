@@ -13,10 +13,10 @@ less than the wall between two rooms or to the roof or keel, the program's own g
 openings are the program's.
 
 Fittings (M30.3, #2178), in the same scene: a `capsule_wall_hatch` in every door opening and a `pressure_hatch` in every deck
-hatch and in the top and bottom exterior hatches; a placeholder ladder at each ladder connection; the glass chin bubble over the
+hatch and in the top and bottom exterior hatches; the `ladder` part at each ladder connection (#2432); the glass chin bubble over the
 cockpit (the shell is cut away in the bubble's volume and the glass fills it, full height, so the pilots see forward and down);
 and a placeholder block at every station, seat and fixture. Hatches and blocks stay out of the shell mesh (`Shell`), so the
-openings in it stay open; the blocks, ladders and glass are one second mesh (`Fittings`). Each hatch is scaled to its opening:
+openings in it stay open; the blocks and glass are one second mesh (`Fittings`). Each hatch is scaled to its opening:
 the capsule hatch's clear 0.6 x 1.2 m by (door width / 0.6, door height / 1.2) so it fills the program's 0.78 x 1.95 door, and the
 pressure hatch's clear 0.70 m by (opening diameter / 0.70). The operator side of a door is room `a`.
 
@@ -31,12 +31,12 @@ from pathlib import Path
 import build123d as bd
 import yaml
 
-from cadkit.library import note, out_dir, res, scene_path, write_entry, REPO
+from cadkit.library import note, out_dir, res, scene_module, scene_path, write_entry, REPO
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb
 from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "heavy_grey_box", "vehicles"
-USES: list[str] = ["capsule_wall_hatch", "pressure_hatch"]
+USES: list[str] = ["capsule_wall_hatch", "pressure_hatch", "ladder"]
 
 PROGRAM = REPO / "assets" / "models" / "vehicles" / "heavy" / "program.yaml"
 PLAYER_RADIUS_MM, PLAYER_HEIGHT_MM = 300.0, 1750.0      # src/player/player.tscn: the capsule
@@ -46,8 +46,9 @@ CAPSULE_CLEAR = (0.6, 1.2)                              # capsule_wall_hatch's c
 PRESSURE_CLEAR = 0.70                                   # pressure_hatch's clear opening (m)
 CHIN_CENTRE = (0.0, 1.3, -4.6)                          # the chin bubble's ellipsoid: centred on the cockpit's rear glass line
 CHIN_SEMI = (1.7, 1.7, 1.9)                             # reaches the bow (z -6.5) and a wall's width past the sides; clipped to the cockpit's floor line and the roof
-LADDER_Z_OFF, LADDER_HALF_W = 0.3, 0.2                  # the ladder stands inside the deck hatch's round, toward +Z
-LADDER_TOP_M = 1.0                                      # reaches this far above the upper floor
+LADDER_Z_OFF = 0.3                                      # the ladder's rails stand inside the deck hatch's round, this far toward +Z
+LADDER_RAILS_ABOVE = 3                                  # rail-only sections above the top landing: handholds past the upper floor
+LADDER_STEP_OFF_M = 0.65                                # from the head of the climb onto the upper floor, clear of the hatch's round
 STATION_HEIGHT = {"seat": 0.9, "table": 0.9, "desk": 1.0, "panel": 1.8, "storage": 1.0, "machine": 1.4}
 
 
@@ -271,23 +272,21 @@ def pressure_frames(p: dict) -> dict[str, dict]:
     return out
 
 
-def ladder_solids(p: dict) -> list[Solid]:
-    """A placeholder ladder at each ladder connection: two rails and rungs from the lower room's floor to LADDER_TOP_M above the
-    upper room's floor, inside the deck hatch's round."""
-    rooms, out = p["compartments"], []
+def ladder_placements(p: dict) -> dict[str, dict]:
+    """Where the `ladder` part stands at each ladder connection: its foot on the lower room's floor, its rails inside the deck
+    hatch's round on the +Z side, facing -Z (the climber's line is the hatch's centre), climbing the nearest whole number of
+    rungs to the upper floor. The ladder is free-standing here: neither deck has a wall on its wall plane."""
+    lad = scene_module("ladder")
+    rooms, out = p["compartments"], {}
     for cid, c in p["connections"].items():
         if c["kind"] != "ladder":
             continue
-        x, y, z = c["at"]
-        y0, y1 = rooms[c["b"]][2], rooms[c["a"]][2] + LADDER_TOP_M
-        zc = z + LADDER_Z_OFF
-        for sx in (-1, 1):
-            out.append(Solid(bx(x + sx * LADDER_HALF_W - 0.02, x + sx * LADDER_HALF_W + 0.02, y0, y1, zc - 0.02, zc + 0.02), "control_grey"))
-        k = 0
-        while y0 + 0.25 + 0.3 * k < y1 - 0.05:
-            ry = y0 + 0.25 + 0.3 * k
-            out.append(Solid(bx(x - LADDER_HALF_W, x + LADDER_HALF_W, ry - 0.015, ry + 0.015, zc - 0.015, zc + 0.015), "control_grey"))
-            k += 1
+        x, _, z = c["at"]
+        y0, rise = rooms[c["b"]][2], rooms[c["a"]][2] - rooms[c["b"]][2]
+        rungs = max(2, round(rise * 1000 / lad.PITCH))
+        wall_z = z + LADDER_Z_OFF + (lad.RAIL_Z + lad.RAIL_D / 2) / 1000
+        out[cid] = {"origin": (x, y0, wall_z), "rungs": rungs,
+                    "step_off": (0.0, rise - rungs * lad.PITCH / 1000, LADDER_STEP_OFF_M)}
     return out
 
 
@@ -379,7 +378,7 @@ def build() -> dict:
     fitting_checks(p, mass, glass, blocks, doors, presses)
     d = out_dir(GROUP, SLUG)
     rep = export_solids_glb([Solid(mass, "interior_panel")], d / f"{SLUG}.glb", "HeavyGreyBox")
-    fit = export_solids_glb([Solid(glass, "glass")] + ladder_solids(p) + [b[2] for b in blocks], d / f"{SLUG}_fittings.glb", "Fittings")
+    fit = export_solids_glb([Solid(glass, "glass")] + [b[2] for b in blocks], d / f"{SLUG}_fittings.glb", "Fittings")
     s = Scene("HeavyGreyBox")
     s.node("Shell", instance=rep["glb"])
     s.node("Fittings", instance=fit["glb"])
@@ -393,6 +392,10 @@ def build() -> dict:
         k = f["d"] / PRESSURE_CLEAR
         s.node(f"hatch_{hid}", instance=pressure, props={"transform": Xform.frame(
             tuple(k * v for v in f["x"]), tuple(k * v for v in f["y"]), tuple(k * v for v in f["z"]), f["centre"])})
+    for cid, f in ladder_placements(p).items():   # turned half a turn about Y: the part stands out along its own +Z
+        s.node(f"climb_{cid}", instance=scene_path("ladder"), props={
+            "transform": Xform.frame((-1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, -1.0), f["origin"]),
+            "rungs": f["rungs"], "rails_above": LADDER_RAILS_ABOVE, "step_off": f["step_off"]})
     for sid, st in p["stations"].items():
         s.node(f"station_{sid}", type_="Marker3D", props={"transform": Xform(origin=tuple(st["at"]))})
     for name, pos in anchors(p).items():
@@ -410,7 +413,7 @@ def build() -> dict:
         "summary": "Heavy sub interior grey box: the hull shell of the heavy program (13 m body, 11 m span, 0.2 m wall) with two decks, "
                    "the bulkheads, a watertight-door opening at every wall boundary and a deck-hatch opening at every slab boundary, and the "
                    "round top and bottom hatches. Fitted with a capsule wall hatch in every door, a pressure hatch in every deck hatch and the "
-                   "top and bottom hatches, placeholder ladders, the full-height glass chin bubble over the cockpit and a placeholder block at "
+                   "top and bottom hatches, the ladder part between the decks (climbable), the full-height glass chin bubble over the cockpit and a placeholder block at "
                    "every station; anchors for rooms, connections and stations.",
         "tags": ["heavy", "sub", "hull", "grey box", "interior", "shell", "compartments", "bulkhead", "doors", "hatches", "ladders", "chin bubble", "glass", "stations"],
         "uses": USES,

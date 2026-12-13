@@ -1,0 +1,33 @@
+{
+ "structure": "trunk_junction",
+ "triangles": 544,
+ "triangles_by_role": {
+  "concrete": 20,
+  "concrete_dark": 380,
+  "hazard_stripe": 24,
+  "infra_lamp_amber": 12,
+  "trim_black": 12
+ },
+ "bounds_m": {
+  "min": [
+   -4.63,
+   -1,
+   -2.22
+  ],
+  "max": [
+   4.63,
+   1.73,
+   2.22
+  ]
+ },
+ "sockets": [
+  "breaker_bay",
+  "readout",
+  "gland_feed_in",
+  "gland_out_2",
+  "gland_out_3",
+  "gland_out_1",
+  "gland_out_4"
+ ],
+ "warnings": []
+}
