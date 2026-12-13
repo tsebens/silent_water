@@ -183,4 +183,9 @@ func test_network_stage_matches_the_generator_and_reruns_alone() -> void:
 	var edited: TerrainOutput = rm.run_blocking()
 	expect_eq(rm.last_computed, [&"network"] as Array[StringName], "a network edit reruns the network stage only")
 	expect(edited.network.digest() != got.network.digest(), "the edit changed the network")
+	expect_eq(got.formations.size(), want.formations.size(), "the lab's formations are the generator's")
+	rm.config.rules.formation.min_length_m = 5000.0
+	var no_rock: TerrainOutput = rm.run_blocking()
+	expect_eq(rm.last_computed, [&"formations"] as Array[StringName], "a formation edit reruns the formations stage only")
+	expect(no_rock.formations.is_empty(), "the edit changed the formations")
 	rm.free()
