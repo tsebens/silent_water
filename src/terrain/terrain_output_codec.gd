@@ -7,7 +7,7 @@ extends RefCounted
 ## corrupt or wrong-version buffer; it never returns a partial output. Timings are stored but are not part of equality.
 
 ## Bump when the byte layout changes.
-const FORMAT_VERSION: int = 2
+const FORMAT_VERSION: int = 3
 const MAGIC: PackedByteArray = [0x53, 0x57, 0x54, 0x4f]  # "SWTO"
 const HEADER_SIZE: int = 44
 
@@ -268,8 +268,55 @@ static func _formations_to(list: Array[RockFormations.Formation]) -> Array:
 	for fm: RockFormations.Formation in list:
 		out.append({"index": fm.index, "seed": fm.seed_value, "kind": fm.kind, "closed": fm.closed, "step_m": fm.step_m,
 				"line": fm.line, "tangent": fm.tangent, "normal": fm.normal, "top": fm.top, "foot": fm.foot,
-				"foot_v": fm.foot_v})
+				"foot_v": fm.foot_v, "cut": _cut_to(fm.cut)})
 	return out
+
+
+## The cut profile (M36.3), or null.
+static func _cut_to(c: RockCut.Profile) -> Variant:
+	if c == null:
+		return null
+	return {"closed": c.closed, "step_m": c.step_m, "line": c.line, "tangent": c.tangent, "normal": c.normal,
+			"base": c.base, "wall": c.wall, "foot": c.foot, "yq": c.yq, "top": c.top, "foot_v": c.foot_v, "w": c.w,
+			"foot_min": c.foot_min, "tanb": c.tanb}
+
+
+## A cut profile back, null for none, or false when it is malformed.
+static func _cut_from(v: Variant) -> Variant:
+	if v == null:
+		return null
+	if typeof(v) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = v
+	if not (_has(d, "closed", TYPE_BOOL) and _has(d, "step_m", TYPE_FLOAT) and _has(d, "foot_min", TYPE_FLOAT)
+			and _has(d, "tanb", TYPE_FLOAT)):
+		return false
+	for key: String in ["line", "tangent", "normal"]:
+		if not _has(d, key, TYPE_PACKED_VECTOR2_ARRAY):
+			return false
+	for key: String in ["base", "wall", "foot", "yq", "top", "foot_v", "w"]:
+		if not _has(d, key, TYPE_PACKED_FLOAT32_ARRAY):
+			return false
+	var c: RockCut.Profile = RockCut.Profile.new()
+	c.closed = d["closed"]
+	c.step_m = d["step_m"]
+	c.line = d["line"]
+	c.tangent = d["tangent"]
+	c.normal = d["normal"]
+	c.base = d["base"]
+	c.wall = d["wall"]
+	c.foot = d["foot"]
+	c.yq = d["yq"]
+	c.top = d["top"]
+	c.foot_v = d["foot_v"]
+	c.w = d["w"]
+	c.foot_min = d["foot_min"]
+	c.tanb = d["tanb"]
+	var n: int = c.line.size()
+	for a: Variant in [c.tangent, c.normal, c.base, c.wall, c.foot, c.yq, c.top, c.foot_v, c.w]:
+		if (a as Variant).size() != n:
+			return false
+	return c
 
 
 static func _formation_from(v: Variant) -> RockFormations.Formation:
@@ -300,6 +347,10 @@ static func _formation_from(v: Variant) -> RockFormations.Formation:
 	var n: int = fm.line.size()
 	if fm.tangent.size() != n or fm.normal.size() != n or fm.top.size() != n or fm.foot.size() != n or fm.foot_v.size() != n:
 		return null
+	var cut: Variant = _cut_from(d.get("cut"))
+	if typeof(cut) == TYPE_BOOL:
+		return null
+	fm.cut = cut as RockCut.Profile
 	return fm
 
 

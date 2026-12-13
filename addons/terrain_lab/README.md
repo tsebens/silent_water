@@ -61,7 +61,7 @@ Two toggles draw nothing themselves:
 
 ## Formations stage
 
-After the late gate, the run finds the cliff faces that will carry a carved rock formation (`RockFormations`, the same call the generator makes), from the finished heights, the landforms (for the seamounts), the feature fields (for the chasms), the placed sites and the **Formation** group of the rules. Editing a formation rule re-runs only this stage. Turn on the **formations** layer to see the guides.
+After the late gate, the run finds the cliff faces that will carry a carved rock formation (`RockFormations`, the same call the generator makes), from the finished heights, the landforms (for the seamounts), the feature fields (for the chasms), the placed sites and the **Formation** group of the rules. Then it cuts the seabed back to the rock (`RockCut`, stage `rock_cut`): the ground in front of and under each formation is lowered so the carved slab stands clear of it; the heights every later layer shows are the cut ones. **Cut** in the Formation group turns it off, and **Carve** picks the carve style its profiles follow (the blend preset when empty). Editing a formation rule re-runs these two stages and the network. Turn on the **formations** layer to see the guides.
 
 ## Network stage
 
