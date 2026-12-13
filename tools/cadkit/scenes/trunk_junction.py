@@ -3,12 +3,17 @@
 A low ribbed concrete vault half-sunk in the seabed, with the breaker hatch and the `readout_housing` on its front (toward
 -z), five `cable_gland` instances where the feed and the four outgoing lines enter, a `marker_mast` (its strobe is the
 part's own node),
-the `cube_link` conduit (no cable runs or route markers: the network draws those), and the shared `dry_cube` on its own plinth at the program's
-`include` position, where the sub docks on its roof saddle. The layout is the program's (`cadkit.site.load`); where the
+and the shared `dry_cube` standing on top of the vault at the program's `include` position (#2401), where the sub docks on
+its roof collar (no cable runs or route markers: the network draws those). The layout is the program's (`cadkit.site.load`); where the
 concept art disagrees, the program wins. Static; no script; anchors only.
 
+The vault is the baked model (`vault/trunk_junction_vault.tscn`, #2397): modelled in kiln with the structure kit and
+baked to concrete (`tools/kiln_kit/`: `structures/trunk_junction.kiln.js`, see its README). The vault solids here are
+the massing the checks measure, and the baked vault must stay within `VAULT_FIT` of them.
+
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z. The
-exterior is one GLB (vault, hatch, cube plinth, link). The readout and the breaker hatch face -z.
+exterior is the baked vault (`Exterior/Building`) and one GLB of the rest (`Exterior/Site`: the breaker hatch and
+its lamps). The readout and the breaker hatch face -z.
 Anchors: every service point by id, `vault` (the roof's centre), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle top) and `beacon`.
 """
 import json
@@ -19,7 +24,7 @@ import build123d as bd
 from cadkit import library, site as cadsite
 from cadkit.facility_checks import _envelope, _hits, _march, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "trunk_junction", "facilities"
@@ -34,9 +39,12 @@ FRAME = 100.0                               # the hatch's dark frame beyond the 
 LEAF_OUT = 40.0                             # the leaf stands this far proud of the vault front
 READOUT_DEPTH = 70.0                        # readout_housing's bezel depth: its outer plane stands this far out of the wall
 FRONT_DEPTH = 1500.0                        # clear water in front of a service point
-DIVER_W, DIVER_H = 1000.0, 1900.0           # the column a diver needs between vault and cube
-LINK_H = 100.0                              # the link conduit's half height on the seabed
 BUDGET = 60000
+VAULT_SCENE = "res://assets/models/facilities/trunk_junction/vault/trunk_junction_vault.tscn"
+VAULT_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "vault" / "trunk_junction_vault.glb"
+VAULT_FIT = 250.0                           # how far (mm) the baked vault's bounds may differ from the massing vault's
+SURROUND = 120.0                            # the baked vault's concrete surround beyond the hatch's dark frame
+LAMP_W, LAMP_H, LAMP_OUT = 160.0, 120.0, 30.0   # a line lamp on the vault front
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -78,45 +86,18 @@ def vault_parts(s) -> tuple[bd.Shape, bd.Shape]:
 
 def hatch_parts(s) -> dict[str, bd.Shape]:
     """The breaker hatch on the vault front: a dark frame, the leaf, its handle bar and a lamp per outgoing line (out_3, past its
-    break, is dead red)."""
+    break, is dead red). The lamps stand in a column east of the baked vault's concrete surround, line 1 at the top."""
     sp = next(p for p in s.p["service_points"] if p["id"] == "breaker_bay")
     x, y, z0 = sp["at"][0] * M, sp["y"] * M, box_of(s, "vault")[4]
     frame = bx(x - HATCH_W / 2 - FRAME, x + HATCH_W / 2 + FRAME, y - HATCH_H / 2 - FRAME, y + HATCH_H / 2 + FRAME, z0 - 15.0, z0)
     leaf = bx(x - HATCH_W / 2, x + HATCH_W / 2, y - HATCH_H / 2, y + HATCH_H / 2, z0 - LEAF_OUT, z0 - 15.0)
     handle = bx(x + HATCH_W / 2 - 280.0, x + HATCH_W / 2 - 180.0, y - 250.0, y + 250.0, z0 - LEAF_OUT - 40.0, z0 - LEAF_OUT)
     lamps = {}
+    lx = x + HATCH_W / 2 + FRAME + SURROUND + 100.0 + LAMP_W / 2
     for k in range(4):
-        lx = x - 450.0 + k * 300.0
-        lamps[k + 1] = bx(lx - 80.0, lx + 80.0, y + HATCH_H / 2 + FRAME + 70.0, y + HATCH_H / 2 + FRAME + 190.0, z0 - 30.0, z0)
+        ly = y + 330.0 - k * 220.0
+        lamps[k + 1] = bx(lx - LAMP_W / 2, lx + LAMP_W / 2, ly - LAMP_H / 2, ly + LAMP_H / 2, z0 - LAMP_OUT, z0)
     return {"frame": frame, "leaf": leaf, "handle": handle, "lamps": lamps}
-
-
-def cube_plinth(s) -> bd.Shape:
-    p = prog_box(s, "cube_plinth")
-    return bd.chamfer(p.faces().sort_by(bd.Axis.Y)[-1].edges(), 80.0)
-
-
-def work_light(s) -> tuple[bd.Shape, bd.Shape, bd.Shape]:
-    e = s.els["cube_work_light"]
-    x, z, top = e.at[0] * M, e.at[1] * M, e.top * M
-    pole = column(8, e.r * M, e.base * M, top - 300.0, x, z)
-    head = bx(x - 250.0, x + 250.0, top - 300.0, top, z - 200.0, z + 200.0)
-    face = bx(x - 200.0, x + 200.0, top - 270.0, top - 40.0, z + 200.0, z + 225.0)
-    return pole, head, face
-
-
-def link_conduit(s, c: dict) -> bd.Shape:
-    """From the vault's front face over the seabed to the cube plinth, up it and onto the plinth top to the chamber's face."""
-    r = c["gauge_m"] * M / 2
-    x = c["path"][0][0] * M
-    vz = box_of(s, "vault")[4]                                   # vault front (z min)
-    pz0, pz1 = box_of(s, "cube_plinth")[4:6]                     # plinth z range: the near edge is pz1
-    chamber_z = box_of(s, "cube_chamber")[5]
-    top = box_of(s, "cube_plinth")[3]
-    run = bx(x - r, x + r, 0.0, 2 * r, pz1, vz + 20.0)
-    rise = bx(x - r, x + r, 0.0, top + 2 * r, pz1 - 20.0, pz1 + 2 * r)
-    over = bx(x - r, x + r, top, top + 2 * r, chamber_z - 20.0, pz1 + 2 * r)
-    return union([run, rise, over])
 
 
 def cameras(s) -> list[dict]:
@@ -139,9 +120,6 @@ def build() -> dict:
 
     vault, vault_body = vault_parts(s)
     hatch = hatch_parts(s)
-    plinth = cube_plinth(s)
-    pole, head, face = work_light(s)
-    conduit = link_conduit(s, next(c for c in s.p["cables"] if c["id"] == "cube_link"))
 
     # ---- checks ----
     expect_grounded(vault_body, "vault, half-sunk (its base is the program's -1 m)", ground_y=box_of(s, "vault")[2])
@@ -150,8 +128,6 @@ def build() -> dict:
     expect(abs(lo[0] - vx0) <= 1 and abs(hi[0] - vx1) <= 1 and abs(lo[2] - vz0) <= 1 and abs(hi[2] - vz1) <= 1 and abs(hi[1] - (vy1 - CAP_T)) <= 1,
            "the vault body is the program's footprint")
     expect(abs(bbox_mm(vault)[1][1] - vy1) <= 1, "the vault's roof is the program's height")
-    expect_grounded(plinth, "cube plinth")
-    expect_grounded(union([pole, head]), "cube work light", ground_y=box_of(s, "cube_plinth")[3])
     mast = s.els["marker_mast"]
     mproxy = column(8, mast.r * M, 0.0, mast.top * M, mast.at[0] * M, mast.at[1] * M)
     expect_grounded(mproxy, "marker mast")
@@ -164,8 +140,8 @@ def build() -> dict:
 
     # service points: the working height band, fits the vault, and clear water in front
     lo_m, hi_m = (v * M for v in s.c["service_height_m"])
-    obstacles = {"vault": vault, "cube_plinth": plinth, "cube_chamber": prog_box(s, "cube_chamber"), "cube_lock": prog_box(s, "cube_lock"),
-                 "cube_link": conduit, "mast": mproxy,
+    obstacles = {"vault": vault, "cube_chamber": prog_box(s, "cube_chamber"), "cube_lock": prog_box(s, "cube_lock"),
+                 "mast": mproxy,
                  **{f"gland {e.id}": column(8, e.r * M, 0.0, e.height * M, e.at[0] * M, e.at[1] * M) for e in glands}}
     for sp in s.p["service_points"]:
         if not sp["element"] == "vault":
@@ -184,25 +160,19 @@ def build() -> dict:
         expect(not _hits({"vault": vault}, bx(cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2, cz - FRONT_DEPTH, cz - 150.0 - 20.0)),
                f"{sp['id']}: a vault rib stands in front of its opening")
 
-    # the gap between the vault and the cube is clear for a diver (a 1.0 x 1.9 m column from 0.3 m up: the 0.2 m link conduit is stepped over), walking the gap at x = 0 and beside it, clear of the link
-    gap_z0, gap_z1 = box_of(s, "cube_plinth")[5], vz0 - 150.0
-    expect(gap_z1 - gap_z0 >= 3000.0 - 160.0, f"the gap between vault front and cube plinth is {gap_z1 - gap_z0:.0f} mm; a diver needs 3 m")
-    for cx in (0.0, -1400.0):
-        col = bx(cx - DIVER_W / 2, cx + DIVER_W / 2, 300.0, DIVER_H, gap_z0 + 20.0, gap_z1)
-        blocked = _hits({k: v for k, v in obstacles.items() if k not in ("vault",)}, col)
-        expect(not blocked, f"the gap between vault and cube is blocked at x={cx:.0f} by {', '.join(blocked)}")
-
-    # cube_link meets the vault and the cube
-    expect(conduit.distance_to(vault_body) <= 25.0, "cube_link meets the vault")
-    expect(conduit.distance_to(prog_box(s, "cube_chamber")) <= 25.0, "cube_link meets the cube's chamber")
-    expect_grounded(conduit, "cube_link conduit")
 
     # the cube instance: its footprint and saddle land on the program's
     ce, saddle = s.els["cube_chamber"], s.els["cube_dock_saddle"]
     cx, cz = ce.centre()
     cube_y = ce.base
+    # the cube stands on the vault: over its centre, its floor on the roof (or the baked vault's roof ribs), and its
+    # chamber wholly on the roof; the lock may reach past the vault's end
+    vbx0, vbx1, _, vtop, vbz0, vbz1 = box_of(s, "vault")
+    expect(0.0 <= cube_y * M - vtop <= VAULT_FIT, f"the cube's floor is at {cube_y:.2f} m; the vault's roof is at {vtop / M:.2f} m")
+    kx0, kx1, _, _, kz0, kz1 = box_of(s, "cube_chamber")
+    expect(vbx0 <= kx0 and kx1 <= vbx1 and vbz0 <= kz0 and kz1 <= vbz1, "the cube's chamber does not stand wholly on the vault's roof")
     docked = cube_mod.anchors_m()["dock_saddle"]
-    expect(abs(cx - 0.0) <= 0.01 and abs(cz - (-7.1)) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include [0, -7.1]")
+    expect(abs(cx) <= 0.01 and abs(cz) <= 0.01, f"the cube stands at ({cx:.2f}, {cz:.2f}) m, not the program's include [0, 0]")
     expect(abs(cube_y + docked[1] - saddle.top) <= 0.1, f"the cube instance's saddle top is {cube_y + docked[1]:.2f} m; the program's is {saddle.top:.2f}")
     lock = cube_mod.anchors_m()["diver_lock"]
     sp_lock = next(p for p in s.p["service_points"] if p["id"] == "cube_diver_lock")
@@ -222,18 +192,28 @@ def build() -> dict:
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (hx * M, top, hz * M), under, what="trunk junction", heading=heading)
 
     # ---- files ----
-    ext_solids = [Solid(vault, "concrete"), Solid(plinth, "concrete_dark"), Solid(hatch["frame"], "trim_black"),
+    # the baked vault stands where the massing does: its bounds are the massing vault's, within VAULT_FIT
+    built = read_glb(VAULT_GLB)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    mlo, mhi = bbox_mm(vault)
+    for ax, name in enumerate("xyz"):
+        expect(abs(blo[ax] - mlo[ax]) <= VAULT_FIT and abs(bhi[ax] - mhi[ax]) <= VAULT_FIT,
+               f"the baked vault spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_kit/structures/trunk_junction.kiln.js)")
+
+    ext_solids = [Solid(hatch["frame"], "trim_black"),
                   Solid(hatch["leaf"], "infra_metal"), Solid(hatch["handle"], "infra_metal_light"),
                   Solid(hatch["lamps"][1] + hatch["lamps"][2] + hatch["lamps"][4], "infra_lamp_amber"),
-                  Solid(hatch["lamps"][3], "infra_lamp_red"), Solid(conduit, "trim_black"),
-                  Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "TrunkJunctionExterior")
+                  Solid(hatch["lamps"][3], "infra_lamp_red")]
+    ext = export_solids_glb(ext_solids, d / f"{SLUG}_site.glb", "TrunkJunctionSite")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + parts
+    triangles = sum(built["surfaces"].values()) + ext["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("TrunkJunction", script=None)
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=VAULT_SCENE)
+    sc.node("Site", parent="Exterior", instance=ext["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["trunk"]["scene"],
@@ -262,9 +242,9 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Trunk junction site: a ribbed concrete vault half-sunk in the seabed with a breaker hatch (four line lamps, the dead one "
-                   "red) and a readout_housing on its front, five cable_gland instances, a marker mast with its strobe, the cube_link conduit and the shared "
-                   "dry_cube on its plinth in front, where the sub docks on the roof saddle. Static; anchors only.",
+        "summary": "Trunk junction site: a baked concrete vault (kiln-modelled, portal ribs over chamfered shoulders) half-sunk in the seabed with a breaker hatch (four line lamps, the dead one "
+                   "red) and a readout_housing on its front, five cable_gland instances, a marker mast with its strobe, and the shared "
+                   "dry_cube standing on top of the vault, where the sub docks on its roof collar. Static; anchors only.",
         "tags": ["facility", "trunk junction", "junction", "unmanned", "site", "vault", "breaker", "readout", "dry cube"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},

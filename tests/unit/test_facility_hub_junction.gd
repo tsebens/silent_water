@@ -9,12 +9,12 @@ const VAULT: Vector3 = Vector3(0.0, 2.0, 0.0)
 const ANCHORS: Dictionary = {
 	&"breaker_bay": Vector3(0.0, 1.0, -3.0),
 	&"readout": Vector3(-3.8, 1.1, -3.0),
-	&"sub_hover": Vector3(0.0, 3.85, -8.1),
-	&"sub_dock": Vector3(0.0, 3.85, -8.1),
+	&"sub_hover": Vector3(0.0, 5.35, 0.0),
+	&"sub_dock": Vector3(0.0, 5.35, 0.0),
 	&"vault": VAULT,
 	&"beacon": Vector3(4.4, 8.0, 2.4),
 }
-## The vault and the cube plinth: the pad is the vault, glands and the cube.
+## The pad is the vault with the cube on it, and the glands.
 const PAD: AABB = AABB(Vector3(-84.0, -1.3, -10.5), Vector3(168.0, 10.0, 92.0))
 
 
@@ -56,8 +56,9 @@ func test_dry_cube_is_instanced_at_the_include_position() -> void:
 	var cube: Node3D = site.get_node_or_null("DryCube") as Node3D
 	expect(cube != null, "the dry cube is instanced")
 	if cube != null:
-		expect(Vector2(cube.position.x, cube.position.z).distance_to(Vector2(0.0, -8.1)) <= TOL, "the cube stands at the include [0, -8.1] (%s)" % cube.position)
-		expect(absf(cube.position.y - 0.5) <= TOL, "the cube stands on its 0.5 m plinth (%.2f)" % cube.position.y)
+		# The cube stands on top of the vault (#2401), not on a plinth in front of it.
+		expect(Vector2(cube.position.x, cube.position.z).distance_to(Vector2.ZERO) <= TOL, "the cube stands over the vault's centre (%s)" % cube.position)
+		expect(absf(cube.position.y - 2.0) <= TOL, "the cube's floor is on the vault's roof, 2.0 m (%.2f)" % cube.position.y)
 		var saddle: Marker3D = cube.get_node("dock_saddle") as Marker3D
 		var dock: Marker3D = site.get_node("sub_dock") as Marker3D
 		expect(dock.position.distance_to(cube.position + saddle.position) <= TOL, "sub_dock is the cube's saddle top (%s)" % dock.position)
@@ -97,8 +98,8 @@ func test_bounds_and_seating() -> void:
 	expect(PAD.encloses(whole), "the scene's bounds %s sit inside the pad %s" % [whole, PAD])
 	var ext: AABB = _aabb_of(site, site.get_node("Exterior") as Node3D)
 	expect(absf(ext.position.y + 1.2) < 0.05, "the vault is half-sunk, its base at -1.2 m (%.3f)" % ext.position.y)
-	# the exterior also holds the cube's plinth and work light (top 2.1 m); the vault's roof is at 2.0 m
-	expect(ext.end.y >= 2.0 and absf(ext.end.y - 2.1) < 0.05, "the exterior tops out at the cube's work light, 2.1 m (%.3f)" % ext.end.y)
+	# the cube stands on the vault and is its own scene, so the exterior is the vault and its hatch
+	expect(absf(ext.end.y - 2.0) < 0.05, "the exterior tops out at the vault's roof, 2.0 m (%.3f)" % ext.end.y)
 	site.queue_free()
 
 
@@ -107,6 +108,10 @@ func test_no_node_has_a_script() -> void:
 	var stack: Array[Node] = [site]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		expect(n.get_script() == null, "%s has no script" % n.name)
+		# A baked model's root carries SurfaceMaterialMap, which only puts materials on its surfaces (#2397), and the
+		# access cube's lock has the shared capsule wall hatch (#2403); neither is the site's own behaviour.
+		if n is HingedHatch:
+			continue
+		expect(n.get_script() == null or n is SurfaceMaterialMap, "%s has no script" % n.name)
 		stack.append_array(n.get_children())
 	site.queue_free()

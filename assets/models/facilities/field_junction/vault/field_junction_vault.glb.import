@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://blff274p3abr7"
-path="res://.godot/imported/trunk_junction_exterior.glb-e386b7d994de1e746a28045ebd1250ef.scn"
+uid="uid://m73eqo8sdt7y"
+path="res://.godot/imported/field_junction_vault.glb-fb727ea0694cc1bd7f9f2c2dfeb3efa1.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/trunk_junction/trunk_junction_exterior.glb"
-dest_files=["res://.godot/imported/trunk_junction_exterior.glb-e386b7d994de1e746a28045ebd1250ef.scn"]
+source_file="res://assets/models/facilities/field_junction/vault/field_junction_vault.glb"
+dest_files=["res://.godot/imported/field_junction_vault.glb-fb727ea0694cc1bd7f9f2c2dfeb3efa1.scn"]
 
 [params]
 
@@ -35,11 +35,11 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://assets/import/vertex_color_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1

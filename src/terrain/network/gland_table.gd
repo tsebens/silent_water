@@ -17,8 +17,8 @@ const NAMES: Array = [
 ## Gland positions per size, parallel to NAMES.
 const POSITIONS: Array = [
 	[Vector3(-1.0, 0.0, 1.5), Vector3(-2.0, 0.0, 0.75), Vector3(2.0, 0.0, 0.75)],
-	[Vector3(-1.5, 0.0, 2.0), Vector3(-3.0, 0.0, 0.68), Vector3(-1.27, 0.0, 2.0), Vector3(1.27, 0.0, 2.0),
-			Vector3(3.0, 0.0, 0.68)],
+	[Vector3(-1.5, 0.0, 2.0), Vector3(-4.5, 0.0, 0.68), Vector3(-1.27, 0.0, 2.0), Vector3(1.27, 0.0, 2.0),
+			Vector3(4.5, 0.0, 0.68)],
 	[Vector3(-2.5, 0.0, 3.0), Vector3(-5.0, 0.0, 0.78), Vector3(-3.54, 0.0, 3.0), Vector3(-1.29, 0.0, 3.0),
 			Vector3(1.29, 0.0, 3.0), Vector3(3.54, 0.0, 3.0), Vector3(5.0, 0.0, 0.78)],
 	[Vector3(-2.0, 0.0, 10.5), Vector3(2.0, 0.0, 10.5)],

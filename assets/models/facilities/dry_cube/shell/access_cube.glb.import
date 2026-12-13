@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dj2ag6e8hky53"
-path="res://.godot/imported/dry_cube_exterior.glb-1484e3d31fe74775819ba13ae0c1447e.scn"
+uid="uid://8dfojj41vx8x"
+path="res://.godot/imported/access_cube.glb-ccc34c9d022cfeda710aeb7686085253.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/dry_cube/dry_cube_exterior.glb"
-dest_files=["res://.godot/imported/dry_cube_exterior.glb-1484e3d31fe74775819ba13ae0c1447e.scn"]
+source_file="res://assets/models/facilities/dry_cube/shell/access_cube.glb"
+dest_files=["res://.godot/imported/access_cube.glb-ccc34c9d022cfeda710aeb7686085253.scn"]
 
 [params]
 
@@ -35,11 +35,11 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://assets/import/vertex_color_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1
