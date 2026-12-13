@@ -18,8 +18,8 @@ kiln: 1.10.1
 defaults:
   bake: {bevel_m: 0.03, edge_m: 0.12, size: 2048}
   materials:
-    concrete: {copy: assets/models/facilities/power_plant/hall/materials/concrete_cast.tres}
-    concrete_dark: {copy: assets/models/facilities/power_plant/hall/materials/concrete_cast_dark.tres}
+    concrete: {look: concrete_cast}
+    concrete_dark: {look: concrete_cast_dark}
 
 structures:
   field_junction_vault:
@@ -58,7 +58,7 @@ structures:
     asset: assets/models/facilities/power_plant/hall_kit
     bake: {bevel_m: 0.06, edge_m: 0.3, size: 4096, cage_m: 0.03, ray_m: 0.15}
     materials:
-      concrete: {copy: assets/models/facilities/power_plant/hall/materials/concrete_panel.tres}
+      concrete: {look: concrete_panel}
 
   hub_junction_vault:
     program: tools/kiln_kit/structures/hub_junction.kiln.js
