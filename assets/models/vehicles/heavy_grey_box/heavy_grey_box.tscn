@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/heavy_grey_box/heavy_grey_box_fittings.glb" id="2"]
 [ext_resource type="PackedScene" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/panels/pressure_hatch/pressure_hatch.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder.tscn" id="5"]
 
 [node name="HeavyGreyBox" type="Node3D"]
 
@@ -34,6 +35,12 @@ transform = Transform3D(1.11429, 0, 0, 0, 0, -1.11429, 0, 1.11429, 0, 0, 2.6, -0
 
 [node name="hatch_bottom_hatch" parent="." instance=ExtResource("4")]
 transform = Transform3D(1.11429, 0, 0, 0, 1.11429, 0, 0, 0, 1.11429, 0, -2.9, -2.4)
+
+[node name="climb_ladder_decks" parent="." instance=ExtResource("5")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -1.2, -1.6, 1.48)
+rungs = 7
+rails_above = 3
+step_off = Vector3(0, 0.1, 0.65)
 
 [node name="station_pilot" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, -5.4)
