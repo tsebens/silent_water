@@ -9,8 +9,9 @@ to worn concrete and steel (`tools/kiln_kit/`: `structures/access_cube.kiln.js`,
 the baked shell against the program's sizes and places the two shared parts on it:
 - `DockingCollar` (`facility_parts/docking_collar`) on the roof seat, facing up. Its seal face, where the sub's hatch
   ring rests, is 3.345 m above the floor (the program's saddle top is 3.35 m).
-- `LockHatch` (`panels/capsule_wall_hatch`, hinge on the left) in the niche of the lock's outer wall, the leaf swinging
-  into the niche.
+- `LockHatch` (`panels/capsule_wall_hatch`, hinge on the left) on the opening in the lock's outer wall, scaled up so
+  its clear opening takes a suited diver (`DIVER_CLEAR`: 1.0 x 2.0 m, from the part's 0.6 x 1.2 m); the leaf swings
+  into the lock's pocket. The scale is the instance's: the shared part is not changed.
 
 The shell is solid: there is no interior yet (it is a later arc). The interior's anchors (`console`, `breakers`,
 `data_coil`, `locker`, `chamber`) stay where the first cube had them, so the sites' objectives keep their places.
@@ -37,6 +38,7 @@ LOCK_X = 1.5
 FIT = 0.1                                    # how far the baked shell's bounds may differ from the program's
 FLOOR_TOP = 0.35                             # the first cube's floor deck; the interior anchors stand on it
 SEAL_UP = 0.345                              # the docking collar's seal face above its mount (its component.yaml)
+DIVER_CLEAR = (1.0, 2.0)                      # the clear opening a suited diver needs, metres (width, height)
 HX = CUBE_X / 2
 
 
@@ -86,7 +88,11 @@ def build() -> dict:
     expect(abs(dock["at"][1] + SEAL_UP - 3.35) <= 0.05, "the collar's seal face is at the program's saddle top (3.35 m, 3.85 on the plinth)")
     expect(dock["size"][0] >= collar["footprint_mm"][0] / 1000 - 1e-6, "the roof seat is narrower than the docking collar's flange")
     expect(lock["normal"] == [1, 0, 0] and abs(lock["at"][0] - (HX + LOCK_X)) <= 0.01, "the lock socket is on the lock's +X wall")
-    expect(lock["size"] == [f / 1000 for f in hatch["footprint_mm"]], "the lock socket is not sized for the capsule wall hatch")
+    clear = [c / 1000 for c in hatch["clear_opening_mm"]]
+    scale = max(DIVER_CLEAR[0] / clear[0], DIVER_CLEAR[1] / clear[1])
+    expect(lock["size"] == [round(c * scale, 3) for c in clear], f"the lock socket is {lock['size']} m; the hatch scaled by {scale:.3f} opens {clear[0] * scale:.2f} x {clear[1] * scale:.2f} m")
+    swing = hatch["depth_mm"]["behind_origin"] / 1000 * scale
+    expect(swing <= 1.15, f"the scaled hatch's leaf swings {swing:.2f} m into the lock; its pocket is 1.15 m deep")
     triangles = sum(built["surfaces"].values()) + collar["triangles"] + hatch["triangles"]
     expect(triangles <= 60000, f"{triangles} triangles; the facilities budget is 60000")
     s = Scene("DryCube")
@@ -96,7 +102,7 @@ def build() -> dict:
            props={"transform": Xform.frame((1, 0, 0), (0, 0, -1), (0, 1, 0), tuple(dock["at"]))})
     # the hatch's frame: wall face on Z=0, the operator toward +Z; here +Z is +X, out of the lock
     s.node("LockHatch", instance=hatch["variants"]["left"],
-           props={"transform": Xform.frame((0, 0, -1), (0, 1, 0), (1, 0, 0), tuple(lock["at"]))})
+           props={"transform": Xform.frame((0, 0, -scale), (0, scale, 0), (scale, 0, 0), tuple(lock["at"]))})
     for name, pos in anchors_m().items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     s.write(d / f"{SLUG}.tscn")
@@ -109,7 +115,7 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "facility",
         "summary": "Access cube: a baked ribbed concrete shell (kiln-modelled), 4 x 3 x 3 m, with a diver's lock (1.5 x 2 x 2.5 m) on +X "
-                   "closed by a capsule_wall_hatch, and a docking_collar facing up on the roof (seal face 3.345 m up) where the sub "
+                   "closed by a capsule_wall_hatch scaled to a suited diver (1.0 x 2.0 m clear), and a docking_collar facing up on the roof (seal face 3.345 m up) where the sub "
                    "docks. Solid: no interior yet; its anchors mark where the console, breakers, data coil reader and locker "
                    "will stand. Static apart from the hatch.",
         "tags": ["facility", "access cube", "docking collar", "roof hatch", "dry cube", "chamber", "diver lock", "maintenance", "drone bay", "automated lab"],

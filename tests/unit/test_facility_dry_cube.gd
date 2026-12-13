@@ -75,7 +75,11 @@ func test_collar_faces_up_and_the_hatch_faces_out_of_the_lock() -> void:
 	var collar: Node3D = cube.get_node("DockingCollar") as Node3D
 	var hatch: Node3D = cube.get_node("LockHatch") as Node3D
 	expect(collar.transform.basis.z.is_equal_approx(Vector3.UP), "the collar's mating face is up")
-	expect(hatch.transform.basis.z.is_equal_approx(Vector3.RIGHT), "the hatch's operator side is +X, outside the lock")
+	expect(hatch.transform.basis.z.normalized().is_equal_approx(Vector3.RIGHT), "the hatch's operator side is +X, outside the lock")
+	# The shared hatch opens 0.6 x 1.2 m; the cube scales it so a suited diver fits (1.0 x 2.0 m).
+	var scale: Vector3 = hatch.transform.basis.get_scale()
+	expect(is_equal_approx(scale.x, scale.y) and is_equal_approx(scale.y, scale.z), "the hatch is scaled evenly (%s)" % scale)
+	expect(0.6 * scale.x >= 0.999 and 1.2 * scale.y >= 1.999, "the hatch's clear opening takes a suited diver (%.2f x %.2f m)" % [0.6 * scale.x, 1.2 * scale.y])
 	expect(absf(collar.position.y - 3.0) < 0.02, "the collar stands on the roof (%.3f)" % collar.position.y)
 	expect(absf(hatch.position.x - 3.5) < 0.02, "the hatch is on the lock's outer wall (%.3f)" % hatch.position.x)
 	var seal: Marker3D = collar.get_node("Seal") as Marker3D

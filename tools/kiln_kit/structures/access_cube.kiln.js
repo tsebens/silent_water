@@ -1,6 +1,6 @@
 // The access cube without its slab (#2403; program assets/models/facilities/access_cube/program.yaml, concept
 // `junction_stacked`): the dry cube, 4 x 3 x 3 m of ribbed concrete, the diver's lock on its east side (1.5 x 2 x
-// 2.5 m, a niche for its hatch facing east) and a seat on its roof for the docking collar. It stands on whatever is under it: a junction vault's roof, or its own slab
+// 2.5 m, an opening for its hatch facing east) and a seat on its roof for the docking collar. It stands on whatever is under it: a junction vault's roof, or its own slab
 // (`access_cube_slab`, which is built from this one). The cube's floor is at y = `lift` (0 here).
 // Not built here, because the game's scene places them: the lock's hatch (panels/capsule_wall_hatch), the docking
 // collar (facility_parts/docking_collar) and the interior.
@@ -27,14 +27,18 @@ function build(opts = {}) {
   west.slab('KickW', [-1.4, 1.4], yy(0, 0.3), [0, 0.04], 'concrete_dark');
   west.slab('SeamW', [-1.4, 1.4], yy(1.55, 1.57), [0, 0.012], 'concrete_dark');
 
-  // The diver's lock: a lower block on the east side with two ribs over its roof. Its outer wall has a niche where
-  // the game places the capsule wall hatch (0.6 x 1.2 m clear): a capsule 0.68 x 1.28 m, so the hatch's collar
-  // covers its edge, and 0.7 m deep, so the leaf can swing in. A concrete lintel with a lamp bar over it, grab rungs
-  // up the lock's front, a hazard plate each side.
-  const HATCH_Y = 1.2, NICHE_W = 0.68, NICHE_H = 1.28, LOCK_X = 3.5, NICHE_X = 2.8;
-  const lock = kit.mass('Lock', { x: [2, NICHE_X], y: yy(0, 2.4), z: [-1, 1] });
-  // The outer wall round the niche, in two pours that meet at the hatch's mid height. The niche is a capsule, as the
-  // hatch is, so no corner of it shows past the hatch's collar.
+  // The diver's lock: a lower block on the east side with two ribs over its roof. It is hollow behind its outer wall
+  // (a pocket 1.6 m wide, 2.2 m high and 1.0 m deep), so the hatch's leaf can swing in. The outer wall has a capsule
+  // opening where the game places the capsule wall hatch scaled to a suited diver (1.0 x 2.0 m clear, its collar
+  // 1.27 x 2.27 m): 1.1 x 2.1 m, so the collar covers its edge. Grab rungs up the lock's front, a hazard plate each
+  // side of the hatch.
+  const HATCH_Y = 1.2, NICHE_W = 1.1, NICHE_H = 2.1, LOCK_X = 3.5, POCKET_X = 2.35, WALL_T = 0.15;
+  const lock = kit.mass('Lock', { x: [2, POCKET_X], y: yy(0, 2.4), z: [-1, 1] });
+  kit.block('LockFloor', [POCKET_X, LOCK_X - WALL_T], yy(0, 0.1), [-1, 1], 'concrete');
+  kit.block('LockRoof', [POCKET_X, LOCK_X - WALL_T], yy(2.3, 2.4), [-1, 1], 'concrete');
+  kit.block('LockWallS', [POCKET_X, LOCK_X - WALL_T], yy(0.1, 2.3), [-1, -0.8], 'concrete');
+  kit.block('LockWallN', [POCKET_X, LOCK_X - WALL_T], yy(0.1, 2.3), [0.8, 1], 'concrete');
+  // The outer wall round the opening, in two pours that meet at the hatch's mid height.
   const r = NICHE_W / 2, straight = NICHE_H / 2 - r, hy = Y + HATCH_Y;
   const arc = (cy, from, to) => Array.from({ length: 13 }, (_, i) => {
     const t = (from + (to - from) * i / 12) * Math.PI / 180;
@@ -42,17 +46,14 @@ function build(opts = {}) {
   });
   const foot = [[-1, Y], [1, Y], [1, hy], [r, hy], ...arc(hy - straight, 0, -180), [-r, hy], [-1, hy]];
   const head = [[1, Y + 2.4], [-1, Y + 2.4], [-1, hy], [-r, hy], ...arc(hy + straight, 180, 0), [r, hy], [1, hy]];
-  kit.part('LockFrontFoot', kit.prismGeo(foot, 'x', NICHE_X, LOCK_X), 'concrete');
-  kit.part('LockFrontHead', kit.prismGeo(head, 'x', NICHE_X, LOCK_X), 'concrete');
-  kit.face(lock, 'east').slab('NicheBack', [-r, r], [hy - NICHE_H / 2, hy + NICHE_H / 2], [0, 0.006], 'trim_black');
+  kit.part('LockFrontFoot', kit.prismGeo(foot, 'x', LOCK_X - WALL_T, LOCK_X), 'concrete');
+  kit.part('LockFrontHead', kit.prismGeo(head, 'x', LOCK_X - WALL_T, LOCK_X), 'concrete');
   const whole = { x: [2, LOCK_X], y: yy(0, 2.4), z: [-1, 1], chamfer: null, parent: root };
   const lockEast = kit.face(whole, 'east'), lockSouth = kit.face(whole, 'south'), lockNorth = kit.face(whole, 'north');
   [2.4, 2.9].forEach((x, i) => kit.block(`LockRoofRib_${i}`, [x - 0.1, x + 0.1], yy(2.4, 2.5), [-1, 1], 'concrete_dark'));
-  kit.socket('diver_lock', 'capsule_wall_hatch', lockEast.at(0, Y + HATCH_Y, 0), lockEast.normal, [0.89, 1.36]);
-  lockEast.slab('LockLintel', [-0.6, 0.6], yy(2.02, 2.16), [0, 0.06], 'concrete_dark');
-  kit.lightStrip(lockEast, { name: 'LockLamp', u: 0, y: Y + 2.09, w: 0.8, h: 0.05, out: [0.06, 0.08] });
-  kit.hazard(lockEast, { name: 'HazardN', u: [0.72, 0.96], y: yy(0.05, 0.5) });
-  kit.hazard(lockEast, { name: 'HazardS', u: [-0.96, -0.72], y: yy(0.05, 0.5) });
+  kit.socket('diver_lock', 'capsule_wall_hatch', lockEast.at(0, Y + HATCH_Y, 0), lockEast.normal, [1.0, 2.0]);
+  kit.hazard(lockEast, { name: 'HazardN', u: [0.74, 0.97], y: yy(0.05, 0.45) });
+  kit.hazard(lockEast, { name: 'HazardS', u: [-0.97, -0.74], y: yy(0.05, 0.45) });
   [0.55, 0.95, 1.35, 1.75].forEach((y, i) => {
     lockSouth.slab(`Rung_${i}`, [2.45, 3.0], yy(y, y + 0.05), [0.07, 0.11], 'infra_metal');
     lockSouth.slab(`Rung_${i}_A`, [2.45, 2.5], yy(y, y + 0.05), [0, 0.07], 'infra_metal');
