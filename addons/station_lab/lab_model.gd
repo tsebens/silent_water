@@ -124,6 +124,22 @@ func resite() -> void:
 		trial_ready.emit(i)
 
 
+## Saves a terrain slice of every sited trial under [param dir] (M32.10): the fixed sites the unit tests site on.
+## A line per trial: the path written, or why not (starting "error: "). Nothing while a run is in flight.
+func save_slices(dir: String = TerrainSlice.DIR) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if is_busy():
+		out.append("error: wait for the run to finish")
+		return out
+	var s: StationTrial.Setup = setup()
+	for t: StationTrial in trials:
+		if t != null and t.outcome == StationTrial.Outcome.SITED:
+			out.append(TerrainSlice.save(t, s, dir))
+	if out.is_empty():
+		out.append("error: no sited seed to save")
+	return out
+
+
 ## Runs every seed on the calling thread. For tests and tools.
 func run_blocking() -> void:
 	_join()
