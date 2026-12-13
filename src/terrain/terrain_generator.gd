@@ -96,6 +96,17 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	out.formations = found.formations
 	out.log.append_array(found.log)
 
+	# The seabed cut back to the rock: everything after (the network, and from the output the detail tiles, collision
+	# and decoration) stands on the cut ground.
+	var cut: RockCut.Result = RockCut.run(found.formations, surface, rules.formation)
+	for k: int in found.formations.size():
+		found.formations[k].cut = cut.profiles[k]
+	surface = cut.height
+	out.height = surface
+	t = _mark(out, &"rock_cut", t)
+	_report(on_stage, &"rock_cut")
+	out.log.append_array(cut.log)
+
 	if with_network:
 		var sites: Array[TerrainPlacement.Placed] = []
 		for id: StringName in placed.by_id:

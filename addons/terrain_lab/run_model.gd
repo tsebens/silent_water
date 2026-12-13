@@ -14,7 +14,7 @@ signal run_started
 signal run_finished(result: TerrainOutput)
 
 ## Stages in the order they run.
-const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate", &"formations", &"network"]
+const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate", &"formations", &"rock_cut", &"network"]
 
 var config: TerrainLabConfigModel
 var cache: TerrainLabStageCache = TerrainLabStageCache.new()
@@ -214,9 +214,20 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.formations = found.formations
 	out.log.append_array(found.log)
 
+	# The seabed cut back to the rock (M36.3). Its profiles go onto the output's formations; the cut ground is the
+	# output's height and what the network is routed over.
+	var k_cut: int = TerrainLabStageCache.combine([k_formations, k_shal])
+	var cut: RockCut.Result = _stage(&"rock_cut", k_cut, ms, computed, func() -> Variant:
+		return RockCut.run(found.formations, surface, rules.formation)) as RockCut.Result
+	for k: int in found.formations.size():
+		found.formations[k].cut = cut.profiles[k]
+	surface = cut.height
+	out.height = surface
+	out.log.append_array(cut.log)
+
 	# Network layout: its own cached stage, so a tuning edit reruns nothing else.
 	var net_tuning: NetworkTuning = cfg.network if cfg.network != null else NetworkTuning.new()
-	var k_net: int = TerrainLabStageCache.combine([k_place, k_feat, k_shal, h.call(net_tuning), seed_value])
+	var k_net: int = TerrainLabStageCache.combine([k_place, k_feat, k_cut, h.call(net_tuning), seed_value])
 	out.network = _stage(&"network", k_net, ms, computed, func() -> Variant:
 		var sites: Array[TerrainPlacement.Placed] = []
 		for id: StringName in placed.by_id:

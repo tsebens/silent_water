@@ -22,6 +22,7 @@ const STAGE_NAMES: Dictionary = {
 	&"placement": "Placing sites",
 	&"late_gate": "Checking the map",
 	&"formations": "Finding the cliffs",
+	&"rock_cut": "Cutting back to the rock",
 	&"network": "Routing the network",
 	&"placing": "Placing sites",
 	&"detail": "Building the seabed near the start",
