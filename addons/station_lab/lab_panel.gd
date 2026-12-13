@@ -61,6 +61,11 @@ func _ready() -> void:
 	resite.tooltip_text = "Site again on the cached terrain, with the current siting rules."
 	resite.pressed.connect(model.resite)
 	side.add_child(resite)
+	var save: Button = Button.new()
+	save.text = "Save slices"
+	save.tooltip_text = "Save the terrain round every sited seed's site to tests/fixtures/station_sites, as a fixed site the unit tests site on (pinned at the rung it reached)."
+	save.pressed.connect(_on_save)
+	side.add_child(save)
 	var edit: Button = Button.new()
 	edit.text = "Edit siting rules"
 	edit.pressed.connect(func() -> void:
@@ -101,6 +106,16 @@ func _on_rules(index: int) -> void:
 func _on_next() -> void:
 	_first.value = model.first_seed + model.seed_count
 	model.run()
+
+
+func _on_save() -> void:
+	var lines: PackedStringArray = model.save_slices()
+	var saved: int = 0
+	for l: String in lines:
+		saved += 0 if l.begins_with("error") else 1
+	_status.text = "Saved %d slices.\n%s" % [saved, "\n".join(lines)]
+	if Engine.is_editor_hint() and saved > 0:
+		EditorInterface.get_resource_filesystem().scan()
 
 
 func _on_started() -> void:
