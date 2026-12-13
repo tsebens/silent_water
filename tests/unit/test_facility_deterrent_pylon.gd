@@ -27,8 +27,10 @@ func _meshes(n: Node, out: Array[MeshInstance3D]) -> void:
 		_meshes(c, out)
 
 
+## Scripts in the tree. The baked tower's root carries SurfaceMaterialMap, which only puts materials on its surfaces
+## (#2428), so it does not count.
 func _scripts(n: Node) -> int:
-	var count: int = 1 if n.get_script() != null else 0
+	var count: int = 1 if n.get_script() != null and not (n is SurfaceMaterialMap) else 0
 	for c: Node in n.get_children():
 		count += _scripts(c)
 	return count

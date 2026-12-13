@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://gur3xgpwy5la"
-path="res://.godot/imported/deterrent_pylon.glb-2a4fa9091fcd1c2821400364784c59b4.scn"
+uid="uid://df0mkrdxvpt88"
+path="res://.godot/imported/deterrent_pylon_tower.glb-e90ce8730141ce817d2a5ebc739b6e57.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/deterrent_pylon/deterrent_pylon.glb"
-dest_files=["res://.godot/imported/deterrent_pylon.glb-2a4fa9091fcd1c2821400364784c59b4.scn"]
+source_file="res://assets/models/facilities/deterrent_pylon/tower/deterrent_pylon_tower.glb"
+dest_files=["res://.godot/imported/deterrent_pylon_tower.glb-e90ce8730141ce817d2a5ebc739b6e57.scn"]
 
 [params]
 
@@ -35,11 +35,11 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://assets/import/vertex_color_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1
