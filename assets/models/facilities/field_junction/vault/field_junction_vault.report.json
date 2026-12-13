@@ -1,5 +1,5 @@
 {
- "structure": "field_junction",
+ "structure": "field_junction_vault",
  "triangles": 584,
  "triangles_by_role": {
   "concrete": 20,
@@ -30,5 +30,9 @@
   "gland_out_e",
   "marker_mast"
  ],
- "warnings": []
+ "warnings": [],
+ "stamp": {
+  "geometry": "676d571639e391ca",
+  "materials": "88b94ecb98496531"
+ }
 }

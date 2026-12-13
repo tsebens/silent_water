@@ -8,7 +8,13 @@ its roof collar (no cable runs or route markers: the network draws those). The l
 concept art disagrees, the program wins. Static; no script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z. The
-exterior is one GLB (vault, hatch). The readout and the breaker hatch face -z.
+exterior is the baked vault (`Exterior/Building`) and one GLB of the rest (`Exterior/Site`: the breaker hatch and
+its lamps). The readout and the breaker hatch face -z.
+
+The vault is the baked model (`vault/hub_junction_vault.tscn`, #2424): modelled in kiln and baked to concrete by
+`tools/structure_kit/structure.py` (`hub_junction_vault` in its manifest; the program is
+`tools/kiln_kit/structures/hub_junction.kiln.js`). The vault solids here are the massing the checks measure, and the
+baked vault must stay within `VAULT_FIT` of them.
 Anchors: every service point by id, `vault` (the roof's centre), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle top) and `beacon`.
 """
 import json
@@ -19,7 +25,7 @@ import build123d as bd
 from cadkit import library, site as cadsite
 from cadkit.facility_checks import _envelope, _hits, _march, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "hub_junction", "facilities"
@@ -35,7 +41,11 @@ LEAF_OUT = 40.0                             # the leaf stands this far proud of 
 READOUT_DEPTH = 70.0                        # readout_housing's bezel depth: its outer plane stands this far out of the wall
 FRONT_DEPTH = 1500.0                        # clear water in front of a service point
 BUDGET = 60000
-VAULT_FIT = 250.0                           # how far (mm) above the vault's roof the cube's floor may stand
+VAULT_SCENE = "res://assets/models/facilities/hub_junction/vault/hub_junction_vault.tscn"
+VAULT_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "vault" / "hub_junction_vault.glb"
+VAULT_FIT = 250.0                           # how far (mm) the baked vault's bounds may differ from the massing vault's
+SURROUND = 120.0                            # the baked vault's concrete surround beyond the hatch's dark frame
+LAMP_W, LAMP_H, LAMP_OUT = 160.0, 120.0, 30.0   # a line lamp on the vault front
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -77,16 +87,17 @@ def vault_parts(s) -> tuple[bd.Shape, bd.Shape]:
 
 def hatch_parts(s) -> dict[str, bd.Shape]:
     """The breaker hatch on the vault front: a dark frame, the leaf, its handle bar and a lamp per outgoing trunk line (trunk_5, past its
-    break, is dead red)."""
+    break, is dead red). The lamps stand in a column east of the baked vault's concrete surround, line 1 at the top."""
     sp = next(p for p in s.p["service_points"] if p["id"] == "breaker_bay")
     x, y, z0 = sp["at"][0] * M, sp["y"] * M, box_of(s, "vault")[4]
     frame = bx(x - HATCH_W / 2 - FRAME, x + HATCH_W / 2 + FRAME, y - HATCH_H / 2 - FRAME, y + HATCH_H / 2 + FRAME, z0 - 15.0, z0)
     leaf = bx(x - HATCH_W / 2, x + HATCH_W / 2, y - HATCH_H / 2, y + HATCH_H / 2, z0 - LEAF_OUT, z0 - 15.0)
     handle = bx(x + HATCH_W / 2 - 280.0, x + HATCH_W / 2 - 180.0, y - 250.0, y + 250.0, z0 - LEAF_OUT - 40.0, z0 - LEAF_OUT)
     lamps = {}
+    lx = x + HATCH_W / 2 + FRAME + SURROUND + 100.0 + LAMP_W / 2
     for k in range(6):
-        lx = x - 750.0 + k * 300.0
-        lamps[k + 1] = bx(lx - 80.0, lx + 80.0, y + HATCH_H / 2 + FRAME + 70.0, y + HATCH_H / 2 + FRAME + 190.0, z0 - 30.0, z0)
+        ly = y + 500.0 - k * 200.0
+        lamps[k + 1] = bx(lx - LAMP_W / 2, lx + LAMP_W / 2, ly - LAMP_H / 2, ly + LAMP_H / 2, z0 - LAMP_OUT, z0)
     return {"frame": frame, "leaf": leaf, "handle": handle, "lamps": lamps}
 
 
@@ -182,17 +193,28 @@ def build() -> dict:
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (hx * M, top, hz * M), under, what="hub junction", heading=heading)
 
     # ---- files ----
-    ext_solids = [Solid(vault, "concrete"), Solid(hatch["frame"], "trim_black"),
+    # the baked vault stands where the massing does: its bounds are the massing vault's, within VAULT_FIT
+    built = read_glb(VAULT_GLB)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    mlo, mhi = bbox_mm(vault)
+    for ax, name in enumerate("xyz"):
+        expect(abs(blo[ax] - mlo[ax]) <= VAULT_FIT and abs(bhi[ax] - mhi[ax]) <= VAULT_FIT,
+               f"the baked vault spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it from the program (tools/kiln_kit/structures/hub_junction.kiln.js)")
+
+    ext_solids = [Solid(hatch["frame"], "trim_black"),
                   Solid(hatch["leaf"], "infra_metal"), Solid(hatch["handle"], "infra_metal_light"),
                   Solid(hatch["lamps"][1] + hatch["lamps"][2] + hatch["lamps"][3] + hatch["lamps"][4] + hatch["lamps"][6], "infra_lamp_amber"),
                   Solid(hatch["lamps"][5], "infra_lamp_red")]
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "HubJunctionExterior")
+    ext = export_solids_glb(ext_solids, d / f"{SLUG}_site.glb", "HubJunctionSite")
     parts = len(glands) * gland["sizes"]["hub"]["triangles"] + mast_e["triangles"] + readout["triangles"]
-    triangles = ext["triangles"] + parts
+    triangles = sum(built["surfaces"].values()) + ext["triangles"] + parts
     expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("HubJunction", script=None)
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=VAULT_SCENE)
+    sc.node("Site", parent="Exterior", instance=ext["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in sorted(glands, key=lambda e: e.id):
         sc.node("Gland_" + e.id.removeprefix("gland_"), instance=gland["sizes"]["hub"]["scene"],
@@ -221,7 +243,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Major hub junction site: the largest ribbed concrete vault (10 x 6 m) half-sunk in the seabed with a breaker hatch (six line lamps, the "
+        "summary": "Major hub junction site: the largest baked concrete vault (10 x 6 m, kiln-modelled, portal ribs over chamfered shoulders) half-sunk in the seabed with a breaker hatch (six line lamps, the "
                    "dead one red) and a readout_housing on its front, seven hub cable_gland instances, a marker mast on the roof with its strobe, and the shared "
                    "dry_cube standing on top of the vault, where the sub docks on its roof collar. Static; anchors only.",
         "tags": ["facility", "hub junction", "junction", "unmanned", "site", "vault", "breaker", "readout", "dry cube"],

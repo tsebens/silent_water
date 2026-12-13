@@ -3,7 +3,7 @@
 Calls for dressing a structure model in [kiln](https://github.com/instruktlabs/kiln) quickly and the same way every
 time (#2377, part of M32). The patterns come from the infrastructure concept art
 (`assets/models/concepts/infrastructure/`): plinths, pilasters and fins, overhanging roof slabs on corbels, framed and
-hooded openings, amber light strips. A trial, like `tools/kiln_spike/`: nothing here is wired into the game or cadkit.
+hooded openings, amber light strips. `structure.py` builds and bakes a structure into a game asset ("From program to game asset", below).
 
 ## The calls
 
@@ -100,32 +100,74 @@ node tools/structure_kit/sweep.mjs tools/structure_kit/shell_lab.kiln.js tools/s
 - Walls are upright: no battered walls. A drum takes ribs, bands and lamps, but no openings, glands or grilles.
 - A pipe's saddles assume level ground at one height; it does not follow terrain.
 - A rib that would cross an opening is left out whole, not stopped above it.
-- No UVs. The baked-wear route (`tools/kiln_spike/README.md`, the plant's look trial) unwraps and bakes afterwards.
+- No UVs from kiln. `structure.py build` unwraps and bakes afterwards.
 - There are no tests: the check is the demo building without warnings, and the renders.
 
 ## Not built yet
 
 Coffered soffits, bolted steel straps, openings on drums, and collision shapes.
 
-## Baked concrete look (the power plant trial)
+## From program to game asset
 
-A kit model takes the plant's concrete route (`tools/kiln_spike/README.md`, "The power plant") unchanged, with one
-addition: the prep step welds each part's vertices first (its fifth argument), because the kit's flat-shaded faces
-have split vertices that the bevel would leave alone.
+`structure.py` takes a structure from its kiln program to a baked game asset in one command, with every
+structure's settings in `structures.yaml` (#2423). Nothing is run by hand, so two structures cannot drift apart in
+how they were baked, and a look change reaches every asset.
 
+```bash
+python3 tools/structure_kit/structure.py setup                   # once: the pinned kiln, into .asset_work/kiln
+python3 tools/structure_kit/structure.py model <slug> --views    # the kiln model only: seconds, for shaping
+python3 tools/structure_kit/structure.py build <slug>            # model, prep, bake, materials, scene, stamp
+godot --headless --path . --import
+python3 tools/structure_kit/structure.py review <slug>           # Godot renders to <asset>/review/<stem>_review.jpg
+python3 tools/structure_kit/structure.py check                   # is every committed asset current?
 ```
-blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/prep_bake_bpy.py -- <kit.glb> <work> <stem> 0.06 0.001
-blender -b --factory-startup --python-exit-code 1 -P tools/cadkit/cadkit/blender_bake_bpy.py -- <work>/<stem>_hi.glb <maps> --low <work>/<stem>.glb --size 4096 --edge-radius 0.06 --cage 0.03 --ray 0.15 --smooth-angle 30 --hi-smooth-angle 30
-blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/bake_edges_bpy.py -- <work>/<stem>_hi.glb <maps>/<stem>.glb <maps>/<stem>_edges.png
-node tools/structure_kit/sockets.mjs <kit.glb> <folder>/sockets.json
-node tools/structure_kit/scene.mjs <folder>/scene.json <folder>/sockets.json <folder>/<stem>.tscn
-```
 
-The two bakes take about ten and eight minutes for the plant. The baker joins the model into one mesh and drops
-its empty nodes, so `scene.mjs` puts the sockets back as `Marker3D` nodes under `Sockets` (with kind, size, live
-and gauge as metadata) and writes the `SurfaceMaterialMap` from `scene.json`, which names a material for each role
-in the GLB. The trial is `assets/models/facilities/power_plant/hall_kit/`: the kit-built hall with the plant's
-concrete materials (copies bound to its own maps), beside the locked `hall/`, which the game still uses.
+It needs node, Blender 4.5, python3 with PyYAML and Pillow, and (for `review`) Godot with `xvfb-run` and a Vulkan
+driver. Work files go to the git-ignored `.asset_work/structures/<slug>/`.
+
+**Adding a structure.** Write `<name>.kiln.js`, add an entry to `structures.yaml` (program, asset folder), shape it
+with `model --views`, then `build`, import, `review`. The scene that uses it (a cadkit site script) instances
+`<asset>/<stem>.tscn` and fits the shared parts on its sockets.
+
+**What `build` writes** into the asset folder: `<stem>.glb` (one joined mesh, UVs, a surface per palette role),
+`maps/<stem>_{normal,ao,edges}.png`, `materials/*.tres`, `<stem>.tscn` (the model under a `SurfaceMaterialMap`, with a
+`Marker3D` per socket under `Sockets`: +Z out of the wall, and kind, size, live, gauge, rise and rungs as metadata),
+`<stem>.sockets.json` and `<stem>.report.json` (bounds, triangles by role, warnings, the stamp). The baker joins
+the model into one mesh and drops its empty nodes, which is why the sockets are written again as markers.
+
+**The settings that are data** (`structures.yaml`, per structure, over the file's defaults):
+
+| Setting | What it changes |
+| --- | --- |
+| `bake.bevel_m` | The high-poly's edge bevel: how round the arrises bake into the normal map. 3 cm for a vault, 6 cm for a hall |
+| `bake.edge_m` | The edge mask's radius: how far wear reaches in from an edge. About a twentieth of the structure's height |
+| `bake.size` | The maps' side in pixels: 2048 up to about 10 m, 4096 for a building |
+| `bake.cage_m`, `ray_m`, `weld_m`, `smooth_deg` | The baker's cage, ray reach, vertex weld and smoothing angle; rarely changed |
+| `materials.<role>` | `look: <name>` binds a look from `assets/palette/looks` to this asset's maps (a `MaterialInstance`, `docs/palette.md`). `copy: <path>` copies another asset's wear material and binds the copy to this asset's maps. A role not listed takes its role material |
+
+**Materials without a bake.** `structure.py materials <slug>` rewrites the materials and the scene from the manifest
+and leaves the mesh and maps alone. Use it after changing a `materials` entry, or when a copied material's source
+changed.
+
+**The stamp and `check`.** `build` records a hash of what went in: the program and its kit, the two bake scripts
+here, the bake settings and the kiln version; and a second hash of the materials entries and the files they copy.
+`check` recomputes both, and also confirms every output exists and that every file the materials and the scene name
+exists. It needs neither kiln nor Blender, and `tools/check.sh` runs it (the `small` part), so CI fails on a
+structure whose program, kit or settings changed without a rebuild. Changing `kit.js` therefore means rebuilding
+every structure-kit structure (about four minutes each for a vault, twenty for the hall). The shared cadkit baker
+(`tools/cadkit/cadkit/blender_bake_bpy.py`) is deliberately not in the stamp.
+
+**The steps `build` runs**, for when one fails: `assemble.mjs` and kiln (the model); `bake/prep_bpy.py` (join the
+parts, weld, cull buried faces, bevel a high-poly); cadkit's baker (UVs, normal, AO); `bake/edges_bpy.py` (the wide
+edge mask at the structure's scale); then the materials, scene and stamp. The concrete wear shader and its texture
+sets are described in `tools/kiln_spike/README.md`, "The power plant".
+
+**The first-batch programs.** Four structures (the field and trunk junction vaults, the access cube with and
+without its slab) are written against the earlier `tools/kiln_kit/kit.js`; their entries say `kit: kiln_kit`, and
+their scenes have no socket markers (cadkit reads their `sockets.json`). They move onto this kit under #2404.
+
+**The power plant trial.** `assets/models/facilities/power_plant/hall_kit/` is the kit-built hall
+(`power_plant.kiln.js`) with the plant's concrete materials, beside the locked `hall/`, which the game still uses.
 
 Limits found there:
 

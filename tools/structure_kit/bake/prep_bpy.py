@@ -2,7 +2,7 @@
 - <out>/<stem>.glb: every part joined into one mesh (its materials kept as slots): the game mesh;
 - <out>/<stem>_hi.glb: the same with every part's edges bevelled before the join: the high-poly the normal, AO and
   edge maps are baked from.
-blender -b --factory-startup --python-exit-code 1 -P prep_bake_bpy.py -- <kiln.glb> <out_dir> <stem> [bevel_m] [weld_m]
+blender -b --factory-startup --python-exit-code 1 -P prep_bpy.py -- <kiln.glb> <out_dir> <stem> [bevel_m] [weld_m]
 `weld_m` (off by default) merges each part's vertices closer than that first. A GLB with flat-shaded faces has its
 vertices split at every edge, which the bevel reads as open borders and leaves alone: the structure kit's models
 (tools/structure_kit) need it, at about 0.001."""

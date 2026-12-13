@@ -2,7 +2,7 @@
 hairline on a 25 m hall. This bakes the same mask (Bevel-node normal turn, times a local AO that drops creases; the
 recipe in tools/cadkit/cadkit/blender_bake_bpy.py, emit_edges) at a building's radius, with a low gain so it falls off
 over the radius: high at the arris, fading 20-30 cm in. It bakes onto the UVs the game mesh already has.
-blender -b --factory-startup --python-exit-code 1 -P bake_edges_bpy.py -- <hi.glb> <baked_low.glb> <out.png>
+blender -b --factory-startup --python-exit-code 1 -P edges_bpy.py -- <hi.glb> <baked_low.glb> <out.png>
     [--size 4096] [--radius 0.3] [--gain 3] [--crease-cut 3] [--samples 32]"""
 import argparse
 import sys
