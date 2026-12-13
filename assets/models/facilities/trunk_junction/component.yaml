@@ -34,7 +34,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 2082
+triangles: 2110
 built_by: tools/cadkit/scenes/trunk_junction.py
 files:
 - component.yaml
