@@ -4,8 +4,9 @@ kind: hull
 summary: 'Heavy sub interior grey box: the hull shell of the heavy program (13 m body, 11 m span, 0.2 m wall) with
   two decks, the bulkheads, a watertight-door opening at every wall boundary and a deck-hatch opening at every slab
   boundary, and the round top and bottom hatches. Fitted with a capsule wall hatch in every door, a pressure hatch
-  in every deck hatch and the top and bottom hatches, placeholder ladders, the full-height glass chin bubble over
-  the cockpit and a placeholder block at every station; anchors for rooms, connections and stations.'
+  in every deck hatch and the top and bottom hatches, the ladder part between the decks (climbable), the full-height
+  glass chin bubble over the cockpit and a placeholder block at every station; anchors for rooms, connections and
+  stations.'
 tags:
 - heavy
 - sub
@@ -24,6 +25,7 @@ tags:
 uses:
 - capsule_wall_hatch
 - pressure_hatch
+- ladder
 scene: res://assets/models/vehicles/heavy_grey_box/heavy_grey_box.tscn
 behaviour:
   script: null
@@ -73,7 +75,7 @@ size_m:
 - 11.0
 - 5.7
 - 13.0
-triangles: 1500
+triangles: 1356
 built_by: tools/cadkit/scenes/heavy_grey_box.py
 files:
 - component.yaml
