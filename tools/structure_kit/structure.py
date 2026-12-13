@@ -463,6 +463,7 @@ def cmd_review(a) -> int:
         for i, t in enumerate(tiles):
             sheet.paste(t, ((i % cols) * w, (i // cols) * h))
         (s.asset / "review").mkdir(exist_ok=True)
+        (s.asset / "review" / ".gdignore").touch()   # review sheets are not game assets: Godot leaves them alone
         out = s.asset / "review" / f"{s.stem}_review.jpg"
         if sheet.width > 1920:
             sheet = sheet.resize((1920, sheet.height * 1920 // sheet.width), Image.LANCZOS)
