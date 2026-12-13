@@ -1,0 +1,385 @@
+# /// script
+# requires-python = ">=3.11,<3.13"
+# dependencies = ["numpy", "trimesh", "manifold3d", "scipy", "libigl", "scikit-image", "fast-simplification", "shapely",
+#                 "mapbox-earcut", "rtree"]
+# ///
+"""Hollow a scripted model's hull and give it a glass dome and bulkheads (#2439, #2440, #2441).
+
+    uv run interior.py <asset_dir>
+
+<asset_dir> is a model godot_export.py wrote, e.g. assets/models/vehicles/scout_template. It must hold:
+
+- `source/<name>_solid.glb`: the model as godot_export.py wrote it, every part a solid lump. This is the input, and it
+  is never changed. After a new export, copy the fresh `<name>.glb` there before running this.
+- `interior.json`: the wall thickness, the deck levels and the bulkheads (read its `about`).
+
+Writes:
+
+- `<name>.glb`: the solid model with two meshes replaced. `hull__Hull` loses the faces the dome covered (the flat wall
+  behind the glass), so the hull is open to the dome. `dome__Glass` becomes a shell: the outer face of the old lump and
+  an inner face one wall thickness in.
+- `<name>_interior.glb`: `Lining`, the inside face of the hull (one wall thickness in from the outside, facing inward),
+  `DomeSeal`, a ring over the joint between the lining and the glass, and one `Bulkhead_<name>` slab per bulkhead, cut to the hull's section there, with a capsule opening per hatch.
+- `<name>_interior.tscn`: that mesh on the `interior_panel` role, and a `capsule_wall_hatch` in every opening.
+- `<name>.tscn`: the glass moves to the palette's `glass` role, and the interior scene is instanced as `Interior`.
+
+How the hollow is made: the hull and the dome lump are joined into one solid, the distance to that solid's surface is
+sampled on a grid, and the cabin is everything deeper than the wall thickness (marching cubes on that distance). The
+same grid gives each bulkhead its outline, so a bulkhead always fits the wall it meets. Sub frame: bow -Z, +X
+starboard, Y up, metres.
+"""
+import json
+import struct
+import sys
+from pathlib import Path
+
+import fast_simplification
+import igl
+import manifold3d as m3
+import numpy as np
+import shapely
+import trimesh
+from shapely.geometry import Polygon
+from skimage import measure
+
+REPO = Path(__file__).resolve().parents[2]
+GLASS_ROLE = "res://assets/palette/roles/glass.tres"
+PANEL_ROLE = "res://assets/palette/roles/interior_panel.tres"
+HATCH = {"left": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn",
+         "right": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn"}
+HATCH_CLEAR = (0.60, 1.20)          # capsule_wall_hatch: the clear opening (m)
+HATCH_COLLAR = (0.89, 1.36)         # its collar's footprint on the bulkhead (m)
+HATCH_SILL = 0.25                   # the opening's lower edge above the deck (m)
+PITCH = 0.025                       # grid spacing for the distance field (m)
+EMBED = 0.03                        # how far a bulkhead's edge runs into the hull wall (m)
+DOME_GROW = 0.002                   # the dome lump is grown this much before the join, so no paper-thin gap is left
+INTRUDER_GAP = 0.03                 # the lining stands this far off a part that reaches in through the hull (m)
+LAP = 0.015                         # the lining runs this far under the edge of the glass's inner face (m)
+GLASS_CLEAR = 0.004                 # and the inner face stands this far in front of it (m)
+SEAL_CLEAR = 0.012                  # the seal ring over that joint stands this far in front of the lining (m)
+SEAL_OUT, SEAL_IN = 0.02, 0.05      # and reaches this far outside and inside the joint (m)
+INNER_SUBDIVISIONS = 3              # icosphere subdivisions for the glass's inner face
+WINDOW_SIDES = 64
+CAPSULE_ARC = 12                    # segments in each end of a capsule opening
+
+COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
+CODE = {np.dtype(v): k for k, v in COMP.items()}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+
+# ---- GLB in and out -------------------------------------------------------------------------------------------------
+
+def read_glb(path: Path) -> tuple[dict, bytearray]:
+    data = path.read_bytes(); off = 12; chunks = []
+    while off < len(data):
+        n, _kind = struct.unpack_from("<I4s", data, off); chunks.append(data[off + 8:off + 8 + n]); off += 8 + n
+    return json.loads(chunks[0]), bytearray(chunks[1])
+
+
+def write_glb(path: Path, doc: dict, blob: bytearray) -> None:
+    doc["buffers"] = [{"byteLength": len(blob)}]
+    text = json.dumps(doc, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4)
+    body = bytes(blob) + b"\0" * (-len(blob) % 4)
+    path.write_bytes(struct.pack("<4sII", b"glTF", 2, 28 + len(text) + len(body)) + struct.pack("<I4s", len(text), b"JSON") + text
+                     + struct.pack("<I4s", len(body), b"BIN\0") + body)
+
+
+def accessor(doc: dict, blob: bytearray, i: int) -> np.ndarray:
+    a = doc["accessors"][i]; v = doc["bufferViews"][a["bufferView"]]
+    dt = np.dtype(COMP[a["componentType"]]); w = WIDTH[a["type"]]
+    if v.get("byteStride", dt.itemsize * w) != dt.itemsize * w:
+        raise SystemExit("interleaved buffer views are not handled")
+    return np.frombuffer(blob, dt, a["count"] * w, v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(a["count"], w).copy()
+
+
+def add(doc: dict, blob: bytearray, arr: np.ndarray, kind: str, target: int, bounds: bool = False) -> int:
+    blob.extend(b"\0" * (-len(blob) % 4))
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": arr.nbytes, "target": target})
+    blob.extend(arr.tobytes())
+    a = {"bufferView": len(doc["bufferViews"]) - 1, "componentType": CODE[arr.dtype], "count": len(arr), "type": kind}
+    if bounds:
+        a["min"], a["max"] = arr.min(0).tolist(), arr.max(0).tolist()
+    doc["accessors"].append(a)
+    return len(doc["accessors"]) - 1
+
+
+def primitive(doc: dict, blob: bytearray, m: dict) -> dict:
+    """A primitive from {"pos", "nrm", "uv", "faces"}."""
+    return {"attributes": {"POSITION": add(doc, blob, m["pos"].astype(np.float32), "VEC3", 34962, True),
+                           "NORMAL": add(doc, blob, m["nrm"].astype(np.float32), "VEC3", 34962),
+                           "TEXCOORD_0": add(doc, blob, m["uv"].astype(np.float32), "VEC2", 34962)},
+            "indices": add(doc, blob, m["faces"].astype(np.uint32).reshape(-1, 1), "SCALAR", 34963), "mode": 4}
+
+
+def prune(doc: dict, blob: bytearray) -> bytearray:
+    """Drop the accessors no mesh uses any more, and their bytes."""
+    used = sorted({i for m in doc["meshes"] for p in m["primitives"] for i in [*p["attributes"].values(), p["indices"]]})
+    out = bytearray(); views, accs = [], []
+    for i in used:
+        a = dict(doc["accessors"][i]); v = dict(doc["bufferViews"][a["bufferView"]])
+        start = v.get("byteOffset", 0)
+        out.extend(b"\0" * (-len(out) % 4)); v["byteOffset"] = len(out); out.extend(blob[start:start + v["byteLength"]])
+        a["bufferView"] = len(views); views.append(v); accs.append(a)
+    to = {old: new for new, old in enumerate(used)}
+    for m in doc["meshes"]:
+        for p in m["primitives"]:
+            p["attributes"] = {k: to[i] for k, i in p["attributes"].items()}; p["indices"] = to[p["indices"]]
+    doc["accessors"], doc["bufferViews"] = accs, views
+    return out
+
+
+def node_mesh(doc: dict, blob: bytearray, name: str) -> tuple[dict, dict]:
+    """A node's one primitive (the glTF object) and its arrays."""
+    node = next(n for n in doc["nodes"] if n.get("name") == name)
+    if any(k in node for k in ("matrix", "translation", "rotation", "scale")):
+        raise SystemExit(f"{name} carries a transform; the solids are expected in the sub frame")
+    prims = doc["meshes"][node["mesh"]]["primitives"]
+    if len(prims) != 1:
+        raise SystemExit(f"{name} has {len(prims)} surfaces; one expected")
+    p = prims[0]
+    return p, {"pos": accessor(doc, blob, p["attributes"]["POSITION"]).astype(np.float64),
+               "nrm": accessor(doc, blob, p["attributes"]["NORMAL"]).astype(np.float64),
+               "uv": accessor(doc, blob, p["attributes"]["TEXCOORD_0"]).astype(np.float64),
+               "faces": accessor(doc, blob, p["indices"]).reshape(-1, 3).astype(np.int64)}
+
+
+# ---- geometry -------------------------------------------------------------------------------------------------------
+
+def weld(pos: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    u, inv = np.unique(np.round(pos, 5), axis=0, return_inverse=True)
+    f = inv.reshape(-1)[faces]
+    return u, f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
+
+
+def solid(pos: np.ndarray, faces: np.ndarray, what: str) -> m3.Manifold:
+    m = m3.Manifold(m3.Mesh(vert_properties=np.asarray(pos, np.float32), tri_verts=np.asarray(faces, np.uint32)))
+    if m.status() != m3.Error.NoError or m.volume() <= 0:
+        raise SystemExit(f"{what} is not a closed solid ({m.status()})")
+    return m.as_original()
+
+
+def origins(mesh: m3.Mesh) -> np.ndarray:
+    """For each triangle of a boolean's result, the id of the solid it came from."""
+    out = np.empty(len(mesh.tri_verts), int)
+    for k, oid in enumerate(mesh.run_original_id):
+        out[mesh.run_index[k] // 3:mesh.run_index[k + 1] // 3] = oid
+    return out
+
+
+def window_prism(dome: dict, shrink: float) -> m3.Manifold:
+    """The dome's oval window, shrunk, as a prism from the plane through the sphere's centre forward past the glass."""
+    a = np.linspace(0, 2 * np.pi, WINDOW_SIDES, endpoint=False); reach = dome["radius"] + 0.5
+    oval = Polygon(np.c_[(dome["window_half_w"] - shrink) * np.cos(a), dome["window_y"] + (dome["window_half_h"] - shrink) * np.sin(a)])
+    prism = trimesh.creation.extrude_polygon(oval, reach)
+    return solid(np.array(prism.vertices) + (0, 0, dome["centre_z"] - reach), prism.faces, "the window prism")
+
+
+def sphere_patch(centre: np.ndarray, radius: float, region: m3.Manifold) -> dict:
+    """The part of a sphere inside a region, facing the sphere's centre."""
+    ball = trimesh.creation.icosphere(subdivisions=INNER_SUBDIVISIONS, radius=radius)
+    whole = solid(np.array(ball.vertices) + centre, ball.faces, "a sphere")
+    cut = (whole ^ region).to_mesh()
+    v = np.asarray(cut.vert_properties, np.float64)[:, :3]; f = np.asarray(cut.tri_verts, np.int64)[origins(cut) == whole.original_id()]
+    used, inv = np.unique(f, return_inverse=True)
+    to_centre = centre - v[used]
+    return {"pos": v[used], "nrm": to_centre / np.linalg.norm(to_centre, axis=1, keepdims=True), "uv": v[used][:, :2].copy(),
+            "faces": inv.reshape(-1, 3)[:, ::-1]}
+
+
+def carry(src: dict, tris: np.ndarray) -> dict:
+    """Triangles (n, 3, 3) lying on the source mesh, with the source's UVs and normals carried across: each triangle
+    takes them from the source triangle under its centre. Vertices that agree are shared."""
+    mesh = trimesh.Trimesh(src["pos"], src["faces"], process=False)
+    _, _, tid = trimesh.proximity.closest_point(mesh, tris.mean(1))
+    corners = src["pos"][src["faces"][tid]]
+    pos, nrm, uv = [], [], []
+    for k in range(3):
+        b = trimesh.triangles.points_to_barycentric(corners, tris[:, k])
+        pos.append(tris[:, k])
+        nrm.append(np.einsum("ij,ijk->ik", b, src["nrm"][src["faces"][tid]]))
+        uv.append(np.einsum("ij,ijk->ik", b, src["uv"][src["faces"][tid]]))
+    pos, nrm, uv = (np.stack(a, 1).reshape(-1, a[0].shape[1]) for a in (pos, nrm, uv))
+    nrm /= np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-9)
+    key = np.round(np.hstack([pos, nrm, uv]), 4)
+    _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+    return {"pos": pos[first], "nrm": nrm[first], "uv": uv[first], "faces": inv.reshape(-1, 3)}
+
+
+def flat(tris: np.ndarray) -> dict:
+    """Triangles (n, 3, 3) as a flat-shaded mesh."""
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+    pos = tris.reshape(-1, 3)
+    return {"pos": pos, "nrm": np.repeat(n, 3, axis=0), "uv": pos[:, :2].copy(), "faces": np.arange(len(pos)).reshape(-1, 3)}
+
+
+def join(a: dict, b: dict) -> dict:
+    return {"pos": np.vstack([a["pos"], b["pos"]]), "nrm": np.vstack([a["nrm"], b["nrm"]]), "uv": np.vstack([a["uv"], b["uv"]]),
+            "faces": np.vstack([a["faces"], b["faces"] + len(a["pos"])])}
+
+
+def distance_field(v: np.ndarray, f: np.ndarray, others: tuple[np.ndarray, np.ndarray], wall: float) -> tuple[np.ndarray, np.ndarray]:
+    """A field on a grid of PITCH that is below -wall exactly in the cabin, and the grid's origin. It is the signed
+    distance to the solid (negative inside), raised wherever another part reaches in through the wall, so the cabin
+    also stays INTRUDER_GAP clear of those parts."""
+    lo, hi = v.min(0) - 4 * PITCH, v.max(0) + 4 * PITCH
+    shape = np.ceil((hi - lo) / PITCH).astype(int) + 1
+    axes = [lo[k] + PITCH * np.arange(shape[k]) for k in range(3)]
+    pts = np.stack(np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3)
+    out = np.empty(len(pts))
+    for s in range(0, len(pts), 500_000):
+        out[s:s + 500_000] = igl.signed_distance(pts[s:s + 500_000], v, f)[0]
+    deep = np.flatnonzero(out < -wall + 4 * PITCH)
+    for s in range(0, len(deep), 500_000):
+        at = deep[s:s + 500_000]
+        to_part = igl.signed_distance(pts[at], *others, sign_type=igl.SIGNED_DISTANCE_TYPE_FAST_WINDING_NUMBER)[0]
+        out[at] = np.maximum(out[at], -wall + INTRUDER_GAP - to_part)
+    return out.reshape(shape), lo
+
+
+def capsule(x: float, y: float, w: float, h: float) -> Polygon:
+    """An upright capsule w wide and h tall, centred on (x, y)."""
+    r = w / 2; top, bottom = y + h / 2 - r, y - h / 2 + r
+    up = [(x + r * np.cos(a), top + r * np.sin(a)) for a in np.linspace(0, np.pi, CAPSULE_ARC + 1)]
+    down = [(x + r * np.cos(a), bottom + r * np.sin(a)) for a in np.linspace(np.pi, 2 * np.pi, CAPSULE_ARC + 1)]
+    return Polygon(up + down)
+
+
+def section(field: np.ndarray, origin: np.ndarray, z: float, thick: float, level: float) -> Polygon:
+    """The cabin's outline (x, y) that holds over the whole thickness of a slab at z."""
+    k0 = int(np.floor((z - thick / 2 - origin[2]) / PITCH)); k1 = int(np.ceil((z + thick / 2 - origin[2]) / PITCH))
+    worst = field[:, :, k0:k1 + 1].max(axis=2)
+    rings = [Polygon(origin[:2] + c * PITCH) for c in measure.find_contours(worst, level) if len(c) > 3]
+    if not rings:
+        raise SystemExit(f"no cabin at z = {z}")
+    return max(rings, key=lambda p: p.area).buffer(0).simplify(0.003)
+
+
+# ---- the build ------------------------------------------------------------------------------------------------------
+
+def main() -> None:
+    asset = Path(sys.argv[1]).resolve(); name = asset.name
+    spec = json.loads((asset / "interior.json").read_text())
+    wall, thick = spec["wall_m"], spec["bulkhead_m"]
+    dome = spec["dome"]; centre = np.array([0.0, dome["centre_y"], dome["centre_z"]]); radius = dome["radius"]
+    doc, blob = read_glb(asset / "source" / f"{name}_solid.glb")
+    hull_prim, hull = node_mesh(doc, blob, "hull__Hull")
+    glass_prim, glass = node_mesh(doc, blob, "dome__Glass")
+
+    # One solid from the hull and the dome lump. The lump is grown a hair first, so its faces sit inside the hull
+    # where the two touch and the join leaves no film between them.
+    gp, gf = weld(glass["pos"], glass["faces"])
+    gp[:, :2] = centre[:2] + (gp[:, :2] - centre[:2]) * (1 + DOME_GROW / radius)
+    gp[gp[:, 2] > centre[2] - 1e-4, 2] += 2 * DOME_GROW
+    h, g = solid(*weld(hull["pos"], hull["faces"]), "the hull"), solid(gp, gf, "the dome glass")
+    both = (h + g).to_mesh()
+    v = np.asarray(both.vert_properties, np.float64)[:, :3]; f = np.asarray(both.tri_verts, np.int64)
+    is_glass = origins(both) == g.original_id()
+    new_hull = carry(hull, v[f[~is_glass]])
+    glass_outer = carry(glass, v[f[is_glass]])
+    print(f"hull: {len(hull['faces'])} -> {len(new_hull['faces'])} triangles; glass outer face: {len(glass_outer['faces'])}")
+
+    # The cabin: everything deeper than the wall inside that solid.
+    rest = [node_mesh(doc, blob, n["name"])[1] for n in doc["nodes"] if "mesh" in n and n["name"] not in ("hull__Hull", "dome__Glass", *spec.get("ignore_parts", []))]
+    others = (np.vstack([m["pos"] for m in rest]), np.vstack([m["faces"] + sum(len(q["pos"]) for q in rest[:k]) for k, m in enumerate(rest)]))
+    field, origin = distance_field(v, f, others, wall)
+    cv, cf, _, _ = measure.marching_cubes(field, level=-wall, spacing=(PITCH,) * 3)
+    cabin = max(trimesh.Trimesh(cv + origin, cf, process=True).split(only_watertight=False), key=lambda m: abs(m.volume))
+    trimesh.smoothing.filter_taubin(cabin, iterations=10)
+    cv, cf = fast_simplification.simplify(np.asarray(cabin.vertices, np.float32), np.asarray(cabin.faces), target_count=spec["lining_triangles"])
+    cabin = trimesh.Trimesh(np.asarray(cv, np.float64), cf, process=True)
+    if cabin.volume < 0:
+        cabin.invert()
+    cv, cf = np.array(cabin.vertices), np.array(cabin.faces)
+    print(f"cabin: {cabin.volume:.1f} m3, {len(cf)} triangles, bounds {cabin.bounds.round(2).tolist()}")
+
+    # Its surface is the lining, except behind the glass. The window's prism, shrunk by the wall, cuts the two apart:
+    # inside it the inner face of the glass is a clean sphere, and the lining stops LAP further in, under the glass's
+    # edge, so no gap shows between them.
+    cabin_solid = solid(cv, cf, "the cabin")
+    cut = (cabin_solid - window_prism(dome, wall + LAP)).to_mesh()
+    lv = np.asarray(cut.vert_properties, np.float64)[:, :3]; lf = np.asarray(cut.tri_verts, np.int64)[origins(cut) == cabin_solid.original_id()]
+    used, inv = np.unique(lf, return_inverse=True)
+    skin = trimesh.Trimesh(lv[used], inv.reshape(-1, 3), process=False)
+    lining = {"pos": lv[used], "nrm": -np.array(skin.vertex_normals), "uv": lv[used][:, [2, 1]], "faces": inv.reshape(-1, 3)[:, ::-1]}
+    glass_inner = sphere_patch(centre, radius - wall - GLASS_CLEAR, window_prism(dome, wall))
+    seal = sphere_patch(centre, radius - wall - SEAL_CLEAR, window_prism(dome, wall - SEAL_OUT) - window_prism(dome, wall + SEAL_IN))
+    new_glass = join(glass_outer, glass_inner)
+    print(f"lining: {len(lining['faces'])} triangles; glass: {len(new_glass['faces'])} ({len(glass_inner['faces'])} inner)")
+
+    if "--sections" in sys.argv:
+        ys = np.arange(-1.9, 2.0, 0.1)
+        print("cabin width (m) by height y (rows) and station z (columns)")
+        zs = np.arange(-2.6, 2.7, 0.4); print("    y  " + " ".join(f"{z:5.1f}" for z in zs))
+        for y in ys[::-1]:
+            row = []
+            for z in zs:
+                line = field[:, int(round((y - origin[1]) / PITCH)), int(round((z - origin[2]) / PITCH))] < -wall
+                row.append(line.sum() * PITCH)
+            print(f"{y:5.1f}  " + " ".join(f"{w:5.2f}" for w in row))
+
+    # The bulkheads, each cut to the cabin's outline where it stands, and their hatches.
+    levels = spec["levels_m"]; slabs: dict[str, dict] = {}; hatches: list[dict] = []
+    for b in spec["bulkheads"]:
+        outline = section(field, origin, b["z"], thick, -(wall - EMBED)); plate = outline
+        for hk in b.get("hatches", []):
+            x = hk.get("x", 0.0); y = levels[hk["level"]] + HATCH_SILL + HATCH_CLEAR[1] / 2
+            if not outline.contains(shapely.box(x - HATCH_COLLAR[0] / 2, y - HATCH_COLLAR[1] / 2, x + HATCH_COLLAR[0] / 2, y + HATCH_COLLAR[1] / 2)):
+                print(f"  WARNING {b['name']} {hk['level']}: the hatch collar does not fit inside the bulkhead")
+            plate = plate.difference(capsule(x, y, *HATCH_CLEAR))
+            aft = hk["operator"] == "aft"            # the operator's side; the leaf swings to the other
+            hatches.append({"name": f"hatch_{b['name']}_{hk['level']}", "side": hk.get("hinge", "left"), "turn": not aft,
+                            "at": (x, y, b["z"] + (thick / 2 if aft else -thick / 2))})
+        slab = trimesh.creation.extrude_polygon(plate, thick)
+        slab.apply_translation((0, 0, b["z"] - thick / 2))
+        slabs[b["name"]] = flat(np.array(slab.triangles))
+        lo, hi = outline.bounds[:2], outline.bounds[2:]
+        print(f"bulkhead {b['name']} at z {b['z']}: {hi[0] - lo[0]:.2f} m wide, y {lo[1]:.2f} to {hi[1]:.2f}, {len(slab.faces)} triangles")
+
+    # The model, with the two meshes replaced.
+    for prim, mesh in ((hull_prim, new_hull), (glass_prim, new_glass)):
+        new = primitive(doc, blob, mesh)
+        prim["attributes"], prim["indices"] = new["attributes"], new["indices"]
+    write_glb(asset / f"{name}.glb", doc, prune(doc, blob))
+
+    # The interior mesh.
+    idoc: dict = {"asset": {"version": "2.0", "generator": "template_fit/interior.py"}, "scene": 0, "scenes": [{"nodes": []}],
+                  "nodes": [], "meshes": [], "accessors": [], "bufferViews": []}
+    iblob = bytearray()
+    for node, mesh in [("Lining", lining), ("DomeSeal", seal)] + [(f"Bulkhead_{k}", m) for k, m in slabs.items()]:
+        idoc["meshes"].append({"name": node, "primitives": [primitive(idoc, iblob, mesh)]})
+        idoc["nodes"].append({"name": node, "mesh": len(idoc["meshes"]) - 1}); idoc["scenes"][0]["nodes"].append(len(idoc["nodes"]) - 1)
+    write_glb(asset / f"{name}_interior.glb", idoc, iblob)
+
+    # The interior scene.
+    def res(path: Path) -> str:
+        return "res://" + path.relative_to(REPO).as_posix()
+    sides = sorted({hk["side"] for hk in hatches})
+    lines = ["[gd_scene format=3]", "", f'[ext_resource type="PackedScene" path="{res(asset / (name + "_interior.glb"))}" id="model"]',
+             f'[ext_resource type="Material" path="{PANEL_ROLE}" id="panel"]']
+    lines += [f'[ext_resource type="PackedScene" path="{HATCH[s]}" id="hatch_{s}"]' for s in sides]
+    lines += ["", f'[node name="{name}_interior" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
+    for node in idoc["nodes"]:
+        lines += [f'[node name="{node["name"]}" parent="Model"]', 'surface_material_override/0 = ExtResource("panel")', ""]
+    for hk in hatches:
+        s = -1 if hk["turn"] else 1
+        lines += [f'[node name="{hk["name"]}" parent="." instance=ExtResource("hatch_{hk["side"]}")]',
+                  f'transform = Transform3D({s}, 0, 0, 0, 1, 0, 0, 0, {s}, {hk["at"][0]:.4f}, {hk["at"][1]:.4f}, {hk["at"][2]:.4f})', ""]
+    lines += ['[editable path="Model"]', ""]
+    (asset / f"{name}_interior.tscn").write_text("\n".join(lines))
+
+    # The model's scene: glass on the palette role, and the interior instanced.
+    scene = asset / f"{name}.tscn"; text = scene.read_text()
+    old = f'[ext_resource type="Material" path="{res(asset / "materials" / "dome__glass.tres")}" id="dome__glass"]'
+    text = text.replace(old, f'[ext_resource type="Material" path="{GLASS_ROLE}" id="dome__glass"]')
+    if 'id="interior"' not in text:
+        ext = f'[ext_resource type="PackedScene" path="{res(asset / (name + "_interior.tscn"))}" id="interior"]\n'
+        text = text.replace(f'\n[node name="{name}" type="Node3D"]', f'{ext}\n[node name="{name}" type="Node3D"]')
+        text = text.replace('[editable path="Model"]', '[node name="Interior" parent="." instance=ExtResource("interior")]\n\n[editable path="Model"]')
+    scene.write_text(text)
+    (asset / "materials" / "dome__glass.tres").unlink(missing_ok=True)
+    print(f"wrote {name}.glb, {name}_interior.glb, {name}_interior.tscn, {name}.tscn; {len(hatches)} hatches")
+
+
+if __name__ == "__main__":
+    main()

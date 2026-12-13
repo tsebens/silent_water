@@ -1,0 +1,100 @@
+extends TestCase
+## The scout's model (#2439, #2440, #2441): a glass dome, a hollow hull with a lining, and bulkheads that carry the
+## library's capsule hatches. tools/template_fit/interior.py builds it from interior.json beside the scene.
+
+const SCENE: String = "res://assets/models/vehicles/scout_template/scout_template.tscn"
+const SPEC: String = "res://assets/models/vehicles/scout_template/interior.json"
+const HATCH: String = "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn"
+const DOME_CENTRE: Vector3 = Vector3(0.0, 0.12, -2.74)
+const DOME_RADIUS: float = 1.29
+
+
+func _make() -> Node3D:
+	var n: Node3D = (load(SCENE) as PackedScene).instantiate() as Node3D
+	runner.add_child(n)
+	return n
+
+
+func _spec() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(SPEC)) as Dictionary
+
+
+func _mesh(n: Node3D, path: NodePath) -> MeshInstance3D:
+	return n.get_node_or_null(path) as MeshInstance3D
+
+
+func test_the_dome_is_glass_with_two_faces() -> void:
+	var n: Node3D = _make()
+	var glass: MeshInstance3D = _mesh(n, ^"Model/dome__Glass")
+	expect(glass != null, "the dome's glass is there")
+	var mat: RoleMaterial = glass.get_surface_override_material(0) as RoleMaterial
+	expect(mat != null, "the glass is on a palette role")
+	expect_eq(mat.resource_path, "res://assets/palette/roles/glass.tres", "the glass role")
+	expect(mat.opacity < 1.0, "glass is see-through")
+	var inner: int = 0
+	var outer: int = 0
+	var verts: PackedVector3Array = glass.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for v: Vector3 in verts:
+		var r: float = v.distance_to(DOME_CENTRE)
+		if r > DOME_RADIUS - 0.02:
+			outer += 1
+		elif r < DOME_RADIUS - 0.05:
+			inner += 1
+	expect(outer > 50, "the glass has an outer face")
+	expect(inner > 50, "the glass has an inner face, a wall thickness in")
+
+
+func test_the_hull_is_open_behind_the_dome() -> void:
+	var n: Node3D = _make()
+	var hull: MeshInstance3D = _mesh(n, ^"Model/hull__Hull")
+	var verts: PackedVector3Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var blocked: int = 0
+	for i: int in range(0, idx.size(), 3):
+		var c: Vector3 = (verts[idx[i]] + verts[idx[i + 1]] + verts[idx[i + 2]]) / 3.0
+		# The solid hull had a flat wall on the plane through the dome's centre, inside the window.
+		if absf(c.z - DOME_CENTRE.z) < 0.01 and Vector2(c.x, c.y - DOME_CENTRE.y).length() < 0.8:
+			blocked += 1
+	expect_eq(blocked, 0, "no hull face stands between the dome and the cabin")
+
+
+func test_the_lining_sits_a_wall_thickness_inside_the_hull() -> void:
+	var n: Node3D = _make()
+	var lining: MeshInstance3D = _mesh(n, ^"Interior/Model/Lining")
+	expect(lining != null, "the lining is there")
+	var hull: AABB = _mesh(n, ^"Model/hull__Hull").get_aabb()
+	var box: AABB = lining.get_aabb()
+	var wall: float = float(_spec()["wall_m"])
+	expect(hull.grow(-wall * 0.5).encloses(AABB(box.position + Vector3(0, 0, 1.0), box.size - Vector3(0, 0, 1.0))),
+		"the lining is inside the hull, behind the dome")
+	expect(box.size.x > hull.size.x - 4.0 * wall, "the lining is nearly as wide as the hull")
+	expect(lining.get_surface_override_material(0) != null, "the lining has a role material")
+
+
+func test_every_bulkhead_and_hatch_in_the_spec_is_built() -> void:
+	var n: Node3D = _make()
+	var spec: Dictionary = _spec()
+	var thick: float = float(spec["bulkhead_m"])
+	var levels: Dictionary = spec["levels_m"]
+	var hatches: int = 0
+	for b: Dictionary in spec["bulkheads"]:
+		var slab: MeshInstance3D = _mesh(n, NodePath("Interior/Model/Bulkhead_%s" % b["name"]))
+		expect(slab != null, "bulkhead %s is there" % b["name"])
+		if slab == null:
+			continue
+		var box: AABB = slab.get_aabb()
+		expect_near(box.get_center().z, float(b["z"]), 0.001, "bulkhead %s stands at its station" % b["name"])
+		expect_near(box.size.z, thick, 0.001, "bulkhead %s thickness" % b["name"])
+		for h: Dictionary in b["hatches"]:
+			hatches += 1
+			var node: HingedHatch = n.get_node_or_null(NodePath("Interior/hatch_%s_%s" % [b["name"], h["level"]])) as HingedHatch
+			expect(node != null, "the %s hatch on bulkhead %s is a library hatch" % [h["level"], b["name"]])
+			if node == null:
+				continue
+			expect_eq(node.scene_file_path, HATCH, "it is the capsule wall hatch")
+			# The opening's centre: 0.25 m sill and half the 1.2 m opening above the deck, on the operator's face.
+			expect_near(node.position.y, float(levels[h["level"]]) + 0.85, 0.001, "hatch height")
+			var face: float = float(b["z"]) + (thick / 2.0 if h["operator"] == "aft" else -thick / 2.0)
+			expect_near(node.position.z, face, 0.001, "the hatch is on the bulkhead's face")
+			expect_near(node.basis.z.z, 1.0 if h["operator"] == "aft" else -1.0, 0.001, "the hatch faces its operator")
+	expect(hatches > 0, "the spec has hatches")

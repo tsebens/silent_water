@@ -4,7 +4,7 @@
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/arm_cradle__dark.tres" id="arm_cradle__dark"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/belly_port__paint.tres" id="belly_port__paint"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/bow_blister__paint.tres" id="bow_blister__paint"]
-[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/dome__glass.tres" id="dome__glass"]
+[ext_resource type="Material" path="res://assets/palette/roles/glass.tres" id="dome__glass"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/dome__trim.tres" id="dome__trim"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/flank_plate__paint.tres" id="flank_plate__paint"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/flank_sill__paint.tres" id="flank_sill__paint"]
@@ -20,6 +20,7 @@
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/tail_collar__dark.tres" id="tail_collar__dark"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/thruster_pod__dark.tres" id="thruster_pod__dark"]
 [ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/thruster_pod__paint.tres" id="thruster_pod__paint"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_template/scout_template_interior.tscn" id="interior"]
 
 [node name="scout_template" type="Node3D"]
 
@@ -141,5 +142,7 @@ surface_material_override/0 = ExtResource("thruster_pod__dark")
 
 [node name="thruster_pod__Nozzle_port" parent="Model"]
 surface_material_override/0 = ExtResource("thruster_pod__dark")
+
+[node name="Interior" parent="." instance=ExtResource("interior")]
 
 [editable path="Model"]

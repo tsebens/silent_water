@@ -106,6 +106,29 @@ baked from the source mesh.
 and a scene that assigns them. The materials use `assets/palette/shaders/edge_wear_paint.gdshader`: the finish's
 coat, worn to bare metal where the edge mask passes a noisy threshold and occlusion does not protect it.
 
+Glass is the exception: a solid with the `glass` finish takes the palette's `glass` role
+(`assets/palette/roles/glass.tres`) and gets no material file of its own.
+
+### 8. Hollow it (a model people go inside)
+
+The parts are solid lumps, so the exported model is a solid shell. `interior.py <asset_dir>` turns it into a hull
+with a cabin. It reads the solid model from `<asset_dir>/source/<name>_solid.glb` (the exporter puts a copy there
+when the folder has an `interior.json`) and the folder's `interior.json`, and writes:
+
+- `<name>.glb` again, with two meshes replaced: the hull loses the wall behind the dome, and the dome's glass
+  becomes a shell with an outer and an inner face.
+- `<name>_interior.glb` and `<name>_interior.tscn`: the lining (the hull's inside face, one wall thickness in, on
+  the `interior_panel` role), one slab per bulkhead cut to the hull's section where it stands, and a
+  `capsule_wall_hatch` from the asset library in every hatch opening. `<name>.tscn` instances it as `Interior`.
+
+`interior.json` holds what a person tunes: the wall thickness, the deck levels, and each bulkhead's station and
+hatches. Its `about` explains every field. `--sections` prints the cabin's width at each height and station, which
+is the table to read before moving a deck or a bulkhead.
+
+The cabin is found from a distance field, not from the part scripts: the hull and the dome are joined into one
+solid, and the cabin is everything deeper inside it than the wall thickness. Where another part reaches in through
+the hull (a blister, the arm cradle), the lining bends around it.
+
 Check the result with `tests/material_stills.tscn`, which renders a scene from five sun angles (and, with `--mask`,
 the wear mask alone). `wear_test_block.py` makes a small block with every finish for trying shader changes quickly.
 

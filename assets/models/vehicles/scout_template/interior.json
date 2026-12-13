@@ -1,0 +1,15 @@
+{
+ "about": "The scout's interior, read by tools/template_fit/interior.py. wall_m is the hull's and the glass's thickness. bulkhead_m is a bulkhead's thickness. levels_m are the deck heights (y, sub frame). dome is the glass sphere from tools/template_fit/parts/dome.py. Each bulkhead stands across the hull at z and is cut to the cabin's outline there. A hatch is a capsule_wall_hatch on a level, its opening 0.25 m above that deck: operator is the side it is worked from (fore or aft; the leaf swings to the other side), hinge is left or right, x is its centre off the centreline (default 0). lining_triangles is the budget for the hull's inside face. The lining bends around any other part that reaches in through the hull; ignore_parts names the parts it should not bend around (the dome's rim sits in the glass, not in the cabin).",
+ "wall_m": 0.06,
+ "bulkhead_m": 0.08,
+ "lining_triangles": 6000,
+ "ignore_parts": ["dome__Rim"],
+ "levels_m": {"lower": -1.60, "upper": 0.05},
+ "dome": {"centre_y": 0.12, "centre_z": -2.74, "radius": 1.29, "window_y": 0.18, "window_half_w": 1.28, "window_half_h": 1.15},
+ "bulkheads": [
+  {"name": "cockpit", "z": -1.90, "hatches": [{"level": "lower", "operator": "aft"}]},
+  {"name": "shaft_fore", "z": -0.75, "hatches": [{"level": "lower", "operator": "aft"}, {"level": "upper", "operator": "aft"}]},
+  {"name": "shaft_aft", "z": 0.25, "hatches": [{"level": "lower", "operator": "fore"}, {"level": "upper", "operator": "fore"}]},
+  {"name": "machinery", "z": 1.60, "hatches": []}
+ ]
+}

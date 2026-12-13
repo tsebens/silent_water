@@ -41,6 +41,7 @@ TEXTURES = REPO / "assets/palette/textures"
 MAPS = {"albedo": "basecolor", "normal": "normal", "roughness": "roughness"}   # project name: library file
 LOOKS = REPO / "assets/palette/looks"
 INSTANCE = "res://src/palette/material_instance.gd"
+GLASS_ROLE = "res://assets/palette/roles/glass.tres"
 STRIP = '''
 import bpy, sys
 src, out = sys.argv[sys.argv.index("--") + 1:]
@@ -114,8 +115,7 @@ def main() -> None:
     for mat in sorted(set(material_of.values())):
         part, finish = mat.split("__"); spec = known[finish]
         if spec.get("glass"):
-            text = (f'[gd_resource type="StandardMaterial3D" format=3]\n\n[resource]\nresource_name = "{mat}"\nalbedo_color = {colour(spec["colour"])}\n'
-                    f'metallic = 0.0\nroughness = {spec["roughness"]}\nclearcoat_enabled = true\nclearcoat = {spec["clearcoat"]}\n')
+            continue                              # glass is the palette's role, not a file of this model's
         else:
             look = LOOKS / f"{spec['look']}.tres"
             if not look.exists():
@@ -138,12 +138,17 @@ def main() -> None:
     # The scene.
     used = sorted(set(material_of.values()))
     lines = [f'[gd_scene load_steps={len(used) + 2} format=3]', "", f'[ext_resource type="PackedScene" path="{res(asset / (name + ".glb"))}" id="model"]']
-    lines += [f'[ext_resource type="Material" path="{res(asset / "materials" / (m + ".tres"))}" id="{m}"]' for m in used]
+    paths = {m: GLASS_ROLE if known[m.split("__")[1]].get("glass") else res(asset / "materials" / (m + ".tres")) for m in used}
+    lines += [f'[ext_resource type="Material" path="{paths[m]}" id="{m}"]' for m in used]
     lines += ["", f'[node name="{name}" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
     for n in nodes:
         lines += [f'[node name="{n}" parent="Model"]', f'surface_material_override/0 = ExtResource("{material_of[n]}")', ""]
     lines += ['[editable path="Model"]', ""]
     (asset / f"{name}.tscn").write_text("\n".join(lines))
+    if (asset / "interior.json").exists():      # interior.py hollows the model; it reads the solid one from source/
+        (asset / "source").mkdir(exist_ok=True); (asset / "source" / ".gdignore").touch()
+        shutil.copy(asset / f"{name}.glb", asset / "source" / f"{name}_solid.glb")
+        print(f"{name} has an interior: run `uv run interior.py {asset}` next")
     print(json.dumps({"nodes": len(nodes), "materials": used, "finishes": {n: f for n, f in finish_of.items() if not n.endswith("_port")}}, indent=1))
 
 
