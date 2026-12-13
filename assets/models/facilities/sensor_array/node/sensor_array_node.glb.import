@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://ddkw1m70yn66l"
-path="res://.godot/imported/sensor_array_exterior.glb-0950327c76afc8547b55403dbe91b77d.scn"
+uid="uid://dla1nxqn8kdib"
+path="res://.godot/imported/sensor_array_node.glb-b42e77191043ade0b3a54e172aad1cc2.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/sensor_array/sensor_array_exterior.glb"
-dest_files=["res://.godot/imported/sensor_array_exterior.glb-0950327c76afc8547b55403dbe91b77d.scn"]
+source_file="res://assets/models/facilities/sensor_array/node/sensor_array_node.glb"
+dest_files=["res://.godot/imported/sensor_array_node.glb-b42e77191043ade0b3a54e172aad1cc2.scn"]
 
 [params]
 
@@ -35,11 +35,11 @@ animation/fps=30
 animation/trimming=false
 animation/remove_immutable_tracks=true
 animation/import_rest_as_RESET=false
-import_script/path="res://assets/import/vertex_color_import.gd"
+import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
 gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1

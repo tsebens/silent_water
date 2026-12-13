@@ -1,0 +1,35 @@
+{
+ "structure": "sensor_array_node",
+ "triangles": 488,
+ "triangles_by_role": {
+  "concrete": 376,
+  "concrete_dark": 24,
+  "infra_lamp_amber": 32,
+  "infra_metal": 24,
+  "infra_metal_light": 32
+ },
+ "bounds_m": {
+  "min": [
+   -5.06,
+   -0.4,
+   -4
+  ],
+  "max": [
+   5,
+   4.5,
+   4
+  ]
+ },
+ "sockets": [
+  "Socket_hatch_data_coil",
+  "Socket_hatch_power_cell",
+  "Socket_hatch_reset_panel",
+  "Socket_hatch_cable_splice",
+  "Socket_mast_node_mast"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "2c498124a5fc869b",
+  "materials": "60954aedcc81856f"
+ }
+}
