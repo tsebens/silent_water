@@ -495,9 +495,17 @@ static func _no_deep_undercut(work: _Work) -> void:
 ## bevel.
 class RockFace:
 	extends RefCounted
+	## Corners in the world, counter-clockwise seen from outside (about [member normal]).
 	var world: PackedVector3Array = PackedVector3Array()
+	## The same corners in the formation's frame: (u along, y up from the base, v out from the guide).
 	var frame: PackedVector3Array = PackedVector3Array()
 	var bevel: bool = false
+	## Outward unit normal in the world.
+	var normal: Vector3 = Vector3.ZERO
+	## For a bevel (M36.4): each corner's place along the edge in metres and across it, 0 at the face the bevel was cut
+	## from and 1 at the face beyond. Measured in the block's straight frame from the planes of those two faces, so it
+	## runs on unbroken through the strips and fan pieces of one edge.
+	var bevel_uv: PackedVector2Array = PackedVector2Array()
 
 
 ## The faces one cell became.
@@ -774,7 +782,8 @@ static func block(cs: Cells, ci: int) -> Block:
 			var w: Vector3 = Vector3(e.y, -e.x, 0.0) / (e.length() + 1.0e-12)
 			var bn: Vector3 = (fn + w).normalized()
 			var qk: Vector3 = Vector3(pts[k].x - m.x, pts[k].y - m.y, (zc.call(pts[k]) as float) - z0)
-			var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, bn, qk.dot(bn) - bwe[o] * 0.6, true)
+			var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, bn, qk.dot(bn) - bwe[o] * 0.6, true,
+					_plane(fn, qf[0]), _plane(w, qk))
 			if g.size() >= 4:
 				f = g
 		# And the upright corners between two edges that show.
@@ -782,7 +791,8 @@ static func block(cs: Cells, ci: int) -> Block:
 			var k: int = idx[a - 1]
 			if corner[k] == 1 and pr[of[k]] >= 0.03 and pr[of[posmod(k - 1, n)]] >= 0.03 and wn[a - 1].dot(wn[a]) < 0.9:
 				var bn: Vector3 = (wn[a - 1] + wn[a]).normalized()
-				var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, bn, qf[a].dot(bn) - bw * 0.45, true)
+				var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, bn, qf[a].dot(bn) - bw * 0.45, true,
+						_plane(wn[a - 1], qf[a]), _plane(wn[a], qf[a]))
 				if g.size() >= 4:
 					f = g
 		for face: ConvexSolid.Face in f:
@@ -804,17 +814,71 @@ static func block(cs: Cells, ci: int) -> Block:
 					between = between or on
 			if between:
 				continue
+			# A bevel's own axes: along its edge (the line where the two faces it runs between would meet), and across
+			# it by how deep a point lies under each of them: on the bevel's plane the two depths sum to its width, so
+			# every piece and strip of one bevel shares one scale.
+			var along: Vector3 = Vector3.ZERO
+			var pa: Vector4 = face.from_plane
+			var pb: Vector4 = face.to_plane
+			if face.bevel and pa != Vector4.ZERO and pb != Vector4.ZERO:
+				along = Vector3(pa.x, pa.y, pa.z).cross(Vector3(pb.x, pb.y, pb.z)).normalized()
+			var off: Vector3 = Vector3(m.x, m.y, z0)
 			for st: PackedVector3Array in strips(a3, du_bend):
 				var rf: RockFace = RockFace.new()
 				rf.bevel = face.bevel
 				for x: Vector3 in st:
-					var u: float = x.x + m.x
-					var y: float = x.y + m.y
-					var v: float = plan.wall(u) + x.z + z0
-					rf.frame.append(Vector3(u, y, v))
-					rf.world.append(plan.world(u, y, v))
+					rf.frame.append(_to_frame(plan, x, m, z0))
+					rf.world.append(_to_world(plan, x, m, z0))
+					if along != Vector3.ZERO:
+						var da: float = maxf(pa.w - Vector3(pa.x, pa.y, pa.z).dot(x), 0.0)
+						var db: float = maxf(pb.w - Vector3(pb.x, pb.y, pb.z).dot(x), 0.0)
+						rf.bevel_uv.append(Vector2((x + off).dot(along), clampf(da / maxf(da + db, 1.0e-6), 0.0, 1.0)))
+				_orient(plan, rf, st, face.n, m, z0)
 				blk.faces.append(rf)
 	return blk
+
+
+## The plane with normal `n` through `p`, as (n, offset).
+static func _plane(n: Vector3, p: Vector3) -> Vector4:
+	return Vector4(n.x, n.y, n.z, n.dot(p))
+
+
+## A point of a block's straight frame (x along, y up, z out, about the cell's middle `m` and face `z0`) in the
+## formation's frame and in the world.
+static func _to_frame(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) -> Vector3:
+	var u: float = x.x + m.x
+	return Vector3(u, x.y + m.y, plan.wall(u) + x.z + z0)
+
+
+static func _to_world(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) -> Vector3:
+	var f: Vector3 = _to_frame(plan, x, m, z0)
+	return plan.world(f.x, f.y, f.z)
+
+
+## Gives a face its world normal (Newell's, turned to agree with `n`, the outward normal in the straight frame, carried
+## to the world) and winds its corners counter-clockwise about it.
+static func _orient(plan: RockCarvePlan, rf: RockFace, st: PackedVector3Array, n: Vector3, m: Vector2, z0: float) -> void:
+	var w: PackedVector3Array = rf.world
+	var k: int = w.size()
+	var nn: Vector3 = Vector3.ZERO
+	var c: Vector3 = Vector3.ZERO
+	for i: int in k:
+		var a: Vector3 = w[i]
+		var b: Vector3 = w[(i + 1) % k]
+		nn += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+	for x: Vector3 in st:
+		c += x
+	c /= k
+	var out: Vector3 = _to_world(plan, c + n * 0.05, m, z0) - _to_world(plan, c, m, z0)
+	if nn.length_squared() < 1.0e-18:
+		rf.normal = out.normalized()
+		return
+	nn = nn.normalized()
+	if nn.dot(out) < 0.0:
+		rf.world.reverse()
+		rf.frame.reverse()
+		rf.bevel_uv.reverse()
+	rf.normal = nn if nn.dot(out) >= 0.0 else -nn
 
 
 ## The fan from `cen` through pts[i..j] (indices wrapping).

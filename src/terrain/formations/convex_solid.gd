@@ -14,12 +14,19 @@ class Face:
 	var pts: PackedVector3Array = PackedVector3Array()
 	var n: Vector3 = Vector3.ZERO
 	var bevel: bool = false
+	## For a bevel (M36.4): the planes (normal, offset) of the face it was cut from and of the face beyond, which it
+	## runs between. Zero when not known.
+	var from_plane: Vector4 = Vector4.ZERO
+	var to_plane: Vector4 = Vector4.ZERO
 
-	static func make(p: PackedVector3Array, normal: Vector3, is_bevel: bool = false) -> Face:
+	static func make(p: PackedVector3Array, normal: Vector3, is_bevel: bool = false, from_pl: Vector4 = Vector4.ZERO,
+			to_pl: Vector4 = Vector4.ZERO) -> Face:
 		var f: Face = Face.new()
 		f.pts = p
 		f.n = normal
 		f.bevel = is_bevel
+		f.from_plane = from_pl
+		f.to_plane = to_pl
 		return f
 
 
@@ -138,8 +145,10 @@ static func is_convex(p: PackedVector2Array) -> bool:
 	return true
 
 
-## The part of a convex solid with n.x <= h. The cut, if any, is a new face (a bevel if `bevel`).
-static func clip(faces: Array[Face], n: Vector3, h: float, bevel: bool = false) -> Array[Face]:
+## The part of a convex solid with n.x <= h. The cut, if any, is a new face (a bevel if `bevel`, running from the plane
+## `from_pl` to `to_pl`).
+static func clip(faces: Array[Face], n: Vector3, h: float, bevel: bool = false, from_pl: Vector4 = Vector4.ZERO,
+		to_pl: Vector4 = Vector4.ZERO) -> Array[Face]:
 	var out: Array[Face] = []
 	var cut: PackedVector3Array = PackedVector3Array()
 	for f: Face in faces:
@@ -168,7 +177,7 @@ static func clip(faces: Array[Face], n: Vector3, h: float, bevel: bool = false) 
 				np.append(x)
 				cut.append(x)
 		if np.size() >= 3:
-			out.append(Face.make(np, f.n, f.bevel))
+			out.append(Face.make(np, f.n, f.bevel, f.from_plane, f.to_plane))
 	if cut.size() >= 3:
 		var mid: Vector3 = Vector3.ZERO
 		for q: Vector3 in cut:
@@ -190,5 +199,5 @@ static func clip(faces: Array[Face], n: Vector3, h: float, bevel: bool = false) 
 		if keep.size() > 3 and keep[0].distance_to(keep[keep.size() - 1]) < WELD_M:
 			keep.resize(keep.size() - 1)
 		if keep.size() >= 3:
-			out.append(Face.make(keep, n, bevel))
+			out.append(Face.make(keep, n, bevel, from_pl, to_pl))
 	return out
