@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bthkjpcpjwy5k"
-path="res://.godot/imported/roughness.jpg-e377a08d1b4260094a2e863a55010ace.ctex"
+uid="uid://cswwikt38ri1j"
+path="res://.godot/imported/terrain_material_side.png-32e5e547ee9460079cf47c1db21e498b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal055A/roughness.jpg"
-dest_files=["res://.godot/imported/roughness.jpg-e377a08d1b4260094a2e863a55010ace.ctex"]
+source_file="res://docs/shots/2330/sand/terrain_material_side.png"
+dest_files=["res://.godot/imported/terrain_material_side.png-32e5e547ee9460079cf47c1db21e498b.ctex"]
 
 [params]
 

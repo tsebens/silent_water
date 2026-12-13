@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b8smhysfsvy3u"
-path="res://.godot/imported/roughness.jpg-84a367e87d37179accb2c35e528146d2.ctex"
+uid="uid://cq831cv0roxp2"
+path="res://.godot/imported/terrain_material_sun.png-2f7afab3a9a2cfed362f68f3df01c289.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal046B/roughness.jpg"
-dest_files=["res://.godot/imported/roughness.jpg-84a367e87d37179accb2c35e528146d2.ctex"]
+source_file="res://docs/shots/2345/terrain_material_sun.png"
+dest_files=["res://.godot/imported/terrain_material_sun.png-2f7afab3a9a2cfed362f68f3df01c289.ctex"]
 
 [params]
 

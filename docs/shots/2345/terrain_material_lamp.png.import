@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://h6factwf48jx"
-path="res://.godot/imported/normal.jpg-b8da9aca40539cbf3dd9a4f5743dd97b.ctex"
+uid="uid://d01m42pd5d3nk"
+path="res://.godot/imported/terrain_material_lamp.png-c31e048ae87d75991774c9840bd1f735.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal045B/normal.jpg"
-dest_files=["res://.godot/imported/normal.jpg-b8da9aca40539cbf3dd9a4f5743dd97b.ctex"]
+source_file="res://docs/shots/2345/terrain_material_lamp.png"
+dest_files=["res://.godot/imported/terrain_material_lamp.png-c31e048ae87d75991774c9840bd1f735.ctex"]
 
 [params]
 

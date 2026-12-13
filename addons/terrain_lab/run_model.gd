@@ -14,7 +14,7 @@ signal run_started
 signal run_finished(result: TerrainOutput)
 
 ## Stages in the order they run.
-const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate", &"network"]
+const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features", &"territory", &"placement", &"late_gate", &"formations", &"network"]
 
 var config: TerrainLabConfigModel
 var cache: TerrainLabStageCache = TerrainLabStageCache.new()
@@ -205,6 +205,14 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	out.log.append_array(late.log)
 	if not late.ok:
 		return _stopped(out, &"late_gate", late.reasons, ms, computed)
+
+	# Rock formations: the cliff faces that carry a carved formation (M36).
+	var k_formations: int = TerrainLabStageCache.combine([k_place, k_forms, k_feat, h.call(rules.formation), seed_value])
+	var found: RockFormations.Result = _stage(&"formations", k_formations, ms, computed, func() -> Variant:
+		return RockFormations.find(surface, forms.forms, feat.fields, placed.by_id, rules.formation, seed_value)
+		) as RockFormations.Result
+	out.formations = found.formations
+	out.log.append_array(found.log)
 
 	# Network layout: its own cached stage, so a tuning edit reruns nothing else.
 	var net_tuning: NetworkTuning = cfg.network if cfg.network != null else NetworkTuning.new()

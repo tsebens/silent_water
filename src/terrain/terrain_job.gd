@@ -10,10 +10,10 @@ extends RefCounted
 
 ## Stages in run order, with their typical cost (relative; from the #1742 timings). Stages not named there are cheap.
 const STAGES: Array[StringName] = [&"landforms", &"early_gate", &"erosion", &"shallow", &"features",
-		&"landform_classes", &"biomes", &"territory", &"placement", &"late_gate", &"network"]
+		&"landform_classes", &"biomes", &"territory", &"placement", &"late_gate", &"formations", &"network"]
 const WEIGHTS: Dictionary = {
 	&"erosion": 3.1, &"network": 1.9, &"territory": 1.2, &"features": 1.0, &"landform_classes": 0.9,
-	&"landforms": 0.7, &"biomes": 0.5,
+	&"landforms": 0.7, &"formations": 0.6, &"biomes": 0.5,
 }
 const CHEAP_WEIGHT: float = 0.1
 

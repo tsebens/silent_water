@@ -47,6 +47,7 @@ The depth tint is always on. These toggles are drawn over it, in this order:
 | candidates | The candidate mask for the station chosen in the dropdown beside the toggles |
 | contours | Height contours every 25 m |
 | placements | A footprint circle for each placed station |
+| formations | The rock formations (M36): a red ribbon along each guide (the line its slab will stand along), white ticks out to the face's foot every 20 m, and a red post at each guide's first sample |
 | network | The network layout. Each line is a ribbon by gauge: field yellow and 5 m wide, trunk orange and 8 m, hub magenta and 12 m (far wider than the cable, so it reads from above). A dead line is black, with a red cross and post at a break. Each junction is a disc over its footprint with a post (taller for a bigger junction) and a tick along its facing. A green post marks each power source |
 | route_markers | A short post at every route marker along the lines: cyan on a live line, red on a dead one |
 | markers | The start point and the apex seed |
@@ -57,6 +58,10 @@ Two toggles draw nothing themselves:
 
 - **decorations**: the game's decoration (boulders, rock litter, biotic props, vents) in the preview, and in the map view while **full_build** is on.
 - **full_build** (#2392), off by default: each run's map is also built in the map view as the preview builds it (`TerrainLabDiveBuild`): the 2 m detail ground filling in nearest the start first, decoration within 100 m of the orbit pivot, the cables, vaults and power plant, the sensor array and the pad outlines. The macro mesh hides under it, and the lines and overlays still draw on top. It costs a few seconds a run, and a new run replaces a build still filling in. While a build stands, the editor's `water_view_strength` and `water_absorb_strength` globals are set to the Lab's 5 % and 10 %, as in the preview, so deep ground stays readable; they go back to 100 % when it is switched off. Those globals are shared, so other 3D views in the editor see the lighter water meanwhile.
+
+## Formations stage
+
+After the late gate, the run finds the cliff faces that will carry a carved rock formation (`RockFormations`, the same call the generator makes), from the finished heights, the landforms (for the seamounts), the feature fields (for the chasms), the placed sites and the **Formation** group of the rules. Editing a formation rule re-runs only this stage. Turn on the **formations** layer to see the guides.
 
 ## Network stage
 

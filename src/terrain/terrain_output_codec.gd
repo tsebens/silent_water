@@ -7,7 +7,7 @@ extends RefCounted
 ## corrupt or wrong-version buffer; it never returns a partial output. Timings are stored but are not part of equality.
 
 ## Bump when the byte layout changes.
-const FORMAT_VERSION: int = 1
+const FORMAT_VERSION: int = 2
 const MAGIC: PackedByteArray = [0x53, 0x57, 0x54, 0x4f]  # "SWTO"
 const HEADER_SIZE: int = 44
 
@@ -15,7 +15,7 @@ const HEADER_SIZE: int = 44
 const FIELDS: PackedStringArray = [
 	"ok", "stopped_at", "seed_value", "reasons", "height", "sediment", "accumulation", "features", "vents",
 	"landform_classes", "biome_map", "start", "apex_seed", "territory", "territory_cells", "placements",
-	"pad_levels", "network", "early_verdict", "late_verdict", "log", "timings_ms",
+	"pad_levels", "network", "formations", "early_verdict", "late_verdict", "log", "timings_ms",
 ]
 
 
@@ -39,6 +39,7 @@ static func encode(out: TerrainOutput) -> PackedByteArray:
 		"placements": _placements_to(out.placements),
 		"pad_levels": out.pad_levels,
 		"network": _network_to(out.network),
+		"formations": _formations_to(out.formations),
 		"early_verdict": _early_to(out.early_verdict),
 		"late_verdict": _late_to(out.late_verdict),
 		"log": out.log,
@@ -94,7 +95,7 @@ static func _from_dict(d: Dictionary) -> TerrainOutput:
 		"vents": TYPE_PACKED_VECTOR3_ARRAY, "landform_classes": TYPE_PACKED_BYTE_ARRAY, "biome_map": TYPE_NIL,
 		"start": TYPE_VECTOR3, "apex_seed": TYPE_VECTOR3, "territory": TYPE_PACKED_BYTE_ARRAY,
 		"territory_cells": TYPE_INT, "placements": TYPE_DICTIONARY, "pad_levels": TYPE_DICTIONARY,
-		"network": TYPE_NIL, "early_verdict": TYPE_NIL, "late_verdict": TYPE_NIL, "log": TYPE_PACKED_STRING_ARRAY,
+		"network": TYPE_NIL, "formations": TYPE_ARRAY, "early_verdict": TYPE_NIL, "late_verdict": TYPE_NIL, "log": TYPE_PACKED_STRING_ARRAY,
 		"timings_ms": TYPE_DICTIONARY,
 	}
 	for key: String in FIELDS:
@@ -139,6 +140,11 @@ static func _from_dict(d: Dictionary) -> TerrainOutput:
 		o.placements[k] = placed
 	o.pad_levels = d["pad_levels"]
 	o.network = _network_from(d["network"], failed)
+	for row: Variant in d["formations"] as Array:
+		var fm: RockFormations.Formation = _formation_from(row)
+		if fm == null:
+			return null
+		o.formations.append(fm)
 	o.early_verdict = _early_from(d["early_verdict"], failed)
 	o.late_verdict = _late_from(d["late_verdict"], failed)
 	o.log = d["log"]
@@ -253,6 +259,48 @@ static func _placed_from(v: Variant, failed: Array[bool]) -> TerrainPlacement.Pl
 	p.footprint_m = d["footprint_m"]
 	p.cell = d["cell"]
 	return p
+
+
+# --- formations ---
+
+static func _formations_to(list: Array[RockFormations.Formation]) -> Array:
+	var out: Array = []
+	for fm: RockFormations.Formation in list:
+		out.append({"index": fm.index, "seed": fm.seed_value, "kind": fm.kind, "closed": fm.closed, "step_m": fm.step_m,
+				"line": fm.line, "tangent": fm.tangent, "normal": fm.normal, "top": fm.top, "foot": fm.foot,
+				"foot_v": fm.foot_v})
+	return out
+
+
+static func _formation_from(v: Variant) -> RockFormations.Formation:
+	if typeof(v) != TYPE_DICTIONARY:
+		return null
+	var d: Dictionary = v
+	if not (_has(d, "index", TYPE_INT) and _has(d, "seed", TYPE_INT) and _has(d, "kind", TYPE_STRING_NAME)
+			and _has(d, "closed", TYPE_BOOL) and _has(d, "step_m", TYPE_FLOAT)):
+		return null
+	for key: String in ["line", "tangent", "normal"]:
+		if not _has(d, key, TYPE_PACKED_VECTOR2_ARRAY):
+			return null
+	for key: String in ["top", "foot", "foot_v"]:
+		if not _has(d, key, TYPE_PACKED_FLOAT32_ARRAY):
+			return null
+	var fm: RockFormations.Formation = RockFormations.Formation.new()
+	fm.index = d["index"]
+	fm.seed_value = d["seed"]
+	fm.kind = d["kind"]
+	fm.closed = d["closed"]
+	fm.step_m = d["step_m"]
+	fm.line = d["line"]
+	fm.tangent = d["tangent"]
+	fm.normal = d["normal"]
+	fm.top = d["top"]
+	fm.foot = d["foot"]
+	fm.foot_v = d["foot_v"]
+	var n: int = fm.line.size()
+	if fm.tangent.size() != n or fm.normal.size() != n or fm.top.size() != n or fm.foot.size() != n or fm.foot_v.size() != n:
+		return null
+	return fm
 
 
 # --- network ---

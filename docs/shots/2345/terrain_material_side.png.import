@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cvq78j5kyyamr"
-path="res://.godot/imported/normal.jpg-3405ba0610aaadc08ff7fa745949dc73.ctex"
+uid="uid://bge1wi7kbr3mm"
+path="res://.godot/imported/terrain_material_side.png-65e6d0ea865a7a86b12fae1e070b9562.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/materials/library/Metal046B/normal.jpg"
-dest_files=["res://.godot/imported/normal.jpg-3405ba0610aaadc08ff7fa745949dc73.ctex"]
+source_file="res://docs/shots/2345/terrain_material_side.png"
+dest_files=["res://.godot/imported/terrain_material_side.png-65e6d0ea865a7a86b12fae1e070b9562.ctex"]
 
 [params]
 

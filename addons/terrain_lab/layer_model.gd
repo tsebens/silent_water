@@ -21,6 +21,13 @@ const SHALLOW: StringName = &"shallow"
 ## The network layout: every line a ribbon coloured and sized by gauge (a dead line dark, with a red cross at a
 ## break), a disc and post per junction sized by its kind, and a post at each power source.
 const NETWORK: StringName = &"network"
+## The rock formations (M36): each guide as a ribbon along its cliff face, with a tick out to the face's foot every
+## [constant FORMATION_TICK_M] and a post at its first sample, numbered by its index in the output.
+const FORMATIONS: StringName = &"formations"
+const FORMATION_SWATCH: StringName = &"light_infra_red"
+const FORMATION_TICK_SWATCH: StringName = &"light_work_white"
+const FORMATION_WIDTH_M: float = 4.0
+const FORMATION_TICK_M: float = 20.0
 ## A short post at every route marker of the network.
 const ROUTE_MARKERS: StringName = &"route_markers"
 ## Palette swatch per line gauge (1 field, 2 trunk, 3 hub), and for a dead line.
@@ -46,7 +53,7 @@ const WEIGHT_SWATCHES: Array[StringName] = [&"floor_silt", &"floor_sand", &"flor
 const FEATURES: Array[StringName] = [&"cliff", &"vent", &"cave", &"chasm"]
 const ORDER: Array[StringName] = [DEPTH, SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave",
 		&"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS,
-		PLACEMENTS, MARKERS, NETWORK, ROUTE_MARKERS, DECORATIONS, FULL_BUILD]
+		PLACEMENTS, MARKERS, FORMATIONS, NETWORK, ROUTE_MARKERS, DECORATIONS, FULL_BUILD]
 ## Layers drawn into the texture (the rest are line geometry).
 const TEXTURED: Array[StringName] = [SEDIMENT, ROCK, LANDFORM, BIOME, SHALLOW, TERRITORY, &"cliff", &"vent", &"cave", &"chasm", &"weight_mud", &"weight_sand", &"weight_gravel", &"weight_rock", &"weight_cliff", CANDIDATES, CONTOURS]
 
@@ -317,6 +324,30 @@ func network_lines(out: TerrainOutput) -> Array[Dictionary]:
 		if l.has_break():
 			row["break_pos"] = point_along(l.polyline, l.break_at_m)
 		rows.append(row)
+	return rows
+
+
+## One row per rock formation: `index`, `points` (the guide on the ground, world m), `ticks` (pairs of points, from
+## the guide out to the face's foot), `length` and `drop` (median, m) and `color`.
+func formation_rows(out: TerrainOutput, grid: TerrainGrid) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if out == null or grid == null:
+		return rows
+	var c: Color = Palette.main().color(FORMATION_SWATCH)
+	for fm: RockFormations.Formation in out.formations:
+		var pts: PackedVector3Array = PackedVector3Array()
+		for p: Vector2 in fm.line:
+			pts.append(Vector3(p.x, grid.sample(p.x, p.y), p.y))
+		if fm.closed and not fm.line.is_empty():
+			pts.append(pts[0])
+		var ticks: PackedVector3Array = PackedVector3Array()
+		var every: int = maxi(1, roundi(FORMATION_TICK_M / fm.step_m))
+		for i: int in range(0, fm.size(), every):
+			var f: Vector2 = fm.line[i] + fm.normal[i] * fm.foot_v[i]
+			ticks.append(pts[i])
+			ticks.append(Vector3(f.x, grid.sample(f.x, f.y), f.y))
+		rows.append({"index": fm.index, "points": pts, "ticks": ticks, "length": fm.length_m(),
+				"drop": fm.median_drop(), "color": c})
 	return rows
 
 

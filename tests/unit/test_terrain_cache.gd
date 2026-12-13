@@ -5,8 +5,8 @@ extends TestCase
 ## Digest of the fixed-seed output below (see _golden). When it no longer matches, the generator's output changed:
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
-const GOLDEN_VERSION: int = 9
-const GOLDEN_DIGEST: String = "614daf90834f25e4909d5d14825f94ff495f3ffb4813d7b9e1b6d73895aaacfe"
+const GOLDEN_VERSION: int = 10
+const GOLDEN_DIGEST: String = "8202a9008b99446bbca7d32e4a7ab123c16f959001d337aa57f2688ae9f3ae20"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0
@@ -98,10 +98,25 @@ func _golden(out: TerrainOutput) -> String:
 		parts.append([str(id), p.x, p.y, p.z, p.footprint_m])
 	if out.network != null:
 		parts.append(_network_guard(out.network))
+	parts.append(_formations_guard(out))
 	var ctx: HashingContext = HashingContext.new()
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
 	return ctx.finish().hex_encode()
+
+
+## What the golden digest holds of the formations: each one's index, seed, ring flag, sample count, and its length,
+## ends and median drop to 0.1 m. Not the raw samples: they pass through exp and normalisation, whose last bit can
+## differ between machines (as the network's leads, #2385).
+func _formations_guard(out: TerrainOutput) -> Array:
+	var rows: Array = []
+	var r: Callable = func(v: float) -> float: return snappedf(v, 0.1)
+	for fm: RockFormations.Formation in out.formations:
+		var a: Vector2 = fm.line[0]
+		var b: Vector2 = fm.line[fm.size() - 1]
+		rows.append([fm.index, fm.seed_value, fm.closed, fm.size(), r.call(fm.length_m()), r.call(a.x), r.call(a.y),
+				r.call(b.x), r.call(b.y), r.call(fm.median_drop())])
+	return rows
 
 
 func test_golden_digest_guards_generator_version() -> void:
@@ -124,7 +139,7 @@ func _golden_parts(out: TerrainOutput) -> Dictionary:
 	var named: Dictionary = {"height": out.height.data, "sediment": out.sediment.data,
 			"accumulation": out.accumulation.data, "start": out.start, "territory": out.territory,
 			"pad_levels": out.pad_levels, "landform_classes": out.landform_classes,
-			"placements": str(out.placements.keys()), "network": _network_guard(out.network).sha256_text().left(12) if out.network != null else ""}
+			"placements": str(out.placements.keys()), "formations": _formations_guard(out), "network": _network_guard(out.network).sha256_text().left(12) if out.network != null else ""}
 	var res: Dictionary = {}
 	for k: String in named:
 		res[k] = var_to_bytes(named[k]).hex_encode().sha256_text().left(12)
