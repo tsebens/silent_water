@@ -39,6 +39,8 @@ Concept #2365 (design note #2265, rounds 43, 44 and 50). **Anything swappable ha
 | `unit_sampling_probe.png` | The **sampling probe**. A tall SAMPLE tube that fills like a liquid level (the sample, or a reading's progress), a TEMP dial with a red band, a COOLING lamp (lit during a cool-down after overheating), and the RETRACT / EXTEND lever that pushes the probe into a vent and pulls it out to cool. Deploy / stow only puts the probe out from the hull |
 | `unit_tow_winch.png` | The **tow winch**. A wide TENSION dial (green working band, red at the top), an IN / HOLD / OUT lever for the line, a LATCHED lamp (the line is on the tow eye) and a RELEASE button. The operator calls the tension to the pilot |
 | `unit_camera_boom.png` | The **camera boom**. A small monitor of grainy black-and-white video (real video, as on the arm), a SHOT lamp (lit when the current view would satisfy an open shot), the SHUTTER button, and a LEFT counter (shots still to get) |
+| `unit_side_scan_sled.png` | The **side-scan sled**. A green map screen of the survey area seen from above (scanned strips filled, the rest dark, a marker for the sub with a bar for the swath, gaps left dark), a HEIGHT meter with a green band, the SCAN switch and a PING lamp. The screen's job is to show the operator where the sub needs to be and whether it is there |
+| `unit_water_jet.png` | The **water jet**. A POWER lever (LOW to HIGH), a PRESSURE dial with a green working band, and a square JET button |
 
 **What is fixed** (Tristan, 2026-12-10):
 - **The same family as the major control module, smaller:** worn grey steel, the same top row (power top left, status strip, deploy / stow top right), a matte-black tool plate, an orange handle. A player should see at once that it is a control module, and that it is for a minor module.
@@ -49,4 +51,4 @@ Concept #2365 (design note #2265, rounds 43, 44 and 50). **Anything swappable ha
 
 - **Tool names:** not on the plates for now. If they are added, they go in one pre-set spot on the shell, not on each plate.
 
-**Slips to ignore:** the status strip's glyphs are placeholder; the cradle's plate carries its name (see above); the probe's lever handle slightly overhangs the plate edge; the winch's needle sits nearer the red than a normal tow; the camera's LEFT counter reads 082 (it counts a short shot list).
+**Slips to ignore:** the status strip's glyphs are placeholder; the cradle's plate carries its name (see above); the probe's lever handle slightly overhangs the plate edge; the winch's needle sits nearer the red than a normal tow; the camera's LEFT counter reads 082 (it counts a short shot list); the side-scan screen draws the area as a plain rectangle (areas vary in shape) and its strips as straight lanes; the water jet's lever handle is drawn oversized.

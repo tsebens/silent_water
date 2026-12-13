@@ -518,7 +518,7 @@ Draft (#1986, #2265 rounds 24 to 48). There are **23 mission types in five class
 - **Sampling** (E). Each job names one variant. **Core:** drill to depth, snap, catch, pull up (coring drill ★★★; hand drill ★★ for a short core). **Plume:** hold the sub inside a hot, buffeting plume while the probe fills; drifting out only pauses it (probe ★★★; sample kit ★★ at the cooler edge). **Vent:** push the probe into the throat and pull out before it overheats; the reading resumes where it stopped (probe ★★★ only).
 - **Specimen capture** (E). Find the animal, close in quietly, net it, reel it in to the **hull specimen box**. Tools: net and tag launcher ★★★; hand net ★★ for small, slow animals. Large animals need the launcher.
 - **Flora harvest** (E). Bring back living specimens. **Containment follows the carrier:** a diver puts a small specimen in a hand canister; the arm carries a large one to the specimen box on the hull. **Freshness:** the cut sets the starting points (knife roughest, cutting arm cleaner), they decay until the specimen is contained and slowly after, and below a threshold it turns from healthy to unhealthy. Tools: manipulator arm ★ (required for large specimens), cutting arm ★. Hand: sample kit ★★.
-- **Seabed survey** (M). Fly lanes over a marked box until 80% is covered; more pays more. A centre line in track and height has a generous band of full coverage; outside it the strip narrows gradually. The box, the route and the gaps are on the map. Tools: side-scan sled ★★★ (active sonar: long, loud, predictable), camera boom ★★ (silent, strobes, many more lanes).
+- **Seabed survey** (M). Fly lanes over a marked box until 80% is covered; more pays more. A centre line in track and height has a generous band of full coverage; outside it the strip narrows gradually. The area's shape varies from job to job and is small enough to cover in a few snaking passes. The area, the route and the gaps are on the map, and the sled's control unit has its own map screen that shows the operator where the sub needs to be and whether it is there. How this plays is open (#2420): slow, precise piloting for a long time risks feeling like a chore. Tools: side-scan sled ★★★ (active sonar: long, loud, predictable), camera boom ★★ (silent, strobes, many more lanes).
 - **Photography** (E). A plain shot list; each shot is accepted or not, and an indicator on the camera lights when the view would satisfy an open shot. Pay follows how hard the shot is to get, not how good it looks. Living subjects are the advanced tier. Tools: camera boom ★★★. Hand: camera ★★.
 
 **Infrastructure**
@@ -933,6 +933,7 @@ Steam integration and in-game voice, expeditions, cargo, divers, facilities, upg
 
 - Whether the tow winch on the minor module rack leaves its operator only staring at a tension gauge; if so it moves back to the pilot (#2365)
 - Whether pipeline inspection holds interest: with obvious faults, the traverse has to carry it
+- Whether the seabed survey is fun or a chore: slow, precise piloting along lanes for a long time (#2420)
 - Crews losing the sub on purpose to reset damage, which the recovery model is meant to prevent
 - Upgrades making later play too easy
 - Sonar becoming a chore
