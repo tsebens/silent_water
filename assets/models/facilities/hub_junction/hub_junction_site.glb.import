@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dvbuqfphn3i2e"
-path="res://.godot/imported/hub_junction_exterior.glb-3e9e71f037a3e6dcd5b0ce4bd063b564.scn"
+uid="uid://b5bwd2s8t2o7a"
+path="res://.godot/imported/hub_junction_site.glb-d08205b138500d1b2170c6c94b466dfb.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/hub_junction/hub_junction_exterior.glb"
-dest_files=["res://.godot/imported/hub_junction_exterior.glb-3e9e71f037a3e6dcd5b0ce4bd063b564.scn"]
+source_file="res://assets/models/facilities/hub_junction/hub_junction_site.glb"
+dest_files=["res://.godot/imported/hub_junction_site.glb-d08205b138500d1b2170c6c94b466dfb.scn"]
 
 [params]
 

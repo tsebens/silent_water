@@ -430,7 +430,7 @@ def default_cameras(report: dict) -> list[dict]:
     lo, hi = report["bounds_m"]["min"], report["bounds_m"]["max"]
     mid = [(lo[i] + hi[i]) / 2 for i in range(3)]
     mid[1] = max(mid[1], 0.0)
-    r = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - max(lo[1], 0.0)) * 1.25 + 3.0
+    r = max(hi[0] - lo[0], hi[2] - lo[2], hi[1] - max(lo[1], 0.0)) * 0.85 + 2.0
     out = []
     for name, dx, dz in (("front_east", 0.75, -1.0), ("front_west", -0.75, -1.0), ("back_east", 0.75, 1.0), ("back_west", -0.75, 1.0)):
         out.append({"name": name, "pos": [round(mid[0] + dx * r, 2), round(mid[1] + 0.45 * r, 2), round(mid[2] + dz * r, 2)],
@@ -464,6 +464,8 @@ def cmd_review(a) -> int:
             sheet.paste(t, ((i % cols) * w, (i // cols) * h))
         (s.asset / "review").mkdir(exist_ok=True)
         out = s.asset / "review" / f"{s.stem}_review.jpg"
+        if sheet.width > 1920:
+            sheet = sheet.resize((1920, sheet.height * 1920 // sheet.width), Image.LANCZOS)
         sheet.save(out, quality=88)
         print(f"    wrote {res(out)}")
     return 0
