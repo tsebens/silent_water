@@ -71,7 +71,8 @@ func test_structure_stands_on_the_pad_within_its_footprint() -> void:
 		var b: AABB = pylon.global_transform.affine_inverse() * m.global_transform * m.get_aabb()
 		total = b if first else total.merge(b)
 		first = false
-	expect(absf(total.position.y) < 0.05, "stands on the seabed: %s" % total)
+	# The baked plinth carries a 0.4 m skirt below the seabed, so uneven ground never shows a gap under it.
+	expect(total.position.y <= 0.0 and total.position.y >= -0.45, "stands on the seabed, its skirt just under it: %s" % total)
 	expect(total.end.y > 17.9 and total.end.y < 18.1, "18 m to the mast's tip: %s" % total)
 	expect(total.size.x <= 9.05 and total.size.z <= 9.05, "within the plinth's 9 m footprint: %s" % total)
 	pylon.queue_free()

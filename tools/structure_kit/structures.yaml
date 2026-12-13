@@ -79,3 +79,20 @@ structures:
     program: tools/structure_kit/structures/drone_bay_hangar.kiln.js
     asset: assets/models/facilities/drone_bay/hangar
     bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+
+  # The air depot's works: the tank yard and the docking gantry (#2425).
+  air_depot_works:
+    program: tools/structure_kit/structures/air_depot_works.kiln.js
+    asset: assets/models/facilities/air_depot/works
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+    materials:
+      infra_metal: {look: painted_steel, name: steel_worn}
+      infra_metal_light: {look: painted_steel, name: steel_worn}
+      pipe_metal: {look: painted_steel, name: steel_worn}
+
+  # The deterrent pylon: plinth, column, fins, collar, emitter and mast (#2428).
+  deterrent_pylon_tower:
+    program: tools/structure_kit/structures/deterrent_pylon_tower.kiln.js
+    asset: assets/models/facilities/deterrent_pylon/tower
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+    materials: *worn_steel

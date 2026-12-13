@@ -99,7 +99,8 @@ func test_bounds_sit_inside_the_programs_pad() -> void:
 	expect(b.size.x > 20.0, "the depot is built, not empty (width %.1f m)" % b.size.x)
 	expect(b.position.x >= PAD_X.x and b.end.x <= PAD_X.y, "x %.1f..%.1f inside the pad %s" % [b.position.x, b.end.x, PAD_X])
 	expect(b.position.z >= PAD_Z.x and b.end.z <= PAD_Z.y, "z %.1f..%.1f inside the pad %s" % [b.position.z, b.end.z, PAD_Z])
-	expect(b.position.y > -0.05, "nothing below the seabed")
+	# The baked works carry a 0.4 m skirt below the seabed, so uneven ground never shows a gap under them.
+	expect(b.position.y > -0.45, "nothing deeper than the works' skirt under the seabed (%.2f)" % b.position.y)
 	expect(b.end.y < 14.0, "nothing above the chamber (top %.1f m)" % b.end.y)
 
 
