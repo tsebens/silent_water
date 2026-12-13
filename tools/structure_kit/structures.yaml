@@ -66,3 +66,11 @@ structures:
     detail: lean
     asset: assets/models/facilities/hub_junction/vault
     bake: {bevel_m: 0.04, edge_m: 0.18}
+
+  sensor_array_node:
+    program: tools/structure_kit/structures/sensor_array_node.kiln.js
+    asset: assets/models/facilities/sensor_array/node
+    bake: {bevel_m: 0.04, edge_m: 0.18}
+    materials:
+      infra_metal: {look: painted_steel, name: steel_worn}
+      infra_metal_light: {look: painted_steel, name: steel_worn}
