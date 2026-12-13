@@ -38,9 +38,24 @@ var pad_levels: Dictionary = {}
 var network: NetworkRecord = null
 ## The cliff faces that carry a rock formation, in order ([RockFormations], M36). Empty before the late gate passes.
 var formations: Array[RockFormations.Formation] = []
+## The cells of [member height] the seabed cut lowered (M36.3), and their heights before it: the rock formations are
+## carved on the ground as it was ([method natural_height]).
+var uncut_cells: PackedInt32Array = PackedInt32Array()
+var uncut_heights: PackedFloat32Array = PackedFloat32Array()
 
 var early_verdict: TerrainEarlyGate.Verdict = null
 var late_verdict: TerrainLateGate.Verdict = null
 var log: PackedStringArray = PackedStringArray()
 ## Stage name to milliseconds. Timing differs between runs; nothing else here does.
 var timings_ms: Dictionary = {}
+
+
+## [member height] as it was before the seabed cut: a new grid (the height itself when nothing was cut).
+func natural_height() -> TerrainGrid:
+	if height == null or uncut_cells.is_empty():
+		return height
+	var g: TerrainGrid = TerrainGrid.create(height.nx, height.nz, height.cell_m)
+	g.data = height.data.duplicate()
+	for k: int in uncut_cells.size():
+		g.data[uncut_cells[k]] = uncut_heights[k]
+	return g

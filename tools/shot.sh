@@ -12,6 +12,8 @@
 #          --tiling on|off (stochastic tiling) and --bench <n> (mean frame time over n frames), and no --depth or --sheet.
 # Cameras: the program's ids (midships_forward, pilot_view, ...), pilot_eye, outside_<bow|stern|port|starboard|top|bottom>,
 #          bank_top / bank_edge (world cameras on the terrain's shallows; they ignore --depth).
+#          formation (a world camera out in front of the rock formation nearest the start, once it has streamed in;
+#          it ignores --depth).
 #          biome_<mud_flat|reef|sediment_plain|vent_field|hard_ground> (world cameras in the heart of that biome on the 2 m
 #          detail ground; --views diver,sub,far picks the views, default all three, tiled with captions; they ignore --depth).
 # Needs a display: on a headless runner use `xvfb-run -a tools/shot.sh ...` after the setup-render action.

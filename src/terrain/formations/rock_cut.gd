@@ -127,6 +127,9 @@ class Result:
 	extends RefCounted
 	var height: TerrainGrid = null
 	var profiles: Array[Profile] = []
+	## The cells the cut lowered, and their heights before it (the carve stands on the ground as it was, M36.5).
+	var uncut_cells: PackedInt32Array = PackedInt32Array()
+	var uncut_heights: PackedFloat32Array = PackedFloat32Array()
 	var log: PackedStringArray = PackedStringArray()
 
 
@@ -150,6 +153,9 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 	var most: float = 0.0
 	for k: int in height.data.size():
 		var d: float = height.data[k] - res.height.data[k]
+		if d > 0.0:
+			res.uncut_cells.append(k)
+			res.uncut_heights.append(height.data[k])
 		if d > 0.05:
 			lowered += 1
 		most = maxf(most, d)
