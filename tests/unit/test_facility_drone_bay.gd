@@ -18,7 +18,7 @@ const ANCHORS: Dictionary = {
 	&"beacon": Vector3(7.5, 9.9, 7.0),
 }
 ## The program's pad (x -16.3..16.3, z -10.3..22) plus the offpad lost drone out to (-36.4, -47).
-const PAD: AABB = AABB(Vector3(-36.5, -0.1, -47.1), Vector3(52.9, 12.0, 69.2))
+const PAD: AABB = AABB(Vector3(-36.5, -0.5, -47.1), Vector3(52.9, 12.4, 69.2))
 
 
 func _aabb_of(root: Node3D, node: Node3D) -> AABB:
@@ -72,7 +72,8 @@ func test_bounds_sit_inside_the_pad_and_the_lost_drone() -> void:
 	var whole: AABB = _aabb_of(bay, bay)
 	expect(PAD.encloses(whole), "the scene's bounds %s sit inside the pad and the lost drone %s" % [whole, PAD])
 	var ext: AABB = _aabb_of(bay, bay.get_node("Exterior") as Node3D)
-	expect(absf(ext.position.y) < 0.05, "the plinth is on the seabed (%.3f)" % ext.position.y)
+	# The baked plinth carries a 0.4 m skirt below the seabed, so uneven ground never shows a gap under it.
+	expect(ext.position.y <= 0.0 and ext.position.y >= -0.45, "the plinth's skirt is just under the seabed (%.3f)" % ext.position.y)
 	expect(ext.encloses(_aabb_of(bay, bay.get_node("Interior") as Node3D)), "the interior is inside the exterior")
 	var lost: AABB = _aabb_of(bay, bay.get_node("LostDrone") as Node3D)
 	expect(lost.position.z < -40.0, "the lost drone lies off the pad (z %.1f)" % lost.position.z)

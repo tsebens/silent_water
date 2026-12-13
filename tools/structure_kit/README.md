@@ -143,11 +143,11 @@ the model into one mesh and drops its empty nodes, which is why the sockets are 
 | `bake.edge_m` | The edge mask's radius: how far wear reaches in from an edge. About a twentieth of the structure's height |
 | `bake.size` | The maps' side in pixels: 2048 up to about 10 m, 4096 for a building |
 | `bake.cage_m`, `ray_m`, `weld_m`, `smooth_deg` | The baker's cage, ray reach, vertex weld and smoothing angle; rarely changed |
-| `materials.<role>` | `look: <name>` binds a look from `assets/palette/looks` to this asset's maps (a `MaterialInstance`, `docs/palette.md`). `copy: <path>` copies another asset's wear material and binds the copy to this asset's maps. A role not listed takes its role material |
+| `materials.<role>` | `look: <name>` binds a look from `assets/palette/looks` to this asset's maps (a `MaterialInstance`, `docs/palette.md`). By default `concrete` takes `concrete_cast` and `concrete_dark` takes `concrete_cast_dark`. `copy: <path>` (rarely needed) copies another asset's wear material and binds the copy to this asset's maps. A role not listed, and without a default, takes its role material |
 
 **Materials without a bake.** `structure.py materials <slug>` rewrites the materials and the scene from the manifest
-and leaves the mesh and maps alone. Use it after changing a `materials` entry, or when a copied material's source
-changed.
+and leaves the mesh and maps alone (`--all` for every structure). Use it after changing a `materials` entry.
+Tuning a look needs nothing here: the materials are instances of it and follow it live.
 
 **The stamp and `check`.** `build` records a hash of what went in: the program and its kit, the two bake scripts
 here, the bake settings and the kiln version; and a second hash of the materials entries and the files they copy.
@@ -159,15 +159,16 @@ every structure-kit structure (about four minutes each for a vault, twenty for t
 
 **The steps `build` runs**, for when one fails: `assemble.mjs` and kiln (the model); `bake/prep_bpy.py` (join the
 parts, weld, cull buried faces, bevel a high-poly); cadkit's baker (UVs, normal, AO); `bake/edges_bpy.py` (the wide
-edge mask at the structure's scale); then the materials, scene and stamp. The concrete wear shader and its texture
-sets are described in `tools/kiln_spike/README.md`, "The power plant".
+edge mask at the structure's scale); then the materials, scene and stamp. The concrete looks
+(`assets/palette/looks/concrete_*.tres`, Tristan's to tune) are listed in `docs/palette.md`; their wear shader and
+texture sets are described in `tools/kiln_spike/README.md`, "The power plant".
 
 **The first-batch programs.** Four structures (the field and trunk junction vaults, the access cube with and
 without its slab) are written against the earlier `tools/kiln_kit/kit.js`; their entries say `kit: kiln_kit`, and
 their scenes have no socket markers (cadkit reads their `sockets.json`). They move onto this kit under #2404.
 
 **The power plant trial.** `assets/models/facilities/power_plant/hall_kit/` is the kit-built hall
-(`power_plant.kiln.js`) with the plant's concrete materials, beside the locked `hall/`, which the game still uses.
+(`power_plant.kiln.js`) on the `concrete_panel` look, beside the locked `hall/`, which the game still uses.
 
 Limits found there:
 

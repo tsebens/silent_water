@@ -158,7 +158,9 @@ collision boxes. After changing the kiln program, run every step below again, th
    pit and roughen, edges crack, spall and turn lighter (Tristan's review).
    The layers are broken up by object-space noise and blended by each set's
    height; the sets are object-space triplanar so board marks run level. `SurfaceMaterialMap`
-   (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name.
+   (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name. The tuned parameters live in
+   the looks `assets/palette/looks/concrete_cast.tres`, `concrete_cast_dark.tres` and `concrete_panel.tres`; the hall's
+   three materials are `MaterialInstance`s of them that add only the hall's maps (`docs/palette.md`).
 5. **Renders.** `xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn <out> assets/models/facilities/power_plant/hall/cameras.json --seabed`
 
 **Frame:** the kiln program builds in the game's site frame (x east, y up, front toward -z), point for point. The
