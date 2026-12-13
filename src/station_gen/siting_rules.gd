@@ -23,6 +23,11 @@ extends Resource
 @export var slab_m: float = 1.0
 ## Stilts lift the floor this far above the highest ground under them (m).
 @export var stilt_clearance_m: float = 0.5
+## A late pad (M32.4) is level this far past the structure's supported footprint (m)...
+@export var pad_margin_m: float = 1.0
+## ...and blends back to the natural ground over this distance (m). Under a structure on stilts the ground is only
+## cut to below its floor, with the same blend.
+@export var pad_blend_m: float = 6.0
 ## Ground counts as a drop when it is this far below the floor (m): under a cantilever's overhang, in front of a
 ## dock's collar, or ahead of an edge structure.
 @export var drop_min_m: float = 4.0

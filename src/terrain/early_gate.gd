@@ -25,7 +25,7 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 	var by_need: Dictionary = {}
 	var margin: float = rules.gate.candidate_edge_margin_m
 	for s: StationEntry in stations.stations:
-		var key: Array = [s.depth_band, s.footprint_m, s.max_relief_m]
+		var key: Array = [s.depth_band, s.footprint_m, s.max_relief_m, s.core_m]
 		if not by_need.has(key):
 			by_need[key] = candidate_mask(height, preset, s, margin)
 		var mask: PackedByteArray = by_need[key]
@@ -35,8 +35,8 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 		v.counts[s.id] = n
 		if n == 0:
 			v.ok = false
-			v.reasons.append("%s: no ground in (%.0f, %.0f) within %.0f m relief over a %.0f m footprint (%d cells in band)"
-					% [s.id, s.depth_band.x, s.depth_band.y, s.max_relief_m, s.footprint_m, _in_band(height, s)])
+			v.reasons.append("%s: no ground in (%.0f, %.0f) within %s (%d cells in band)"
+					% [s.id, s.depth_band.x, s.depth_band.y, s.relief_text(), _in_band(height, s)])
 	v.elapsed_ms = Time.get_ticks_msec() - t0
 	v.log.append("early gate: %s, %d stations, %d ms" % ["pass" if v.ok else "FAIL", stations.stations.size(), v.elapsed_ms])
 	v.log.append_array(v.reasons)
@@ -44,13 +44,14 @@ static func check(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, s
 
 
 ## One byte per cell: 1 where the station could be placed (band, edge margin and pad relief), row-major like
-## [TerrainGrid]. The relief window is the disc of the footprint radius, at least one cell.
+## [TerrainGrid]. The relief window is the disc of [method StationEntry.relief_cells]: the footprint, or a loose
+## site's core.
 static func candidate_mask(height: TerrainGrid, preset: MapPreset, s: StationEntry, edge_margin_m: float) -> PackedByteArray:
 	var nx: int = height.nx
 	var nz: int = height.nz
 	var out: PackedByteArray = PackedByteArray()
 	out.resize(nx * nz)
-	var r: int = maxi(int(round(s.footprint_m / preset.cell_m)), 1)
+	var r: int = s.relief_cells(preset.cell_m)
 	var edge: int = int(ceil(edge_margin_m / preset.cell_m))
 	# The disc as one half-width per row offset.
 	var half: PackedInt32Array = PackedInt32Array()
