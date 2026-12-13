@@ -74,3 +74,8 @@ structures:
     materials:
       infra_metal: {look: painted_steel, name: steel_worn}
       infra_metal_light: {look: painted_steel, name: steel_worn}
+
+  drone_bay_hangar:
+    program: tools/structure_kit/structures/drone_bay_hangar.kiln.js
+    asset: assets/models/facilities/drone_bay/hangar
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
