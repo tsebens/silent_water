@@ -46,3 +46,13 @@ side galleries, and the contract terminal fore of the sub, under the fore platfo
 Shot 3 used round 2's `b` as a style reference. With the reference, shots 1, 2 and 4 copied its camera and ignored
 the layout (kept in `round3/rejected/`), so they were re-made text-only (`NOREF=1`), with the style written out.
 Text-only follows the layout but over-shoots the wear in places.
+
+**Pick (Tristan):** the aft-gallery view (shot 1) looks best: the map table up near the far wall with a large display
+over it. The map-table view (shot 2) has the sub maintenance terminal and the aft lab right, and its colour is
+wanted more widely: restrained, but enough to give texture and depth to otherwise monochrome steel.
+
+## Round 4 (2026-12-14): one hero view
+
+`round4/round4.py` repaints round 3's shot 1 (camera and architecture kept) with shot 2 as a second reference: the
+maintenance terminal at the fore railing facing the sub, shot 2's warm painted frames, banded conduit and amber
+lights, and a little less grime. Three variants; the sub kept shot 1's battered look in all three.

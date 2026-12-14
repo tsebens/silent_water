@@ -1,0 +1,8 @@
+{
+  "model": "gemini-nano-banana-2.1",
+  "references": [
+    "round3/1_from_aft_gallery.jpg",
+    "round3/2_from_map_table.jpg"
+  ],
+  "prompt": "Repaint the FIRST image. Keep its camera, framing, perspective and architecture exactly: the view from the aft gallery looking fore down the double-height hall, the ring mezzanine, the stairs, the moon pool with its iris, the gantry, and the map table on the fore platform near the far wall with the large display above it. Changes: (1) The small four-person submarine hangs above the moon pool pointing AWAY from the camera, toward the fore platform; it is matte grey with safety-orange details, tidy and maintained, not battered. (2) On the fore platform, at the railing edge closest to the sub, add the SUB MAINTENANCE TERMINAL: a standing console with two screens, facing aft toward the sub, like the terminal in the SECOND image. (3) Bring in the colour of the SECOND image: warm rust-orange and ochre painted frames and trim, coloured bands on the conduit runs, amber practical lights, warm orange accents against the steel, while the map and screens stay cyan. Restrained, not loud: colour adds texture and depth to the steel. (4) Slightly less grime than the first image: clearly old and hard-worked but cared for, original shapes crisp. No people. No text, logos or readable labels. Concept art, 16:9."
+}
