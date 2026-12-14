@@ -166,7 +166,7 @@ func test_drawing_matches_the_program() -> void:
 	for k: StationLabDrawing.Link in d.links:
 		if k.required:
 			expect(k.routed, "a required tunnel %s-%s is routed" % [k.slot_a, k.slot_b])
-			expect(k.length_m <= k.max_length_m + 0.01, "a required tunnel within its length")
+			expect(k.length_m <= k.max_length_m * SITING.kit().detour_max + 0.01, "a required tunnel within its length and detour")
 		expect(k.points.size() >= 2, "a line for %s-%s" % [k.slot_a, k.slot_b])
 	var img: Image = d.ground_image(t.terrain)
 	expect(img != null, "a ground image")

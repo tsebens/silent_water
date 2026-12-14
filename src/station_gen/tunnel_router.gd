@@ -267,7 +267,7 @@ func _search(start: Vector2i, d_start: int, goal: Vector2i, d_goal: int) -> Arra
 			var t: int = turn_of(d, d_goal)
 			if t == 0 or (t <= 2 and run >= run_max):
 				return _trace(s, parent, runs)
-			continue
+			# Arrived at the wrong heading: carry on through, to come back round.
 		expanded += 1
 		if expanded > kit.max_expansions:
 			reason = "route search gave up"
