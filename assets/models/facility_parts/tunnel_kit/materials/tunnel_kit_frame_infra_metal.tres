@@ -12,8 +12,10 @@ parent = ExtResource("4_nd2gd")
 overrides = {
 &"ao_map": ExtResource("2_e41a1"),
 &"baked_normal": ExtResource("1_8wn6h"),
-&"edge_map": ExtResource("3_5caco")
+&"edge_map": ExtResource("3_5caco"),
+&"tile": 59.0
 }
 shader_parameter/baked_normal = ExtResource("1_8wn6h")
 shader_parameter/ao_map = ExtResource("2_e41a1")
 shader_parameter/edge_map = ExtResource("3_5caco")
+shader_parameter/tile = 59.0

@@ -9,11 +9,13 @@ extends RefCounted
 ## along the centre line into one mesh in real metres, a joint at every station ([method TunnelPath.stations]: piece
 ## ends, every [constant SWEEP_STEP_M] round a curve, and every knot), each joint mitred on plan and sheared, not
 ## tilted, so walls, glass and ribs stay vertical on a ramp. Concrete is textured in object space, so the mesh is never
-## scaled. The piece's baked maps belong to its own 1 m UVs, so the sweep makes its own from the section's known edges
-## (as the rock formations do from their bevels, [RockCarve]): every face along the run runs between two section
-## edges, each convex (an arris that wears) or concave (a crease that occludes) by how its neighbours meet it, and
-## carries its distance to each, for the wear shaders' edge and occlusion masks, with UVs in metres at the piece's
-## texel density. The sweep stops either side of a shaft and at the sockets, where the collars stand.
+## scaled. The piece's baked maps belong to its own 1 m UVs, so the sweep bakes its own from the section's known
+## edges (as the rock formations take theirs from their bevels, [RockCarve]; #2471): the faces along the run are laid
+## side by side across U, each between two section edges that are convex (an arris that wears) or concave (a crease
+## that occludes) by how its neighbours meet it, and V runs along the tunnel at the same density. The edge and AO maps
+## vary across U only, so they are a strip the wear shaders sample at UV as they sample any baked part's maps (their
+## baked maps clamp, so V past 1 reads the same row); the baked normal is flat. The sweep stops either side of a shaft
+## and at the sockets, where the collars stand.
 ##
 ## Ribs stand at most [constant RIB_EVERY_M] apart along the centre line (none inside a collar) and at the shaft's
 ## landings, with a steel frame between two; a stilt stands under a rib wherever the ground falls away below the slab.
@@ -48,17 +50,28 @@ const FOOT_PROUD_M: float = 0.15
 const STEP_THROUGH_M: float = 1.5
 ## The run piece's length along -Z (m).
 const RUN_PIECE_M: float = 1.0
-## The wear shaders' switch to read their masks from the mesh (concrete_wear, wear_blend; #2471).
-const MESH_MASKS: StringName = &"masks_from_mesh"
 ## A turn between two faces of the section under this (degrees) is a facet of a curve, not an edge; past
 ## [constant EDGE_FULL_DEG] it is a full edge.
 const EDGE_MIN_DEG: float = 15.0
 const EDGE_FULL_DEG: float = 45.0
-## A cap's distance to any edge (m): far enough that it carries no edge mask.
-const CAP_CLEAR_M: float = 10.0
+## The swept run's baked strip: pixels per metre across the section, the gap between two faces (m), and a clear band
+## at the end of the strip (no edge, open) that the caps read.
+const MAP_PX_PER_M: float = 512.0
+const GUTTER_M: float = 0.06
+const CLEAR_M: float = 0.12
+## The edge and occlusion masks, as the kit's own bakes make them: [peak at the edge, falloff (m)] for the edge mask,
+## [depth at a crease, falloff (m)] for the occlusion. Concrete's mask is wide (concrete_wear: about 0.6 at the arris,
+## 0.1 at 20 cm); steel's is a line under 1 cm wide (painted_steel wears from 0.15), as the kit's own steel bakes.
+const CONCRETE_EDGE: Vector2 = Vector2(0.6, 0.11)
+const CONCRETE_AO: Vector2 = Vector2(0.5, 0.3)
+const STEEL_EDGE: Vector2 = Vector2(0.6, 0.006)
+const STEEL_AO: Vector2 = Vector2(0.5, 0.08)
+## The texel density (UV units per metre) the UV-tiled looks (wear_blend's `tile`) are tuned at: the ladder's. A
+## baked surface at another density gets its `tile` scaled to keep the paint's size in metres.
+const LOOK_UV_PER_M: float = 2.5
 
-## Materials made to read their masks from the mesh, by the piece's material.
-static var _masked: Dictionary = {}
+## The swept run's baked materials, by the piece's material.
+static var _baked: Dictionary = {}
 
 
 ## The tunnel's geometry in world space. [param ground] maps a map position (x, z in metres) to the ground's height;
@@ -145,8 +158,8 @@ static func _frame_at(path: TunnelPath, s: float) -> Transform3D:
 
 
 ## [param source]'s section swept along [param path] through each list of joints (distances) in [param joints], as
-## one mesh in the path's space. Its UVs and wear masks come from the section's edges ([method _section]); a surface
-## whose shader can read them ([constant MESH_MASKS]) gets a [MaterialInstance] over the piece's material that does.
+## one mesh in the path's space. Its UVs come from the section's edges ([method _section]); a surface whose material
+## reads baked maps gets them baked for those UVs ([method baked]).
 static func _sweep(source: MeshInstance3D, path: TunnelPath, joints: Array[PackedFloat32Array]) -> MeshInstance3D:
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var out: MeshInstance3D = MeshInstance3D.new()
@@ -161,32 +174,82 @@ static func _sweep(source: MeshInstance3D, path: TunnelPath, joints: Array[Packe
 		if not any:
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-		mesh.surface_set_material(mesh.get_surface_count() - 1, masked(source.get_active_material(surface)))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, baked(source.get_active_material(surface), section))
 	out.mesh = mesh
 	return out
 
 
-## [param material] reading its wear masks from the mesh ([constant MESH_MASKS] on), when its shader can; else
-## [param material] itself. One instance per material.
-static func masked(material: Material) -> Material:
+## [param material] (a run surface's) over the baked maps of [param section] ([method _strip]) when it reads baked
+## maps, with its `tile` (where its look tiles by UV) scaled from [constant LOOK_UV_PER_M] to the section's density;
+## else [param material] itself. One per material.
+static func baked(material: Material, section: Dictionary) -> Material:
 	var sm: ShaderMaterial = material as ShaderMaterial
 	if sm == null:
 		return material
-	if _masked.has(sm):
-		return _masked[sm]
+	if _baked.has(sm):
+		return _baked[sm]
 	var mi: MaterialInstance = sm as MaterialInstance
 	var shader: Shader = mi.get_parent_shader() if mi != null else sm.shader
-	var can: bool = false
+	var names: Dictionary = {}
 	if shader != null:
 		for u: Dictionary in shader.get_shader_uniform_list():
-			can = can or StringName(u["name"]) == MESH_MASKS
+			names[StringName(u["name"])] = true
 	var out: Material = material
-	if can:
+	if names.has(&"edge_map") and names.has(&"ao_map"):
+		var steel: bool = names.has(&"tile")
+		var maps: Array[ImageTexture] = _strip(section, STEEL_EDGE if steel else CONCRETE_EDGE,
+			STEEL_AO if steel else CONCRETE_AO)
+		var overrides: Dictionary = {&"edge_map": maps[0], &"ao_map": maps[1], &"baked_normal": maps[2]}
+		if steel:
+			# The look's own tile, not the piece's (the piece's is scaled to its own density).
+			var look: ShaderMaterial = sm
+			while look is MaterialInstance and (look as MaterialInstance).parent is ShaderMaterial:
+				look = (look as MaterialInstance).parent as ShaderMaterial
+			var tile: Variant = look.get_shader_parameter(&"tile")
+			var look_tile: float = float(tile) if tile != null else 6.0
+			overrides[&"tile"] = look_tile * LOOK_UV_PER_M / float(section["density"])
 		var inst: MaterialInstance = MaterialInstance.new()
 		inst.parent = sm
-		inst.overrides = {MESH_MASKS: true}
+		inst.overrides = overrides
 		out = inst
-	_masked[sm] = out
+	_baked[sm] = out
+	return out
+
+
+## The baked maps of [param section]'s strip, [edge, ao, flat normal]: across U, each face's distance to its two
+## section edges through [param edge] ([peak, falloff]) where that edge is convex and [param ao] ([depth, falloff])
+## where it is concave; the gutters carry their face's ends, the clear band at the end no edge and open.
+static func _strip(section: Dictionary, edge: Vector2, ao: Vector2) -> Array[ImageTexture]:
+	var faces: Array = section["faces"]
+	var total_m: float = section["total_m"]
+	var w: int = clampi(nearest_po2(int(ceil(total_m * MAP_PX_PER_M))), 256, 8192)
+	var h: int = 4
+	var edge_img: Image = Image.create(w, h, false, Image.FORMAT_L8)
+	var ao_img: Image = Image.create(w, h, false, Image.FORMAT_L8)
+	for x: int in range(w):
+		var u_m: float = (float(x) + 0.5) / float(w) * total_m
+		var e: float = 0.0
+		var o: float = 1.0
+		for f: Array in faces:
+			var off: float = f[3]
+			var length: float = f[4]
+			if u_m < off - GUTTER_M * 0.5 or u_m > off + length + GUTTER_M * 0.5:
+				continue
+			var da: float = clampf(u_m - off, 0.0, length)
+			var db: float = length - da
+			var k: Color = f[2]
+			e = edge.x * maxf(k.r * exp(-da / edge.y), k.g * exp(-db / edge.y))
+			o = 1.0 - ao.x * maxf(k.b * exp(-da / ao.y), k.a * exp(-db / ao.y))
+			break
+		for y: int in range(h):
+			edge_img.set_pixel(x, y, Color(e, e, e))
+			ao_img.set_pixel(x, y, Color(o, o, o))
+	var normal_img: Image = Image.create(4, 4, false, Image.FORMAT_RGB8)
+	normal_img.fill(Color(0.5, 0.5, 1.0))
+	var out: Array[ImageTexture] = []
+	for img: Image in [edge_img, ao_img, normal_img]:
+		img.generate_mipmaps()
+		out.append(ImageTexture.create_from_image(img))
 	return out
 
 
@@ -280,14 +343,12 @@ static func _corner_kind(corners: Dictionary, at: Vector2, along: Vector2, n: Ve
 
 ## The run piece's surface as triangles, each corner with its section position (x, y), which end it is at (0 at
 ## z = 0, 1 at the far end) and normal, and, for a face along the run, its section edge from [method _segment] with
-## how each end meets the faces beside it ([param corners]). Caps (faces across the section) are kept apart. Texture
-## density: the piece's own, UV units per metre, so the paint tiles as on the piece.
+## how each end meets the faces beside it ([param corners]). Caps (faces across the section) are kept apart. The faces
+## are laid across U one after another with a gutter between ([constant GUTTER_M]) and the clear band last
+## ([constant CLEAR_M]); the density (UV units per metre) fits them all into 0..1.
 static func _section(arrays: Array, corners: Dictionary) -> Dictionary:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var uvs: PackedVector2Array = PackedVector2Array()
-	if arrays[Mesh.ARRAY_TEX_UV] != null:
-		uvs = arrays[Mesh.ARRAY_TEX_UV]
 	var index: PackedInt32Array = _index(arrays)
 	var end: PackedByteArray = PackedByteArray()
 	end.resize(verts.size())
@@ -295,10 +356,11 @@ static func _section(arrays: Array, corners: Dictionary) -> Dictionary:
 		end[i] = 1 if verts[i].z < -RUN_PIECE_M * 0.5 else 0
 	var sides: PackedInt32Array = PackedInt32Array()
 	var edges: Array = []
+	var faces: Array = []
+	var face_at: Dictionary = {}
 	var near_cap: PackedInt32Array = PackedInt32Array()
 	var far_cap: PackedInt32Array = PackedInt32Array()
-	var uv_area: float = 0.0
-	var area: float = 0.0
+	var total_m: float = GUTTER_M
 	for t: int in range(0, index.size(), 3):
 		var e: int = end[index[t]] + end[index[t + 1]] + end[index[t + 2]]
 		var tri: PackedInt32Array = index.slice(t, t + 3)
@@ -317,23 +379,22 @@ static func _section(arrays: Array, corners: Dictionary) -> Dictionary:
 		var d: Vector2 = (pb - pa).normalized()
 		var ka: Vector2 = _corner_kind(corners, pa, d, n)
 		var kb: Vector2 = _corner_kind(corners, pb, -d, n)
+		var key: Array = [_mm(pa), _mm(pb), _mm(n * 0.001)]
+		if not face_at.has(key):
+			face_at[key] = faces.size()
+			faces.append([pa, pb, Color(ka.x, kb.x, ka.y, kb.y), total_m, pa.distance_to(pb)])
+			total_m += pa.distance_to(pb) + GUTTER_M
 		sides.append_array(tri)
-		edges.append([pa, pb, Color(ka.x, kb.x, ka.y, kb.y)])
-		var v0: Vector3 = verts[tri[0]]
-		area += (verts[tri[1]] - v0).cross(verts[tri[2]] - v0).length() * 0.5
-		if not uvs.is_empty():
-			var u0: Vector2 = uvs[tri[0]]
-			uv_area += absf((uvs[tri[1]] - u0).cross(uvs[tri[2]] - u0)) * 0.5
-	var density: float = sqrt(uv_area / area) if area > 1e-6 and uv_area > 0.0 else 1.0
-	return {"verts": verts, "normals": normals, "end": end, "sides": sides, "edges": edges, "near_cap": near_cap,
-		"far_cap": far_cap, "density": density}
+		edges.append(faces[face_at[key]])
+	total_m += CLEAR_M
+	return {"verts": verts, "normals": normals, "end": end, "sides": sides, "edges": edges, "faces": faces,
+		"near_cap": near_cap, "far_cap": far_cap, "total_m": total_m, "density": 1.0 / total_m}
 
 
 ## The section swept through the joints [param js] (distances along [param path]): a segment between each two, the
-## caps only at the two ends. Each face along the run gets UV (metres across its section edge from A, and along the
-## path, at the piece's density), UV2 (metres to its edge's two ends) and COLOR (how each end meets its neighbours:
-## r, g convex; b, a concave), the masks the wear shaders read ([constant MESH_MASKS]). False when the stretch is
-## empty.
+## caps only at the two ends. Each face along the run gets UV at its place on the strip across, and its distance along
+## the path down, both at the section's density; a cap reads past the strip's end (the clear band, as the maps clamp)
+## and is planar beyond it. False when the stretch is empty.
 static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, js: PackedFloat32Array) -> bool:
 	if js.size() < 2 or js[js.size() - 1] - js[0] < 1e-3:
 		return false
@@ -367,7 +428,7 @@ static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, 
 		for f: int in range(edges.size()):
 			var pa: Vector2 = edges[f][0]
 			var pb: Vector2 = edges[f][1]
-			var kinds: Color = edges[f][2]
+			var off: float = edges[f][3]
 			var dir: Vector2 = (pb - pa).normalized()
 			var t3: Vector3 = (right * dir.x + Vector3.UP * dir.y).normalized()
 			for c: int in range(3):
@@ -377,9 +438,7 @@ static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, 
 				var nw: Vector3 = (right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized()
 				st.set_normal(nw)
 				st.set_tangent(Plane(t3, signf(nw.cross(t3).dot(-back)) if absf(nw.cross(t3).dot(-back)) > 1e-6 else 1.0))
-				st.set_uv(Vector2((q - pa).dot(dir), js[k + end[i]]) * density)
-				st.set_uv2(Vector2(q.distance_to(pa), q.distance_to(pb)))
-				st.set_color(kinds)
+				st.set_uv(Vector2(off + (q - pa).dot(dir), js[k + end[i]]) * density)
 				_put(st, at, floors, across, k + end[i], v)
 		var caps: PackedInt32Array = PackedInt32Array()
 		if k == 0:
@@ -391,9 +450,7 @@ static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, 
 			var nw: Vector3 = (right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized()
 			st.set_normal(nw)
 			st.set_tangent(Plane(right, 1.0))
-			st.set_uv(Vector2(v.x, v.y) * density)
-			st.set_uv2(Vector2(CAP_CLEAR_M, CAP_CLEAR_M))
-			st.set_color(Color(0.0, 0.0, 0.0, 0.0))
+			st.set_uv(Vector2(1.0 + (v.x + HALF_WIDTH_M) * density, v.y * density))
 			_put(st, at, floors, across, k + end[i], v)
 	return true
 

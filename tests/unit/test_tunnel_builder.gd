@@ -206,31 +206,45 @@ func test_the_demo_route_builds() -> void:
 	root.free()
 
 
-func test_the_run_carries_its_wear_masks_from_its_section_edges() -> void:
+func test_the_run_bakes_its_wear_maps_from_its_section_edges() -> void:
 	var root: Node3D = TunnelBuilder.build(_tunnel(16.0, 9.0), _kit())
 	var run: MeshInstance3D = _run_mesh(root)
-	var masked: int = 0
-	var arrises: int = 0
-	var creases: int = 0
+	var baked: int = 0
+	var steel: int = 0
+	var worn: int = 0
+	var occluded: int = 0
 	for i: int in range(run.mesh.get_surface_count()):
-		var mat: MaterialInstance = run.mesh.surface_get_material(i) as MaterialInstance
-		if mat != null and mat.overrides.get(TunnelBuilder.MESH_MASKS, false):
-			masked += 1
-			expect(mat.parent != null, "surface %d's mask material inherits the piece's" % i)
 		var a: Array = run.mesh.surface_get_arrays(i)
-		expect(a[Mesh.ARRAY_TEX_UV2] != null and a[Mesh.ARRAY_COLOR] != null, "surface %d carries UV2 and colour" % i)
-		if a[Mesh.ARRAY_COLOR] == null:
+		expect(a[Mesh.ARRAY_TEX_UV2] == null and a[Mesh.ARRAY_COLOR] == null, "surface %d carries no mask data" % i)
+		var mat: MaterialInstance = run.mesh.surface_get_material(i) as MaterialInstance
+		if mat == null or not mat.overrides.has(&"edge_map"):
 			continue
-		for c: Color in a[Mesh.ARRAY_COLOR] as PackedColorArray:
-			arrises += 1 if maxf(c.r, c.g) > 0.99 else 0
-			creases += 1 if maxf(c.b, c.a) > 0.99 else 0
-	expect(masked >= 2, "the concrete and the steel read their masks from the mesh: %d" % masked)
-	expect(arrises > 0, "the section's arrises are found")
-	expect(creases > 0, "and its creases")
-	# UVs in metres along the tunnel: a straight's far end is its length (times the piece's density) from its start.
+		baked += 1
+		expect(mat.parent != null, "surface %d's baked material inherits the piece's" % i)
+		var edge: Image = (mat.overrides[&"edge_map"] as Texture2D).get_image()
+		var ao: Image = (mat.overrides[&"ao_map"] as Texture2D).get_image()
+		for x: int in range(edge.get_width()):
+			worn += 1 if edge.get_pixel(x, 0).r > 0.5 else 0
+			occluded += 1 if ao.get_pixel(x, 0).r < 0.75 else 0
+		expect(edge.get_pixel(edge.get_width() - 1, 0).r < 0.01, "the strip ends clear, for the caps")
+		var n: Color = (mat.overrides[&"baked_normal"] as Texture2D).get_image().get_pixel(0, 0)
+		expect(absf(n.r - 0.5) < 0.01 and n.b > 0.99, "the baked normal is flat")
+		if mat.overrides.has(&"tile"):
+			steel += 1
+			expect(float(mat.overrides[&"tile"]) > 6.0, "the steel's paint keeps its size in metres")
+		# Across U the strip fits 0..1; caps read past its end.
+		var inside: int = 0
+		for uv: Vector2 in a[Mesh.ARRAY_TEX_UV] as PackedVector2Array:
+			inside += 1 if uv.x >= 0.0 and uv.x <= 1.0 else 0
+		expect(inside > 0, "surface %d's faces sit on its strip" % i)
+	expect(baked >= 2, "the concrete and the steel bake their maps: %d" % baked)
+	expect(steel >= 1, "the steel tiles its paint by UV")
+	expect(worn > 0, "the section's arrises wear")
+	expect(occluded > 0, "and its creases occlude")
+	# V runs along the tunnel: a straight's far end is its length (times the density) from its start.
 	var a0: Array = run.mesh.surface_get_arrays(0)
 	var vmax: float = 0.0
 	for uv: Vector2 in a0[Mesh.ARRAY_TEX_UV] as PackedVector2Array:
 		vmax = maxf(vmax, uv.y)
-	expect(vmax > 1.0, "UVs run on along the tunnel, not repeat each joint: %.2f" % vmax)
+	expect(vmax > 0.5, "UVs run on along the tunnel, not repeat each joint: %.2f" % vmax)
 	root.free()
