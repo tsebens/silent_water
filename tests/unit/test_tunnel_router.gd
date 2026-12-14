@@ -1,8 +1,9 @@
 extends TestCase
-## Generated stations, step 5 (M32.5): routing tunnels between placed structures on flat synthetic ground. Facing
-## sockets in line join straight; offset ones bend by 45 or 90 degrees with a run between bends; a structure in the
-## way is gone round; a rise is ramped, then shafted, and refused past the tallest shaft. The routes go into the
-## program, which checks them, and into the late pads as cuts.
+## Generated stations, step 5 (M32.5, rules M32.18): routing tunnels between placed structures on synthetic ground by
+## the kit's physical rules. Facing sockets in line join straight; offset ones curve, never tighter than the turn
+## radius, straight out of each port; a structure in the way is gone round; a rise is ramped, then shafted (never less
+## than the shortest shaft), and refused past the tallest; a tunnel sinks into sediment but not into rock. The routes go
+## into the program, which checks them, and into the late pads as cuts.
 
 const LIBRARY: StructureLibrary = preload("res://assets/station_gen/library.tres")
 const SITING: SitingRules = preload("res://assets/station_gen/siting.tres")
@@ -27,9 +28,16 @@ func _spot(slot: StringName, structure: StringName, c: Vector2, turns: int = 0, 
 	return s
 
 
-func _router(spots: Array[StationSiter.Spot]) -> TunnelRouter:
+## A router over flat ground at GROUND_Y, with a rise to [param ridge_y] for x 25 to 35 m (ramping to it over 10 m
+## either side) when given, and sediment [param sediment_m] thick everywhere when given.
+func _router(spots: Array[StationSiter.Spot], ridge_y: float = NAN, sediment_m: float = -1.0) -> TunnelRouter:
 	var ground: TerrainGrid = TerrainGrid.create(40, 40, 10.0, GROUND_Y)
-	return TunnelRouter.make(_kit(), ground, Vector2(30.0, 0.0), 80.0, spots, SITING)
+	if not is_nan(ridge_y):
+		for i: int in [22, 23]:
+			for j: int in range(14, 26):
+				ground.set_cell(i, j, ridge_y)
+	var sediment: TerrainGrid = TerrainGrid.create(40, 40, 10.0, sediment_m) if sediment_m >= 0.0 else null
+	return TunnelRouter.make(_kit(), ground, Vector2(30.0, 0.0), 80.0, spots, SITING, sediment)
 
 
 ## A habitat at the origin and a lab whose left socket stands [param gap] m east of the habitat's right one and
@@ -39,7 +47,7 @@ func _pair(gap: float, offset: float = 0.0, lab_floor: float = FLOOR_Y) -> Array
 		_spot(&"lab_1", &"lab_block", Vector2(14.0 + gap + 9.0, offset), 0, lab_floor)]
 
 
-## The route as a program tunnel, in a program holding [param spots].
+## The routes as program tunnels, in a program holding [param spots].
 func _program(spots: Array[StationSiter.Spot], routes: Array[TunnelRouter.Route]) -> StationProgram:
 	var p: StationProgram = StationProgram.new()
 	for s: StationSiter.Spot in spots:
@@ -56,30 +64,38 @@ func _program(spots: Array[StationSiter.Spot], routes: Array[TunnelRouter.Route]
 		t.a_socket = r.a_socket
 		t.b_slot = r.b_slot
 		t.b_socket = r.b_socket
-		for k: int in range(r.cells.size()):
-			t.path.append(r.cells[k].x)
-			t.path.append(r.cells[k].y)
-			t.floors_cm.append(roundi(r.floors[k] * 100.0))
+		t.set_geometry(r.vertices, r.radius, r.knots)
 		p.tunnels.append(t)
 	return p
 
 
-## Runs between bends: every straight but the ports' at least the kit's minimum.
-func _runs(r: TunnelRouter.Route) -> PackedFloat32Array:
-	var out: PackedFloat32Array = PackedFloat32Array()
-	var pts: PackedVector2Array = r.points()
-	for i: int in range(1, pts.size()):
-		if pts[i] != pts[i - 1]:
-			out.append(pts[i].distance_to(pts[i - 1]))
-	return out
+## Every curve of [param path] is at the kit's radius, and the first and last pieces are straights at least the port
+## run long.
+func _expect_physical(path: TunnelPath, what: String) -> void:
+	expect_eq(path.problem, "", "%s rounds at its radius" % what)
+	expect(path.steepest() <= _kit().max_slope + 0.002, "%s no steeper than the kit: %.3f" % [what, path.steepest()])
+	if path.pieces.is_empty():
+		return
+	var first: TunnelPath.Piece = path.pieces[0]
+	var last: TunnelPath.Piece = path.pieces[path.pieces.size() - 1]
+	expect(not first.arc and first.length >= _kit().port_run_m - 0.05, "%s leaves its port straight" % what)
+	expect(not last.arc and last.length >= _kit().port_run_m - 0.05, "%s enters its port straight" % what)
+	for piece: TunnelPath.Piece in path.pieces:
+		if piece.arc:
+			expect_near(piece.length / piece.sweep, _kit().turn_radius_m, 0.01, "%s curves at the turn radius" % what)
+	for sh: Array in path.shafts():
+		var h: float = float(sh[2]) - float(sh[1])
+		expect(h >= _kit().shaft_min_m - 0.01 and h <= _kit().shaft_max_m + 0.01, "%s: a %.2f m shaft" % [what, h])
 
 
 func test_shipped_kit_is_sound() -> void:
 	expect_eq(_kit().problems(), PackedStringArray(), "the shipped kit")
 	var bad: TunnelKit = TunnelKit.new()
-	bad.port_run_m = 1.0
-	bad.min_run_m = 0.75
-	expect_eq(bad.problems().size(), 2, "a port inside the wall and a run off the grid: %s" % bad.problems())
+	bad.turn_radius_m = 1.0
+	bad.shaft_min_m = 12.0
+	expect_eq(bad.problems().size(), 2, "a turn tighter than the tunnel and a shaft range upside down: %s" % bad.problems())
+	expect_near(_kit().sink(5.0), _kit().sink_soft_m, 0.001, "deep sediment: the most a tunnel sinks")
+	expect_near(_kit().sink(0.0), _kit().sink_rock_m, 0.001, "bare rock: a little")
 
 
 func test_facing_sockets_in_line_join_straight() -> void:
@@ -90,30 +106,32 @@ func test_facing_sockets_in_line_join_straight() -> void:
 	if r == null:
 		return
 	expect_eq([r.a_socket, r.b_socket], [&"t_right", &"t_left"], "the facing sockets")
-	expect_eq(r.bends, 0, "no bends")
+	expect_eq(r.vertices, PackedVector2Array([Vector2(14.0, 0.0), Vector2(24.0, 0.0)]), "socket to socket, no corner")
 	expect_near(r.length_m, 10.0, 0.01, "socket to socket")
-	expect_eq(r.points()[0], Vector2(14.0, 0.0), "starts on the habitat's socket")
-	expect_eq(r.points()[r.points().size() - 1], Vector2(24.0, 0.0), "ends on the lab's socket")
-	for f: float in r.floors:
-		expect_near(f, FLOOR_Y, 0.001, "level between two equal floors")
+	for k: Vector2 in r.knots:
+		expect_near(k.y, FLOOR_Y, 0.001, "level between two equal floors")
+	_expect_physical(r.path(), "the straight")
 	expect_eq(_program(spots, router.routes).problems(LIBRARY), PackedStringArray(), "program problems")
 
 
-func test_offset_sockets_bend_with_runs_between() -> void:
+func test_offset_sockets_curve_at_the_turn_radius() -> void:
 	var spots: Array[StationSiter.Spot] = _pair(16.0, 9.0)
 	var router: TunnelRouter = _router(spots)
 	var r: TunnelRouter.Route = router.link(&"habitat_1", &"lab_1", 40.0)
 	expect(r != null, "routed: %s" % router.reason)
 	if r == null:
 		return
-	expect(r.bends >= 2 and r.bends <= _kit().max_bends, "bends: %d" % r.bends)
-	var runs: PackedFloat32Array = _runs(r)
-	for i: int in range(1, runs.size() - 1):
-		expect(runs[i] >= _kit().min_run_m - 0.01, "a run of %.2f m between bends" % runs[i])
-	expect(runs[0] >= _kit().port_run_m - 0.01 and runs[runs.size() - 1] >= _kit().port_run_m - 0.01, "straight out of each port")
-	expect_eq(_program(spots, router.routes).problems(LIBRARY), PackedStringArray(), "eight directions, bends of 90 or less")
+	var path: TunnelPath = r.path()
+	var curves: int = 0
+	for piece: TunnelPath.Piece in path.pieces:
+		curves += 1 if piece.arc else 0
+	expect(curves >= 2, "an offset needs two curves: %d" % curves)
+	_expect_physical(path, "the offset route")
+	var p: StationProgram = _program(spots, router.routes)
+	expect_eq(p.problems(LIBRARY), PackedStringArray(), "program problems")
+	_expect_physical(p.tunnels[0].path(), "the program's route")
 	var again: TunnelRouter = _router(_pair(16.0, 9.0))
-	expect_eq(again.link(&"habitat_1", &"lab_1", 40.0).cells, r.cells, "same inputs, same route")
+	expect_eq(again.link(&"habitat_1", &"lab_1", 40.0).vertices, r.vertices, "same inputs, same route")
 
 
 func test_a_structure_in_the_way_is_gone_round() -> void:
@@ -124,13 +142,11 @@ func test_a_structure_in_the_way_is_gone_round() -> void:
 	expect(r != null, "routed: %s" % router.reason)
 	if r == null:
 		return
-	var keep: Rect2 = spots[2].rect.grow(_kit().width_m * 0.5 + _kit().keep_out_m)
-	var pts: PackedVector2Array = r.points()
-	for i: int in range(1, pts.size()):
-		for k: int in range(21):
-			var p: Vector2 = pts[i - 1].lerp(pts[i], k / 20.0)
-			expect(not keep.has_point(p), "clear of the hall at %s" % p)
+	var keep: Rect2 = spots[2].rect.grow(_kit().width_m * 0.5 + _kit().keep_out_m - 0.05)
+	for q: Vector2 in r.path().sampled(0.25):
+		expect(not keep.has_point(q), "clear of the hall at %s" % q)
 	expect(r.length_m > 36.0, "longer than straight: %.1f" % r.length_m)
+	_expect_physical(r.path(), "the way round")
 	var second: TunnelRouter.Route = router.link(&"habitat_1", &"lab_1", 60.0)
 	if second != null:
 		expect(second.a_socket != r.a_socket and second.b_socket != r.b_socket, "a socket joins one tunnel")
@@ -141,22 +157,40 @@ func test_a_rise_ramps_then_shafts_then_is_refused() -> void:
 	var r: TunnelRouter.Route = router.link(&"habitat_1", &"lab_1", 40.0)
 	expect(r != null and is_zero_approx(r.shaft_m), "a 2 m rise over 26 m is a ramp: %s" % router.reason)
 	if r != null:
-		for i: int in range(1, r.cells.size()):
-			var run: float = (Vector2(r.cells[i] - r.cells[i - 1]) * StationProgram.GRID_M).length()
-			if run > 0.0:
-				expect(absf(r.floors[i] - r.floors[i - 1]) / run <= _kit().max_slope + 0.001, "no steeper than the kit")
+		_expect_physical(r.path(), "the ramp")
 	router = _router(_pair(30.0, 0.0, FLOOR_Y + 6.0))
 	r = router.link(&"habitat_1", &"lab_1", 40.0)
 	expect(r != null, "a 6 m rise: %s" % router.reason)
 	if r != null:
-		expect_near(r.shaft_m, 6.0 - (26.0 - _kit().shaft_length_m) * _kit().max_slope, 0.01, "the ramp's shortfall in a shaft, which takes its own length of the straight")
+		expect_near(r.shaft_m, _kit().shaft_min_m, 0.01, "a ramp makes most of it: the shortest shaft takes the rest")
+		_expect_physical(r.path(), "the shaft route")
 		var p: StationProgram = _program(_pair(30.0, 0.0, FLOOR_Y + 6.0), router.routes)
-		expect_eq(p.problems(LIBRARY), PackedStringArray(), "a shaft is a waypoint given twice")
+		expect_eq(p.problems(LIBRARY), PackedStringArray(), "a shaft is two knots at one distance")
 		expect_eq(p.tunnels[0].shafts().size(), 1, "one shaft")
-		expect_near(p.tunnels[0].length_m(), r.length_m, 0.02, "the program's length counts the shaft")
+		expect_near(p.tunnels[0].length_m(), r.length_m, 0.05, "the program's length counts the shaft")
 	router = _router(_pair(10.0, 0.0, FLOOR_Y + 3.0 + _kit().shaft_max_m))
 	expect(router.link(&"habitat_1", &"lab_1", 40.0) == null, "past the tallest shaft")
 	expect(router.reason.contains("too steep"), "why: %s" % router.reason)
+
+
+func test_a_tunnel_sinks_into_sediment_but_climbs_over_rock() -> void:
+	# A ridge half a metre above the floor between the ports: a level slab would be buried 0.9 m in it.
+	var high: float = FLOOR_Y + 0.5
+	var soft: TunnelRouter = _router(_pair(30.0), high, 3.0)
+	var r: TunnelRouter.Route = soft.link(&"habitat_1", &"lab_1", 40.0)
+	expect(r != null, "routed through sediment: %s" % soft.reason)
+	if r != null:
+		expect_eq(r.knots, PackedVector2Array([Vector2(0.0, FLOOR_Y), Vector2(r.length_m, FLOOR_Y)]),
+				"sunk level into the sediment")
+	var rock: TunnelRouter = _router(_pair(30.0), high)
+	r = rock.link(&"habitat_1", &"lab_1", 40.0)
+	expect(r != null, "routed over rock: %s" % rock.reason)
+	if r != null:
+		var top: float = -INF
+		for k: Vector2 in r.knots:
+			top = maxf(top, k.y)
+		expect(top >= _kit().floor_low(high, 0.0) - 0.001, "rises to sink no more than rock allows: %.2f" % top)
+		_expect_physical(r.path(), "the climb over rock")
 
 
 func test_tunnels_are_cut_into_the_ground() -> void:
@@ -167,13 +201,11 @@ func test_tunnels_are_cut_into_the_ground() -> void:
 	var stamps: Array[TerrainStamp] = StationPads.stamps(p, LIBRARY, SITING)
 	var cuts: Array[TerrainStamp] = StationPads.tunnel_stamps(p.tunnels[0], _kit(), SITING.pad_blend_m)
 	expect_eq(stamps.size(), 2 + cuts.size(), "a stamp per structure, then the tunnel's cuts")
-	var pts: PackedVector2Array = p.tunnels[0].points()
 	for st: TerrainStamp in cuts:
 		expect(not st.fill, "a tunnel only cuts")
-		expect_near(st.level, FLOOR_Y - _kit().clearance_m, 0.001, "to the clearance below a level floor")
-	for i: int in range(1, pts.size()):
-		var mid: Vector2 = pts[i - 1].lerp(pts[i], 0.5)
+		expect_near(st.level, FLOOR_Y - _kit().slab_m, 0.001, "to the underside of a level floor")
+	for q: Vector2 in p.tunnels[0].path().sampled(1.0):
 		var covered: bool = false
 		for st: TerrainStamp in cuts:
-			covered = covered or st.rect.has_point(mid)
-		expect(covered, "the run's middle at %s is cut" % mid)
+			covered = covered or st.rect.has_point(q)
+		expect(covered, "the centre line at %s is cut" % q)

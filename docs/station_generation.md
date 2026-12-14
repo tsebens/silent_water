@@ -95,9 +95,9 @@ Built in M32.4 (#2319):
 
 ## Tunnels
 
-Built at load from a segment kit: straight runs, fixed-angle bends, and a stair or ladder shaft for a height change beyond what the slope allows. Tunnels stand on stilts like the structures. Slope is capped at what a crew carrying a survivor can climb; widths and headroom follow the carry-route clearances (`cadkit plan`). A link past the length or climb limit is dropped if optional and forces a re-site if required. The reactor's tunnel is optional: without it the crew follows the power line through the water (design doc, "Shared systems").
+Built at load from a segment kit, along a path found by a few physical rules, as a cable is laid: straights and curves no tighter than a turn radius, ramps no steeper than a crew can climb, sinking a little into soft seabed but hardly into rock, stilts where the ground falls away, and a ladder shaft (never a short one) for a rise no ramp can make. Widths and headroom follow the carry-route clearances (`cadkit plan`). A link past the length or climb limit is dropped if optional and forces a re-site if required. The reactor's tunnel is optional: without it the crew follows the power line through the water (design doc, "Shared systems").
 
-Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32.15 (#2457).
+Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32.15 (#2457); the physical rules, curves and the swept builder are M32.18 (#2466).
 
 - **The kit** is a Resource of sizes and limits, `TunnelKit` (`assets/station_gen/tunnel_kit.tres`, referenced by the siting rules as `tunnel_kit`):
 
@@ -105,38 +105,41 @@ Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32
   | --- | --- |
   | Width | 3.1 m over the ribs; 2.4 m clear, 2.6 m headroom |
   | Keep-out from other structures and tunnels | 1 m |
-  | Straight out of a port | 2 m |
-  | Bends | 45° and 90°, at most 8. A bend piece takes its setback of straight on each side (0.65 m at 45°, 1.5 m at 90°), so before a bend the straight is at least the larger of 2 m and the 90° setback plus this bend's |
+  | Straight out of a port | 2 m, the floor level for the first 1 m (the collar) |
+  | Tightest curve | 6 m radius on the centre line |
   | Steepest ramp | 0.15 |
-  | Shaft | 1 to 10 m tall, 3 m of level straight |
-  | Floor above the ground | 0.5 to 8 m, or a trench up to 1.5 m deep |
+  | Shaft | 3 to 10 m tall (no shorter: a short ladder well looks wrong), on 3 m of level straight |
+  | Slab under the floor | 0.4 m |
+  | Sinking | the underside up to 1.2 m below the ground in sediment (as deep as the sediment lies; the lower walls stand 1 m above the floor, so the glass stays clear) and 0.2 m in rock. A filled pad counts as soft |
+  | Floor above the ground | up to 8 m, on stilts |
   | Routed length | up to 1.5 × the link's limit |
 
-- **The router** (`TunnelRouter`, `src/station_gen/tunnel_router.gd`) runs after every slot of an attempt is placed.
+- **The router** (`TunnelRouter`, `src/station_gen/tunnel_router.gd`) runs after every slot of an attempt is placed. It finds the plan first, then the floor along it.
   - **Order.** Required links first, then nearest first. A link may use any free tunnel socket pair, nearest first; a socket joins one tunnel.
-  - **Path.** Each tunnel leaves its port straight for 2 m, then runs on the program's 0.5 m grid in eight directions. It is found by A* over cell, heading and run since the last bend, costing metres plus 3 m per 45° bend and 6 m per 90° bend.
-  - **What closes a cell.**
+  - **Plan.** Each tunnel leaves its port straight for 2 m. Between the two ports' ends a hybrid A* searches positions (kept on the 0.5 m grid) and 16 headings: from each state it steps 1 m straight or curves a sixteenth of a turn either way at the turn radius, costing metres plus 4 m per quarter turn. It tries to finish with the shortest clear Dubins path (curve, straight, curve) onto the far port. The plan is kept as a polyline whose corners are rounded at the turn radius (`TunnelPath`); a bend past 90° is split into corners of no more than 90°.
+  - **What closes a position.**
     - Coming within the keep-out of another structure, a dock's approach or a tunnel already routed.
-    - Touching either structure being joined. Siting keeps only 4 m between structures, so a tunnel may run along the wall of a structure it joins.
+    - Touching either structure being joined. Siting keeps only 4 m between structures, so a tunnel may run along the wall of a structure it joins. Structures are tested at the exact point, not the cell.
     - Leaving the site (its radius plus 12 m).
-    - Ground the floor could never clear.
-  - **Floor.** It is level through each port, through every grid step that reaches into a bend's setback, and round a shaft; it ramps evenly over the rest. A shaft stands at the middle of the straight with the most room and takes whatever rise the ramp cannot (at least 1 m). The route holds when the floor stays within its height above the ground all along it.
+    - Ground no floor could follow: higher than a ramp could climb from the nearer socket, or deeper than the stilts reach.
+  - **Ground.** The router reads the 10 m macro height and the sediment grid, with each structure's late pad applied (`StationPads.structure_stamps`), so a tunnel meets the ground the pads leave by a structure.
+  - **Floor.** Every 0.5 m along the plan the floor must stand no lower than the ground across the tunnel's width less what it may sink, and no higher than the tallest stilts. It is level through each collar and never steeper than the steepest ramp. Within those bounds it keeps to the straight grade between the two floors and bends only where the ground makes it, as a cable lies taut and touches down only where it must. Where no such floor exists, one shaft takes the rise: the shortest one that works (at least 3 m), on a straight, nearest the middle, with the floor level for half its 3 m either side. Past the tallest shaft the link fails ("too steep for a shaft").
 - **On the ladder.** An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed: it counts as the rejection "tunnel not routed", and the next try or rung follows. An optional tunnel that cannot be routed is dropped and noted in `StationSiter.Result.dropped`.
-- **In the program** (`StationProgram` version 2), a tunnel's `path` holds its waypoints: the sockets, the ports' ends and every bend. `floors_cm` holds a floor for each waypoint. A shaft is a waypoint given twice, with two floors. Between two waypoints the floor follows the rule above; `Tunnel.run_floor(run, kit)` gives it as knots, for the pads and the builder alike. `problems()` checks:
-  - the path starts and ends on its sockets;
-  - each run is in one of eight directions;
-  - no bend is past 90°;
+- **In siting.** Before a structure is kept, each required link to a structure already placed must be climbable over the straight distance between their sockets (`TunnelKit.climbable`: a ramp alone, or a shaft of 3 to 10 m with ramps taking the rest; a rise too steep to ramp but too short for a shaft is not), and the shortest Dubins tunnel between some socket pair must clear both structures, the others placed and ground no floor could follow (`TunnelRouter.turnable`; rejection "no room for the tunnel to turn").
+- **In the program** (`StationProgram` version 3), a tunnel holds its plan and its floor in whole centimetres: `path_cm` (the plan's vertices: the sockets and every corner), `radius_cm` (the turn radius its corners are rounded at) and `profile_cm` (knots of distance along the centre line and floor height; the floor is straight between knots, and a shaft is two knots at one distance). `Tunnel.path()` gives the `TunnelPath` the pads, the builder and the Station Lab all read. `problems()` checks:
+  - the plan starts and ends on its sockets;
+  - every corner can be rounded at the radius (the legs hold the curves, none turns past 171°);
+  - the profile runs forward and spans the plan;
   - no socket is joined twice.
-- **Ground.** `StationPads` cuts the ground along each tunnel to the clearance below its floor, in squares as wide as the tunnel. A trench is made the same way.
-- **Station Lab.** It draws each tunnel as routed: dashed when optional, with a ring at a shaft. A link left unrouted is a red dashed line between its nearest sockets.
-- **The pieces** (M32.15) are one cadkit scene set, `tunnel_kit` (`tools/cadkit/scenes/tunnel_kit.py`, `facility_parts`), in the look Tristan chose on 2026-12-14 (concept: `assets/models/concepts/infrastructure/tunnel_kit/`): brutalist concrete lower walls, a faceted glass upper arch in steel mullions, an amber neon line along the crown spine, chamfered concrete portal ribs. The pieces are a 1 m run, a rib, a mid-bay steel frame, 45° and 90° bends, the port collar, a stilt, and a shaft's door wall, panel and slab. The build fails if the bends' lengths differ from the kit's setbacks.
+- **Ground.** `StationPads` cuts the ground along each tunnel to its underside below the lowest floor, in squares as wide as the tunnel every half width along the centre line, so the inside of a tunnel sunk into the seabed is clear.
+- **Station Lab.** It draws each tunnel's centre line as routed: dashed when optional, with a ring at a shaft. A link left unrouted is a red dashed line between its nearest sockets.
+- **The pieces** (M32.15) are one cadkit scene set, `tunnel_kit` (`tools/cadkit/scenes/tunnel_kit.py`, `facility_parts`), in the look Tristan chose on 2026-12-14 (concept: `assets/models/concepts/infrastructure/tunnel_kit/`): brutalist concrete lower walls, a faceted glass upper arch in steel mullions, an amber neon line along the crown spine, steel portal ribs. The pieces are a 1 m run (the section the builder sweeps), a rib, a mid-bay steel frame, the port collar, a stilt, and a shaft's door wall, panel and slab. They are on the baked route (`asset_process.md`, 8.4): the ribs, frames, window bars and stilt columns are `infra_metal` with the `painted_steel` look, the walls, slab, collar, stilt foot and shaft `concrete` with the `concrete_cast` look (#2466; legs are metal for now).
 - **The builder** (`TunnelBuilder`, `src/station_gen/tunnel_builder.gd`) lays one program tunnel out from the pieces, in world space.
-  - A run is one stretched run piece per stretch of constant slope, sheared so walls and ribs stay vertical, and cut back by the setback of the bend at each end or by half a shaft.
-  - Bends stand level on their vertex; a left turn is the right-turn piece laid the other way round.
-  - Ribs stand at every joint and at most 2 m apart, none inside a collar, with a steel frame mid-bay.
+  - The run piece's section is swept along the centre line into one mesh in real metres, never scaled (the concrete is textured in object space). A joint stands at every piece end, every 1 m round a curve and every knot of the floor; each joint is mitred on plan and sheared, not tilted, so walls, glass and ribs stay vertical on a ramp. Each face along the section takes its baked maps from the middle of the piece, so a long straight is as clean as a short one. The sweep stops at the sockets (under the collars) and either side of a shaft.
+  - Ribs stand at most 2 m apart along the centre line and at a shaft's landings, none inside a collar, with a steel frame mid-bay.
   - A stilt stands under a rib wherever the ground is more than 0.3 m below the slab.
   - A shaft is a concrete well with a doorway at each floor and the ladder under the upper one.
-  - `src/station_gen/tunnel_demo.tscn` shows a hand-laid route with bends, ramps, a shaft and stilts.
+  - `src/station_gen/tunnel_demo.tscn` shows a hand-laid route with a quarter turn, an S-bend, ramps, a shaft and stilts.
 
 ## Rooms
 
@@ -175,6 +178,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.9 (#2323) | Station program sync and mission state |
 | M32.10 (#2346) | Saved terrain slices as fixed siting test sites (built) |
 | M32.15 (#2457) | Tunnel segment kit: the 3D pieces and the builder (built) |
+| M32.18 (#2466) | Physical tunnel routing: turn radius, slope, sinking, shafts; the swept builder (built) |
 
 ## Order of work
 

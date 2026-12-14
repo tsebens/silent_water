@@ -1,85 +1,96 @@
 class_name TunnelKit
 extends Resource
-## The tunnel segment kit's sizes and limits (docs/station_generation.md, "Tunnels", M32.5): what the router may build
-## a tunnel from. Content, not code: assets/station_gen/tunnel_kit.tres. The pieces themselves (straight runs, 45 and
-## 90 degree bends, a stair or ladder shaft, stilts, the port collar) are #2457; routing needs only their sizes.
+## The physical rules a station's tunnels are routed by (docs/station_generation.md, "Tunnels"; M32.5, M32.18). Content,
+## not code: assets/station_gen/tunnel_kit.tres. The pieces the builder lays them out from are the cadkit scene set
+## `tunnel_kit` (M32.15); routing needs only these sizes and limits.
 ##
-## A tunnel leaves each socket straight out of its port for [member port_run_m], then runs on the program's 0.5 m
-## grid, turning only by 45 or 90 degrees. A bend piece is level and takes [member bend_setback_45_m] or
-## [member bend_setback_90_m] of straight on each side of its corner, so two bends stand at least their two setbacks
-## apart (and never closer than [member min_run_m]). Its floor ramps between the two ports' floors over the straights,
-## no steeper than [member max_slope]; a shaft on a straight takes any rise left over, up to [member shaft_max_m]. It stands on stilts: its floor at least [member clearance_m] above the ground, or in a trench
-## up to [member cut_max_m] deep, and at most [member stilt_max_m] above it.
+## A tunnel leaves each socket straight out of its port for [member port_run_m] (level for [member port_level_m]), then
+## runs in straights and curves no
+## tighter than [member turn_radius_m] ([TunnelRouter]). Its floor ramps no steeper than [member max_slope]; it may
+## sink into the seabed (as far as [method sink] allows: deeper into soft sediment than into rock) and stands on
+## stilts up to [member stilt_max_m] above it. Where no ramp can make the rise, a shaft takes it, never less than
+## [member shaft_min_m] (a shorter ladder well looks wrong) and at most [member shaft_max_m].
 
-## Width of a tunnel (m), its ribs included. Its centre line keeps half this, plus [member keep_out_m], from a structure (half this alone
-## from the two it joins), and this plus [member keep_out_m] from another tunnel's.
+## Width of a tunnel (m), its ribs included. Its centre line keeps half this, plus [member keep_out_m], from a structure
+## (half this alone from the two it joins), and this plus [member keep_out_m] from another tunnel's.
 @export var width_m: float = 3.1
 ## Clear water kept between a tunnel's side and a structure or another tunnel (m).
 @export var keep_out_m: float = 1.0
-## Straight run out of a port before the first bend (m): the collar's length. Longer than half the tunnel's width, so
-## a bend never touches the structure's wall.
+## Straight run out of a port before the first curve (m): the collar and a little more.
 @export var port_run_m: float = 2.0
-## Shortest straight between two bends (m), whatever their setbacks.
-@export var min_run_m: float = 2.0
-## Straight a bend piece takes on each side of its corner (m), 45 and 90 degrees: the tunnel's half width times the
-## tangent of half the turn, from the kit's pieces (assets/models/facility_parts/tunnel_kit).
-@export var bend_setback_45_m: float = 0.65
-@export var bend_setback_90_m: float = 1.5
-## Most bends in one tunnel.
-@export var max_bends: int = 8
+## Level floor out of a port (m): through the collar, before any ramp. No more than [member port_run_m].
+@export var port_level_m: float = 1.0
+## Tightest curve (m, of the centre line). The inner wall's radius is this less half the width.
+@export var turn_radius_m: float = 6.0
 ## Steepest ramp (rise over run): what a crew carrying a survivor can climb (#2310).
 @export var max_slope: float = 0.15
-## Tallest shaft (m): a ladder well where the ramp cannot make up the height.
+## Lowest and tallest shaft (m): a ladder well where no ramp can make the rise.
+@export var shaft_min_m: float = 3.0
 @export var shaft_max_m: float = 10.0
-## Lowest shaft (m): a smaller rise than the ramp leaves still gets a shaft this tall, the ramp taking less.
-@export var shaft_min_m: float = 1.0
-## Length of straight a shaft takes (m), centred on its waypoint; level on each side.
+## Length of straight a shaft takes (m), centred on it; the floor is level on each side.
 @export var shaft_length_m: float = 3.0
-## Floor height above the ground at the least (m) and the most, on stilts.
-@export var clearance_m: float = 0.5
+## The slab under the floor (m): its underside is this far below the floor.
+@export var slab_m: float = 0.4
+## How far the tunnel's underside may sink below the ground (m): into soft sediment as deep as the sediment lies, up to
+## [member sink_soft_m] (the concrete lower walls stand 1 m above the floor, so the glass stays clear), and into rock
+## no more than [member sink_rock_m]. The late pads clear the ground inside it ([StationPads]).
+@export var sink_soft_m: float = 1.2
+@export var sink_rock_m: float = 0.2
+## Floor height above the ground at the most (m), on stilts.
 @export var stilt_max_m: float = 8.0
-## Deepest trench (m): ground standing up to this far above the clearance is cut away under the tunnel (the late
-## pads cut it, [StationPads]).
-@export var cut_max_m: float = 1.5
 ## How much longer than the link's [member CompoundRecipe.Link.max_length_m] the routed tunnel may be: siting holds
 ## the straight socket-to-socket distance to that length, and a route bends round what is in the way.
 @export var detour_max: float = 1.5
-## Search cost per bend, in metres of run: 45 and 90 degrees.
-@export var bend_cost_45_m: float = 3.0
-@export var bend_cost_90_m: float = 6.0
+## The search's straight step (m) and its price for turning, in metres of run per quarter turn.
+@export var step_m: float = 1.0
+@export var turn_cost_m: float = 4.0
 ## How far past the site's circle a route may wander (m).
 @export var search_margin_m: float = 12.0
 ## Socket pairs tried per link, nearest first, before the link is given up.
 @export var pair_tries: int = 9
 ## Search states one route may expand before it is given up: bounds the cost of a link that cannot be made.
-@export var max_expansions: int = 60000
+@export var max_expansions: int = 20000
 
 
 ## Problems with the kit. Empty when fine.
 func problems() -> PackedStringArray:
 	var out: PackedStringArray = PackedStringArray()
-	for v: float in [port_run_m, min_run_m]:
-		if not is_equal_approx(fposmod(v, StationProgram.GRID_M), 0.0):
-			out.append("runs must be whole cells of the %.1f m program grid" % StationProgram.GRID_M)
-	if port_run_m < bend_setback_90_m:
-		out.append("port run %.1f m is shorter than a 90 degree bend's setback %.2f m" % [port_run_m, bend_setback_90_m])
-	if bend_setback_45_m <= 0.0 or bend_setback_90_m < bend_setback_45_m or shaft_length_m <= 0.0 or shaft_min_m < 0.0 \
-			or shaft_min_m > shaft_max_m:
-		out.append("bend setbacks or shaft sizes out of range")
-	if max_slope <= 0.0 or shaft_max_m < 0.0 or stilt_max_m <= clearance_m or cut_max_m < 0.0 or detour_max < 1.0 \
-			or min_run_m < StationProgram.GRID_M:
-		out.append("slope, shaft, stilts or minimum run out of range")
-	if pair_tries < 1 or max_bends < 0:
-		out.append("pair tries and bends must be counted from 1 and 0")
+	if turn_radius_m <= width_m * 0.5:
+		out.append("turn radius %.1f m is no more than half the width" % turn_radius_m)
+	if port_run_m < 1.0 or port_level_m < 0.0 or port_level_m > port_run_m or step_m <= 0.0 or turn_cost_m < 0.0:
+		out.append("port run, port level, step or turn cost out of range")
+	if shaft_length_m <= 0.0 or shaft_min_m <= 0.0 or shaft_min_m > shaft_max_m:
+		out.append("shaft sizes out of range")
+	if max_slope <= 0.0 or stilt_max_m <= 0.0 or sink_rock_m < 0.0 or sink_soft_m < sink_rock_m or slab_m <= 0.0 \
+			or detour_max < 1.0:
+		out.append("slope, stilts, sinking or detour out of range")
+	if pair_tries < 1 or max_expansions < 1:
+		out.append("pair tries and expansions must be counted from 1")
 	return out
 
 
-## Straight a bend of [param octants] eighths of a turn (1 or 2) takes on each side of its corner (m); 0 for none.
-func setback(octants: int) -> float:
-	return [0.0, bend_setback_45_m, bend_setback_90_m][clampi(octants, 0, 2)]
+## How far the underside may sink below the ground (m) where [param sediment_m] of sediment lies over rock.
+func sink(sediment_m: float) -> float:
+	return clampf(sediment_m, sink_rock_m, sink_soft_m)
 
 
-## Shortest straight (m) before a bend of [param octants] after another bend, whichever: the larger setback plus its
-## own, and at least [member min_run_m].
-func run_before(octants: int) -> float:
-	return maxf(min_run_m, bend_setback_90_m + setback(octants))
+## The lowest floor allowed over ground at [param ground_y] with [param sediment_m] of sediment.
+func floor_low(ground_y: float, sediment_m: float) -> float:
+	return ground_y + slab_m - sink(sediment_m)
+
+
+## True when a tunnel [param length_m] long (socket to socket on plan) can make a rise of [param rise_m] (either
+## way): by ramps alone, or by one shaft between [member shaft_min_m] and [member shaft_max_m] with ramps taking the
+## rest. Between those, a rise too steep to ramp but too short for a shaft, it cannot.
+func climbable(length_m: float, rise_m: float) -> bool:
+	var run: float = maxf(0.0, length_m - 2.0 * port_level_m)
+	var rise: float = absf(rise_m)
+	if rise <= run * max_slope + 1e-3:
+		return true
+	var ramps: float = (run - shaft_length_m) * max_slope
+	return ramps >= 0.0 and rise >= shaft_min_m - ramps - 1e-3 and rise <= shaft_max_m + ramps + 1e-3
+
+
+## The highest floor allowed over ground at [param ground_y]: on the tallest stilts.
+func floor_high(ground_y: float) -> float:
+	return ground_y + stilt_max_m

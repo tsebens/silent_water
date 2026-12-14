@@ -68,6 +68,8 @@ var recipe: CompoundRecipe
 var library: StructureLibrary
 var rules: SitingRules
 var height: TerrainGrid
+## Sediment thickness (m), for how far tunnels may sink; null reads as bare rock.
+var sediment: TerrainGrid
 var features: Dictionary
 var centre: Vector2
 var radius: float
@@ -82,6 +84,7 @@ static func run(station_recipe: CompoundRecipe, structure_library: StructureLibr
 	s.library = structure_library
 	s.rules = siting_rules
 	s.height = terrain.height
+	s.sediment = terrain.sediment
 	s.features = terrain.features
 	s.centre = site_centre
 	s.radius = station_recipe.footprint_m
@@ -134,10 +137,7 @@ func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRoute
 			t.a_socket = r.a_socket
 			t.b_slot = r.b_slot
 			t.b_socket = r.b_socket
-			for k: int in range(r.cells.size()):
-				t.path.append(r.cells[k].x)
-				t.path.append(r.cells[k].y)
-				t.floors_cm.append(roundi(r.floors[k] * 100.0))
+			t.set_geometry(r.vertices, r.radius, r.knots)
 			p.tunnels.append(t)
 	result.program = p
 	result.rung = rung
@@ -165,7 +165,7 @@ func _attempt(rung: int, attempt_seed: int) -> Array[Spot]:
 ## Step 5: route the tunnels between [param spots]. The router holding them, or null when a required one cannot be
 ## routed. Optional links are left out from [constant RUNG_REQUIRED_ONLY] on, as siting leaves them.
 func _route(spots: Array[Spot], rung: int) -> TunnelRouter:
-	var router: TunnelRouter = TunnelRouter.make(rules.kit(), height, centre, radius, spots, rules)
+	var router: TunnelRouter = TunnelRouter.make(rules.kit(), height, centre, radius, spots, rules, sediment)
 	var links: Array = []
 	for l: CompoundRecipe.Link in recipe.links:
 		if (not l.required and rung >= RUNG_REQUIRED_ONLY) or _spot(spots, l.a) == null or _spot(spots, l.b) == null:
@@ -310,9 +310,10 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 		var p: Spot = _spot(placed, other)
 		if p == null or not l.required:
 			continue
-		var run: float = maxf(0.0, float(_link(def, c, turns, p)[0]) - kit.port_run_m * 2.0)
-		if absf(spot.base_y - p.base_y) > run * kit.max_slope + kit.shaft_max_m:
+		if not kit.climbable(float(_link(def, c, turns, p)[0]), spot.base_y - p.base_y):
 			return _reject("tunnel too steep")
+		if not _turnable(spot, p, placed, l.max_length_m * kit.detour_max):
+			return _reject("no room for the tunnel to turn")
 	if def.kind == &"dock":
 		for p: Spot in placed:
 			if _approach(spot).intersects(p.rect):
@@ -558,6 +559,33 @@ static func _link(def: StructureDef, c: Vector2, turns: int, p: Spot) -> Array:
 				var dir: Vector2 = (pb - pa).normalized() if d > 0.0 else fa
 				facing = (fa.dot(dir) - fb.dot(dir)) * 0.5
 	return [best, facing]
+
+
+## True when a tunnel from [param a] to [param b] could turn at the kit's radius between them, clear of the others
+## [param placed], and no longer than [param limit] m ([method TunnelRouter.turnable]).
+func _turnable(a: Spot, b: Spot, placed: Array[Spot], limit: float) -> bool:
+	var pa: PackedVector2Array = PackedVector2Array()
+	var fa: PackedVector2Array = PackedVector2Array()
+	for so: StructureSocket in a.def.sockets_of(&"tunnel"):
+		pa.append(a.centre + rotate(_socket_local(a.def, so), a.turns))
+		fa.append(rotate(_facing(so), a.turns))
+	var pb: PackedVector2Array = PackedVector2Array()
+	var fb: PackedVector2Array = PackedVector2Array()
+	for so: StructureSocket in b.def.sockets_of(&"tunnel"):
+		pb.append(b.centre + rotate(_socket_local(b.def, so), b.turns))
+		fb.append(rotate(_facing(so), b.turns))
+	var others: Array[Rect2] = []
+	for o: Spot in placed:
+		if o != a and o != b:
+			others.append(o.rect)
+	var kit: TunnelKit = rules.kit()
+	var pads: Array[TerrainStamp] = StationPads.structure_stamps(a.def, a.centre, a.turns, a.base_y, a.pad, rules)
+	pads.append_array(StationPads.structure_stamps(b.def, b.centre, b.turns, b.base_y, b.pad, rules))
+	var lo: float = minf(a.base_y, b.base_y)
+	var hi: float = maxf(a.base_y, b.base_y)
+	var reach: Callable = func(q: Vector2, from_port: float) -> bool:
+		return TunnelRouter.within_reach(kit, TunnelRouter.ground_with(height, sediment, pads, kit, q), from_port, lo, hi)
+	return TunnelRouter.turnable(kit, pa, fa, a.rect, pb, fb, b.rect, others, reach, limit)
 
 
 func _spot(placed: Array[Spot], slot_id: StringName) -> Spot:

@@ -1,22 +1,30 @@
 class_name TunnelBuilder
 extends RefCounted
-## Builds one routed tunnel ([StationProgram.Tunnel]) from the tunnel kit's pieces (M32.15, #2457): the generated
-## scenes in assets/models/facility_parts/tunnel_kit/ (tools/cadkit/scenes/tunnel_kit.py, which documents each
-## piece's frame). Every peer builds the same geometry from the same program.
+## Builds one routed tunnel ([StationProgram.Tunnel]) from the tunnel kit's pieces (M32.15, #2457; swept, M32.18,
+## #2466): the generated scenes in assets/models/facility_parts/tunnel_kit/ (tools/cadkit/scenes/tunnel_kit.py, which
+## documents each piece's frame). Every peer builds the same geometry from the same program.
 ##
-## Along each run the floor follows [method StationProgram.Tunnel.run_floor]: level through the ports, the bends and
-## round a shaft, ramping between. A run is laid as one stretched `run` piece per stretch of constant slope, sheared
-## (not rotated) so its ribs, glass and walls stay vertical; each run is cut back by the setback of the bend at its end
-## ([method TunnelKit.setback]) or by half a shaft. Ribs stand at every joint and at most [constant RIB_EVERY_M]
-## apart, with a steel frame between two; a stilt stands under a rib wherever the ground falls away below the slab.
-## A shaft is a concrete well [member TunnelKit.shaft_length_m] long with a doorway at each floor and the ladder
-## under the upper one.
+## The tunnel follows its [TunnelPath]: straights and curves at the turn radius on plan, the floor straight between
+## the profile's knots. The `run` piece is a 1 m extrusion of the tunnel's section; the builder sweeps that section
+## along the centre line into one mesh in real metres, a joint at every station ([method TunnelPath.stations]: piece
+## ends, every [constant SWEEP_STEP_M] round a curve, and every knot), each joint mitred on plan and sheared, not
+## tilted, so walls, glass and ribs stay vertical on a ramp. Concrete is textured in object space, so the mesh is never
+## scaled. Each face along the section takes its baked maps from the middle of the piece, away from its cut ends, so a
+## long straight is as clean as a short one. The sweep stops either side of a shaft and at the sockets, where the
+## collars stand.
 ##
-## Colours come from the pieces' palette roles; nothing here names one.
+## Ribs stand at most [constant RIB_EVERY_M] apart along the centre line (none inside a collar) and at the shaft's
+## landings, with a steel frame between two; a stilt stands under a rib wherever the ground falls away below the slab.
+## A shaft is a concrete well [member TunnelKit.shaft_length_m] long with a doorway at each floor and the ladder under
+## the upper one.
+##
+## Colours come from the pieces' palette roles and their baked looks; nothing here names one.
 
 const PIECE: String = "res://assets/models/facility_parts/tunnel_kit/tunnel_kit_%s.tscn"
 const LADDER: String = "res://assets/models/facility_parts/ladder/ladder.tscn"
-## Most distance between two ribs along a run (m).
+## Most distance between two joints of the sweep round a curve (m).
+const SWEEP_STEP_M: float = 1.0
+## Most distance between two ribs along the centre line (m).
 const RIB_EVERY_M: float = 2.0
 ## No frame in a bay shorter than this (m).
 const FRAME_MIN_BAY_M: float = 1.2
@@ -36,6 +44,8 @@ const STILT_MIN_GAP_M: float = 0.15
 const FOOT_PROUD_M: float = 0.15
 ## Where a climber steps to from the shaft's ladder: through the upper doorway into the tunnel (m, ladder frame).
 const STEP_THROUGH_M: float = 1.5
+## The run piece's length along -Z (m).
+const RUN_PIECE_M: float = 1.0
 
 
 ## The tunnel's geometry in world space. [param ground] maps a map position (x, z in metres) to the ground's height;
@@ -43,36 +53,70 @@ const STEP_THROUGH_M: float = 1.5
 static func build(tunnel: StationProgram.Tunnel, kit: TunnelKit, ground: Callable = Callable()) -> Node3D:
 	var root: Node3D = Node3D.new()
 	root.name = "Tunnel_%s_%s" % [tunnel.a_slot, tunnel.b_slot]
-	var pts: PackedVector2Array = tunnel.points()
-	var runs: Array[Vector2i] = tunnel.runs()
-	if runs.is_empty():
+	var path: TunnelPath = tunnel.path()
+	var length: float = path.length()
+	if path.pieces.is_empty() or path.problem != "" or length <= 0.0:
 		return root
-	var ribs: Array[Transform3D] = []
-	for r: int in range(runs.size()):
-		_lay_run(root, tunnel, kit, r, ribs)
-	for i: int in range(1, pts.size() - 1):
-		var t: int = tunnel.turn_at(i)
-		if t > 0 and not tunnel.is_shaft(i):
-			_lay_bend(root, tunnel, i, t)
-	for i: int in range(1, pts.size()):
-		if pts[i] == pts[i - 1]:
-			_lay_shaft(root, tunnel, kit, i - 1, ground)
-	# The collars: one at each socket, its back on the structure's wall.
-	var first: Vector2 = _dir(pts[runs[0].x], pts[runs[0].y])
-	var last_run: Vector2i = runs[runs.size() - 1]
-	var last: Vector2 = _dir(pts[last_run.y], pts[last_run.x])
-	_add(root, "collar", _frame(pts[0], tunnel.floors_cm[0] / 100.0, first))
-	_add(root, "collar", _frame(pts[pts.size() - 1], tunnel.floors_cm[pts.size() - 1] / 100.0, last))
-	for xf: Transform3D in ribs:
+	var spans: Array[Vector2] = swept_spans(path, kit)
+	var stations: PackedFloat32Array = path.stations(SWEEP_STEP_M)
+	var joints: Array[PackedFloat32Array] = []
+	for span: Vector2 in spans:
+		var js: PackedFloat32Array = PackedFloat32Array([span.x])
+		for s: float in stations:
+			if s > span.x + 1e-3 and s < span.y - 1e-3:
+				js.append(s)
+		js.append(span.y)
+		joints.append(js)
+	var run: Node3D = scene("run").instantiate() as Node3D
+	var body: MeshInstance3D = _sweep(run.get_node(^"Body").get_child(0) as MeshInstance3D, path, joints)
+	body.name = "Run"
+	root.add_child(body)
+	var lamp: MeshInstance3D = _sweep(run.get_node(^"Lamp").get_child(0) as MeshInstance3D, path, joints)
+	lamp.name = "RunLamp"
+	root.add_child(lamp)
+	run.free()
+	# Ribs, frames between them, stilts under them.
+	var ribs: Array[float] = []
+	for span: Vector2 in spans:
+		var span_m: float = span.y - span.x
+		var bays: int = maxi(1, ceili(span_m / RIB_EVERY_M - 1e-3))
+		for k: int in range(bays + 1):
+			var s: float = span.x + span_m * k / bays
+			if s >= COLLAR_DEPTH_M + RIB_DEPTH_M * 0.5 - 1e-3 and s <= length - COLLAR_DEPTH_M - RIB_DEPTH_M * 0.5 + 1e-3:
+				ribs.append(s)
+			if k < bays and span_m / bays >= FRAME_MIN_BAY_M:
+				_add(root, "frame", _frame_at(path, s + span_m / bays * 0.5))
+	for s: float in ribs:
+		var xf: Transform3D = _frame_at(path, s)
 		_add(root, "rib", xf)
 		if ground.is_valid():
 			_lay_stilt(root, xf, ground)
+	for sh: Array in path.shafts():
+		_lay_shaft(root, path, kit, float(sh[0]), ground)
+	# The collars: one at each socket, its back on the structure's wall, facing into the tunnel.
+	_add(root, "collar", _frame_at(path, 0.0))
+	var end: Transform3D = _frame_at(path, length)
+	end.basis = end.basis.rotated(Vector3.UP, PI)
+	_add(root, "collar", end)
 	return root
 
 
-## The pieces' scene for [param piece] (`run`, `rib`, `bend_90`, ...).
+## The pieces' scene for [param piece] (`run`, `rib`, `collar`, ...).
 static func scene(piece: String) -> PackedScene:
 	return load(PIECE % piece) as PackedScene
+
+
+## The stretches (from, to distances) the section is swept along: socket to socket, less a landing either side of
+## each shaft.
+static func swept_spans(path: TunnelPath, kit: TunnelKit) -> Array[Vector2]:
+	var hl: float = kit.shaft_length_m * 0.5
+	var spans: Array[Vector2] = []
+	var from: float = 0.0
+	for sh: Array in path.shafts():
+		spans.append(Vector2(from, float(sh[0]) - hl))
+		from = float(sh[0]) + hl
+	spans.append(Vector2(from, path.length()))
+	return spans
 
 
 ## The frame of a piece at map position [param at] (m) on floor [param floor_y], the tunnel running along [param dir].
@@ -81,94 +125,147 @@ static func _frame(at: Vector2, floor_y: float, dir: Vector2) -> Transform3D:
 	return Transform3D(Basis(right, Vector3.UP, -Vector3(dir.x, 0.0, dir.y)), Vector3(at.x, floor_y, at.y))
 
 
-static func _dir(a: Vector2, b: Vector2) -> Vector2:
-	return (b - a).normalized()
+## The level frame at distance [param s] along [param path], on its floor and facing along it.
+static func _frame_at(path: TunnelPath, s: float) -> Transform3D:
+	var pose: Array = path.pose(s)
+	return _frame(pose[0] as Vector2, path.floor_at(s), pose[1] as Vector2)
 
 
-## How far a run is cut back from waypoint [param i]: a bend's setback or half a shaft.
-static func _trim(tunnel: StationProgram.Tunnel, kit: TunnelKit, i: int) -> float:
-	if tunnel.is_shaft(i):
-		return kit.shaft_length_m * 0.5
-	return kit.setback(tunnel.turn_at(i))
+## [param source]'s section swept along [param path] through each list of joints (distances) in [param joints], as
+## one mesh in the path's space with the source's materials.
+static func _sweep(source: MeshInstance3D, path: TunnelPath, joints: Array[PackedFloat32Array]) -> MeshInstance3D:
+	var mesh: ArrayMesh = ArrayMesh.new()
+	var out: MeshInstance3D = MeshInstance3D.new()
+	for surface: int in range(source.mesh.get_surface_count()):
+		var section: Dictionary = _section(source.mesh.surface_get_arrays(surface))
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var any: bool = false
+		for js: PackedFloat32Array in joints:
+			any = _sweep_span(st, section, path, js) or any
+		if not any:
+			continue
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+		mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(surface))
+	out.mesh = mesh
+	return out
 
 
-static func _lay_run(root: Node3D, tunnel: StationProgram.Tunnel, kit: TunnelKit, r: int, ribs: Array[Transform3D]) -> void:
-	var run: Vector2i = tunnel.runs()[r]
-	var pts: PackedVector2Array = tunnel.points()
-	var a: Vector2 = pts[run.x]
-	var dir: Vector2 = _dir(a, pts[run.y])
-	var length: float = a.distance_to(pts[run.y])
-	var d0: float = _trim(tunnel, kit, run.x)
-	var d1: float = length - _trim(tunnel, kit, run.y)
-	var knots: PackedVector2Array = tunnel.run_floor(r, kit)
-	# The stretches of constant slope, between the trims.
-	var cuts: PackedFloat32Array = PackedFloat32Array([d0])
-	for k: Vector2 in knots:
-		if k.x > d0 + 1e-3 and k.x < d1 - 1e-3:
-			cuts.append(k.x)
-	cuts.append(maxf(d0, d1))
-	for c: int in range(cuts.size() - 1):
-		var s0: float = cuts[c]
-		var s1: float = cuts[c + 1]
-		var f0: float = StationPads.floor_at(knots, s0)
-		var f1: float = StationPads.floor_at(knots, s1)
-		var span: float = s1 - s0
-		if span > 1e-3:
-			var origin: Vector2 = a + dir * s0
-			var xf: Transform3D = _frame(origin, f0, dir)
-			# Stretched along the run and sheared so the far end sits at f1: local -Z reaches the far end's floor.
-			xf.basis.z = -(Vector3(dir.x, 0.0, dir.y) * span + Vector3.UP * (f1 - f0))
-			_add(root, "run", xf)
-		# Ribs at both ends of the stretch and at most RIB_EVERY_M apart, steel frames between.
-		var bays: int = maxi(1, ceili(span / RIB_EVERY_M - 1e-3)) if span > 1e-3 else 0
-		for k: int in range(bays + 1):
-			var s: float = s0 + span * k / maxf(bays, 1)
-			var near_socket: bool = (r == 0 and s < COLLAR_DEPTH_M + RIB_DEPTH_M * 0.5) or \
-				(r == tunnel.runs().size() - 1 and length - s < COLLAR_DEPTH_M + RIB_DEPTH_M * 0.5)
-			if not near_socket:
-				_add_rib(ribs, _frame(a + dir * s, StationPads.floor_at(knots, s), dir))
-			if k < bays and span / bays >= FRAME_MIN_BAY_M:
-				var m: float = s + span / bays * 0.5
-				_add(root, "frame", _frame(a + dir * m, StationPads.floor_at(knots, m), dir))
-		if bays == 0:
-			_add_rib(ribs, _frame(a + dir * s0, f0, dir))
+## The run piece's surface as triangles: each corner's section position (x, y), which end it is at (0 at z = 0, 1 at
+## the far end), normal, tangent and texture position (for a face along the run, halfway between its ends). Caps
+## (faces across the section) are kept apart.
+static func _section(arrays: Array) -> Dictionary:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var tangents: PackedFloat32Array = PackedFloat32Array()
+	if arrays[Mesh.ARRAY_TANGENT] != null:
+		tangents = arrays[Mesh.ARRAY_TANGENT]
+	var uvs: PackedVector2Array = PackedVector2Array()
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		uvs = arrays[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = PackedInt32Array()
+	if arrays[Mesh.ARRAY_INDEX] != null:
+		index = arrays[Mesh.ARRAY_INDEX]
+	if index.is_empty():
+		for i: int in range(verts.size()):
+			index.append(i)
+	var end: PackedByteArray = PackedByteArray()
+	end.resize(verts.size())
+	for i: int in range(verts.size()):
+		end[i] = 1 if verts[i].z < -RUN_PIECE_M * 0.5 else 0
+	var uv: PackedVector2Array = uvs.duplicate()
+	if not uvs.is_empty():
+		var partner: Dictionary = {}
+		for i: int in range(verts.size()):
+			partner[_corner_key(verts[i], normals[i], end[i])] = i
+		for i: int in range(verts.size()):
+			var other: Variant = partner.get(_corner_key(verts[i], normals[i], 1 - end[i]))
+			if other != null:
+				uv[i] = (uvs[i] + uvs[int(other)]) * 0.5
+	var sides: PackedInt32Array = PackedInt32Array()
+	var near_cap: PackedInt32Array = PackedInt32Array()
+	var far_cap: PackedInt32Array = PackedInt32Array()
+	for t: int in range(0, index.size(), 3):
+		var e: int = end[index[t]] + end[index[t + 1]] + end[index[t + 2]]
+		var tri: PackedInt32Array = index.slice(t, t + 3)
+		if e == 0:
+			near_cap.append_array(tri)
+		elif e == 3:
+			far_cap.append_array(tri)
+		else:
+			sides.append_array(tri)
+	return {"verts": verts, "normals": normals, "tangents": tangents, "uv": uv, "end": end, "sides": sides,
+		"near_cap": near_cap, "far_cap": far_cap}
 
 
-## Keeps one rib per joint: a joint two runs share is listed once.
-static func _add_rib(ribs: Array[Transform3D], xf: Transform3D) -> void:
-	for o: Transform3D in ribs:
-		if o.origin.distance_to(xf.origin) < 0.05:
-			return
-	ribs.append(xf)
+static func _corner_key(v: Vector3, n: Vector3, end: int) -> Vector4i:
+	return Vector4i(roundi(v.x * 1000.0), roundi(v.y * 1000.0), end,
+		roundi(n.x * 100.0) * 1000000 + roundi(n.y * 100.0) * 1000 + roundi(n.z * 100.0))
 
 
-## A bend at waypoint [param i]: the kit's piece turns right, so a left turn is the piece laid the other way round.
-static func _lay_bend(root: Node3D, tunnel: StationProgram.Tunnel, i: int, octants: int) -> void:
-	var pts: PackedVector2Array = tunnel.points()
-	var d_in: Vector2 = _dir(pts[i - 1], pts[i])
-	var d_out: Vector2 = _dir(pts[i], pts[i + 1])
-	var right: Vector2 = Vector2(-d_in.y, d_in.x)
-	var floor_y: float = tunnel.floors_cm[i] / 100.0
-	var piece: String = "bend_45" if octants == 1 else "bend_90"
-	if right.dot(d_out) > 0.0:
-		_add(root, piece, _frame(pts[i], floor_y, d_in))
-	else:
-		_add(root, piece, _frame(pts[i], floor_y, -d_out))
+## The section swept through the joints [param js] (distances along [param path]): a segment between each two, the
+## caps only at the two ends. False when the stretch is empty.
+static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, js: PackedFloat32Array) -> bool:
+	if js.size() < 2 or js[js.size() - 1] - js[0] < 1e-3:
+		return false
+	var at: PackedVector2Array = PackedVector2Array()
+	var floors: PackedFloat32Array = PackedFloat32Array()
+	for k: int in range(js.size()):
+		at.append(path.pose(js[k])[0] as Vector2)
+		# At a shaft's landing the floor is the landing's, not the far side of the jump.
+		floors.append(path.floor_at(clampf(js[k], js[0] + 1e-3, js[js.size() - 1] - 1e-3)))
+	var chords: PackedVector2Array = PackedVector2Array()
+	for k: int in range(js.size() - 1):
+		var c: Vector2 = at[k + 1] - at[k]
+		chords.append(c.normalized() if c.length() > 1e-6 else (path.pose(js[k])[1] as Vector2))
+	# Each joint's mitre: across the bisector of its two segments, widened so the walls keep their thickness.
+	var across: PackedVector2Array = PackedVector2Array()
+	for k: int in range(js.size()):
+		var d_in: Vector2 = chords[maxi(k - 1, 0)]
+		var d_out: Vector2 = chords[mini(k, chords.size() - 1)]
+		var b: Vector2 = (d_in + d_out).normalized()
+		across.append(-TunnelPath.left(b) / maxf(b.dot(d_out), 0.2))
+	var verts: PackedVector3Array = section["verts"]
+	var normals: PackedVector3Array = section["normals"]
+	var tangents: PackedFloat32Array = section["tangents"]
+	var uv: PackedVector2Array = section["uv"]
+	var end: PackedByteArray = section["end"]
+	for k: int in range(chords.size()):
+		var tris: PackedInt32Array = (section["sides"] as PackedInt32Array).duplicate()
+		if k == 0:
+			tris.append_array(section["near_cap"] as PackedInt32Array)
+		if k == chords.size() - 1:
+			tris.append_array(section["far_cap"] as PackedInt32Array)
+		var d: Vector2 = chords[k]
+		var right: Vector3 = Vector3(-d.y, 0.0, d.x)
+		var back: Vector3 = -Vector3(d.x, 0.0, d.y)
+		for i: int in tris:
+			var j: int = k + end[i]
+			var v: Vector3 = verts[i]
+			var side: Vector2 = across[j] * v.x
+			st.set_normal((right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized())
+			if not tangents.is_empty():
+				var t: Vector3 = right * tangents[i * 4] + Vector3.UP * tangents[i * 4 + 1] + back * tangents[i * 4 + 2]
+				st.set_tangent(Plane(t.normalized(), tangents[i * 4 + 3]))
+			if not uv.is_empty():
+				st.set_uv(uv[i])
+			st.add_vertex(Vector3(at[j].x + side.x, floors[j] + v.y, at[j].y + side.y))
+	return true
 
 
-## A shaft at waypoints [param i] and i + 1: a well with the lower tunnel's doorway at one end and the upper's at the
-## other, the ladder on the wall under the upper doorway.
-static func _lay_shaft(root: Node3D, tunnel: StationProgram.Tunnel, kit: TunnelKit, i: int, ground: Callable) -> void:
-	var pts: PackedVector2Array = tunnel.points()
-	var travel: Vector2 = _dir(pts[i - 1], pts[i]) if i > 0 else _dir(pts[i + 1], pts[i + 2])
-	var f_in: float = tunnel.floors_cm[i] / 100.0
-	var f_out: float = tunnel.floors_cm[i + 1] / 100.0
-	var rise: float = absi(tunnel.floors_cm[i + 1] - tunnel.floors_cm[i]) / 100.0
+## A shaft at distance [param s]: a well with the lower tunnel's doorway at one end and the upper's at the other, the
+## ladder on the wall under the upper doorway.
+static func _lay_shaft(root: Node3D, path: TunnelPath, kit: TunnelKit, s: float, ground: Callable) -> void:
+	var pose: Array = path.pose(s)
+	var travel: Vector2 = pose[1]
+	var f_in: float = path.floor_at(s)
+	var f_out: float = path.floor_at(s, true)
+	var rise: float = absf(f_out - f_in)
 	# The shaft's frame: its lower doorway at local +Z, the upper at -Z.
 	var toward_upper: Vector2 = travel if f_out >= f_in else -travel
-	var frame: Transform3D = _frame(pts[i], minf(f_in, f_out), toward_upper)
+	var frame: Transform3D = _frame(pose[0] as Vector2, minf(f_in, f_out), toward_upper)
 	var shaft: Node3D = Node3D.new()
-	shaft.name = "Shaft%d" % i
+	shaft.name = "Shaft%d" % root.get_child_count()
 	shaft.transform = frame
 	root.add_child(shaft)
 	var half: float = kit.shaft_length_m * 0.5
