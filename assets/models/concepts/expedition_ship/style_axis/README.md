@@ -67,3 +67,14 @@ more light), `b_warm_lit` (bright warm evening-hangar light, off-white panels), 
 hues: yellow railings, teal-green lockers, oxide-red safety points, slate-blue gantry), `d_homely` (signs of a crew
 living here: coffee station, rug, plants, jackets, framed pictures) and `e_skylight` (a skylight strip with morning
 daylight). The sub kept the reference's battered look in all five.
+
+**Feedback (Tristan):** the skylight is liked a lot; move it off the gantry's line, to either side of the crane.
+Round 5's colours are good; add green.
+
+## Round 6 (2026-12-14): skylights beside the gantry, and green
+
+`round6/round6.py` repaints round 5's `e_skylight` with `c_colourful` as a colour reference: two skylight strips
+either side of the gantry, and four kinds of green: `a_green_paint` (sage lower panels, green-teal lockers),
+`b_green_plants` (planters along the galleries), `c_green_both` (both, restrained) and `d_green_lead` (forest green
+replaces orange on the structural frames). The skylights moved to the sides in `a` and `c` only; `b` and `d` kept
+the central strip over the gantry.

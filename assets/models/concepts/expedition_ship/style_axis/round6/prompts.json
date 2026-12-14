@@ -1,0 +1,14 @@
+{
+  "model": "gemini-nano-banana-2.1",
+  "references": [
+    "round5/e_skylight.jpg",
+    "round5/c_colourful.jpg"
+  ],
+  "common": "Repaint the FIRST image. Keep its camera, framing, perspective and architecture: the view from the aft gallery down the double-height hall, the ring mezzanine and stairs, the moon pool with its iris door, the map table on the fore platform under its large display, the terminal at the fore railing, light wear only. SKYLIGHTS: move the skylights so they no longer sit where the overhead gantry crane runs. The gantry keeps its rail along the centre of the ceiling, and TWO long strips of skylight windows run fore and aft on either side of it, letting pale morning daylight fall into the hall on both sides of the crane and onto the galleries. COLOUR: use the colour scheme of the SECOND image: cream and off-white wall panels, signal-yellow railings, oxide-red safety points, slate-blue gantry machinery, conduit with coloured service bands, orange trim. The submarine over the pool is clean and well kept, matte grey with safety-orange details, pointing away from the camera. Cyan only on the map and screens. Home base: bright, calm, pleasant and appealing, distinct from the dark of the deep-sea dives, still a competent working ship. No people. No text, logos or readable labels. Concept art, 16:9. ",
+  "variants": {
+    "a_green_paint": "GREEN: add green as a painted colour: sage-green lower wall panels and dados along the lower floor, deep green-teal lockers and cabinets, green service bands on some pipes.",
+    "b_green_plants": "GREEN: add living green: a row of planter boxes with leafy plants along the gallery railings under the skylights, a few potted plants by the lab glass and the stairs, as if the crew tends a small garden in the daylight. Neat, not overgrown.",
+    "c_green_both": "GREEN: both painted and living green, restrained: sage-green lower wall panels and lockers, and a few planters with leafy plants catching the skylight on the galleries.",
+    "d_green_lead": "GREEN: make a muted forest green the main accent colour instead of orange for the painted structural frames, with orange kept only on the submarine and safety details; add a few plants on the galleries in the daylight."
+  }
+}
