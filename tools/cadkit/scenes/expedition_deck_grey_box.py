@@ -601,6 +601,17 @@ def cameras(p: dict, d: dict) -> list[dict]:
         {"name": "map_terrace_eye", "pos": [-2.0, 4.6, 10.0], "look_at": [-1.0, 3.0, -9.0], "fov": 75.0, "light": "white", "reach": 60},
         {"name": "lower_terrace_eye", "pos": [4.0, 2.9, 7.0], "look_at": [9.0, 2.0, 17.0], "fov": 75.0, "light": "white", "reach": 60},
         {"name": "top", "pos": [0.0, 40.0, 0.5], "look_at": [0.0, 0.0, 0.0], "fov": 45.0, "light": "white", "reach": 80},
+        # M38.3 paint-over views (#2478), framed like the guides: layout_terraces.jpg (a section from inside the port wall, bow to the left)
+        # and eye_level.jpg (a standing view from the pool's port side).
+        {"name": "layout_terraces", "pos": [-10.6, 5.5, 0.0], "look_at": [0.0, 3.5, 0.0], "fov": 75.0, "light": "white", "reach": 80},
+        {"name": "eye_level", "pos": [-9.5, 1.7, -2.0], "look_at": [0.0, 3.0, 4.0], "fov": 85.0, "light": "white", "reach": 60},
+        {"name": "map_table_to_sub", "pos": [-5.9, level_y(p, "mid") + 1.6, 11.6], "look_at": [0.0, 2.5, cz], "fov": 75.0, "light": "white", "reach": 60},
+        # One plan view per level: an orthographic camera just under the roof's lowest point over that level, so what is above
+        # the level is behind the camera and out of the picture.
+        {"name": "plan_deck", "pos": [0.0, 2.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_lower", "pos": [0.0, 4.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_mid", "pos": [0.0, 5.8, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_top", "pos": [0.0, 6.9, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
     ]
 
 
