@@ -97,6 +97,39 @@ Built in M32.4 (#2319):
 
 Built at load from a segment kit: straight runs, fixed-angle bends, and a stair or ladder shaft for a height change beyond what the slope allows. Tunnels stand on stilts like the structures. Slope is capped at what a crew carrying a survivor can climb; widths and headroom follow the carry-route clearances (`cadkit plan`). A link past the length or climb limit is dropped if optional and forces a re-site if required. The reactor's tunnel is optional: without it the crew follows the power line through the water (design doc, "Shared systems").
 
+Routing is built in M32.5 (#2320); the 3D segment pieces are M32.15 (#2457).
+
+- **The kit** is a Resource of sizes and limits, `TunnelKit` (`assets/station_gen/tunnel_kit.tres`, referenced by the siting rules as `tunnel_kit`):
+
+  | Setting | Value |
+  | --- | --- |
+  | Width | 3 m |
+  | Keep-out from other structures and tunnels | 1 m |
+  | Straight out of a port | 2 m |
+  | Bends | 45° and 90°, at least 2 m of straight between them, at most 8 |
+  | Steepest ramp | 0.15 |
+  | Tallest shaft | 10 m |
+  | Floor above the ground | 0.5 to 8 m, or a trench up to 1.5 m deep |
+  | Routed length | up to 1.5 × the link's limit |
+
+- **The router** (`TunnelRouter`, `src/station_gen/tunnel_router.gd`) runs after every slot of an attempt is placed.
+  - **Order.** Required links first, then nearest first. A link may use any free tunnel socket pair, nearest first; a socket joins one tunnel.
+  - **Path.** Each tunnel leaves its port straight for 2 m, then runs on the program's 0.5 m grid in eight directions. It is found by A* over cell, heading and run since the last bend, costing metres plus 3 m per 45° bend and 6 m per 90° bend.
+  - **What closes a cell.**
+    - Coming within the keep-out of another structure, a dock's approach or a tunnel already routed.
+    - Touching either structure being joined. Siting keeps only 4 m between structures, so a tunnel may run along the wall of a structure it joins.
+    - Leaving the site (its radius plus 12 m).
+    - Ground the floor could never clear.
+  - **Floor.** It is level through each port and ramps between the ports. A shaft at the far port takes whatever rise the ramp cannot. The route holds when the floor stays within its height above the ground all along it.
+- **On the ladder.** An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed: it counts as the rejection "tunnel not routed", and the next try or rung follows. An optional tunnel that cannot be routed is dropped and noted in `StationSiter.Result.dropped`.
+- **In the program** (`StationProgram` version 2), a tunnel's `path` holds its waypoints: the sockets, the ports' ends and every bend. `floors_cm` holds a floor for each waypoint. A shaft is a waypoint given twice, with two floors. `problems()` checks:
+  - the path starts and ends on its sockets;
+  - each run is in one of eight directions;
+  - no bend is past 90°;
+  - no socket is joined twice.
+- **Ground.** `StationPads` cuts the ground along each tunnel to the clearance below its floor, in squares as wide as the tunnel. A trench is made the same way.
+- **Station Lab.** It draws each tunnel as routed: dashed when optional, with a ring at a shaft. A link left unrouted is a red dashed line between its nearest sockets.
+
 ## Rooms
 
 Assembled at load from the wall, floor and door panels in `facility_parts`, on the 0.5 m grid, so room size can vary inside the template's range. The order of rooms does not vary: it is the template's graph. Furnishing follows the terrain decorators' pattern: each room role lists what it places and how densely.
@@ -114,9 +147,9 @@ An editor plugin like the Terrain Lab. It takes a seed and a brief and runs reci
 
 Built in M32.3 (`addons/station_lab/`, usage in its README):
 
-- **`StationTrial`** (`src/station_gen/station_trial.gd`) runs one seed through steps 1 to 4. The station's site entry takes the place of the placeholder site with its id, or of `station_d` (the deep band the default brief uses), so the map keeps the game's number of sites. A trial ends sited (with its rung), terrain failed (where and why), site not placed, or recipe invalid. `StationTrial.Tally` counts many trials: outcomes, where terrain stopped, rungs, rejections by reason, and times.
+- **`StationTrial`** (`src/station_gen/station_trial.gd`) runs one seed through steps 1 to 5. The station's site entry takes the place of the placeholder site with its id, or of `station_d` (the deep band the default brief uses), so the map keeps the game's number of sites. The terrain retries as a dive does (step 2's "terrain's own retry", #2435): the seed, then up to five seeds derived from it (`DiveTerrain.seed_candidates`), and the first viable map is used. Most terrain seeds are rejected on the game's own placeholder sites too (`test_terrain_viable_fraction.gd`), so a single try measured the map generator, not the station. A trial ends sited (with its rung and which terrain seed it used), terrain failed (every try rejected; where and why on the first), site not placed, or recipe invalid. `StationTrial.Tally` counts many trials: outcomes, where terrain stopped, terrain seeds tried, rungs, rejections by reason, tunnels routed and optional links dropped, and times.
 - **The tab** shows up to twelve seeds in a grid, one top-down view each. Terrain is cached per seed under a key made from the site entry alone, so editing the siting rules (or pressing Re-site) re-sites every seed in under a second each, with no new terrain.
-- **Headless seed runs:** `godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40` prints a line per seed and the tally (`--out=` writes it to a file). Terrain takes about 6 s a seed; four threads by default.
+- **Headless seed runs:** `godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40` prints a line per seed and the tally (`--out=` writes it to a file). Terrain takes about 6 s a try; four threads by default. `--terrain-tries=1` takes each seed's own terrain or fails, as before #2435.
 - **Fixed test sites** (M32.10, #2346) are slices of real generated terrain: `TerrainSlice` (`src/station_gen/terrain_slice.gd`) holds the macro height and feature fields over a window round a sited seed's site (the footprint radius plus 60 m), with the brief, the rules and the seed. It keeps the whole map's grid size and stores only the window, so siting on a slice is byte-identical to siting on the full terrain; saving checks that, and that siting never reads outside the window. **Save slices** in the tab, or `--save-slices` on the seed runs, writes them to `tests/fixtures/station_sites/`. `tests/unit/test_station_slices.gd` sites the station on every saved slice, with no terrain generated, and checks it reaches the rung pinned when it was saved. After a deliberate change to the library or the siting rules, re-pin with `--repin-slices` and say so in the PR. A newer terrain generator does not change a saved slice; save new ones to test what it makes.
 
 ## Arcs
@@ -127,12 +160,13 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.2 (#2317) | Siting on generated terrain, in 2D, with the fallback ladder (built) |
 | M32.3 (#2318) | Station Lab: 2D view and seed runs (built) |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads (built) |
-| M32.5 (#2320) | Tunnel routing and the segment kit |
+| M32.5 (#2320) | Tunnel routing, with the segment kit's sizes and limits (built) |
 | M32.6 (#2321) | Layout templates, play gates and the fit table |
 | M32.7 (#2324) | Structure shell library |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
 | M32.10 (#2346) | Saved terrain slices as fixed siting test sites (built) |
+| M32.15 (#2457) | Tunnel segment kit: the 3D pieces |
 
 ## Order of work
 

@@ -3,7 +3,7 @@ class_name StationLabDrawing
 extends RefCounted
 ## What the Station Lab draws for one trial, in world metres (x right, z down the screen): the terrain slice around
 ## the site as an image, the site circle, each structure's footprint (and a cantilever's overhang), a dock's approach,
-## and the tunnel links. Pure: no nodes, so the unit tests can check it. [StationLabSiteView] draws it.
+## and the tunnels as routed (a link left unrouted as a straight line between its nearest sockets). Pure: no nodes, so the unit tests can check it. [StationLabSiteView] draws it.
 
 ## Palette swatch per structure kind.
 const KIND_SWATCHES: Dictionary = {
@@ -35,11 +35,16 @@ class Shape:
 	var base_y: float
 
 
-## One tunnel link, socket to socket (straight; routing is M32.5).
+## One tunnel link: its routed path, or a straight line between the nearest sockets when it was not routed.
 class Link:
 	extends RefCounted
-	var a: Vector2
-	var b: Vector2
+	var slot_a: StringName
+	var slot_b: StringName
+	## Socket to socket (m, x and z).
+	var points: PackedVector2Array = PackedVector2Array()
+	## Where its shafts stand.
+	var shafts: PackedVector2Array = PackedVector2Array()
+	var routed: bool
 	var required: bool
 	var length_m: float
 	var max_length_m: float
@@ -93,15 +98,22 @@ static func of(trial: StationTrial, library: StructureLibrary, siting: SitingRul
 	for l: CompoundRecipe.Link in trial.recipe.links:
 		if not centres.has(l.a) or not centres.has(l.b):
 			continue
-		var ends: PackedVector2Array = nearest_sockets(centres[l.a], centres[l.b])
-		if ends.is_empty():
-			continue
 		var k: Link = Link.new()
-		k.a = ends[0]
-		k.b = ends[1]
+		k.slot_a = l.a
+		k.slot_b = l.b
 		k.required = l.required
-		k.length_m = ends[0].distance_to(ends[1])
 		k.max_length_m = l.max_length_m
+		for t: StationProgram.Tunnel in trial.result.program.tunnels:
+			if (t.a_slot == l.a and t.b_slot == l.b) or (t.a_slot == l.b and t.b_slot == l.a):
+				k.points = t.points()
+				k.shafts = t.shafts()
+				k.length_m = t.length_m()
+				k.routed = true
+		if not k.routed:
+			k.points = nearest_sockets(centres[l.a], centres[l.b])
+			if k.points.is_empty():
+				continue
+			k.length_m = k.points[0].distance_to(k.points[1])
 		d.links.append(k)
 	return d
 

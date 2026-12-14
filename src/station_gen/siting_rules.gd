@@ -39,6 +39,9 @@ extends Resource
 ## Clear water kept in front of a dock's collar for the sub's approach: length and width (m).
 @export var approach_length_m: float = 16.0
 @export var approach_width_m: float = 8.0
+@export_group("Tunnels")
+## The tunnel segment kit's sizes and limits the router builds from (M32.5).
+@export var tunnel_kit: TunnelKit
 @export_group("Score")
 ## Reward for each preferred site tag the ground gives.
 @export var tag_weight: float = 4.0
@@ -57,3 +60,8 @@ extends Resource
 ## The structure placed alone on the ladder's last rung: a self-contained small station that fits any site the
 ## terrain gives.
 @export var fallback_structure: StringName = &"compact_station"
+
+
+## The tunnel kit, or the kit's defaults when none is set.
+func kit() -> TunnelKit:
+	return tunnel_kit if tunnel_kit != null else TunnelKit.new()

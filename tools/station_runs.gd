@@ -3,9 +3,11 @@ extends SceneTree
 ## recipe, the terrain and siting, counting failures by step and the ladder rungs reached.
 ##   godot --headless --path . --script tools/station_runs.gd -- [--seeds=1-40 | --seeds=11,31,32]
 ##       [--rules=res://assets/station_gen/rules/research.tres] [--crew=10] [--class=research] [--mission=investigate]
-##       [--threads=4] [--out=build/station_runs.md] [--quiet] [--save-slices[=<dir>]]
+##       [--threads=4] [--terrain-tries=6] [--out=build/station_runs.md] [--quiet] [--save-slices[=<dir>]]
 ##   godot --headless --path . --script tools/station_runs.gd -- --repin-slices[=<dir>]
 ## Defaults: seeds 1 to 20, the research rules, a crew of ten, four threads. Terrain takes about 6 s a seed.
+## Each seed's terrain retries as a dive does: the seed, then derived seeds, up to --terrain-tries (default
+## DiveTerrain.SEED_TRIES); --terrain-tries=1 takes the seed or fails.
 ## --save-slices writes a terrain slice of every sited seed (TerrainSlice, default dir tests/fixtures/station_sites),
 ## the fixed sites the unit tests site on. --repin-slices sites every saved slice again with the current library and
 ## siting rules and pins the rung it reaches now: run it after a deliberate siting change, and say so in the PR.
@@ -25,6 +27,7 @@ func _init() -> void:
 	var out_path: String = ""
 	var quiet: bool = false
 	var slice_dir: String = ""
+	var tries: int = DiveTerrain.SEED_TRIES
 	for a: String in OS.get_cmdline_user_args():
 		if a == "--repin-slices" or a.begins_with("--repin-slices="):
 			quit(repin(a.trim_prefix("--repin-slices").trim_prefix("=") if a.contains("=") else TerrainSlice.DIR))
@@ -45,6 +48,8 @@ func _init() -> void:
 			threads = maxi(1, int(a.trim_prefix("--threads=")))
 		elif a.begins_with("--out="):
 			out_path = a.trim_prefix("--out=")
+		elif a.begins_with("--terrain-tries="):
+			tries = clampi(int(a.trim_prefix("--terrain-tries=")), 1, DiveTerrain.SEED_TRIES)
 		elif a == "--quiet":
 			quiet = true
 	if seeds.is_empty():
@@ -54,6 +59,7 @@ func _init() -> void:
 	setup.rules = load(rules_path) as StationRecipeRules
 	setup.library = load(LIBRARY_PATH) as StructureLibrary
 	setup.siting = load(SITING_PATH) as SitingRules
+	setup.terrain_tries = tries
 	if setup.rules == null or setup.library == null or setup.siting == null:
 		push_error("cannot load the rules, library or siting rules")
 		quit(1)
