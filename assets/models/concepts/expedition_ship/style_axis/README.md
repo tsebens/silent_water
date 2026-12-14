@@ -78,3 +78,11 @@ either side of the gantry, and four kinds of green: `a_green_paint` (sage lower 
 `b_green_plants` (planters along the galleries), `c_green_both` (both, restrained) and `d_green_lead` (forest green
 replaces orange on the structural frames). The skylights moved to the sides in `a` and `c` only; `b` and `d` kept
 the central strip over the gantry.
+
+**Pick (Tristan):** combine round 6's `c` (side skylights, plants) with `d`'s forest-green frames.
+
+## Round 7 (2026-12-14): the combination
+
+`round7/round7.py` repaints round 6's `c_green_both` with `d_green_lead` as the colour reference: forest-green
+frames and gallery fascias, orange kept to the sub and safety details. Three variants. `combo_v2` keeps the
+gantry's ceiling solid with skylights only at the sides; `v1` and `v3` brought the central skylight back.
