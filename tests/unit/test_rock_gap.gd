@@ -237,3 +237,106 @@ func test_the_rock_meets_the_hill_behind_it() -> void:
 					r["back"], r["open"], r["worst"], r["at_u"], r["at_v"], r["at"]])
 			expect(float(r["open"]) < OPEN_SHARE * float(r["front"]), "%.0f m hill: open water behind %.0f m² of rock, %.0f m² of face (worst %.1f m at u %.0f)"
 					% [drop, r["open"], r["front"], r["worst"], r["at_u"]])
+
+
+## Rock with open water under it: the underside faces of [param blocks] whose point 1 m below is neither rock nor
+## ground, in m², and the most water under one, m: [area, height].
+static func hanging(blocks: Array[RockCarve.Block], ground: Callable) -> Vector2:
+	var kept: Array[RockCarve.Block] = RockMesh.grounded(blocks, ground)
+	var rock: Solids = Solids.make(kept)
+	var area: float = 0.0
+	var most: float = 0.0
+	for b: RockCarve.Block in kept:
+		for f: RockCarve.RockFace in b.faces:
+			var n: int = f.world.size()
+			if n < 3 or f.normal.y > -0.7:
+				continue
+			var c: Vector3 = Vector3.ZERO
+			for w: Vector3 in f.world:
+				c += w / float(n)
+			var q: Vector3 = c - Vector3(0.0, STEP_M, 0.0)
+			var e: float = q.y - (ground.call(q.x, q.z) as float)
+			if e < CLEAR_M or rock.inside(q):
+				continue
+			for k: int in range(1, n - 1):
+				area += (f.world[k] - f.world[0]).cross(f.world[k + 1] - f.world[0]).length() * 0.5
+			most = maxf(most, e)
+	return Vector2(area, most)
+
+
+## A face whose top has a gully behind it, then higher ground further back: the face drops 60 m, the gully lies 15 m
+## under its top, and the ground 70 m back stands 30 m over it.
+static func _gully() -> TerrainGrid:
+	var g: TerrainGrid = TerrainGrid.create(56, 48, 10.0)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var p: Vector2 = g.cell_to_world(i, j)
+			var y: float = p.y - 15.0 * sin(p.x / 110.0)
+			var h: float = -160.0 + 60.0 * smoothstep(40.0, 5.0, y)  # the face, rising to its top going back (-y)
+			h -= 15.0 * smoothstep(5.0, -25.0, y) * smoothstep(-90.0, -45.0, y)  # the gully behind the top
+			h += 30.0 * smoothstep(-55.0, -110.0, y)  # the higher ground beyond it
+			g.data[g.index(i, j)] = h + 2.0 * sin(p.x / 37.0)
+	return g
+
+
+func test_no_block_bridges_a_gully_behind_the_face() -> void:
+	var c: Array = _carved(_gully())
+	var fms: Array[RockFormations.Formation] = c[0]
+	expect(not fms.is_empty(), "a face in front of the gully")
+	var total: float = 0.0
+	var most: float = 0.0
+	var front: float = 0.0
+	for fm: RockFormations.Formation in fms:
+		var plan: RockCarvePlan = RockCarvePlan.build(fm, c[2] as TerrainGrid, RockCarveStyle.preset(&"blend"))
+		var cs: RockCarve.Cells = RockCarve.cells(plan)
+		var blocks: Array[RockCarve.Block] = RockCarve.blocks(cs)
+		var h: Vector2 = hanging(blocks, c[1] as Callable)
+		total += h.x
+		most = maxf(most, h.y)
+		front += float(gaps(cs, blocks, c[1] as Callable)["front"])
+	print("  gully: %.0f m² of rock over open water (up to %.1f m), %.0f m² of face" % [total, most, front])
+	expect(total < OPEN_SHARE * front, "no rock bridges the gully: %.0f m² over open water, up to %.1f m" % [total, most])
+
+
+## A face rounding over into a brow, the ground behind sagging a little and creeping back up only far behind, the brow
+## rising and falling along the face (as behind the game map's chasm wall 28).
+static func _plateau() -> TerrainGrid:
+	var g: TerrainGrid = TerrainGrid.create(56, 48, 10.0)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var p: Vector2 = g.cell_to_world(i, j)
+			var y: float = p.y - 15.0 * sin(p.x / 110.0)
+			var h: float = -160.0 + 60.0 * smoothstep(40.0, -15.0, y)  # the face, rounding over into the brow (-y)
+			h -= 2.5 * smoothstep(-15.0, -60.0, y)  # the sag behind the brow
+			h += 3.0 * smoothstep(-110.0, -170.0, y)  # creeping back up far behind
+			h += 2.5 * sin(p.x / 23.0) * smoothstep(0.0, -30.0, y)  # the brow and the plateau rising and falling along it
+			g.data[g.index(i, j)] = h
+	return g
+
+
+func test_a_brow_just_short_of_the_top_holds_the_block() -> void:
+	# On the game map's chasm wall 28 the formation's top stands a little over the brow behind it; looking past the brow
+	# for ground the block's full height ran thin top blocks 140 m out across the plateau, a beam lying on it (#2462).
+	var c: Array = _carved(_plateau())
+	var fms: Array[RockFormations.Formation] = c[0]
+	expect(not fms.is_empty(), "a face in front of the plateau")
+	if fms.is_empty():
+		return
+	var plan: RockCarvePlan = RockCarvePlan.build(fms[0], c[2] as TerrainGrid, RockCarveStyle.preset(&"blend"))
+	var held: int = 0
+	var tried: int = 0
+	for i: int in range(0, plan.n_l, 10):
+		var brow: float = -INF
+		var v_brow: float = 0.0
+		var v: float = -2.0
+		while v > -60.0:
+			if plan.nat(plan.us[i], v) > brow:
+				brow = plan.nat(plan.us[i], v)
+				v_brow = v
+			v -= 1.0
+		var vh: float = RockCarve._hill_behind(plan, i, 0.0, brow + 1.5)
+		tried += 1
+		if is_finite(vh) and vh > v_brow - 10.0:
+			held += 1
+	print("  brow: %d of %d samples hold the block at the brow" % [held, tried])
+	expect(tried > 0 and held == tried, "a block 1.5 m over the brow stops at it: %d of %d" % [held, tried])

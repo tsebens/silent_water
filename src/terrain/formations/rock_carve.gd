@@ -23,6 +23,8 @@ const KNOT_M: float = 12.0
 ## from its face that point is looked for.
 const HILL_PAST_M: float = 2.0
 const HILL_REACH_M: float = 150.0
+## The most the ground may dip on the way back to the hill before the block no longer runs on into it.
+const HILL_DIP_M: float = 3.0
 
 
 ## One cell of the face in the (u, y) plane.
@@ -697,7 +699,10 @@ static func block(cs: Cells, ci: int) -> Block:
 			break
 		v_hill = minf(v_hill, vh)
 	if is_finite(v_hill):
-		l_back = maxf(l_back, vface - v_hill + HILL_PAST_M)
+		# As deep as reaching the hill takes, and as its sides show; a block whose sides could show without end (nothing
+		# beside it) needs no more than the hill (the style's depth would run it on past the hill's edge).
+		var sides: float = reach if reach < q.deep else 4.0
+		l_back = maxf(sides, vface - v_hill + HILL_PAST_M)
 	else:
 		var vb: float = -INF
 		for i: int in range(i0, i1 + 1):
@@ -948,20 +953,34 @@ static func _half(q: PackedVector3Array, h: float, sg: float) -> PackedVector3Ar
 	return r if r.size() >= 3 else PackedVector3Array()
 
 
-## Where, going back from [param vface] at sample [param i], the ground first comes up to [param y] (above the base):
-## its v, or -INF when it does not within [constant HILL_REACH_M]. On the plan's own samples, then on the ground grid
-## past them.
+## Where, going back from [param vface] at sample [param i], the ground first comes up to [param y] (above the base),
+## or to within [constant HILL_DIP_M] of it (a brow just short of the top still holds the block's back; looking on past
+## it for ground the full height ran a thin top block far out across the plateau behind, #2462): its v, or -INF when
+## it does not within [constant HILL_REACH_M], or dips on the way (more than [constant HILL_DIP_M] below the highest it
+## has come up to): a block run back over a dip would bridge it, hanging in the water. On the plan's own samples, then
+## on the ground grid past them.
 static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float) -> float:
 	var stop: float = vface - HILL_REACH_M
+	var g_max: float = -INF
 	for k: int in range(plan.j0, -1, -1):
 		var v: float = plan.v_of(k)
 		if v < stop:
 			return -INF
-		if v < vface - 1.0 and plan.ground_at(i, k) >= y:
+		if v >= vface - 1.0:
+			continue
+		var g: float = plan.ground_at(i, k)
+		if g >= y - HILL_DIP_M:
 			return v
+		g_max = maxf(g_max, g)
+		if g < g_max - HILL_DIP_M:
+			return -INF
 	var v: float = minf(plan.v_lo, vface - 1.0) - 2.0
 	while v >= stop:
-		if plan.nat(plan.us[i], v) >= y:
+		var g: float = plan.nat(plan.us[i], v)
+		if g >= y - HILL_DIP_M:
 			return v
+		g_max = maxf(g_max, g)
+		if g < g_max - HILL_DIP_M:
+			return -INF
 		v -= 2.0
 	return -INF
