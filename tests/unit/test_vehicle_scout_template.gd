@@ -146,55 +146,71 @@ func _triangles_over(mi: MeshInstance3D, x0: float, x1: float, z0: float, z1: fl
 	return count
 
 
-func test_each_deck_is_at_its_level_and_the_upper_one_has_the_climb_hole() -> void:
+## The shaft in plan: [centre x, centre z, radius of its round ends, half the length of its flat sides].
+func _shaft(spec: Dictionary) -> Array[float]:
+	var shaft: Dictionary = spec["shaft"]
+	var z0: float = _station(spec, shaft["fore"]) + float(spec["bulkhead_m"]) / 2.0
+	var z1: float = _station(spec, shaft["aft"]) - float(spec["bulkhead_m"]) / 2.0
+	return [float(shaft["centre_x"]), (z0 + z1) / 2.0, (z1 - z0) / 2.0, float(shaft["flat_m"]) / 2.0]
+
+
+func test_each_deck_is_at_its_level_and_only_the_lowest_floors_the_shaft() -> void:
 	var n: Node3D = _make()
 	var spec: Dictionary = _spec()
 	var levels: Dictionary = spec["levels_m"]
-	var shaft: Dictionary = spec["shaft"]
 	for d: Dictionary in spec["decks"]:
 		var deck: MeshInstance3D = _mesh(n, NodePath("Interior/Model/Deck_%s" % d["level"]))
 		expect(deck != null, "the %s deck is there" % d["level"])
 		if deck != null:
 			expect_near(deck.get_aabb().end.y, float(levels[d["level"]]), 0.001, "the %s deck's walking surface" % d["level"])
-	# The shaft, inside its walls and bulkheads, in plan. The ladder is on the port wall: the hole is beside it.
-	var inner: float = float(shaft["half_width_m"]) - float(shaft["wall_m"]) / 2.0
-	var z0: float = _station(spec, shaft["fore"]) + float(spec["bulkhead_m"]) / 2.0
-	var z1: float = _station(spec, shaft["aft"]) - float(spec["bulkhead_m"]) / 2.0
-	var edge: float = -inner + float(shaft["climb_hole_m"])
+	var sh: Array[float] = _shaft(spec)
+	var reach: float = sh[2] * 0.6  # a box well inside the capsule
 	var upper: MeshInstance3D = _mesh(n, ^"Interior/Model/Deck_upper")
 	var lower: MeshInstance3D = _mesh(n, ^"Interior/Model/Deck_lower")
-	expect_eq(_triangles_over(upper, -inner + 0.05, edge - 0.05, z0 + 0.05, z1 - 0.05), 0, "the upper deck is open beside the ladder")
-	expect(_triangles_over(upper, edge, inner, z0, z1) > 0, "the rest of the shaft's floor is a landing")
-	expect(_triangles_over(lower, -inner, inner, z0, z1) > 0, "the lower deck is the shaft's floor")
-	expect(inner - edge >= 0.6, "the landing is wide enough to stand on")
+	expect_eq(_triangles_over(upper, sh[0] - reach, sh[0] + reach, sh[1] - reach, sh[1] + reach), 0, "the shaft has no upper deck")
+	expect(_triangles_over(lower, sh[0] - sh[2], sh[0] + sh[2], sh[1] - sh[2], sh[1] + sh[2]) > 0, "the lower deck is the shaft's floor")
 
 
-func test_the_shaft_has_two_walls_and_a_ladder_from_each_deck() -> void:
+func test_the_shaft_is_a_capsule_with_one_ladder_and_its_hatches_on_the_climbers_line() -> void:
 	var n: Node3D = _make()
 	var spec: Dictionary = _spec()
 	var levels: Dictionary = spec["levels_m"]
-	var shaft: Dictionary = spec["shaft"]
-	var half: float = float(shaft["half_width_m"])
+	var sh: Array[float] = _shaft(spec)
+	var wall: float = float(spec["shaft"]["wall_m"])
+	# The round ends: every vertex of an end wall is between the inner and outer radius about that end's centre.
 	for side: Array in [["port", -1.0], ["starboard", 1.0]]:
 		var w: MeshInstance3D = _mesh(n, NodePath("Interior/Model/ShaftWall_%s" % side[0]))
-		expect(w != null, "the %s shaft wall is there" % side[0])
-		if w != null:
-			expect_near(w.get_aabb().get_center().x, float(side[1]) * half, 0.001, "the %s shaft wall's place" % side[0])
-			expect(w.get_aabb().size.y > 3.6, "the %s shaft wall runs past both decks" % side[0])
-	var face: float = -(half - float(shaft["wall_m"]) / 2.0)
-	var lower: Ladder = n.get_node_or_null(^"Interior/ladder_lower") as Ladder
-	var upper: Ladder = n.get_node_or_null(^"Interior/ladder_upper") as Ladder
-	expect(lower != null and upper != null, "a library ladder from each deck")
-	if lower == null or upper == null:
+		expect(w != null, "the shaft's %s end is there" % side[0])
+		if w == null:
+			continue
+		var centre: Vector2 = Vector2(sh[0] + float(side[1]) * sh[3], sh[1])
+		var off: int = 0
+		var verts: PackedVector3Array = w.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			var d: float = Vector2(v.x, v.z).distance_to(centre)
+			if d < sh[2] - 0.01 or d > sh[2] + wall + 0.01:
+				off += 1
+		expect_eq(off, 0, "the %s end is round" % side[0])
+		expect(w.get_aabb().size.y > 3.6, "the %s end runs the shaft's height" % side[0])
+	# One ladder, on the port end, from the lower deck to the roof.
+	var ladder: Ladder = n.get_node_or_null(^"Interior/ladder_shaft") as Ladder
+	expect(ladder != null, "the shaft's ladder is the library ladder")
+	if ladder == null:
 		return
-	for l: Ladder in [lower, upper]:
-		expect_near(l.position.x, face, 0.001, "the ladder stands on the port wall's face")
-		expect_near(l.basis.z.x, 1.0, 0.001, "and stands out into the shaft")
-	expect_near(lower.position.y, float(levels["lower"]), 0.001, "the lower ladder's foot is on the lower deck")
-	expect_near(upper.position.y, float(levels["upper"]), 0.001, "the upper ladder's foot is at the upper deck")
-	# The lower climb ends on the landing, at the upper deck's height.
-	expect_near(lower.position.y + lower.height_m() + lower.step_off.y, float(levels["upper"]), 0.001, "the climb ends at the upper deck")
-	var lands: float = face + lower.climb_line_m + lower.step_off.z
-	expect(lands > face + float(shaft["climb_hole_m"]) + 0.3 and lands < -face - 0.3, "the climber steps off onto the landing")
-	expect(lower.climbable, "the lower ladder can be climbed")
-	expect(not upper.climbable, "the upper ladder waits for the roof hatch")
+	expect_near(ladder.basis.z.x, 1.0, 0.001, "the ladder stands out from the port end")
+	expect_near(ladder.position.z, sh[1], 0.001, "midway between the bulkheads")
+	expect_near(ladder.position.y, float(levels["lower"]), 0.001, "its foot is on the lower deck")
+	var roof: float = _mesh(n, ^"Interior/Model/Lining").get_aabb().end.y
+	expect(ladder.position.y + ladder.height_m() > float(levels["upper"]) + 1.5, "it runs past the upper hatches")
+	expect(ladder.position.y + ladder.height_m() < roof, "and stops under the roof")
+	# Each rail's bracket meets the round wall: the wall is (radius) from the end's centre at the rail.
+	var rail: Vector2 = Vector2(ladder.position.x, sh[1] + ladder.body_size_m.x / 2.0)
+	expect_near(rail.distance_to(Vector2(sh[0] - sh[3], sh[1])), sh[2], 0.002, "the ladder's rails reach the wall")
+	# The shaft's hatches are worked from the ladder: they stand on the climber's line.
+	var line: float = ladder.position.x + ladder.climb_line_m
+	for b: Dictionary in spec["bulkheads"]:
+		if b["name"] != spec["shaft"]["fore"] and b["name"] != spec["shaft"]["aft"]:
+			continue
+		for h: Dictionary in b["hatches"]:
+			var hatch: Node3D = n.get_node(NodePath("Interior/hatch_%s_%s" % [b["name"], h["level"]])) as Node3D
+			expect_near(hatch.position.x, line, 0.001, "the %s %s hatch is on the climber's line" % [b["name"], h["level"]])

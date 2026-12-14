@@ -43,25 +43,20 @@ surface_material_override/0 = ExtResource("panel")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.9800, -2.1600)
 
 [node name="hatch_shaft_fore_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4000, -0.9800, -0.8100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0462, -0.9800, -0.8100)
 
 [node name="hatch_shaft_fore_upper" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4000, 0.9200, -0.8100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0462, 0.9200, -0.8100)
 
 [node name="hatch_shaft_aft_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.4000, -0.9800, 0.2600)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.0462, -0.9800, 0.2600)
 
 [node name="hatch_shaft_aft_upper" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.4000, 0.9200, 0.2600)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.0462, 0.9200, 0.2600)
 
-[node name="ladder_lower" parent="." instance=ExtResource("ladder")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.8700, -1.8300, -0.2750)
-rungs = 6
-step_off = Vector3(0.000, 0.100, 0.770)
-
-[node name="ladder_upper" parent="." instance=ExtResource("ladder")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.8700, 0.0700, -0.2750)
-rungs = 6
+[node name="ladder_shaft" parent="." instance=ExtResource("ladder")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.5462, -1.8300, -0.2750)
+rungs = 12
 climbable = false
 
 [editable path="Model"]
