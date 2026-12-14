@@ -1,0 +1,70 @@
+# Expedition ship operational deck: grey-box program (M38.1, #2476; concept #2467, look #2453).
+# Every dimension of the hall is here; tools/cadkit/scenes/expedition_deck_grey_box.py reads it and checks it.
+# Units: metres. Frame like the sub grey boxes: bow toward -Z, +X starboard, Y up. Origin on the hall floor, on the centreline,
+# at the middle of the hall's length. The moon pool is sunk at the bow end.
+
+hall:
+  width_m: 22.0              # inside, wall to wall (x -11 to 11)
+  length_m: 38.0             # inside, bow wall to stern wall (z -19 to 19)
+  wall_height_m: 7.0         # side walls, floor to where the roof panels start
+  ridge_height_m: 11.0       # the roof's ridge over the centreline
+  wall_m: 0.4                # side, bow and stern walls
+  roof_m: 0.3                # roof panel thickness (vertical)
+  floor_m: 0.5               # the floor slab, below y 0
+
+# The moon pool: one size parameter, [width across the hall (x), length along the hall (z)]. It is the open water the
+# subs are lowered through; the iris door closes it flush with the deck. Sized to clear the heavy's body (11 x 13 m).
+moon_pool:
+  moon_pool_size_m: [11.6, 13.6]
+  bow_gap_m: 1.4             # from the bow wall's inside face to the pool's edge
+  depth_m: 6.0               # the shaft walls go this far below the deck
+  shaft_wall_m: 0.4
+  iris_thickness_m: 0.3      # the closed iris, its top flush with the deck
+  iris_gap_m: 0.04           # between leaves
+  iris_leaves: 4             # triangular leaves fanned from the centre
+
+# The overhead gantry: two rails along the hall over the pool, hung from the roof; a trolley bridge, the hook block and
+# the module arm ride the rails over the pool.
+gantry:
+  rail_x_m: 1.0              # each rail's centre, either side of the centreline
+  rail_width_m: 0.3
+  rail_underside_y_m: 9.0
+  rail_depth_m: 0.4
+  rail_from_z_m: -18.2
+  rail_to_z_m: 2.0
+  hanger_pitch_m: 4.0
+  trolley_length_m: 3.2      # along z, over the pool's centre
+  trolley_depth_m: 0.4
+  hook_stack_m: 1.5          # from the rail's underside down to the hook's lowest point, slings included
+  hook_size_m: 0.5
+  lift_margin_m: 0.5         # clearance wanted between a lifted vehicle and the hook
+  hang_height_m: 1.0         # a vehicle hung over the closed pool: its keel this far above the deck
+  arm_reach_m: 7.0           # the module arm's reach from its mount on the trolley
+  arm_mount_dz_m: 1.2        # the arm's mount, toward the stern from the pool centre, under the trolley
+  arm_mount_drop_m: 0.7      # below the rail's underside
+  arm_width_m: 0.3
+  arm_drop_m: 2.0            # the stowed forearm hangs this far down
+
+skylights:
+  x_from_m: 3.0              # inner edge from the centreline: well clear of the gantry (rails at +-1.0)
+  x_to_m: 7.0
+  z_spans_m: [[-16.0, -9.0], [-6.0, 1.0], [4.0, 11.0], [13.0, 17.0]]
+  gantry_margin_m: 1.5       # least gap between a skylight and a gantry part
+
+# Vehicles that use the pool. Sizes come from each vehicle's own program file; the mount points are the arm's targets,
+# in the vehicle's frame (x starboard, y up from its keel, z toward the stern, origin under its middle).
+vehicles:
+  workhorse:
+    program: assets/models/vehicles/sub_interior/program.yaml
+    must_fit: true
+    mount_points_m: [[0.0, 3.0, -2.0], [0.0, 3.0, 2.0]]
+  scout:
+    program: assets/models/vehicles/scout/program.yaml
+    must_fit: true
+    mount_points_m: [[0.0, 4.6, -1.5], [0.0, 4.6, 1.5]]
+  heavy:
+    program: assets/models/vehicles/heavy/program.yaml
+    must_fit: false           # #2472 decides; the build reports how close it comes
+    mount_points_m: [[0.0, 5.7, -2.0], [0.0, 5.7, 2.0]]
+
+walkway_min_m: 1.2           # around the pool, between its edge and a wall
