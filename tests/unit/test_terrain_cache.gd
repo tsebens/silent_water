@@ -6,7 +6,7 @@ extends TestCase
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
 const GOLDEN_VERSION: int = 12
-const GOLDEN_DIGEST: String = "69ca10ff2113a73f32d08d5c661ba0cce375e8b7d391431d40cda24ebead8e93"
+const GOLDEN_DIGEST: String = "b8c0c3b4f4d161e7d20e8c14e7c16dec409c5764f1ae3da037dee5ff785f9341"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0

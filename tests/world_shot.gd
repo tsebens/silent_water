@@ -40,6 +40,17 @@ const FORMATION_MIN_DROP_M: float = 15.0
 ## How far out past the face's foot the camera stands, and how high over the ground.
 const FORMATION_OUT_M: float = 45.0
 const FORMATION_EYE_M: float = 8.0
+## A world camera on a chasm's rim (M36.7), looking out over the rim cap's slabs to the lip of the wall: the chasm wall
+## with a cap nearest the start. It stands this far back from the top of the face and up over the ground, and looks at
+## the ground this far behind the lip (the lamps light little more than about 40 m).
+const CHASM_CAMERA: String = "chasm"
+const CHASM_BACK_M: float = 25.0
+const CHASM_UP_M: float = 16.0
+## Walls shallower than this are passed over; the ground under the camera must lie within this of the slab's top; slabs
+## smaller than this are passed over.
+const CHASM_MIN_DROP_M: float = 40.0
+const CHASM_LEVEL_M: float = 6.0
+const CHASM_MIN_SLAB_M2: float = 60.0
 ## Longest wait for the formation to stream in before the shot is taken anyway.
 const FORMATION_WAIT_S: float = 90.0
 ## Per view: [eye height over the floor (m), how far ahead the view's target lies on the floor (m)].
@@ -179,6 +190,8 @@ static func camera_spec(id: String) -> Dictionary:
 		return {"bank": id.trim_prefix("bank_"), "fov": 60.0}
 	if id == FORMATION_CAMERA:
 		return {"formation": true, "fov": 60.0}
+	if id == CHASM_CAMERA:
+		return {"formation": true, "chasm": true, "fov": 60.0}
 	if id.begins_with(BIOME_PREFIX):
 		var biome: String = id.trim_prefix(BIOME_PREFIX)
 		for d: BiomeDef in BiomeMap.load_defs():
@@ -299,6 +312,47 @@ static func formation_view(out: TerrainOutput) -> Dictionary:
 	var face: Vector2 = best.line[i] + best.normal[i] * (fv * 0.4)
 	var look: Vector3 = Vector3(face.x, (best.top[i] + best.foot[i]) * 0.5, face.y)
 	return {"pos": pos, "look": look, "found": true}
+
+
+## World-space view of a chasm wall's rim cap in [param out]: {pos, look, found}. Of the capped chasm walls at least
+## [constant CHASM_MIN_DROP_M] deep, the slab that shows (at least [constant CHASM_MIN_SLAB_M2] across) nearest the start
+## with level ground behind it (within [constant CHASM_LEVEL_M] of the slab's top where the camera stands); the camera
+## stands [constant CHASM_BACK_M] behind the slab, [constant CHASM_UP_M] over the ground, and looks at it and out over
+## the lip, so the sub's lamps behind it reach the cap.
+static func chasm_view(out: TerrainOutput) -> Dictionary:
+	var best: Dictionary = {"pos": Vector3.ZERO, "look": Vector3.FORWARD, "found": false}
+	var best_d: float = INF
+	var start: Vector2 = Vector2(out.start.x, out.start.z)
+	for fm: RockFormations.Formation in out.formations:
+		if fm.kind != &"chasm" or fm.cut == null or fm.cut.cap == null or fm.line.size() < 2:
+			continue
+		if fm.median_drop() < CHASM_MIN_DROP_M:
+			continue
+		var p: RockCut.Profile = fm.cut
+		for sl: RockRim.Slab in p.cap.slabs:
+			if not sl.shows or absf(_area(sl.uw)) < CHASM_MIN_SLAB_M2:
+				continue
+			var c: Vector2 = Vector2.ZERO
+			for q: Vector2 in sl.uw:
+				c += q / float(sl.uw.size())
+			var mid: Vector2 = p.cap.xz(p, c.x, c.y)
+			var d: float = mid.distance_to(start)
+			if d >= best_d:
+				continue
+			var at: Vector2 = p.cap.xz(p, c.x, c.y + CHASM_BACK_M)
+			var g_at: float = out.height.sample(at.x, at.y)
+			if absf(g_at - sl.top) > CHASM_LEVEL_M:
+				continue
+			best_d = d
+			best = {"pos": Vector3(at.x, g_at + CHASM_UP_M, at.y), "look": Vector3(mid.x, sl.top, mid.y), "found": true}
+	return best
+
+
+static func _area(poly: PackedVector2Array) -> float:
+	var a: float = 0.0
+	for k: int in poly.size():
+		a += poly[k].cross(poly[(k + 1) % poly.size()])
+	return a * 0.5
 
 
 ## World-space view in the heart of [param biome]'s ground: {pos, look, found, weight}. The cell is the one where the
@@ -451,7 +505,7 @@ func _run(cfg: Dictionary) -> void:
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
 	if spec.has("formation"):
-		if not _place_formation_camera():
+		if not _place_formation_camera(spec.has("chasm")):
 			_quit(1)
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
@@ -557,18 +611,19 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 	_quit(0 if err == OK else 1)
 
 
-## Puts the camera out in front of a formation ([method formation_view]) with the sub behind it; false if the map has
-## none.
-func _place_formation_camera() -> bool:
+## Puts the camera out in front of a formation ([method formation_view]), or over a chasm ([method chasm_view]), with
+## the sub behind it; false if the map has none.
+func _place_formation_camera(chasm: bool = false) -> bool:
 	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
 	if out == null:
 		printerr("[shot] no terrain for seed %d (try another --seed)" % _game.site_seed)
 		return false
-	var v: Dictionary = formation_view(out)
+	var v: Dictionary = chasm_view(out) if chasm else formation_view(out)
 	if not bool(v["found"]):
-		printerr("[shot] seed %d has no rock formation (try another --seed)" % _game.site_seed)
+		printerr("[shot] seed %d has no %s (try another --seed)" % [_game.site_seed,
+				"chasm wall with a rim cap" if chasm else "rock formation"])
 		return false
-	_place_world_camera(v["pos"] as Vector3, v["look"] as Vector3)
+	_place_world_camera(v["pos"] as Vector3, v["look"] as Vector3, chasm)
 	print("[shot] formation at x=%.0f z=%.0f" % [(v["look"] as Vector3).x, (v["look"] as Vector3).z])
 	return true
 
@@ -587,16 +642,21 @@ func _await_formations() -> void:
 
 
 ## Puts the sub BANK_SUB_BEHIND_M behind a world camera at [param pos] looking at [param look] (world space), and the
-## camera in the interior frame.
-func _place_world_camera(pos: Vector3, look: Vector3) -> void:
+## camera in the interior frame. With [param aim] the sub turns and pitches so its headlight lands on [param look] (for
+## ground too deep for daylight).
+func _place_world_camera(pos: Vector3, look: Vector3, aim: bool = false) -> void:
 	var back: Vector3 = (pos - look)
 	back.y = 0.0
 	back = back.normalized()
 	_bank_sub = pos + back * BANK_SUB_BEHIND_M
 	_banked = true
-	_cam.position = pos - _bank_sub
-	_bank_look = look - _bank_sub
 	_depth = -_bank_sub.y
+	if aim:
+		var to: Vector3 = look - _bank_sub
+		_sub_angles = Vector3(atan2(to.y, Vector2(to.x, to.z).length()), atan2(-to.x, -to.z), 0.0)
+	var inv: Transform3D = Transform3D(Basis.from_euler(_sub_angles), _bank_sub).affine_inverse()
+	_cam.position = inv * pos
+	_bank_look = inv * look
 
 
 ## Puts the sub BANK_SUB_BEHIND_M behind a world camera on the bank and sets `_bank_world`/`_bank_look`; false if the
@@ -676,3 +736,4 @@ func _quit(code: int) -> void:
 				"busy" if site.formations._cells_busy() else "idle"])
 	TerrainSite.drain_all(get_tree())
 	get_tree().quit(code)
+
