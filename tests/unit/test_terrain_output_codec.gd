@@ -97,6 +97,8 @@ func _same(a: TerrainOutput, b: TerrainOutput) -> void:
 		expect_eq(a.network.digest(), b.network.digest(), "network digest")
 		expect_eq(a.network.site_junctions, b.network.site_junctions, "site junctions")
 		expect_eq(a.network.bindings.size(), b.network.bindings.size(), "bindings")
+	expect_eq(a.uncut_cells, b.uncut_cells, "the cells the cut lowered")
+	expect_eq(a.uncut_heights, b.uncut_heights, "their heights before it")
 	expect_eq(a.formations.size(), b.formations.size(), "formation count")
 	for i: int in mini(a.formations.size(), b.formations.size()):
 		var fa: RockFormations.Formation = a.formations[i]

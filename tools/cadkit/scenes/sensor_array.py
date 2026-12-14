@@ -5,6 +5,11 @@ lights, six `sensor_post` instances in a fan, armoured cables along the program'
 `break_at`) and `service_hatch` instances at the four node and cable-bay service points. The layout is the program's
 (`cadkit.site.load`); where the concept art disagrees, the program wins. Static; no script; anchors only.
 
+The node building (plinth, node vault, cable bay) is the baked model `node/sensor_array_node.tscn` (#2427): a kiln
+program built and baked by `tools/structure_kit/structure.py` (`sensor_array_node` in its manifest). The node, plinth
+and cable-bay solids here are the massing the checks measure; the baked building must stay within `NODE_FIT` of them.
+The scene's `Exterior` holds it as `Building`, beside `Site` (the mast, the hatch dressing, the lamps, the work lights).
+
 Frame (site, `facilities`): the program's, metres, ground at Y=0, front toward -z. The scene's exterior and cables are
 separate GLBs (the cables, being on the seabed, can be broken off as an objective variant). Posts and hatches are
 instances of the facility parts: each post is turned 180 degrees about Y so its pod hatch faces the front (-z).
@@ -19,13 +24,16 @@ import build123d as bd
 from cadkit import library, site as site_mod
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import entry, note, out_dir, res, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "sensor_array", "facilities"
 USES: list[str] = ["sensor_post", "service_hatch"]
 PROGRAM = "assets/models/facilities/sensor_array/program.yaml"
 
+NODE_SCENE = "res://assets/models/facilities/sensor_array/node/sensor_array_node.tscn"
+NODE_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "node" / "sensor_array_node.glb"
+NODE_FIT = 250.0                            # how far (mm) the baked node building's bounds may differ from its massing's
 RIB_W, RIB_T = 300.0, 200.0                 # node ribs: this wide, standing this far proud of the body
 CABLE_R = 120.0                             # armoured cable: hexagonal, corner radius
 CABLE_Z = CABLE_R * math.sqrt(3) / 2        # its half height, so it lies on the ground
@@ -117,13 +125,6 @@ def cable_bay(L: Layout) -> bd.Shape:
     body = bx(x0, x1, y0 - 20.0, y1, z0, z1)
     straps = [bx(x0 - 60.0, x1, y0, y1, z - 100.0, z + 100.0) for z in (-1200.0, 1200.0)]
     return fuse([body] + straps)
-
-
-def amber_strip(L: Layout) -> bd.Shape:
-    x0, x1, y0, y1, z0, z1 = L.box("node")
-    y = y1 - 200.0 - 150.0
-    return fuse([bx(x0 + 100.0, x1 - 100.0, y, y + 90.0, z0 - 222.0, z0 - 202.0),
-                 bx(x0 + 100.0, x1 - 100.0, y, y + 90.0, z1 + 202.0, z1 + 222.0)])
 
 
 def face_box(sp: dict, w: float, y0: float, y1: float, out0: float, out1: float) -> bd.Shape:
@@ -368,7 +369,6 @@ def build() -> dict:
     base, bay = plinth(L), cable_bay(L)
     mast, pinger, ring, beacon, band = mast_parts(L)
     lw = {n: work_light(L, n) for n in ("work_light_w", "work_light_e")}
-    strip = amber_strip(L)
     plates, hbars = hatch_dressing(L)
     collars, pbars = post_lamps(L)
     ext_shapes: dict[str, bd.Shape] = {"plinth": base, "node": node, "node_body": node_only, "cable_bay": bay, "mast": mast,
@@ -399,21 +399,34 @@ def build() -> dict:
         expect(lo_m <= near <= hi_m, f"{sp['id']}: hatch centre is {near:.0f} mm above its footing; a diver works {lo_m:.0f}-{hi_m:.0f}")
     clear_water(L, obstacles, {"node": "node", "cable_bay": "cable_bay"})
 
+    # the baked node building (plinth, node, cable bay) stands where the massing does, within NODE_FIT
+    built = read_glb(NODE_GLB)
+    blo, bhi = ([v * 1000.0 for v in b] for b in built["bounds"])
+    mlo, mhi = bbox_mm(fuse([base, node, bay]))
+    for ax, name in enumerate("xyz"):
+        # the baked plinth goes below the seabed; the massing's stops at it
+        lo_ok = blo[ax] <= mlo[ax] + NODE_FIT if ax == 1 else abs(blo[ax] - mlo[ax]) <= NODE_FIT
+        expect(lo_ok and abs(bhi[ax] - mhi[ax]) <= NODE_FIT,
+               f"the baked node building spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it (structure.py build sensor_array_node)")
+
     glb_ext = export_solids_glb(
-        [Solid(base, "concrete_dark"), Solid(node, "concrete"), Solid(bay, "infra_metal"), Solid(mast, "infra_metal"),
+        [Solid(mast, "infra_metal"),
          Solid(pinger, "infra_metal_light"), Solid(band, "trim_black"), Solid(ring, "infra_lamp_amber"),
-         Solid(beacon, "infra_lamp_red"), Solid(strip, "infra_lamp_amber"),
+         Solid(beacon, "infra_lamp_red"),
          Solid(plates, "trim_black"), Solid(hbars, "infra_lamp_amber"), Solid(collars, "infra_lamp_amber"), Solid(pbars, "infra_lamp_amber")]
         + [s for n, (pole, head, face) in lw.items() for s in (Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work"))],
-        d / f"{SLUG}_exterior.glb", "SensorArrayExterior")
+        d / f"{SLUG}_site.glb", "SensorArraySite")
     glb_cab = export_solids_glb(csolids, d / f"{SLUG}_cables.glb", "SensorArrayCables")
     n_posts = len(L.posts())
     n_hatch = sum(1 for sp in L.p["service_points"] if not sp["element"].startswith("post"))
-    tris = glb_ext["triangles"] + glb_cab["triangles"] + n_posts * post["triangles"] + n_hatch * hatch["triangles"]
+    tris = sum(built["surfaces"].values()) + glb_ext["triangles"] + glb_cab["triangles"] + n_posts * post["triangles"] + n_hatch * hatch["triangles"]
     expect(tris <= BUDGET, f"{tris} triangles including the posts and hatches; the facilities budget is {BUDGET}")
 
     s = Scene("SensorArray", script=None)
-    s.node("Exterior", instance=glb_ext["glb"])
+    s.node("Exterior")
+    s.node("Building", parent="Exterior", instance=NODE_SCENE)
+    s.node("Site", parent="Exterior", instance=glb_ext["glb"])
     s.node("Cables", instance=glb_cab["glb"])
     for i, x, z in L.posts():
         s.node(i.replace("post_", "Post"), instance=post["scene"],
@@ -441,7 +454,7 @@ def build() -> dict:
     note(review / "cameras.json")
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Sensor array: an unmanned seabed site. Ribbed concrete node vault on a plinth with a cable bay, a beacon mast with "
+        "summary": "Sensor array: an unmanned seabed site. A baked, kiln-modelled node building (ribbed concrete vault on a plinth with a steel cable bay), a beacon mast with "
                    "pinger and red beacon, two work lights, six sensor_post instances in a fan, armoured cables (cable_2 cut) and "
                    "service_hatch instances at the node and cable bay. Static; anchors only (service point ids, node, sub_hover, beacon).",
         "tags": ["facility", "sensor array", "unmanned", "site", "node", "sensor post", "cable", "beacon", "raindrop"],

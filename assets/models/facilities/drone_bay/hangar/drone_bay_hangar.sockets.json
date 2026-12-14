@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Socket_mast_mast",
+    "kind": "mast",
+    "id": "mast",
+    "position": [
+      7.5,
+      6.7,
+      7
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": null,
+    "live": true,
+    "mass": "Roof",
+    "side": "free"
+  },
+  {
+    "name": "Socket_pinger_pinger",
+    "kind": "pinger",
+    "id": "pinger",
+    "position": [
+      -7.5,
+      6.7,
+      -2.5
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": null,
+    "live": true,
+    "mass": "Roof",
+    "side": "free"
+  }
+]

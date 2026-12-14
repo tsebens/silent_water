@@ -128,6 +128,14 @@ The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark
 writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,
 `docs/asset_process.md` 8.4; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
 
+Concrete has looks as well, on `assets/materials/shaders/concrete_wear.gdshader` (`tools/kiln_spike/README.md`, "The power
+plant"): `concrete_cast` (board-marked, cast in place), `concrete_panel` (steel-panel formed, the plant hall's walls) and
+`concrete_cast_dark` (a `MaterialInstance` of `concrete_cast` with a darker `base_tint`, for the `concrete_dark` role). Every
+baked concrete structure's materials are instances of these that add only the structure's three maps, so tuning one
+look retunes every vault, cube and hall. The structure pipeline writes those instances from
+`tools/structure_kit/structures.yaml` (`tools/structure_kit/README.md`); by default `concrete` takes `concrete_cast` and
+`concrete_dark` takes `concrete_cast_dark`.
+
 `MaterialInstance` (`src/palette/material_instance.gd`) is a `ShaderMaterial` that **inherits** from another: `parent` is a
 look or another instance (they nest) and `overrides` holds only what differs, typically an asset's three baked maps
 (`baked_normal`, `ao_map`, `edge_map`). It uses the parent's shader and parameters, refreshes when anything up the chain

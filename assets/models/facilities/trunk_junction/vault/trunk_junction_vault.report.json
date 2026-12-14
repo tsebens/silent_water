@@ -1,5 +1,5 @@
 {
- "structure": "trunk_junction",
+ "structure": "trunk_junction_vault",
  "triangles": 544,
  "triangles_by_role": {
   "concrete": 20,
@@ -29,5 +29,9 @@
   "gland_out_1",
   "gland_out_4"
  ],
- "warnings": []
+ "warnings": [],
+ "stamp": {
+  "geometry": "3079c467809adc0f",
+  "materials": "b401bf2c94ce5774"
+ }
 }

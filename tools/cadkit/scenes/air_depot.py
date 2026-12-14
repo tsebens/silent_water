@@ -3,10 +3,15 @@
 An unmanned site: a tank yard (two tall bottles in cradles on a plinth, a valve house with gauges and hand valves
 facing the gantry side, a charger with its cable stub, the gas main overhead on its post) and, in front of it, the
 docking gantry: four legs, an arm with the lit collar let into its underside, and the dry transfer chamber above.
-`program.yaml` is authoritative for every position, size and anchor (cadkit.site.load); this script only dresses the
-program's elements. Everything but the diver's valves and gauges is a local solid of the one exterior GLB (the
-break-off rule, docs/asset_process.md 10.5); the valves are `valve_wheel` and the gauges `gauge`, instanced at their
-service points with no wiring. No script: the dock, fill and charge functions are anchors only.
+`program.yaml` is authoritative for every position, size and anchor (cadkit.site.load).
+
+The yard and the gantry are one baked structure, the works (#2425): a structure-kit program
+(tools/structure_kit/structures/air_depot_works.kiln.js) built and baked by `structure.py build air_depot_works`. The
+solids this script makes for them are its massing, used for the dock checks and never exported; the build fails if
+the baked works' bounds leave the massing's by more than `WORKS_FIT`. `Exterior` holds the works as `Building`, beside
+`Site`: the lit collar ring, the work lights and the power cable stub, which this script exports. The valves are
+`valve_wheel` and the gauges `gauge`, instanced at their service points with no wiring. No script: the dock, fill and
+charge functions are anchors only.
 
 Frame (millimetres in CAD, metres in Godot): the program's site frame, ground at Y=0, the front (where the sub comes
 in) toward -Z. Nothing hangs below the arm's underside (Y=7.5 m), where the docked sub's hatch meets the collar.
@@ -20,11 +25,15 @@ import numpy as np
 from cadkit import facility_checks as fc
 from cadkit import site as site_mod
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import SName, Scene, Xform, rot_y
 
 SLUG, GROUP = "air_depot", "facilities"
 USES = ["valve_wheel", "gauge"]
+WORKS_SCENE = "res://assets/models/facilities/air_depot/works/air_depot_works.tscn"
+WORKS_GLB = REPO / "assets" / "models" / "facilities" / "air_depot" / "works" / "air_depot_works.glb"
+WORKS_FIT = 350.0                    # how far (mm) the baked works' bounds may differ from the massing's
+SITE_PARTS = ("collar_ring", "cable_", "work_light")     # the parts (by name prefix) the site GLB keeps
 PROGRAM = REPO / "assets" / "models" / "facilities" / "air_depot" / "program.yaml"
 
 # Parameters, millimetres.
@@ -41,7 +50,7 @@ TIE_Y, TIE_H = 3500.0, 450.0         # low tie beams along each pair of legs
 COLLAR_CLEAR = 1100.0                # the collar's clear diameter
 HATCH = 750.0                        # the sub's dorsal hatch (sub_interior program: hatch_width_m)
 TOWER = 1500.0                       # the tower fitting that stands in the collar
-RING_IN, RING_OUT, GROOVE_DEPTH = 640.0, 820.0, 100.0   # the lit ring let into the arm's underside
+RING_IN, RING_OUT = 550.0, 595.0     # the lit ring lining the foot of the collar shaft (1.2 m square in the baked arm)
 FIN_W, FIN_PITCH = 180.0, 1500.0     # the fascia ribs on the arm
 VALVE_SCALE, VALVE_DX = 5.0, 800.0   # the hand valves are the main feature: the kit wheel (120 mm) at 5x (0.6 m), two of them
 GAUGE_R, GAUGE_DX = 0.11, 400.0      # dial radius (m), and the spacing of the three gauges
@@ -128,7 +137,7 @@ def parts(site) -> dict:
     ang = math.degrees(math.atan2(dx, dz))
     put("cable_seabed", at(prism(8, CABLE_R, CABLE_RUN), x=mm(12.6), y=CABLE_R, z=cz_cable, ry=ang), "trim_black")
 
-    # The docking gantry: four legs with footings and ties, the arm with its grooves, ribs and lit collar ring.
+    # The docking gantry: four legs with footings and ties, the arm with its ribs and lit collar ring.
     for name in ("leg_w_front", "leg_w_back", "leg_e_front", "leg_e_back"):
         e = el[name]
         x0, x1, z0, z1 = (mm(q) for q in e.box)
@@ -144,14 +153,8 @@ def parts(site) -> dict:
     hole_x, hole_z = (mm(q) for q in site.p["sub_hover"]["dock"]["collar_at"])
     body = bx(ax0, ax1, ay0, ay1, az0, az1, CHAMFER)
     body = body - cyl(hole_x, hole_z, COLLAR_CLEAR / 2, ay0 - 10.0, ay1 - ay0 + 20.0, 24)
-    ring_cut = cyl(hole_x, hole_z, RING_OUT, ay0 - 10.0, GROOVE_DEPTH + 10.0, 24) - cyl(hole_x, hole_z, RING_IN, ay0 - 10.0, GROOVE_DEPTH + 10.0, 24)
-    body = body - ring_cut
-    for gz in (az0 + 900.0, az1 - 900.0):                      # a groove along the underside, each side of the collar
-        body = body - bx(ax0 + 700.0, ax1 - 700.0, ay0 - 10.0, ay0 + GROOVE_DEPTH, gz - 130.0, gz + 130.0)
     put("arm", body, "concrete")
-    put("collar_ring", cyl(hole_x, hole_z, RING_OUT - 50.0, ay0 + 20.0, 60.0, 24) - cyl(hole_x, hole_z, RING_IN + 50.0, ay0 + 10.0, 80.0, 24), "infra_lamp_amber")
-    for gz in (az0 + 900.0, az1 - 900.0):
-        put(f"groove_light_{int(gz)}", bx(ax0 + 800.0, ax1 - 800.0, ay0 + 20.0, ay0 + 80.0, gz - 50.0, gz + 50.0), "infra_lamp_amber")
+    put("collar_ring", cyl(hole_x, hole_z, RING_OUT, ay0 + 20.0, 80.0, 24) - cyl(hole_x, hole_z, RING_IN, ay0 + 10.0, 100.0, 24), "infra_lamp_amber")
     n = int((ax1 - ax0 - 1000.0) // FIN_PITCH)
     for k in range(n + 1):
         fx = ax0 + 500.0 + k * (ax1 - ax0 - 1000.0) / n
@@ -275,17 +278,31 @@ def build() -> dict:
     site = site_mod.load(PROGRAM)
     p = parts(site)
     checks(site, p)
-    solids = [Solid(shape, role) for shape, role in p.values()]
-    rep = export_solids_glb(solids, d / f"{SLUG}_exterior.glb", "AirDepotExterior")
-    lo, hi = rep["bbox_m"]
+    solids = [Solid(shape, role) for name, (shape, role) in p.items() if name.startswith(SITE_PARTS)]
+    rep = export_solids_glb(solids, d / f"{SLUG}_site.glb", "AirDepotSite")
+    # The baked works stand where their massing does, within WORKS_FIT (they go below the seabed; the massing stops at it).
+    built = read_glb(WORKS_GLB)
+    boxes = [bbox_mm(shape) for name, (shape, _) in p.items() if not name.startswith(SITE_PARTS)]
+    mlo, mhi = np.min([b[0] for b in boxes], axis=0), np.max([b[1] for b in boxes], axis=0)
+    blo, bhi = (np.array(b) * 1000.0 for b in built["bounds"])
+    for ax, name in enumerate("xyz"):
+        lo_ok = blo[ax] <= mlo[ax] + WORKS_FIT if ax == 1 else abs(blo[ax] - mlo[ax]) <= WORKS_FIT
+        expect(lo_ok and abs(bhi[ax] - mhi[ax]) <= WORKS_FIT,
+               f"the baked works span {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; their massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild them (structure.py build air_depot_works)")
+    lo = [min(a, b) for a, b in zip(rep["bbox_m"][0], built["bounds"][0])]
+    hi = [max(a, b) for a, b in zip(rep["bbox_m"][1], built["bounds"][1])]
+    triangles = rep["triangles"] + sum(built["surfaces"].values())
     # The pad: the program's own report of the flat ground it needs.
     site.run()
     pad = site.pad
     expect(lo[0] >= pad[0] and hi[0] <= pad[1] and lo[2] >= pad[2] and hi[2] <= pad[3], "the exterior stands inside the program's pad")
-    expect(lo[1] >= -0.05, "nothing below the seabed")
+    expect(lo[1] >= -0.45, "nothing deeper than the works' skirt under the seabed")
 
     s = Scene("AirDepot")
-    s.node("Exterior", instance=rep["glb"])
+    s.node("Exterior")
+    s.node("Building", parent="Exterior", instance=WORKS_SCENE)
+    s.node("Site", parent="Exterior", instance=rep["glb"])
     pos = anchors(site)
     south = Xform(basis=rot_y(180.0))
     for name, xyz in pos.items():
@@ -310,7 +327,7 @@ def build() -> dict:
 
     write_entry(GROUP, SLUG, {
         "kind": "facility",
-        "summary": "Air depot exterior (unmanned): two tall domed bottles in cradles on a plinth, a valve house with a bolted station (two big hand "
+        "summary": "Air depot site (unmanned), its yard and gantry one baked structure: two tall domed bottles in cradles on a plinth, a valve house with a bolted station (two big hand "
                    "valves under three small gauges, hooded lamp) facing the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking gantry "
                    "(four legs, arm, lit collar in the underside, transfer chamber above). Anchors only for dock, fill, reserves, power and charge.",
         "tags": ["facility", "air", "depot", "unmanned", "dock", "gantry", "bottles", "valves", "gauges", "charger"],
@@ -321,6 +338,6 @@ def build() -> dict:
         "mount": "site frame: metres, ground at Y=0, the gantry and valve station toward -Z; needs the flat pad `cadkit site` reports",
         "frame": "the program's site frame: metres, ground at Y=0, the front toward -Z",
         "bounds_m": {"min": [round(c, 3) for c in lo], "max": [round(c, 3) for c in hi]},
-        "triangles": rep["triangles"],
+        "triangles": triangles,
     })
-    return {"slug": SLUG, "triangles": rep["triangles"]}
+    return {"slug": SLUG, "triangles": triangles}

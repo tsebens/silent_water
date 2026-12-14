@@ -1,0 +1,164 @@
+[
+ {
+  "name": "breaker_bay",
+  "kind": "breaker_hatch",
+  "at": [
+   0,
+   1,
+   -3
+  ],
+  "normal": [
+   0,
+   0,
+   -1
+  ],
+  "size": [
+   1.8,
+   1.2
+  ]
+ },
+ {
+  "name": "readout",
+  "kind": "readout_housing",
+  "at": [
+   -3.8,
+   1.1,
+   -3
+  ],
+  "normal": [
+   0,
+   0,
+   -1
+  ],
+  "size": [
+   0.63,
+   0.48
+  ]
+ },
+ {
+  "name": "gland_trunk_2",
+  "kind": "cable_gland",
+  "at": [
+   -3.54,
+   0,
+   3
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_feed_in",
+  "kind": "cable_gland",
+  "at": [
+   -2.5,
+   0,
+   3
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_trunk_3",
+  "kind": "cable_gland",
+  "at": [
+   -1.29,
+   0,
+   3
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_trunk_4",
+  "kind": "cable_gland",
+  "at": [
+   1.29,
+   0,
+   3
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_trunk_5",
+  "kind": "cable_gland",
+  "at": [
+   3.54,
+   0,
+   3
+  ],
+  "normal": [
+   0,
+   0,
+   1
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_trunk_1",
+  "kind": "cable_gland",
+  "at": [
+   -5,
+   0,
+   0.78
+  ],
+  "normal": [
+   -1,
+   0,
+   0
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ },
+ {
+  "name": "gland_trunk_6",
+  "kind": "cable_gland",
+  "at": [
+   5,
+   0,
+   0.78
+  ],
+  "normal": [
+   1,
+   0,
+   0
+  ],
+  "size": [
+   1.04,
+   1.08
+  ]
+ }
+]

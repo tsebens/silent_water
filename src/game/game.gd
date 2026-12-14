@@ -70,6 +70,9 @@ func _build_site() -> void:
 		push_error("No dive terrain for seed %d" % site_seed)
 		return
 	StartupTimings.mark("site_dive_terrain_output")
+	# A headless run (tests, the autotest) carves no rock formations either: like the detail fill, they keep the worker
+	# pool busy, and the autotest's three instances share one runner.
+	site.show_formations = DisplayServer.get_name() != "headless"
 	site.build(out)
 	StartupTimings.mark("site_build_macro")
 	# Fine detail fills in on the worker pool; a headless run (tests, the autotest) stays on the macro ground.

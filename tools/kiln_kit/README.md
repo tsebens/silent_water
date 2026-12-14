@@ -1,15 +1,14 @@
 # Structure dressing kit (#2377)
 
 Helper calls ("endpoints") for building structure models in [kiln](https://github.com/instruktlabs/kiln) quickly and
-alike, and the scripts that turn a kiln model into a baked game asset by the power plant's route (#2373,
-`tools/kiln_spike/README.md`).
+alike. This is the first batch, kept until its four structures move onto `tools/structure_kit/` (#2404). They are
+built and baked by `tools/structure_kit/structure.py` (its README, "From program to game asset"), from their entries
+in `tools/structure_kit/structures.yaml` (`kit: kiln_kit`).
 
 | File | What it is |
 | --- | --- |
-| `kit.js` | The endpoints. A kiln program has nothing to import, so `build.py` puts this file in front of it. |
+| `kit.js` | The endpoints. A kiln program has nothing to import, so `structure.py` puts this file in front of it. |
 | `structures/<name>.kiln.js` | One structure's program: it calls `structureKit(root)` and builds with what that returns. |
-| `build.py` | Runs kiln on kit + program; writes the GLB, its sockets and a report (bounds, triangles by role). |
-| `bake.py` | Prep, bake and edge mask in Blender; writes the asset folder (mesh, maps, concrete materials, scene). |
 
 ## Endpoints
 
@@ -36,16 +35,11 @@ Rules every endpoint keeps: a material is named by its palette role; part names 
 
 ## Running it
 
-Kiln is not committed: `npm install --prefix /tmp/kiln @instruktlabs/kiln` (or set `KILN_DIR`). Blender 4.5 and
-Pillow are needed for the bake.
-
 ```bash
-python3 tools/kiln_kit/build.py field_junction <work> --views
-python3 tools/kiln_kit/bake.py field_junction <work> assets/models/facilities/field_junction/vault field_junction_vault
+python3 tools/structure_kit/structure.py model field_junction_vault --views
+python3 tools/structure_kit/structure.py build field_junction_vault
 godot --headless --path . --import
-xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- \
-    res://assets/models/facilities/field_junction/vault/field_junction_vault.tscn <shots> \
-    assets/models/facilities/field_junction/vault/cameras.json --seabed
+python3 tools/structure_kit/structure.py review field_junction_vault
 ```
 
 ## Structures
@@ -53,11 +47,11 @@ xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn
 - **Field junction** (#2394): `structures/field_junction.kiln.js`, baked to
   `assets/models/facilities/field_junction/vault/`; the generated `field_junction.tscn` instances it as `Exterior`.
 - **Trunk junction** (#2397): `structures/trunk_junction.kiln.js`, baked to
-  `assets/models/facilities/trunk_junction/vault/` (`--bevel 0.035 --edge 0.15`); the generated `trunk_junction.tscn`
-  instances it as `Exterior/Building`, beside `Exterior/Site` (the hatch, cube plinth, link and work light).
+  `assets/models/facilities/trunk_junction/vault/` (bevel 0.035 m, edge 0.15 m in the manifest); the generated `trunk_junction.tscn`
+  instances it as `Exterior/Building`, beside `Exterior/Site` (the hatch); the access cube stands on its roof.
 - **Access cube** (#2403): `structures/access_cube.kiln.js` (the cube, its lock and the docking saddle, no slab),
   baked to `assets/models/facilities/dry_cube/shell/`, and `structures/access_cube_slab.kiln.js` (the same on its
-  0.5 m slab), baked to `assets/models/facilities/dry_cube/shell_slab/`. Both are baked with `--metal-wear`. The
+  0.5 m slab), baked to `assets/models/facilities/dry_cube/shell_slab/`. Both take worn steel (below). The
   generated `dry_cube.tscn` (`tools/cadkit/scenes/dry_cube.py`) instances the first as `Exterior` and places the
   docking collar and the capsule wall hatch on its `dock` and `diver_lock` sockets; no site uses the slab one yet.
 
@@ -69,9 +63,9 @@ adds to the root it returns: `access_cube_slab` calls `build_access_cube({ lift:
 
 ## Worn steel
 
-`bake.py --metal-wear` writes `materials/steel_worn.tres`, a `MaterialInstance` of the `painted_steel` look
-(`wear_blend.gdshader`) on the asset's baked maps, and puts it on the `infra_metal` and `infra_metal_light` surfaces.
-Without the flag those surfaces keep their palette role materials.
+In the manifest, `infra_metal: {look: painted_steel, name: steel_worn}` writes `materials/steel_worn.tres`, a
+`MaterialInstance` of the `painted_steel` look (`wear_blend.gdshader`) on the asset's baked maps, and puts it on
+that role's surfaces. A role without an entry keeps its palette role material.
 
-After changing a structure's program, run `build.py` and `bake.py` again, then `cadkit build <slug>`: cadkit checks
+After changing a structure's program, run `structure.py build` again, then `cadkit build <slug>`: cadkit checks
 that the baked vault's bounds stay within 0.25 m of the program's massing.

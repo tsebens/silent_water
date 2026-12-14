@@ -1,0 +1,37 @@
+{
+ "structure": "power_plant_hall_kit",
+ "triangles": 6792,
+ "triangles_by_role": {
+  "concrete": 4968,
+  "concrete_dark": 672,
+  "hazard_stripe": 16,
+  "infra_lamp_amber": 176,
+  "infra_metal": 448,
+  "infra_metal_light": 512
+ },
+ "bounds_m": {
+  "min": [
+   -13.64,
+   -1.5,
+   -8.56
+  ],
+  "max": [
+   13.64,
+   20.75,
+   10.7
+  ]
+ },
+ "sockets": [
+  "Socket_hatch_plant_hatch",
+  "Socket_hatch_breaker_bay",
+  "Socket_panel_readout",
+  "Socket_gland_out_1",
+  "Socket_gland_out_2",
+  "Socket_mast_marker"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "171337e28ced64a5",
+  "materials": "55126ccc18039c91"
+ }
+}

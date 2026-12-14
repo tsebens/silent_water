@@ -1,0 +1,35 @@
+{
+ "structure": "air_depot_works",
+ "triangles": 4808,
+ "triangles_by_role": {
+  "concrete": 1600,
+  "concrete_dark": 808,
+  "glass": 16,
+  "infra_lamp_amber": 112,
+  "infra_metal": 1392,
+  "infra_metal_light": 880
+ },
+ "bounds_m": {
+  "min": [
+   -12,
+   -0.4,
+   -10.75
+  ],
+  "max": [
+   12,
+   13,
+   14
+  ]
+ },
+ "sockets": [
+  "Socket_panel_station",
+  "Socket_panel_power_cell",
+  "Socket_collar_dock",
+  "Socket_window_chamber"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "c0332798c6562066",
+  "materials": "06bbdbbb96f9fb04"
+ }
+}

@@ -33,6 +33,15 @@ const BANK_LOOK_M: float = 40.0
 const BANK_SUB_BEHIND_M: float = 30.0
 const FLOOR_DEFAULT_HEIGHT_M: float = 4.0
 const BIOME_PREFIX: String = "biome_"
+## A world camera out in front of a rock formation (M36.5), looking at its face.
+const FORMATION_CAMERA: String = "formation"
+## The formation picked: the nearest the start of those at least this tall.
+const FORMATION_MIN_DROP_M: float = 15.0
+## How far out past the face's foot the camera stands, and how high over the ground.
+const FORMATION_OUT_M: float = 45.0
+const FORMATION_EYE_M: float = 8.0
+## Longest wait for the formation to stream in before the shot is taken anyway.
+const FORMATION_WAIT_S: float = 90.0
 ## Per view: [eye height over the floor (m), how far ahead the view's target lies on the floor (m)].
 const BIOME_VIEWS: Dictionary = {"diver": [1.7, 8.0], "sub": [10.0, 30.0], "far": [20.0, 120.0]}
 const BIOME_SUB_BEHIND_M: float = 25.0
@@ -168,6 +177,8 @@ static func parse_args(args: PackedStringArray) -> Dictionary:
 static func camera_spec(id: String) -> Dictionary:
 	if id in BANK_CAMERAS:
 		return {"bank": id.trim_prefix("bank_"), "fov": 60.0}
+	if id == FORMATION_CAMERA:
+		return {"formation": true, "fov": 60.0}
 	if id.begins_with(BIOME_PREFIX):
 		var biome: String = id.trim_prefix(BIOME_PREFIX)
 		for d: BiomeDef in BiomeMap.load_defs():
@@ -200,6 +211,7 @@ static func camera_names() -> PackedStringArray:
 		out.append(String(c["id"]))
 	out.append("pilot_eye")
 	out.append_array(PackedStringArray(BANK_CAMERAS))
+	out.append(FORMATION_CAMERA)
 	for d: BiomeDef in BiomeMap.load_defs():
 		out.append(BIOME_PREFIX + String(d.id))
 	for d: String in ["bow", "stern", "port", "starboard", "top", "bottom", "up"]:
@@ -262,6 +274,31 @@ static func bank_view(out: TerrainOutput, which: String) -> Dictionary:
 	var ahead: Vector2 = at + dir * BANK_LOOK_M
 	var look: Vector3 = Vector3(ahead.x, h.sample(ahead.x, ahead.y) + BANK_EYE_M, ahead.y)
 	return {"pos": pos, "look": look, "found": found}
+
+
+## World-space view of a rock formation in [param out]: {pos, look, found}. The formation is the one nearest the start
+## of those at least [constant FORMATION_MIN_DROP_M] tall; the camera stands [constant FORMATION_OUT_M] out past the
+## foot of its middle, [constant FORMATION_EYE_M] over the ground, and looks at the middle of the face.
+static func formation_view(out: TerrainOutput) -> Dictionary:
+	var best: RockFormations.Formation = null
+	var best_d: float = INF
+	for fm: RockFormations.Formation in out.formations:
+		if fm.line.size() < 2 or fm.median_drop() < FORMATION_MIN_DROP_M:
+			continue
+		var m: Vector2 = fm.line[fm.line.size() / 2]
+		var d: float = m.distance_to(Vector2(out.start.x, out.start.z))
+		if d < best_d:
+			best_d = d
+			best = fm
+	if best == null:
+		return {"pos": Vector3.ZERO, "look": Vector3.FORWARD, "found": false}
+	var i: int = best.line.size() / 2
+	var fv: float = best.foot_v[i] if i < best.foot_v.size() else 0.0
+	var at: Vector2 = best.line[i] + best.normal[i] * (fv + FORMATION_OUT_M)
+	var pos: Vector3 = Vector3(at.x, out.height.sample(at.x, at.y) + FORMATION_EYE_M, at.y)
+	var face: Vector2 = best.line[i] + best.normal[i] * (fv * 0.4)
+	var look: Vector3 = Vector3(face.x, (best.top[i] + best.foot[i]) * 0.5, face.y)
+	return {"pos": pos, "look": look, "found": true}
 
 
 ## World-space view in the heart of [param biome]'s ground: {pos, look, found, weight}. The cell is the one where the
@@ -369,7 +406,7 @@ func _ready() -> void:
 		for e: String in errors:
 			printerr("[shot] " + e)
 		printerr("[shot] cameras: " + ", ".join(camera_names()))
-		get_tree().quit(2)
+		_quit(2)
 		return
 	print("[shot] renderer: ", renderer_label())
 	var size: Vector2i = cfg["size"]
@@ -410,15 +447,21 @@ func _run(cfg: Dictionary) -> void:
 		return
 	if spec.has("bank"):
 		if not _place_bank_camera(String(spec["bank"])):
-			get_tree().quit(1)
+			_quit(1)
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
+	if spec.has("formation"):
+		if not _place_formation_camera():
+			_quit(1)
+			return
+		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
+		await _await_formations()
 	if float(cfg["floor"]) > 0.0:
 		_floor_height = float(cfg["floor"])
 		_floor_out = DiveTerrain.output(_game.site_seed)
 		if _floor_out == null:
 			printerr("[shot] no terrain for seed %d (--floor)" % _game.site_seed)
-			get_tree().quit(1)
+			_quit(1)
 			return
 	var pos: Vector3 = spec["pos"]
 	_cam.fov = float(spec["fov"])
@@ -452,9 +495,9 @@ func _run(cfg: Dictionary) -> void:
 	var err: Error = final.save_png(out_path)
 	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
 	# A shot with no creatures finishes while the terrain's worker jobs are still running, and quitting under them aborts
-	# the engine at shutdown; give them a moment to drain (the PNG is already written).
+	# the engine at shutdown: wait them out (the PNG is already written), and give anything else a moment.
 	await get_tree().create_timer(QUIT_GRACE_S).timeout
-	get_tree().quit(0 if err == OK else 1)
+	_quit(0 if err == OK else 1)
 
 
 ## The `biome_<id>` cameras: one shot per view, on the finished detail ground, tiled with captions when there are several.
@@ -462,7 +505,7 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
 	if out == null:
 		printerr("[shot] no terrain for seed %d" % _game.site_seed)
-		get_tree().quit(1)
+		_quit(1)
 		return
 	var t0: int = Time.get_ticks_msec()
 	# Every detail tile, so the view stands on the 2 m ground with its decoration wherever the biome lies.
@@ -478,7 +521,7 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 		var v: Dictionary = biome_view(out, biome, String(view))
 		if not bool(v["found"]):
 			printerr("[shot] seed %d has no %s ground" % [_game.site_seed, biome])
-			get_tree().quit(1)
+			_quit(1)
 			return
 		var pos: Vector3 = v["pos"]
 		var look: Vector3 = v["look"]
@@ -511,7 +554,49 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 	var err: Error = final.save_png(out_path)
 	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
 	await get_tree().create_timer(QUIT_GRACE_S).timeout
-	get_tree().quit(0 if err == OK else 1)
+	_quit(0 if err == OK else 1)
+
+
+## Puts the camera out in front of a formation ([method formation_view]) with the sub behind it; false if the map has
+## none.
+func _place_formation_camera() -> bool:
+	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
+	if out == null:
+		printerr("[shot] no terrain for seed %d (try another --seed)" % _game.site_seed)
+		return false
+	var v: Dictionary = formation_view(out)
+	if not bool(v["found"]):
+		printerr("[shot] seed %d has no rock formation (try another --seed)" % _game.site_seed)
+		return false
+	_place_world_camera(v["pos"] as Vector3, v["look"] as Vector3)
+	print("[shot] formation at x=%.0f z=%.0f" % [(v["look"] as Vector3).x, (v["look"] as Vector3).z])
+	return true
+
+
+## Waits (up to [constant FORMATION_WAIT_S]) until the site's formations near the sub are built.
+func _await_formations() -> void:
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < FORMATION_WAIT_S * 1000.0:
+		_pin()
+		await get_tree().process_frame
+		var st: RockFormationStream = _game.site.formations if _game.site != null else null
+		if st != null and st.built_count() > 0 and st.pending_count() == 0:
+			print("[shot] formations: %d stretches built in %d ms" % [st.built_count(), Time.get_ticks_msec() - t0])
+			return
+	printerr("[shot] the formations were not all built in %.0f s" % FORMATION_WAIT_S)
+
+
+## Puts the sub BANK_SUB_BEHIND_M behind a world camera at [param pos] looking at [param look] (world space), and the
+## camera in the interior frame.
+func _place_world_camera(pos: Vector3, look: Vector3) -> void:
+	var back: Vector3 = (pos - look)
+	back.y = 0.0
+	back = back.normalized()
+	_bank_sub = pos + back * BANK_SUB_BEHIND_M
+	_banked = true
+	_cam.position = pos - _bank_sub
+	_bank_look = look - _bank_sub
+	_depth = -_bank_sub.y
 
 
 ## Puts the sub BANK_SUB_BEHIND_M behind a world camera on the bank and sets `_bank_world`/`_bank_look`; false if the
@@ -527,15 +612,8 @@ func _place_bank_camera(which: String) -> bool:
 		return false
 	var pos: Vector3 = v["pos"]
 	var look: Vector3 = v["look"]
-	var back: Vector3 = (pos - look)
-	back.y = 0.0
-	back = back.normalized()
-	_bank_sub = pos + back * BANK_SUB_BEHIND_M
-	_banked = true
 	# The camera is in the interior frame: the world point less the sub's position (the sub is held level).
-	_cam.position = pos - _bank_sub
-	_bank_look = look - _bank_sub
-	_depth = -_bank_sub.y
+	_place_world_camera(pos, look)
 	print("[shot] bank %s at x=%.0f z=%.0f, ground %.0f m" % [which, pos.x, pos.z, pos.y - BANK_EYE_M])
 	return true
 
@@ -587,3 +665,14 @@ func _sheet_captioned(shots: Array[Image], captions: Array[String]) -> Image:
 	var img: Image = vp.get_texture().get_image()
 	vp.queue_free()
 	return img
+
+
+## Quit once the terrain's worker jobs are done: the engine stops its script threads before the scene tree's exit
+## notifications run, so a job still running at shutdown aborts it ([method TerrainSite.drain_all]).
+func _quit(code: int) -> void:
+	var site: TerrainSite = _game.site if _game != null else null
+	if site != null and site.formations != null:
+		print("[shot] formation jobs still running at quit: %d stretches, cells %s" % [site.formations.pending_count(),
+				"busy" if site.formations._cells_busy() else "idle"])
+	TerrainSite.drain_all(get_tree())
+	get_tree().quit(code)

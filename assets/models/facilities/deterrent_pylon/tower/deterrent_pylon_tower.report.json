@@ -1,0 +1,35 @@
+{
+ "structure": "deterrent_pylon_tower",
+ "triangles": 1440,
+ "triangles_by_role": {
+  "concrete": 104,
+  "concrete_dark": 296,
+  "infra_lamp_amber": 32,
+  "infra_metal": 368,
+  "infra_metal_light": 256,
+  "trim_black": 384
+ },
+ "bounds_m": {
+  "min": [
+   -4.5,
+   -0.4,
+   -4.5
+  ],
+  "max": [
+   4.5,
+   18,
+   4.5
+  ]
+ },
+ "sockets": [
+  "Socket_hatch_cell_bay",
+  "Socket_hatch_arm_panel",
+  "Socket_lamp_ring_lamp_ring",
+  "Socket_emitter_emitter"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "df37f29ddcaccf08",
+  "materials": "7bc20c7ad12faa55"
+ }
+}

@@ -21,6 +21,9 @@ extends Node3D
 @export var tile_cells: int = 64
 ## Scales the terrain layers' roughness; 1 is as authored ([TerrainMaterial]).
 @export_range(0.0, 2.0) var roughness_scale: float = 1.0
+## The rock formations (M36.5): built near the focus, with collision near each focus point ([RockFormationStream]).
+## Off when false.
+@export var show_formations: bool = true
 ## Tiles whose rectangle is within this of the first focus point (the sub) are decorated (#1165), except for entries with their own [member DecorationDef.draw_radius]. 0 turns it off.
 @export var decoration_radius: float = 100.0
 ## Most spawner creatures (groups) active near the sub, nearest first; the rest are parked, hidden and not simulated (#1734). 0 means no limit.
@@ -57,6 +60,8 @@ var _pending: Dictionary = {}
 var _prop_cache: Dictionary = {}
 ## TerrainTile -> how many registry entries its decoration was placed with.
 var _decorated_count: Dictionary = {}
+## The rock formations, streamed near the focus.
+var formations: RockFormationStream = null
 
 
 func _ready() -> void:
@@ -73,12 +78,22 @@ func _notification(what: int) -> void:
 		_drain_decoration()
 
 
+## Wait out the worker jobs of every site in [param tree]. Call it before [method SceneTree.quit]: the engine stops its
+## script threads before the scene tree's exit notifications run, so a job still running then (a formation's carve
+## can take many seconds) aborts the engine.
+static func drain_all(tree: SceneTree) -> void:
+	for n: Node in tree.get_nodes_in_group(&"terrain_site"):
+		(n as TerrainSite)._drain_decoration()
+
+
 ## A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
 func _drain_decoration() -> void:
 	for t: TerrainTile in _pending.keys():
 		_finish_decoration(t, false)
 	if _scheduler != null:
 		_scheduler.drain()
+	if formations != null:
+		formations.drain()
 
 
 ## Build every tile from [param out]. Safe to call again to rebuild.
@@ -97,6 +112,7 @@ func build(out: TerrainOutput, p_tile_cells: int = 0) -> void:
 			t.build(g, i0, j0, tile_cells, _material)
 			add_child(t)
 			tiles.append(t)
+	_restore_formations(out, null)
 	WorldRoleMaterial.mark_world(self)
 
 
@@ -110,6 +126,7 @@ func begin_detail(stations: StationList, preset: MapPreset, rules: TerrainRules,
 	var out: TerrainOutput = output
 	clear()
 	output = out
+	_restore_formations(out, rules.formation.carve_style() if rules != null and rules.formation != null else null)
 	_preset = preset
 	_detail_done = false
 	_created = 0
@@ -218,6 +235,11 @@ func _check_done() -> void:
 
 func clear() -> void:
 	_clear_decoration()
+	if formations != null:
+		formations.clear()
+		remove_child(formations)
+		formations.free()
+		formations = null
 	if _scheduler != null:
 		_scheduler.drain()
 		_scheduler = null
@@ -230,6 +252,15 @@ func clear() -> void:
 		remove_child(t)
 		t.free()
 	tiles.clear()
+
+
+## A new formation stream for [param out] after [method clear] (which frees it), carving in [param style].
+func _restore_formations(out: TerrainOutput, style: RockCarveStyle) -> void:
+	formations = RockFormationStream.new()
+	formations.name = "Formations"
+	formations.collision_range = collision_range
+	add_child(formations)
+	formations.setup(out, style)
 
 
 ## Show the tiles near [param view_pos] and give the tiles near each focus point collision.
@@ -246,6 +277,12 @@ func update_focus(view_pos: Vector3, focus_points: Array[Vector3]) -> void:
 			t.enable_collision()
 		else:
 			t.disable_collision()
+	if formations != null:
+		if show_formations:
+			formations.collision_range = collision_range
+			formations.update_focus(focus_points)
+		elif formations.built_count() > 0 or formations.pending_count() > 0:
+			formations.setup(output, formations.style)
 	if not focus_points.is_empty():
 		_update_decoration(focus_points[0])
 		apply_creature_budget(focus_points[0])
@@ -274,6 +311,12 @@ func poll_decoration() -> int:
 func finish_decoration() -> void:
 	for t: TerrainTile in _pending.keys():
 		_finish_decoration(t)
+
+
+## Block until the formations queued near the focus are built and added (shots and tests).
+func finish_formations() -> void:
+	if formations != null:
+		formations.finish()
 
 
 func decorated_tile_count() -> int:
