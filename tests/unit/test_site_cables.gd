@@ -184,3 +184,26 @@ func test_glands_facing_each_other_closely_get_a_straight_cable() -> void:
 		length += pts[k].distance_to(pts[k - 1])
 	expect(length < 5.0, "with no loop: %.2f m between plugs 4.3 m apart" % length)
 	site.free()
+
+
+## Only glands in line get the straight cable: one at right angles still leaves along its axis and bends within its limit.
+func test_a_gland_at_right_angles_leaves_along_its_axis() -> void:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_link_a", Vector3(0.0, 0.0, 0.0), -PI / 2.0)
+	_gland(site, "Gland_link_b", Vector3(1.5, 0.0, 8.0), PI)
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_link_a") as Node3D).tip
+	var bend: float = CableGauges.bend_radius_for(1)
+	var plan: PackedVector2Array = PackedVector2Array()
+	for p: Vector3 in pts:
+		plan.append(Vector2(p.x, p.z))
+		if p.distance_to(plug) < 0.35:
+			expect(absf(p.z - plug.z) < 0.02, "it leaves straight out of the gland (z %.3f at %.2f m)" % [p.z, p.distance_to(plug)])
+	for k: int in range(2, plan.size() - 2):
+		var before: Vector2 = plan[k] - plan[k - 2]
+		var after: Vector2 = plan[k + 2] - plan[k]
+		var turn: float = absf(before.angle_to(after))
+		var run: float = (before.length() + after.length()) * 0.5
+		expect(turn <= run / bend * 1.3 + 0.02, "it turns no tighter than its bend radius (%.2f rad over %.2f m at %s)" % [turn, run, plan[k]])
+	site.free()
