@@ -104,7 +104,7 @@ func test_every_bulkhead_and_hatch_in_the_spec_is_built() -> void:
 			expect(node != null, "the %s hatch on bulkhead %s is a library hatch" % [h["level"], b["name"]])
 			if node == null:
 				continue
-			expect_eq(node.scene_file_path, HATCH, "it is the capsule wall hatch")
+			expect([HATCH, HATCH.replace("_left", "_right")].has(node.scene_file_path), "it is the capsule wall hatch, hinged either side")
 			# The opening's centre: 0.25 m sill and half the 1.2 m opening above the deck, on the operator's face.
 			expect_near(node.position.y, float(levels[h["level"]]) + 0.85, 0.001, "hatch height")
 			var face: float = float(b["z"]) + (thick / 2.0 if h["operator"] == "aft" else -thick / 2.0)
@@ -171,7 +171,7 @@ func test_each_deck_is_at_its_level_and_only_the_lowest_floors_the_shaft() -> vo
 	expect(_triangles_over(lower, sh[0] - sh[2], sh[0] + sh[2], sh[1] - sh[2], sh[1] + sh[2]) > 0, "the lower deck is the shaft's floor")
 
 
-func test_the_shaft_is_a_capsule_with_one_ladder_and_its_hatches_on_the_climbers_line() -> void:
+func test_the_shaft_is_a_capsule_with_one_ladder_and_its_hatch_frames_on_the_flats() -> void:
 	var n: Node3D = _make()
 	var spec: Dictionary = _spec()
 	var levels: Dictionary = spec["levels_m"]
@@ -206,11 +206,16 @@ func test_the_shaft_is_a_capsule_with_one_ladder_and_its_hatches_on_the_climbers
 	# Each rail's bracket meets the round wall: the wall is (radius) from the end's centre at the rail.
 	var rail: Vector2 = Vector2(ladder.position.x, sh[1] + ladder.body_size_m.x / 2.0)
 	expect_near(rail.distance_to(Vector2(sh[0] - sh[3], sh[1])), sh[2], 0.002, "the ladder's rails reach the wall")
-	# The shaft's hatches are worked from the ladder: they stand on the climber's line.
+	# The shaft's hatches are worked from the ladder. Each one's whole frame is on the flat side (the frame reaches
+	# 0.38 m toward the ladder and 0.51 m away from it), and its opening is within arm's reach of the climber's line.
 	var line: float = ladder.position.x + ladder.climb_line_m
 	for b: Dictionary in spec["bulkheads"]:
 		if b["name"] != spec["shaft"]["fore"] and b["name"] != spec["shaft"]["aft"]:
 			continue
 		for h: Dictionary in b["hatches"]:
 			var hatch: Node3D = n.get_node(NodePath("Interior/hatch_%s_%s" % [b["name"], h["level"]])) as Node3D
-			expect_near(hatch.position.x, line, 0.001, "the %s %s hatch is on the climber's line" % [b["name"], h["level"]])
+			var what: String = "the %s %s hatch" % [b["name"], h["level"]]
+			var frame: AABB = hatch.transform * (hatch.get_node(^"Frame").get_child(0) as MeshInstance3D).get_aabb()
+			expect(frame.position.x >= sh[0] - sh[3] - 0.001, "%s's frame is on the flat, ladder side" % what)
+			expect(frame.end.x <= sh[0] + sh[3] + 0.001, "%s's frame is on the flat, far side" % what)
+			expect(absf(hatch.position.x - line) < 0.45, "%s is beside the climber" % what)

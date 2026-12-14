@@ -53,6 +53,8 @@ LADDER = "res://assets/models/facility_parts/ladder/ladder.tscn"
 LADDER_PITCH = 0.3                  # ladder: rung spacing (m)
 LADDER_CLIMB_LINE = 0.5             # how far from its wall the climber is (m)
 LADDER_WIDTH = 0.4                  # and its width over the rails (m)
+FRAME_NARROW, FRAME_WIDE = 0.38, 0.51 # capsule_wall_hatch: its frame's reach either side of the opening's centre (m)
+FRAME_GAP = 0.02                    # and the air left between a frame and the end of the shaft's flat side (m)
 SHAFT_ARC = 12                      # segments in a quarter of the shaft's round ends
 MIN_PIECE = 0.02                    # a scrap of deck or wall smaller than this is dropped (m2)
 HATCH_CLEAR = (0.60, 1.20)          # capsule_wall_hatch: the clear opening (m)
@@ -401,15 +403,24 @@ def main() -> None:
         sag = r - np.sqrt(r * r - (LADDER_WIDTH / 2) ** 2)          # the round wall falls away this much at the ladder's rails
         ladder_x = cx + sign * (half_flat + r - sag)                # the ladder's wall plane: its rails' brackets reach the wall
         climb_x = ladder_x - sign * LADDER_CLIMB_LINE
+        # A hatch's frame has to sit on the flat: its narrow side starts at the flat's end by the ladder, and its wide
+        # side (the lamp plate) points away from the ladder.
+        hatch_x = cx + sign * (half_flat - FRAME_NARROW - FRAME_GAP)
+        if FRAME_NARROW + FRAME_WIDE + 2 * FRAME_GAP > 2 * half_flat + 1e-6:
+            print(f"  WARNING the shaft's flat sides are {2 * half_flat:.2f} m; a hatch frame needs {FRAME_NARROW + FRAME_WIDE + 2 * FRAME_GAP:.2f} m")
     for b in spec["bulkheads"]:
         outline = max(pieces(section(field, origin, 2, b["z"], thick, -(wall - EMBED))), key=lambda g: g.area); plate = outline
         for hk in b.get("hatches", []):
-            x = climb_x if hk.get("x") == "shaft" else hk.get("x", 0.0); y = levels[hk["level"]] + HATCH_SILL + HATCH_CLEAR[1] / 2
+            in_shaft = hk.get("x") == "shaft"
+            x = hatch_x if in_shaft else hk.get("x", 0.0); y = levels[hk["level"]] + HATCH_SILL + HATCH_CLEAR[1] / 2
             if not outline.contains(shapely.box(x - HATCH_COLLAR[0] / 2, y - HATCH_COLLAR[1] / 2, x + HATCH_COLLAR[0] / 2, y + HATCH_COLLAR[1] / 2)):
                 print(f"  WARNING {b['name']} {hk['level']}: the hatch collar does not fit inside the bulkhead")
             plate = plate.difference(capsule(x, y, *HATCH_CLEAR))
             aft = hk["operator"] == "aft"            # the operator's side; the leaf swings to the other
-            hatches.append({"name": f"hatch_{b['name']}_{hk['level']}", "side": hk.get("hinge", "left"), "turn": not aft,
+            hinge = hk.get("hinge", "left")
+            if in_shaft:                             # the left-hinged scene's wide side is its +X; a turned hatch's +X is the sub's -X
+                hinge = "left" if (-sign) * (1 if aft else -1) > 0 else "right"
+            hatches.append({"name": f"hatch_{b['name']}_{hk['level']}", "side": hinge, "turn": not aft,
                             "at": (x, y, b["z"] + (thick / 2 if aft else -thick / 2))})
         slabs[f"Bulkhead_{b['name']}"] = slab(plate, 2, b["z"], thick)
         lo, hi = outline.bounds[:2], outline.bounds[2:]
@@ -421,7 +432,7 @@ def main() -> None:
         ring = tube.buffer(wt, quad_segs=SHAFT_ARC).difference(tube).intersection(shapely.box(z0, -1e3, z1, 1e3))
         lo_y, hi_y = cabin_solid.bounding_box()[1] - 1.0, cabin_solid.bounding_box()[4] + 1.0
         for side, k in (("port", -1), ("starboard", 1)):
-            end = ring.intersection(shapely.box(-1e3, min(cx, k * 1e3), 1e3, max(cx, k * 1e3)))
+            end = ring.intersection(shapely.box(-1e3, min(cx + k * half_flat, k * 1e3), 1e3, max(cx + k * half_flat, k * 1e3)))
             raw = slab(end, 1, (lo_y + hi_y) / 2, hi_y - lo_y)
             whole = solid(*weld(raw["pos"], raw["faces"]), f"the shaft's {side} end")
             cut = (whole ^ cabin_solid).to_mesh()
@@ -432,7 +443,7 @@ def main() -> None:
         rungs = int((roof - foot) / LADDER_PITCH)
         ladders.append({"name": "ladder_shaft", "at": (ladder_x, foot, mid), "sign": sign, "rungs": rungs})
         print(f"shaft: {2 * r:.2f} m fore to aft, {2 * (half_flat + r):.2f} m across; ladder of {rungs} rungs from y {foot} to {foot + rungs * LADDER_PITCH:.2f} (roof {roof:.2f}); "
-              f"climber's line x {climb_x:.3f}")
+              f"climber's line x {climb_x:.3f}, hatches at x {hatch_x:.3f} ({abs(hatch_x - climb_x):.2f} m to the side of it)")
 
     # The decks: the cabin's outline in plan at each level. The shaft has a floor (the lowest deck) and no other.
     deck = spec["deck_m"]
