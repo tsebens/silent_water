@@ -745,7 +745,7 @@ direct children of the site scene, named `Gland_<cable>_a` and `Gland_<cable>_b`
 logic that lays the network's lines: `CablePath` plans the run out of each gland's axis, `CableRun` settles it on
 the ground and draws it, `CableBed` drapes it over a cable already laid. The gland's size (field, trunk, hub) is
 the cable's gauge. `tests/scene_shot.gd` lays them too, so review renders show them. The sensor array is built this
-way; the automated lab, the drone bay and the air depot still export cable solids (#2465).
+way; the automated lab's link to its access cube is a pair too (the cube carries a gland on each side for it), while the lab's network lead, the drone bay and the air depot still export cable solids (#2465).
 
 ## 11. Organic assets
 

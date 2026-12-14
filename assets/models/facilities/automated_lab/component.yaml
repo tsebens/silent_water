@@ -36,6 +36,7 @@ anchors:
 uses:
 - service_hatch
 - dry_cube
+- cable_gland
 - scan_module
 - sweep_module
 - probe_module
@@ -44,7 +45,7 @@ footprint_mm:
 - 6500
 - 13600
 mount: 'site frame: ground at Y=0, front toward -Z; sub_hover is at the sub''s keel'
-triangles: 36571
+triangles: 35801
 built_by: tools/cadkit/scenes/automated_lab.py
 files:
 - automated_lab.tscn
