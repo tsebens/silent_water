@@ -3,23 +3,26 @@
 The look is the locked concept (assets/models/concepts/infrastructure/tunnel_kit/concept/, style B, Tristan
 2026-12-14): brutalist poured concrete with a glass upper arch. Solid concrete lower walls to a sill, a faceted glass
 arch above in steel mullions, a concrete spine along the crown with an amber neon line inside and another on top,
-heavy chamfered concrete portal ribs, armoured cables in a floor trench along one side, concrete stilts where the
-seabed falls away.
+chamfered portal ribs, armoured cables in a floor trench along one side, stilts where the seabed falls away.
+
+Materials (Tristan 2026-12-14): the ribs, the mid-bay frames, the window bars and the stilts' columns are metal
+(`infra_metal`, the look `painted_steel`); everything else that is not glass, neon or cable is concrete (`concrete`,
+the look `concrete_cast`). Every piece's maps (normal, AO, edge mask) are baked onto its low-poly from a high-poly of
+the same solids with every edge filleted (docs/asset_process.md 8.4), and `<part>_looks.json` names the two looks, so
+the import gives each surface a MaterialInstance of its look. The concrete look is sampled in object space, so the
+builder lays runs as real-metre meshes, never as stretched instances.
 
 The sizes come from the kit (src/station_gen/tunnel_kit.gd), not the art: 2.4 m clear width to the arch's springing,
-2.6 m headroom under the neon, 3.1 m over the ribs (the kit's `width_m`), and the bend pieces exactly as long as the
-kit's setbacks, so the router's runs and these pieces agree. The build reads the kit's defaults and fails if they differ.
+2.6 m headroom under the neon, 3.1 m over the ribs (the kit's `width_m`). The build reads the kit's shaft length and
+width and fails if they differ.
 
 Frame of every piece (mm here, metres in the scene): floor top at Y=0, centred on X, the tunnel running along -Z (the
 way a Godot node faces). The builder (src/station_gen/tunnel_builder.gd) lays them out:
 
-- `run`: 1 m of tunnel, Z from 0 to -1; stretched along Z to a run's length and sheared in Y for its slope. Its neon is
-  its own GLB under `Lamp`.
+- `run`: 1 m of tunnel, Z from 0 to -1: the section the builder sweeps along a routed path (straights, curves and
+  slopes alike, its two end faces mitred onto the path's joints). Its neon is its own GLB under `Lamp`.
 - `rib`: a concrete portal 300 deep centred on Z=0, at every joint and at most every 2 m.
 - `frame`: a light steel arch inside the glass, mid-bay between two ribs.
-- `bend_45`, `bend_90`: a turn to the right (+X) by 45 or 90 degrees, its vertex at the origin. The incoming leg lies
-  on Z from the setback to 0, the outgoing leg leaves along the turned direction for the setback; they meet on a
-  mitre with a rib on it. A left turn is the same piece, rotated to run the other way.
 - `collar`: the port frame where a tunnel meets a structure: its back on Z=0 (the structure's wall), 0.6 m deep along
   -Z, with an amber outline under `Lamp`.
 - `stilt`: `Column` (1 m tall, its top at Y=0; scaled in Y) and `Foot` (a pad, its top at Y=0 on the ground).
@@ -39,6 +42,7 @@ from pathlib import Path
 import build123d as bd
 import numpy as np
 
+from cadkit import bake as bake_stage, blender_bake
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb
 from cadkit.library import REPO, note, out_dir, res, write_entry
 from cadkit.tscn import Scene, Xform
@@ -76,6 +80,9 @@ SHAFT_W, SHAFT_WALL = 2 * RIB_OUT, 200.0
 RUN_LEN = 1000.0
 HEADROOM = 2600.0
 KIT = REPO / "src" / "station_gen" / "tunnel_kit.gd"
+LOOKS = {"concrete": "concrete_cast", "infra_metal": "painted_steel"}   # the look each wearing role takes
+HI_FILLET = 12.0                     # every edge of the high-poly the maps are baked from
+EDGE_BAKE = ["--edge-radius", "0.04", "--edge-gain", "8"]   # a wide, soft edge mask, for parts a metre or more across
 
 
 def kit_default(name: str) -> float:
@@ -84,7 +91,6 @@ def kit_default(name: str) -> float:
     return float(m.group(1))
 
 
-SETBACK = {45: kit_default("bend_setback_45_m") * 1000.0, 90: kit_default("bend_setback_90_m") * 1000.0}
 
 
 # ---- profiles: polygons in XY, extruded along -Z ----------------------------------------------------------------------
@@ -183,48 +189,6 @@ def frame_part() -> bd.Part:
     return extrude(face(band), FRAME_DEPTH / 2, -FRAME_DEPTH / 2)
 
 
-# ---- bends ------------------------------------------------------------------------------------------------------------
-
-def _half_space(nx: float, nz: float, offset: float = 0.0) -> bd.Part:
-    """Everything on the side that (nx, 0, nz) points to of the vertical plane `offset` mm along it from the origin."""
-    big = 40000.0
-    b = bd.Box(big, big, big, align=(bd.Align.MIN, bd.Align.CENTER, bd.Align.CENTER))
-    return at(at(b, x=offset), ry=math.degrees(math.atan2(-nz, nx)))
-
-
-def bend_solids(deg: int) -> tuple[list[Solid], list[Solid], dict]:
-    """A right turn by `deg`: the incoming leg on Z from the setback to 0, the outgoing leg turned toward +X."""
-    s = SETBACK[deg]
-    th = math.radians(deg)
-    ua = (0.0, 1.0)                                  # (x, z): leg A, away from the vertex
-    ub = (math.sin(th), -math.cos(th))               # leg B, away from the vertex
-    nl = math.hypot(ua[0] - ub[0], ua[1] - ub[1])
-    n = ((ua[0] - ub[0]) / nl, (ua[1] - ub[1]) / nl)  # unit normal of the mitre, toward leg A
-    drop_a = _half_space(-n[0], -n[1])              # leg A keeps the side n points to, leg B the other
-    drop_b = _half_space(*n)
-    spare = RIB_OUT + 500.0                          # the legs are swept past the vertex, then cut on the mitre
-    body_a, lamp_a = run_solids(s, -spare)
-    rot_b = 180.0 - deg                              # leg A turned onto leg B's line
-    pieces: dict[str, list] = {}
-    for solids, kind in ((body_a, "body"), (lamp_a, "lamp")):
-        for sol in solids:
-            a = sol.shape.cut(drop_a)
-            b = at(sol.shape, ry=rot_b).cut(drop_b)
-            pieces.setdefault(kind, []).append(Solid(a.fuse(b), sol.role))
-    # The mitre's rib: half on each leg, each half swept along its own leg so its opening follows that leg's walls.
-    outer, opening = portal(RIB_IN, RIB_OUT)
-    rib_long = extrude(face(outer, [opening]), s + spare, -spare)
-    half = RIB_DEPTH / 2
-    rib_a = rib_long.cut(drop_a).cut(_half_space(n[0], n[1], half))
-    rib_b = at(rib_long, ry=rot_b).cut(drop_b).cut(_half_space(-n[0], -n[1], half))
-    rib = rib_a.fuse(rib_b)
-    body = pieces["body"]
-    concrete = next(sol for sol in body if sol.role == "concrete")
-    body[body.index(concrete)] = Solid(concrete.shape.fuse(rib), "concrete")
-    info = {"setback_mm": s, "out_dir": ub}
-    return body, pieces["lamp"], info
-
-
 # ---- collar, stilt, shaft ---------------------------------------------------------------------------------------------
 
 def collar_solids() -> tuple[list[Solid], list[Solid]]:
@@ -240,7 +204,7 @@ def stilt_solids() -> tuple[list[Solid], list[Solid]]:
     col = at(box(STILT_W, RUN_LEN, STILT_W, chamfer_mm=0.0, base_z=False), y=-RUN_LEN / 2)
     col = bd.chamfer(col.edges().filter_by(bd.Axis.Y), 40.0)
     foot = at(box(STILT_FOOT_W, STILT_FOOT_H, STILT_FOOT_W, chamfer_mm=40.0, base_z=False), y=-STILT_FOOT_H / 2 + 150.0)
-    return [Solid(col, "concrete")], [Solid(foot, "concrete_dark")]
+    return [Solid(col, "infra_metal")], [Solid(foot, "concrete")]
 
 
 def shaft_door_solids() -> list[Solid]:
@@ -308,24 +272,10 @@ def checks_rib(rib: bd.Part) -> None:
     check_clear("rib", [Solid(rib, "concrete")], [0.0])
 
 
-def checks_bend(deg: int, body: list[Solid], lamp: list[Solid], info: dict) -> None:
-    s = info["setback_mm"]
-    # The mitre's rib reaches past the leg at the outer corner, into the joint's own rib; the glass shows the leg.
-    lo, hi = _lo_hi([sol for sol in body if sol.role == "glass"] + lamp)
-    expect(abs(hi[2] - s) < 0.5, f"bend_{deg}: incoming leg from Z={s:g} (the kit's setback); got {hi[2]:.1f}")
-    ox, oz = info["out_dir"]
-    reach = max(v.X * ox + v.Z * oz for sol in body + lamp if sol.role != "concrete" for v in sol.shape.vertices())
-    expect(abs(reach - s) < 0.5, f"bend_{deg}: outgoing leg ends {s:g} mm from the vertex along its line; got {reach:.1f}")
-    inner = WALL_OUT * math.tan(math.radians(deg) / 2)
-    expect(inner <= s, f"bend_{deg}: the setback ({s:g} mm) leaves the inner wall a length ({inner:.0f} mm needed)")
-    check_clear(f"bend_{deg}", body + lamp, [s - 50.0])
-
-
 def _review(d: Path) -> None:
     sea = {"light": "sea", "reach": 60.0}
     cams = [
         {"name": "outside", "pos": [9.0, 4.5, 6.0], "look_at": [0.0, 0.5, -5.0], "fov": 50.0, **sea},
-        {"name": "outside_bend", "pos": [-6.0, 6.0, -16.0], "look_at": [1.0, 0.5, -10.0], "fov": 55.0, **sea},
         {"name": "inside", "pos": [0.0, 1.6, -1.2], "look_at": [0.0, 1.5, -9.0], "fov": 70.0, **sea},
         {"name": "inside_white", "pos": [0.0, 1.6, -1.2], "look_at": [0.0, 1.5, -9.0], "fov": 70.0},
         {"name": "collar", "pos": [-4.5, 2.6, -4.0], "look_at": [0.0, 1.4, -0.6], "fov": 50.0, **sea},
@@ -340,14 +290,30 @@ def _review(d: Path) -> None:
 
 # ---- scenes -----------------------------------------------------------------------------------------------------------
 
-def _scene(d: Path, name: str, root: str, body: list[Solid], lamp: list[Solid] | None = None,
+def _baked(solids: list[Solid], glb: Path) -> None:
+    """Bake the part's maps from a filleted high-poly and name its looks, when it has a surface that wears."""
+    roles = {sol.role for sol in solids} & set(LOOKS)
+    if not roles:
+        return
+    hi, _ = bake_stage.filleted(solids, HI_FILLET)
+    high = bake_stage.write_high(hi, SLUG, glb.stem)
+    blender_bake.bake_maps(glb, high, extra=EDGE_BAKE)
+    blender_bake.set_looks(glb, {r: LOOKS[r] for r in sorted(roles)})
+
+
+def _scene(d: Path, name: str, root: str, body: list[Solid], second: list[Solid] | None = None,
            names: tuple[str, str] = ("Body", "Lamp")) -> int:
-    rb = export_solids_glb(body, d / f"{SLUG}_{name}.glb", root + names[0])
+    """A piece's scene: `body` under names[0], and `second` (the neon, or a stilt's foot) under names[1]."""
+    glb = d / f"{SLUG}_{name}.glb"
+    rb = export_solids_glb(body, glb, root + names[0])
+    _baked(body, glb)
     tris = rb["triangles"]
     s = Scene(root, script=None)
     s.node(names[0], instance=rb["glb"])
-    if lamp:
-        rl = export_solids_glb(lamp, d / f"{SLUG}_{name}_{names[1].lower()}.glb", root + names[1])
+    if second:
+        glb2 = d / f"{SLUG}_{name}_{names[1].lower()}.glb"
+        rl = export_solids_glb(second, glb2, root + names[1])
+        _baked(second, glb2)
         tris += rl["triangles"]
         s.node(names[1], instance=rl["glb"])
     s.write(d / f"{SLUG}_{name}.tscn")
@@ -366,7 +332,7 @@ def _xf(x: float = 0.0, y: float = 0.0, z: float = 0.0, ry: float = 0.0, sx: flo
 
 
 def sample(d: Path, scenes: dict[str, str]) -> None:
-    """A short route for review: a collar, a straight run on stilts, a right bend, a rising run and a shaft."""
+    """A short straight for review: a collar, a run on stilts with ribs and frames, ending on a shaft's door wall."""
     s = Scene("TunnelKitSample", script=None)
     k = [0]
 
@@ -382,31 +348,24 @@ def sample(d: Path, scenes: dict[str, str]) -> None:
         put("frame", _xf(z=z))
     for z in (-4.0, -6.0):
         put("stilt", _xf(z=z, y=-SLAB / 1000.0))
-    put("bend_90", _xf(z=-10.0))                      # vertex at (0, -10); out along +X
-    put("run", _xf(x=1.5, z=-10.0, ry=-90.0, sz=4.0, shear_y=0.15))
-    for x in (1.5, 3.5, 5.5):
-        put("rib", _xf(x=x, y=(x - 1.5) * 0.15, z=-10.0, ry=-90.0))
+    put("shaft_door", _xf(z=-8.5))
     s.write(d / f"{SLUG}.tscn")
 
 
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
+    expect(abs(kit_default("width_m") * 1000.0 - 2 * RIB_OUT) < 0.5,
+           f"the ribs' width ({2 * RIB_OUT:g} mm) is the kit's width_m ({kit_default('width_m'):g} m)")
     tris: dict[str, int] = {}
     body, lamp = run_solids(0.0, -RUN_LEN)
     checks_run(body, lamp)
     tris["run"] = _scene(d, "run", "TunnelRun", body, lamp)
     rib = rib_part()
     checks_rib(rib)
-    tris["rib"] = _scene(d, "rib", "TunnelRib", [Solid(rib, "concrete")])
+    tris["rib"] = _scene(d, "rib", "TunnelRib", [Solid(rib, "infra_metal")])
     fr = frame_part()
     check_clear("frame", [Solid(fr, "infra_metal")], [0.0])
     tris["frame"] = _scene(d, "frame", "TunnelFrame", [Solid(fr, "infra_metal")])
-    bends = {}
-    for deg in (45, 90):
-        b_body, b_lamp, info = bend_solids(deg)
-        checks_bend(deg, b_body, b_lamp, info)
-        tris[f"bend_{deg}"] = _scene(d, f"bend_{deg}", f"TunnelBend{deg}", b_body, b_lamp)
-        bends[deg] = info
     c_body, c_lamp = collar_solids()
     check_clear("collar", c_body, [-COLLAR_DEPTH / 2])
     tris["collar"] = _scene(d, "collar", "TunnelCollar", c_body, c_lamp)
@@ -424,8 +383,7 @@ def build() -> dict:
         "kind": "element",
         "summary": "Tunnel kit: the pieces a station's tunnels are built from (style B: brutalist concrete with a glass "
                    "upper arch). Runs (1 m, stretched along -Z and sheared for slope; neon under `Lamp`), portal ribs, "
-                   "mid-bay steel frames, 45 and 90 degree right bends (vertex at the origin, legs as long as the "
-                   "kit's setbacks), the port collar (back on Z=0, amber outline under `Lamp`), stilts (`Column` "
+                   "mid-bay steel frames, the port collar (back on Z=0, amber outline under `Lamp`), stilts (`Column` "
                    "scaled in Y, `Foot`) and shaft pieces (door wall, panel, slab). Laid out by "
                    "src/station_gen/tunnel_builder.gd; tunnel_kit.tscn is a review sample.",
         "tags": ["tunnel", "facility", "station", "kit", "concrete", "glass", "neon", "amber", "static"],
@@ -434,11 +392,10 @@ def build() -> dict:
         "footprint_mm": [2 * RIB_OUT, RUN_LEN],
         "stand_out_mm": 0.0,
         "mount": "floor top at Y=0, centred on X, the tunnel along -Z",
-        "anchor": "Lamp (node) on run, bends and collar",
+        "anchor": "Lamp (node) on run and collar",
         "sizes_mm": {"clear_width": 2 * CLEAR_HALF, "headroom": HEADROOM, "width": 2 * RIB_OUT, "slab": SLAB,
                      "rib_depth": RIB_DEPTH, "collar_depth": COLLAR_DEPTH, "shaft_door_height": SHAFT_DOOR_H,
                      "shaft_wall": SHAFT_WALL, "spring": SPRING},
-        "setbacks_mm": {str(k): v for k, v in SETBACK.items()},
         "uses": USES,
         "triangles": max(tris.values()),
     })

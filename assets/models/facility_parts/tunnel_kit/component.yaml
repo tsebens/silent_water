@@ -3,9 +3,8 @@ group: facility_parts
 kind: element
 summary: 'Tunnel kit: the pieces a station''s tunnels are built from (style B: brutalist concrete with a glass upper
   arch). Runs (1 m, stretched along -Z and sheared for slope; neon under `Lamp`), portal ribs, mid-bay steel frames,
-  45 and 90 degree right bends (vertex at the origin, legs as long as the kit''s setbacks), the port collar (back
-  on Z=0, amber outline under `Lamp`), stilts (`Column` scaled in Y, `Foot`) and shaft pieces (door wall, panel,
-  slab). Laid out by src/station_gen/tunnel_builder.gd; tunnel_kit.tscn is a review sample.'
+  the port collar (back on Z=0, amber outline under `Lamp`), stilts (`Column` scaled in Y, `Foot`) and shaft pieces
+  (door wall, panel, slab). Laid out by src/station_gen/tunnel_builder.gd; tunnel_kit.tscn is a review sample.'
 tags:
 - tunnel
 - facility
@@ -21,8 +20,6 @@ variants:
   run: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_run.tscn
   rib: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_rib.tscn
   frame: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_frame.tscn
-  bend_45: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_bend_45.tscn
-  bend_90: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_bend_90.tscn
   collar: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_collar.tscn
   stilt: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_stilt.tscn
   shaft_door: res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door.tscn
@@ -33,7 +30,7 @@ footprint_mm:
 - 1000.0
 stand_out_mm: 0.0
 mount: floor top at Y=0, centred on X, the tunnel along -Z
-anchor: Lamp (node) on run, bends and collar
+anchor: Lamp (node) on run and collar
 sizes_mm:
   clear_width: 2400.0
   headroom: 2600.0
@@ -44,39 +41,66 @@ sizes_mm:
   shaft_door_height: 3100.0
   shaft_wall: 200.0
   spring: 1450.0
-setbacks_mm:
-  '45': 650.0
-  '90': 1500.0
 uses: []
-triangles: 802
+triangles: 384
 built_by: tools/cadkit/scenes/tunnel_kit.py
 files:
 - component.yaml
 - review/.gdignore
 - review/cameras.json
 - tunnel_kit.tscn
-- tunnel_kit_bend_45.glb
-- tunnel_kit_bend_45.tscn
-- tunnel_kit_bend_45_lamp.glb
-- tunnel_kit_bend_90.glb
-- tunnel_kit_bend_90.tscn
-- tunnel_kit_bend_90_lamp.glb
 - tunnel_kit_collar.glb
 - tunnel_kit_collar.tscn
+- tunnel_kit_collar_ao.png
+- tunnel_kit_collar_edges.png
 - tunnel_kit_collar_lamp.glb
+- tunnel_kit_collar_looks.json
+- tunnel_kit_collar_normal.png
 - tunnel_kit_frame.glb
 - tunnel_kit_frame.tscn
+- tunnel_kit_frame_ao.png
+- tunnel_kit_frame_edges.png
+- tunnel_kit_frame_looks.json
+- tunnel_kit_frame_normal.png
 - tunnel_kit_rib.glb
 - tunnel_kit_rib.tscn
+- tunnel_kit_rib_ao.png
+- tunnel_kit_rib_edges.png
+- tunnel_kit_rib_looks.json
+- tunnel_kit_rib_normal.png
 - tunnel_kit_run.glb
 - tunnel_kit_run.tscn
+- tunnel_kit_run_ao.png
+- tunnel_kit_run_edges.png
 - tunnel_kit_run_lamp.glb
+- tunnel_kit_run_looks.json
+- tunnel_kit_run_normal.png
 - tunnel_kit_shaft_door.glb
 - tunnel_kit_shaft_door.tscn
+- tunnel_kit_shaft_door_ao.png
+- tunnel_kit_shaft_door_edges.png
+- tunnel_kit_shaft_door_looks.json
+- tunnel_kit_shaft_door_normal.png
 - tunnel_kit_shaft_panel.glb
 - tunnel_kit_shaft_panel.tscn
+- tunnel_kit_shaft_panel_ao.png
+- tunnel_kit_shaft_panel_edges.png
+- tunnel_kit_shaft_panel_looks.json
+- tunnel_kit_shaft_panel_normal.png
 - tunnel_kit_shaft_slab.glb
 - tunnel_kit_shaft_slab.tscn
+- tunnel_kit_shaft_slab_ao.png
+- tunnel_kit_shaft_slab_edges.png
+- tunnel_kit_shaft_slab_looks.json
+- tunnel_kit_shaft_slab_normal.png
 - tunnel_kit_stilt.glb
 - tunnel_kit_stilt.tscn
+- tunnel_kit_stilt_ao.png
+- tunnel_kit_stilt_edges.png
 - tunnel_kit_stilt_foot.glb
+- tunnel_kit_stilt_foot_ao.png
+- tunnel_kit_stilt_foot_edges.png
+- tunnel_kit_stilt_foot_looks.json
+- tunnel_kit_stilt_foot_normal.png
+- tunnel_kit_stilt_looks.json
+- tunnel_kit_stilt_normal.png

@@ -5,7 +5,7 @@
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_rib.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_frame.tscn" id="4"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_stilt.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_bend_90.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door.tscn" id="6"]
 
 [node name="TunnelKitSample" type="Node3D"]
 
@@ -45,17 +45,5 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, -4)
 [node name="Stilt12" parent="." instance=ExtResource("5")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, -6)
 
-[node name="Bend9013" parent="." instance=ExtResource("6")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10)
-
-[node name="Run14" parent="." instance=ExtResource("2")]
-transform = Transform3D(6.12323e-17, 0, -4, 0, 1, -0.6, 1, 0, 2.44929e-16, 1.5, 0, -10)
-
-[node name="Rib15" parent="." instance=ExtResource("3")]
-transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 1.5, 0, -10)
-
-[node name="Rib16" parent="." instance=ExtResource("3")]
-transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 3.5, 0.3, -10)
-
-[node name="Rib17" parent="." instance=ExtResource("3")]
-transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 5.5, 0.6, -10)
+[node name="ShaftDoor13" parent="." instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -8.5)
