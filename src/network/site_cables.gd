@@ -162,7 +162,8 @@ func _seat(run: CableRun) -> void:
 
 ## The lowest a cable of [param radius] can sit on the ground at [param xz] (site frame).
 func _ground_support(radius: float, xz: Vector2) -> float:
-	if _ground == null:
+	# A terrain that has not generated yet has no heights: the cable lies flat until its tiles arrive and reseat it.
+	if _ground == null or _ground.output == null:
 		return tuning.centre_lift(radius, 1.0, 0.0)
 	var frame: Transform3D = _site.global_transform if _site.is_inside_tree() else _site.transform
 	var w: Vector3 = frame * Vector3(xz.x, 0.0, xz.y)

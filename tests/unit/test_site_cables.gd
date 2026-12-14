@@ -107,3 +107,15 @@ func test_a_cable_node_names_glands_by_path() -> void:
 	link.set_meta(&"to", "Cube/Missing")
 	expect(SiteCables.pairs(site).is_empty(), "a cable node whose gland is missing makes no pair")
 	site.free()
+
+
+func test_a_terrain_not_yet_generated_leaves_the_cable_flat() -> void:
+	var site: Node3D = _site()
+	var ground: TerrainSite = TerrainSite.new()
+	var cables: SiteCables = SiteCables.lay_for(site, ground)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	expect(pts.size() > 2, "the cable is laid before the terrain has heights")
+	var mid: Vector3 = pts[pts.size() / 2]
+	expect(absf(mid.y - cables.cable_radius("link")) < 0.05, "and lies on flat ground: y %.3f" % mid.y)
+	site.free()
+	ground.free()
