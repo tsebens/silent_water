@@ -26,6 +26,10 @@ extends Resource
 ## How steeply, in degrees below level, a block's top and bottom fall going back from its face: what runs back sinks
 ## into the ground behind before it runs far (#2462).
 @export_range(0.0, 30.0, 0.5) var run_slope_deg: float = 10.0
+## Spike (#2484): fit the face to the land by mapping rather than by trimming each block. Every block runs back to one
+## depth per sample along the guide, and the mapping to the world drapes everything behind the brow down at the run
+## slope until it passes under the ground ([method RockCarve.drape]).
+@export var drape: bool = false
 ## How much further than 8 m behind the wall's top the ground is looked for, to hold the wall up (the rock fades where
 ## it is not there): negative for the wall's own height (no more than [member deep]), which suits the generator's steep
 ## slopes; the prototype used 0, for near-upright faces.

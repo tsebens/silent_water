@@ -25,6 +25,8 @@ const HILL_PAST_M: float = 2.0
 const HILL_REACH_M: float = 150.0
 ## The most the ground may dip on the way back to the hill before the block no longer runs on into it.
 const HILL_DIP_M: float = 3.0
+## How far behind its brow a draped box stops where its fallen top never meets the ground (#2484).
+const DRAPE_FIN_M: float = 6.0
 
 
 ## One cell of the face in the (u, y) plane.
@@ -97,6 +99,11 @@ class Cells:
 	## Per cell, how its block runs back ([method RockCarve.runs]): (v of its face, how far back it runs, 1 where a
 	## limit cut it short, the v where its top starts falling at the run slope).
 	var runs: PackedVector4Array = PackedVector4Array()
+	## The drape (#2484), per guide sample: v of the brow (the rearmost of the face at its top), behind which everything
+	## falls at the run slope, and v of the box's back, where the fallen top has passed under the ground. Empty when the
+	## style does not drape.
+	var brow_v: PackedFloat32Array = PackedFloat32Array()
+	var back_v: PackedFloat32Array = PackedFloat32Array()
 
 	## Weathering strength of `kind` at (u, y), 0..1.
 	func w(kind: StringName, u: float, y: float) -> float:
@@ -418,8 +425,74 @@ static func cells(plan: RockCarvePlan) -> Cells:
 		out.warps.append(waves)
 	out.bend_amp = q.bend
 	out.index()
+	if q.drape:
+		drape(out)
 	runs(out)
 	return out
+
+
+## How far the drape lowers a point at (u, v) of the formation's frame: nothing in front of the brow, the run slope
+## behind it.
+static func drop(plan: RockCarvePlan, u: float, v: float) -> float:
+	if plan.brow_v.is_empty():
+		return 0.0
+	return tan(deg_to_rad(plan.style.run_slope_deg)) * maxf(plan.ip(u, plan.brow_v) - v, 0.0)
+
+
+## The drape's profiles (#2484): the brow at each sample (the rearmost face point of any cell there, smoothed), and the
+## box's back, a little past where the top, fallen at the run slope behind the brow, has gone under the ground (looked
+## for out to [constant HILL_REACH_M]; where it never does, as on a fin, the box stops [constant DRAPE_FIN_M] behind
+## the brow). The back takes the deepest within a few metres either side, so neighbouring blocks never stop short of
+## each other.
+static func drape(cs: Cells) -> void:
+	var plan: RockCarvePlan = cs.plan
+	var n: int = plan.n_l
+	var brow: PackedFloat32Array = PackedFloat32Array()
+	brow.resize(n)
+	brow.fill(INF)
+	for c: Cell in cs.list:
+		for x: Vector2 in c.p:
+			var xb: Vector2 = cs.bend(x)
+			var i: int = plan.iu(xb.x)
+			brow[i] = minf(brow[i], plan.wall(xb.x) + zfront(plan, c, x))
+	var last: float = 0.0
+	for i: int in n:  # fill samples no cell reached from the last that one did
+		if is_finite(brow[i]):
+			last = brow[i]
+		else:
+			brow[i] = last
+	brow = plan._smooth(brow, 4.0)
+	for i: int in n:
+		brow[i] -= 0.5
+	cs.brow_v = brow
+	plan.brow_v = brow
+	var tn: float = tan(deg_to_rad(plan.style.run_slope_deg))
+	var back: PackedFloat32Array = PackedFloat32Array()
+	back.resize(n)
+	for i: int in n:
+		var u: float = plan.us[i]
+		var top: float = plan.top_slab[i]
+		var b: float = brow[i] - DRAPE_FIN_M
+		var bot: float = plan.bot_slab[i]
+		var v: float = brow[i] - 1.0
+		while v > brow[i] - HILL_REACH_M:
+			var g: float = plan.nat(u, v)
+			if top - tn * (brow[i] - v) <= g:
+				b = v - HILL_PAST_M
+				break
+			if g < bot - tn * (brow[i] - v) + 2.0:  # the ground falls away under the box's bottom: a fin, stop here
+				b = minf(v + 1.0, brow[i] - 2.0)
+				break
+			v -= 1.0
+		back[i] = b
+	var k_reach: int = maxi(1, roundi(4.0 / plan.ds))
+	cs.back_v.resize(n)
+	for i: int in n:
+		var m: float = INF
+		for k: int in range(-k_reach, k_reach + 1):
+			var j: int = posmod(i + k, n) if plan.closed else clampi(i + k, 0, n - 1)
+			m = minf(m, back[j])
+		cs.back_v[i] = m
 
 
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].
@@ -676,13 +749,22 @@ static func _run(cs: Cells, ci: int, v_fall: float) -> Vector4:
 	# Where the ground behind comes up to the block's top within HILL_REACH_M at every sample it spans, the block runs
 	# back to there (past the style's depth: that bounds how far its sides show, not how far the hill lies).
 	var v_hill: float = INF
+	if not cs.back_v.is_empty():  # draped (#2484): back to the box's back, wherever the land puts it
+		var vbk: float = INF
+		for i: int in range(i0, i1 + 1):
+			vbk = minf(vbk, cs.back_v[i])
+		l_back = maxf(2.0, vface - vbk)
+		v_hill = -INF
+		i1 = i0 - 1  # no hill search
 	for i: int in range(i0, i1 + 1):
 		var vh: float = _hill_behind(plan, i, vface, y_ref, v_fall)
 		if not is_finite(vh):
 			v_hill = -INF
 			break
 		v_hill = minf(v_hill, vh)
-	if is_finite(v_hill):
+	if not cs.back_v.is_empty():
+		pass
+	elif is_finite(v_hill):
 		# As deep as reaching the hill takes, and as its sides show; a block whose sides could show without end (nothing
 		# beside it) needs no more than the hill (the style's depth would run it on past the hill's edge).
 		var sides: float = reach if reach < q.deep else 4.0
@@ -828,7 +910,7 @@ static func block(cs: Cells, ci: int) -> Block:
 	# runs back sinks into its own bottom and the ground behind instead of standing out as a long straight beam (#2462).
 	var slope_cut: Vector4 = Vector4.ZERO
 	var tn: float = tan(deg_to_rad(q.run_slope_deg))
-	if tn > 0.0:
+	if tn > 0.0 and cs.brow_v.is_empty():
 		var ytop: float = -INF
 		for x: Vector2 in pts:
 			ytop = maxf(ytop, x.y)
@@ -937,7 +1019,10 @@ static func block(cs: Cells, ci: int) -> Block:
 			if face.bevel and pa != Vector4.ZERO and pb != Vector4.ZERO:
 				along = Vector3(pa.x, pa.y, pa.z).cross(Vector3(pb.x, pb.y, pb.z)).normalized()
 			var off: Vector3 = Vector3(m.x, m.y, z0)
-			for st: PackedVector3Array in strips(a3, du_bend):
+			var parts: Array[PackedVector3Array] = strips(a3, du_bend)
+			if not plan.brow_v.is_empty():  # draped: fold each strip at the brow, and every few metres behind it
+				parts = _folds(parts, plan.ip(m.x, plan.brow_v) - plan.wall(m.x) - z0)
+			for st: PackedVector3Array in parts:
 				var rf: RockFace = RockFace.new()
 				rf.bevel = face.bevel
 				for x: Vector3 in st:
@@ -966,7 +1051,7 @@ static func _to_frame(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) ->
 
 static func _to_world(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) -> Vector3:
 	var f: Vector3 = _to_frame(plan, x, m, z0)
-	return plan.world(f.x, f.y, f.z)
+	return plan.world(f.x, f.y - drop(plan, f.x, f.z), f.z)
 
 
 ## Gives a face its world normal (Newell's, turned to agree with `n`, the outward normal in the straight frame, carried
@@ -1022,6 +1107,31 @@ static func strips(a: PackedVector3Array, du: float) -> Array[PackedVector3Array
 			q = _half(q, x0 + (x1 - x0) * (k + 1) / count, 1.0)
 		if q.size() >= 3:
 			out.append(q)
+	return out
+
+
+## Strips cut where the drape folds them (#2484): at the brow, local z = [param zb], so each side maps flat.
+static func _folds(parts: Array[PackedVector3Array], zb: float) -> Array[PackedVector3Array]:
+	var out: Array[PackedVector3Array] = []
+	for a: PackedVector3Array in parts:
+		var z0: float = INF
+		var z1: float = -INF
+		for q: Vector3 in a:
+			z0 = minf(z0, q.z)
+			z1 = maxf(z1, q.z)
+		if z0 >= zb - 0.05 or z1 <= zb + 0.05:
+			out.append(a)
+			continue
+		var sw: PackedVector3Array = PackedVector3Array()
+		for q: Vector3 in a:
+			sw.append(Vector3(q.z, q.y, q.x))
+		for sg: float in [-1.0, 1.0]:
+			var h: PackedVector3Array = _half(sw, zb, sg)
+			if h.size() >= 3:
+				var back: PackedVector3Array = PackedVector3Array()
+				for q: Vector3 in h:
+					back.append(Vector3(q.z, q.y, q.x))
+				out.append(back)
 	return out
 
 

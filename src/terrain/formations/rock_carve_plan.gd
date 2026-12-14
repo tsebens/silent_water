@@ -73,6 +73,8 @@ var top_max: float = 0.0
 ## How much rock stands, 0..1, per u: fades where the ground behind cannot hold the wall up (an open end's taper is
 ## applied on top, in [method w_end]).
 var w_ground: PackedFloat32Array = PackedFloat32Array()
+## The drape's brow per sample, set by [method RockCarve.drape] (#2484); empty when the style does not drape.
+var brow_v: PackedFloat32Array = PackedFloat32Array()
 
 
 ## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).
