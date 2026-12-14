@@ -7,7 +7,7 @@ An editor plugin for generated stations (`docs/station_generation.md`). It adds 
 - **Left:** the **Rules** file (from `assets/station_gen/rules/`) and the **Crew**, the **First** seed and the **Count** (up to 12), then **Run**, **Next seeds** (the next block of seeds, run), **Re-site**, **Save slices** and **Edit siting rules** (opens `assets/station_gen/siting.tres` in the Inspector). Under them, the legend and the **Counts** over the seeds shown.
 - **Right:** one top-down view per seed, three to a row.
 
-**Run** generates terrain for every seed not already cached (several seconds a seed, four at a time on worker threads), then sites the station. Terrain is cached per seed for as long as the tab is open, under a key made from the station's site entry, so changing the crew or the rules' footprint generates afresh, while editing the siting rules re-sites every seed at once on the terrain it has.
+**Run** generates terrain for every seed not already cached (several seconds a try, four seeds at a time on worker threads), then sites the station. A seed's terrain retries as a dive does: the seed, then up to five seeds derived from it, until one passes the terrain's gates; a seed's line says when it took more than one try. Terrain is cached per seed for as long as the tab is open, under a key made from the station's site entry, so changing the crew or the rules' footprint generates afresh, while editing the siting rules re-sites every seed at once on the terrain it has.
 
 ## Reading a view
 
@@ -34,10 +34,10 @@ Colours by kind: habitat yellow, lab cyan, maintenance aluminium, dock orange, r
 For more seeds than the tab shows, run headless:
 
 ```
-godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40 [--crew=10] [--rules=res://assets/station_gen/rules/research.tres] [--threads=4] [--out=build/station_runs.md]
+godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40 [--crew=10] [--rules=res://assets/station_gen/rules/research.tres] [--threads=4] [--terrain-tries=6] [--out=build/station_runs.md]
 ```
 
-It prints one line per seed and the counts: outcomes, where terrain stopped, the rung reached, rejections by reason and times. `--save-slices` saves a slice of every sited seed, as the button does. `--repin-slices` (alone) sites every saved slice again and pins the rung it reaches now: run it after a deliberate change to the library or the siting rules.
+It prints one line per seed and the counts: outcomes, where terrain stopped, how many terrain seeds were tried, the rung reached, rejections by reason and times. `--save-slices` saves a slice of every sited seed, as the button does. `--repin-slices` (alone) sites every saved slice again and pins the rung it reaches now: run it after a deliberate change to the library or the siting rules.
 
 ## Code
 
