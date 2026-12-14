@@ -5,8 +5,8 @@ extends TestCase
 ## Digest of the fixed-seed output below (see _golden). When it no longer matches, the generator's output changed:
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
-const GOLDEN_VERSION: int = 10
-const GOLDEN_DIGEST: String = "8202a9008b99446bbca7d32e4a7ab123c16f959001d337aa57f2688ae9f3ae20"
+const GOLDEN_VERSION: int = 11
+const GOLDEN_DIGEST: String = "046662d0a4f28e2a813892cb38650c05c6f8a87b7363fce03c3f12e7a50d2738"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0
@@ -89,7 +89,7 @@ func _network_guard(rec: NetworkRecord) -> String:
 
 ## Stable digest of the parts of an output that the generator decides (timings and elapsed times left out).
 func _golden(out: TerrainOutput) -> String:
-	var parts: Array = [out.ok, out.stopped_at, out.height.data, out.sediment.data, out.accumulation.data,
+	var parts: Array = [out.ok, out.stopped_at, _rounded(out.height.data), out.sediment.data, out.accumulation.data,
 			out.start, out.territory, out.pad_levels, out.landform_classes]
 	var ids: Array = out.placements.keys()
 	ids.sort_custom(func(a: Variant, b: Variant) -> bool: return str(a) < str(b))
@@ -103,6 +103,15 @@ func _golden(out: TerrainOutput) -> String:
 	ctx.start(HashingContext.HASH_SHA256)
 	ctx.update(var_to_bytes(parts))
 	return ctx.finish().hex_encode()
+
+
+## Heights to 1 cm: the seabed cut (M36.3) follows the formations' guides, whose last bit can differ between machines.
+func _rounded(a: PackedFloat32Array) -> PackedFloat32Array:
+	var r: PackedFloat32Array = PackedFloat32Array()
+	r.resize(a.size())
+	for k: int in a.size():
+		r[k] = snappedf(a[k], 0.01)
+	return r
 
 
 ## What the golden digest holds of the formations: each one's index, seed, ring flag, sample count, and its length,

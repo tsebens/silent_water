@@ -39,6 +39,8 @@ class Context:
 	## [constant BiomeGround.CH] floats per macro cell: the biomes' blended layer bias, tint and ripple (#2333). Empty
 	## when the output has no biome map: the ground is then neutral.
 	var ground: PackedFloat32Array = PackedFloat32Array()
+	## The seabed cut back to the rock formations (M36.3), applied to every sample at the detail spacing.
+	var cut: RockCut.Field = null
 
 
 ## What one pad did in one tile.
@@ -183,6 +185,7 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 		for j: NetworkJunction in out.network.junctions:
 			if j.size == NetworkJunction.Size.PLANT:
 				c.placements.append(plant_pad(j))
+	c.cut = RockCut.Field.make(out.formations)
 	c.prepare_ms = Time.get_ticks_msec() - t0
 	return c
 
@@ -221,6 +224,7 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 	var win: Field = _ground(c, d, noises, seed_value, win_x, win_z, cell, w, w)
 
 	_slump(win.height, w, cell, d)
+	_cut_back(c, win.height, win_x, win_z, cell, w)
 
 	# The tile is the window without its margin.
 	tile.height.resize(n * n)
@@ -260,6 +264,21 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 	_scatter_boulders(d, tile, win, margin, w, seed_value, preset, pad_centres)
 	tile.elapsed_us = Time.get_ticks_usec() - t0
 	return tile
+
+
+## The seabed cut back to the rock formations (M36.3), sample by sample: after the slump, so the cut's steps stand and
+## the result at a point does not depend on its neighbours (tiles agree on their shared edges). The macro grid was cut
+## already; this is the same cut at the detail spacing.
+static func _cut_back(c: Context, h: PackedFloat32Array, x0: float, z0: float, cell: float, w: int) -> void:
+	if c.cut == null or c.cut.is_empty():
+		return
+	var only: PackedInt32Array = c.cut.touching(Rect2(x0, z0, (w - 1) * cell, (w - 1) * cell))
+	if only.is_empty():
+		return
+	for j: int in w:
+		for i: int in w:
+			var k: int = j * w + i
+			h[k] = c.cut.height_at(x0 + i * cell, z0 + j * cell, h[k], only)
 
 
 ## The unslumped ground over a rectangle of samples.

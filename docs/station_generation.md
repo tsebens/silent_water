@@ -112,7 +112,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 - **`StationTrial`** (`src/station_gen/station_trial.gd`) runs one seed through steps 1 to 4. The station's site entry takes the place of the placeholder site with its id, or of `station_d` (the deep band the default brief uses), so the map keeps the game's number of sites. A trial ends sited (with its rung), terrain failed (where and why), site not placed, or recipe invalid. `StationTrial.Tally` counts many trials: outcomes, where terrain stopped, rungs, rejections by reason, and times.
 - **The tab** shows up to twelve seeds in a grid, one top-down view each. Terrain is cached per seed under a key made from the site entry alone, so editing the siting rules (or pressing Re-site) re-sites every seed in under a second each, with no new terrain.
 - **Headless seed runs:** `godot --headless --path . --script tools/station_runs.gd -- --seeds=1-40` prints a line per seed and the tally (`--out=` writes it to a file). Terrain takes about 6 s a seed; four threads by default.
-- **Fixed test sites** are synthetic shelves in the unit tests for now; slices saved from real seeds are M32.10 (#2346).
+- **Fixed test sites** (M32.10, #2346) are slices of real generated terrain: `TerrainSlice` (`src/station_gen/terrain_slice.gd`) holds the macro height and feature fields over a window round a sited seed's site (the footprint radius plus 60 m), with the brief, the rules and the seed. It keeps the whole map's grid size and stores only the window, so siting on a slice is byte-identical to siting on the full terrain; saving checks that, and that siting never reads outside the window. **Save slices** in the tab, or `--save-slices` on the seed runs, writes them to `tests/fixtures/station_sites/`. `tests/unit/test_station_slices.gd` sites the station on every saved slice, with no terrain generated, and checks it reaches the rung pinned when it was saved. After a deliberate change to the library or the siting rules, re-pin with `--repin-slices` and say so in the PR. A newer terrain generator does not change a saved slice; save new ones to test what it makes.
 
 ## Arcs
 
@@ -127,7 +127,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.7 (#2324) | Structure shell library |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
-| M32.10 (#2346) | Saved terrain slices as fixed siting test sites |
+| M32.10 (#2346) | Saved terrain slices as fixed siting test sites (built) |
 
 ## Order of work
 

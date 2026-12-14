@@ -3,8 +3,12 @@ extends SceneTree
 ## recipe, the terrain and siting, counting failures by step and the ladder rungs reached.
 ##   godot --headless --path . --script tools/station_runs.gd -- [--seeds=1-40 | --seeds=11,31,32]
 ##       [--rules=res://assets/station_gen/rules/research.tres] [--crew=10] [--class=research] [--mission=investigate]
-##       [--threads=4] [--out=build/station_runs.md] [--quiet]
+##       [--threads=4] [--out=build/station_runs.md] [--quiet] [--save-slices[=<dir>]]
+##   godot --headless --path . --script tools/station_runs.gd -- --repin-slices[=<dir>]
 ## Defaults: seeds 1 to 20, the research rules, a crew of ten, four threads. Terrain takes about 6 s a seed.
+## --save-slices writes a terrain slice of every sited seed (TerrainSlice, default dir tests/fixtures/station_sites),
+## the fixed sites the unit tests site on. --repin-slices sites every saved slice again with the current library and
+## siting rules and pins the rung it reaches now: run it after a deliberate siting change, and say so in the PR.
 
 const LIBRARY_PATH: String = "res://assets/station_gen/library.tres"
 const SITING_PATH: String = "res://assets/station_gen/siting.tres"
@@ -20,7 +24,13 @@ func _init() -> void:
 	var threads: int = 4
 	var out_path: String = ""
 	var quiet: bool = false
+	var slice_dir: String = ""
 	for a: String in OS.get_cmdline_user_args():
+		if a == "--repin-slices" or a.begins_with("--repin-slices="):
+			quit(repin(a.trim_prefix("--repin-slices").trim_prefix("=") if a.contains("=") else TerrainSlice.DIR))
+			return
+		if a == "--save-slices" or a.begins_with("--save-slices="):
+			slice_dir = a.trim_prefix("--save-slices=") if a.contains("=") else TerrainSlice.DIR
 		if a.begins_with("--seeds="):
 			seeds = parse_seeds(a.trim_prefix("--seeds="))
 		elif a.begins_with("--rules="):
@@ -58,6 +68,12 @@ func _init() -> void:
 		tally.add(t)
 		if not quiet:
 			lines.append("- " + t.summary())
+	if slice_dir != "":
+		lines.append("")
+		lines.append("Slices:")
+		for t: StationTrial in trials:
+			if t.outcome == StationTrial.Outcome.SITED:
+				lines.append("- " + TerrainSlice.save(t, setup, slice_dir))
 	lines.append("")
 	for l: String in tally.lines():
 		lines.append(l)
@@ -70,6 +86,27 @@ func _init() -> void:
 		var f: FileAccess = FileAccess.open(out_path, FileAccess.WRITE)
 		f.store_string(text + "\n")
 	quit(0)
+
+
+## Sites every slice saved under [param dir] again and pins the rung each reaches now. Returns the exit code.
+func repin(dir: String) -> int:
+	var library: StructureLibrary = load(LIBRARY_PATH) as StructureLibrary
+	var siting: SitingRules = load(SITING_PATH) as SitingRules
+	var failed: int = 0
+	for s: TerrainSlice in TerrainSlice.load_all(dir):
+		var again: TerrainSlice.Siting = s.site_station(library, siting)
+		var line: String = "%s: rung %d to %d" % [s.resource_path.get_file(), s.rung, again.result.rung]
+		if again.misses > 0:
+			print(line + ", not pinned: siting read %d cells outside the window; save the slice again" % again.misses)
+			failed += 1
+			continue
+		s.rung = again.result.rung
+		s.summary = "seed %d: rung %d (%s), %d structures (re-pinned)" % [s.seed_value, s.rung,
+			StationSiter.RUNG_NAMES[s.rung], again.result.program.structures.size()]
+		var err: Error = ResourceSaver.save(s, s.resource_path)
+		print(line if err == OK else line + ", cannot write: " + error_string(err))
+		failed += 1 if err != OK else 0
+	return 1 if failed > 0 else 0
 
 
 ## Seeds from "a-b" ranges and single numbers, comma-separated.

@@ -44,3 +44,15 @@ extends Resource
 @export_range(0.0, 60.0, 0.5) var band_smooth_m: float = 15.0
 ## A formation whose median drop (top less foot) is less than this is not dressed.
 @export_range(0.0, 200.0, 0.5) var min_drop_m: float = 8.0
+
+
+@export_group("Cut")
+## Off: the seabed is left as it was (the rock would stand on the old slope).
+@export var cut: bool = true
+## The carve the cut makes room for (its batter and its depth): null for the blend style.
+@export var carve: RockCarveStyle = null
+
+
+## The carve style in use.
+func carve_style() -> RockCarveStyle:
+	return carve if carve != null else RockCarveStyle.preset(&"blend")

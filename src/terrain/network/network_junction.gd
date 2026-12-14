@@ -5,8 +5,9 @@ extends Resource
 
 enum Size { FIELD, TRUNK, HUB, PLANT }
 
-## Footprint radius (m) of a power plant: its model's 37 x 35 m pad (assets/models/facilities/power_plant). The detail
-## terrain levels a pad this wide under each plant, as under a station.
+## Footprint radius (m) of a power plant: the detail terrain levels a circle this wide under each plant, as under a
+## station. Its structures reach 15.6 m from its centre (the cube plinth's corner), so this levels all of them with the
+## same 5 m margin the program's rectangular pad (37 x 36 m) adds (assets/models/facilities/power_plant/program.yaml).
 const PLANT_FOOTPRINT_M: float = 21.0
 enum BreakerState { CLOSED, TRIPPED, BLOWN }
 
