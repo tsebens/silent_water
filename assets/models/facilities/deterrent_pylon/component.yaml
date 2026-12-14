@@ -29,15 +29,14 @@ anchors:
   LampRing: the ring's centre; its children are Lamp00..Lamp15
   NetworkControl: the column's centre
 uses: []
-triangles: 2284
+triangles: 2075
 triangle_budget: 60000
 triangles_by_part:
-  structure: 1388
+  structure: 1179
   lamp (x16): 56
 built_by: tools/cadkit/scenes/deterrent_pylon.py
 files:
 - component.yaml
-- deterrent_pylon.glb
 - deterrent_pylon.tscn
 - deterrent_pylon_lamp.glb
 - review/.gdignore

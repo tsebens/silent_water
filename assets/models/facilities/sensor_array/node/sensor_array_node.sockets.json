@@ -1,0 +1,109 @@
+[
+  {
+    "name": "Socket_hatch_data_coil",
+    "kind": "hatch",
+    "id": "data_coil",
+    "position": [
+      0,
+      2.4,
+      -2.5
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      1,
+      0.8
+    ],
+    "live": true,
+    "mass": "Node",
+    "side": "south"
+  },
+  {
+    "name": "Socket_hatch_power_cell",
+    "kind": "hatch",
+    "id": "power_cell",
+    "position": [
+      -2.5,
+      2,
+      -2.5
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      1,
+      0.8
+    ],
+    "live": true,
+    "mass": "Node",
+    "side": "south"
+  },
+  {
+    "name": "Socket_hatch_reset_panel",
+    "kind": "hatch",
+    "id": "reset_panel",
+    "position": [
+      3.5,
+      2.2,
+      0
+    ],
+    "normal": [
+      1,
+      0,
+      0
+    ],
+    "size": [
+      1,
+      0.8
+    ],
+    "live": true,
+    "mass": "Node",
+    "side": "east"
+  },
+  {
+    "name": "Socket_hatch_cable_splice",
+    "kind": "hatch",
+    "id": "cable_splice",
+    "position": [
+      -5,
+      1.6,
+      0
+    ],
+    "normal": [
+      -1,
+      0,
+      0
+    ],
+    "size": [
+      1,
+      0.8
+    ],
+    "live": true,
+    "mass": "CableBay",
+    "side": "west"
+  },
+  {
+    "name": "Socket_mast_node_mast",
+    "kind": "mast",
+    "id": "node_mast",
+    "position": [
+      2.5,
+      4.5,
+      1.5
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": null,
+    "live": true,
+    "mass": "NodeRoof",
+    "side": "free"
+  }
+]

@@ -145,20 +145,22 @@ collision boxes. After changing the kiln program, run every step below again, th
    formed (4.8 m tile: 2.4 x 1.2 m panels, joint fins, plugged tie cones), cast, board-marked, pitted (weathered face),
    worn aggregate, spalled (lighter fracture) and a silt overlay; each has basecolor, normal (OpenGL), roughness and
    height, from periodic spectral noise and toroidal Worley cells. `python3 tools/kiln_spike/plant/concrete_gen.py`.
-2. **Prep.** `plant/prep_bake_bpy.py` joins the kiln parts into one mesh, culls faces buried in other parts or under the
+2. **Prep.** `tools/structure_kit/bake/prep_bpy.py` joins the kiln parts into one mesh, culls faces buried in other parts or under the
    seabed (about a fifth of them), and writes a high-poly with every part's edges bevelled (6 cm):
-   `blender -b --factory-startup --python-exit-code 1 -P tools/kiln_spike/plant/prep_bake_bpy.py -- out/hall.glb <work> power_plant_hall 0.06`
+   `blender -b --factory-startup --python-exit-code 1 -P tools/structure_kit/bake/prep_bpy.py -- out/hall.glb <work> power_plant_hall 0.06`
 3. **Bake.** cadkit's baker gives UVs, normal, AO and a 6 cm edge mask:
    `blender -b --factory-startup --python-exit-code 1 -P tools/cadkit/cadkit/blender_bake_bpy.py -- <work>/power_plant_hall_hi.glb <maps> --low <work>/power_plant_hall.glb --size 4096 --edge-radius 0.06 --cage 0.03 --ray 0.15 --smooth-angle 30 --hi-smooth-angle 30`
    (`--hi-smooth-angle 30` keeps the high-poly's faces flat; smoothing it whole bent every big face's normal.)
-   Then `plant/bake_edges_bpy.py` bakes the edge mask again at a building's radius (30 cm, low gain) onto the same
+   Then `tools/structure_kit/bake/edges_bpy.py` bakes the edge mask again at a building's radius (30 cm, low gain) onto the same
    UVs; that wide mask is the scene's `edges` map.
 4. **Shader.** `assets/materials/shaders/concrete_wear.gdshader` layers base (steel panel or cast), weathered (pitted,
    in broad patches over the faces), broken (spalled, on the arrises) and silt (up-facing and low-AO places): faces
    pit and roughen, edges crack, spall and turn lighter (Tristan's review).
    The layers are broken up by object-space noise and blended by each set's
    height; the sets are object-space triplanar so board marks run level. `SurfaceMaterialMap`
-   (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name.
+   (`src/lab/surface_material_map.gd`) puts the materials on the GLB's surfaces by name. The tuned parameters live in
+   the looks `assets/palette/looks/concrete_cast.tres`, `concrete_cast_dark.tres` and `concrete_panel.tres`; the hall's
+   three materials are `MaterialInstance`s of them that add only the hall's maps (`docs/palette.md`).
 5. **Renders.** `xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- res://assets/models/facilities/power_plant/hall/power_plant_hall.tscn <out> assets/models/facilities/power_plant/hall/cameras.json --seabed`
 
 **Frame:** the kiln program builds in the game's site frame (x east, y up, front toward -z), point for point. The

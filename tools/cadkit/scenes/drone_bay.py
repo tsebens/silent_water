@@ -4,7 +4,11 @@ A ribbed concrete hangar on a plinth, open at the front (toward -Z), with side w
 carried by the side walls, a charging spine along the back wall, three cradles (the west one holds the racked survey
 drone), a beacon mast, a homing pinger, two work lights and the `power_in` cable stub. The shared dry maintenance cube
 (`dry_cube`) is instanced at the program's `cube_chamber`/`cube_lock` (the included access cube); a lost drone lies on the seabed off the pad.
-Exterior, interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
+The hangar itself (plinth, walls, fins, back wall, spine plinth, roof and soffit beams) is the baked model
+`hangar/drone_bay_hangar.tscn` (#2426): a kiln program built and baked by `tools/structure_kit/structure.py`
+(`drone_bay_hangar` in its manifest). Its solids here are the massing the checks measure; the baked hangar must stay
+within `HANGAR_FIT` of them. `Exterior` holds it as `Building`, beside `Site` (the cube's plinth, mast, pinger, work
+lights and cables). The interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
 the program. Frame: the program's site frame (metres in the scene, millimetres in CAD): y up from the seabed (0), the
 front toward -Z. The layout is `cadkit.site.load(program.yaml)`: every element is read from it, none is retyped here.
 """
@@ -17,13 +21,16 @@ from cadkit import library, site as cadsite
 from cadkit.facility_checks import (_envelope, _hits, _march, expect_clear_approach, expect_grounded, expect_interior_inside, expect_opening,
                                     expect_overhang_supported)
 from cadkit.library import note, out_dir, res, scene_path, write_entry
-from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb
+from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb, read_glb
 from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "drone_bay", "facilities"
 USES: list[str] = ["dry_cube"]
 
 PROGRAM = library.REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
+HANGAR_SCENE = "res://assets/models/facilities/drone_bay/hangar/drone_bay_hangar.tscn"
+HANGAR_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "hangar" / "drone_bay_hangar.glb"
+HANGAR_FIT = 250.0                          # how far (mm) the baked hangar's bounds may differ from its massing's
 M = 1000.0                                  # the program is in metres, CAD in millimetres
 
 RIB_BACK_T = 600.0                          # header wall over the spine, to the roof
@@ -82,8 +89,9 @@ def drone(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, nose
             Solid(lamp, "infra_lamp_red")]
 
 
-def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
-    """The hangar's outside. Returns the solids and the named obstacle shapes for the approach checks."""
+def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape], bd.Shape]:
+    """The hangar's outside. Returns the site's own solids (the hangar itself is the baked model), the named obstacle
+    shapes for the approach checks, and the hangar's massing, which the baked model must match."""
     plinth = prog_box(s, "plinth")
     walls = {"wall_w": prog_box(s, "wall_w"), "wall_e": prog_box(s, "wall_e")}
     ribs = [prog_box(s, i) for i in s.els if i.startswith("rib_")]
@@ -150,15 +158,15 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
     fz = element_box(s.els["roof"])[4] + 300.0
     floor = element_box(s.els["plinth"])[3]
     w, h = expect_opening(exterior_shape, "open front", (0.0, floor + 1500.0, fz), "x", 6000.0, 3500.0, sill_y=floor)
-    solids = [Solid(union([plinth, cube_plinth]), "concrete"), Solid(union(list(walls.values()) + [spine, header]), "concrete_dark"),
-              Solid(union(ribs), "concrete"), Solid(union([roof, *beams]), "concrete"),
+    hangar = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams])
+    solids = [Solid(cube_plinth, "concrete"),
               Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
               Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work"),
               Solid(union([*cable, link]), "trim_black")]
     obstacles = {"plinth": plinth, "wall_w": walls["wall_w"], "wall_e": walls["wall_e"], "roof": roof, "spine": spine,
                  **{f"rib {i}": r for i, r in enumerate(ribs)}, "work_light_w": union([lights[0], heads[0]]),
                  "work_light_e": union([lights[1], heads[1]]), "mast": mast}
-    return solids, obstacles
+    return solids, obstacles, hangar
 
 
 def interior(s) -> tuple[list[Solid], dict[str, bd.Shape]]:
@@ -250,10 +258,10 @@ def build() -> dict:
     failed, _ = cadsite.check(s)
     expect(not failed, "the site program no longer checks clean: " + "; ".join(failed))
     d = out_dir(GROUP, SLUG)
-    ext_solids, obstacles = exterior(s)
+    ext_solids, obstacles, hangar = exterior(s)
     int_solids, _ = interior(s)
     lost = lost_drone(s)
-    ext_shape = union([x.shape for x in ext_solids])
+    ext_shape = union([hangar] + [x.shape for x in ext_solids])
     int_shape = union([x.shape for x in int_solids])
     expect_interior_inside(int_shape, ext_shape, "hangar interior")
     keel_y = s.keel_y
@@ -299,14 +307,25 @@ def build() -> dict:
     expect_clear_approach((ap["from"][0] * M, top, ap["from"][1] * M), (ap["to"][0] * M, top, ap["to"][1] * M),
                           {**everything, "cube": cube_solid, "cube_plinth": prog_box(s, "cube_plinth")}, what="drone bay", heading=heading)
     anchors = anchors_m(s, keel_y)
-    ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "DroneBayExterior")
+    # the baked hangar stands where its massing does, within HANGAR_FIT (it goes below the seabed; the massing stops at it)
+    built = read_glb(HANGAR_GLB)
+    blo, bhi = ([v * M for v in b] for b in built["bounds"])
+    mlo, mhi = bbox_mm(hangar)
+    for ax, name in enumerate("xyz"):
+        lo_ok = blo[ax] <= mlo[ax] + HANGAR_FIT if ax == 1 else abs(blo[ax] - mlo[ax]) <= HANGAR_FIT
+        expect(lo_ok and abs(bhi[ax] - mhi[ax]) <= HANGAR_FIT,
+               f"the baked hangar spans {blo[ax]:.0f}..{bhi[ax]:.0f} mm in {name}; its massing spans {mlo[ax]:.0f}..{mhi[ax]:.0f}: "
+               "rebuild it (structure.py build drone_bay_hangar)")
+    ext = export_solids_glb(ext_solids, d / f"{SLUG}_site.glb", "DroneBaySite")
     inn = export_solids_glb(int_solids, d / f"{SLUG}_interior.glb", "DroneBayInterior")
     lst = export_solids_glb(lost, d / f"{SLUG}_lost_drone.glb", "DroneBayLostDrone")
-    triangles = ext["triangles"] + inn["triangles"] + lst["triangles"]
+    triangles = sum(built["surfaces"].values()) + ext["triangles"] + inn["triangles"] + lst["triangles"]
     expect(triangles <= 60000, f"{triangles} triangles; the facilities budget is 60000")
 
     sc = Scene("DroneBay")
-    sc.node("Exterior", instance=ext["glb"])
+    sc.node("Exterior")
+    sc.node("Building", parent="Exterior", instance=HANGAR_SCENE)
+    sc.node("Site", parent="Exterior", instance=ext["glb"])
     sc.node("Interior", instance=inn["glb"])
     sc.node("LostDrone", instance=lst["glb"], props={"metadata/offpad": True})
     floor = cube_y / M

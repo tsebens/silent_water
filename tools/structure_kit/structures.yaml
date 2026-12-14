@@ -1,0 +1,98 @@
+# The structures built by `structure.py` (README, "From program to game asset"). One entry per baked asset.
+#
+#   program    the kiln program
+#   asset      the folder the game asset is written to
+#   stem       the files' base name (default: the entry's name)
+#   kit        structure_kit (default), or kiln_kit for the four first-batch programs until they are ported (#2404)
+#   detail     kiln's --detail level, where a program needs one
+#   bake       bevel_m   the high-poly's edge bevel: how round the arrises bake
+#              edge_m    the edge mask's radius: how far wear reaches in from an edge
+#              size      the maps' side in pixels
+#              cage_m, ray_m, weld_m, smooth_deg   the baker's cage, ray reach, vertex weld and smoothing angle
+#   materials  per palette role in the model: `look: <name>` binds a look from assets/palette/looks to this asset's
+#              maps (optionally `name:` for the file); `copy: <path>` copies another asset's wear material and binds
+#              it to this asset's maps. A role not listed takes its role material from assets/palette/roles.
+
+kiln: 1.10.1
+
+defaults:
+  bake: {bevel_m: 0.03, edge_m: 0.12, size: 2048}
+  materials:
+    concrete: {look: concrete_cast}
+    concrete_dark: {look: concrete_cast_dark}
+
+structures:
+  field_junction_vault:
+    program: tools/kiln_kit/structures/field_junction.kiln.js
+    kit: kiln_kit
+    detail: lean
+    asset: assets/models/facilities/field_junction/vault
+
+  trunk_junction_vault:
+    program: tools/kiln_kit/structures/trunk_junction.kiln.js
+    kit: kiln_kit
+    detail: lean
+    asset: assets/models/facilities/trunk_junction/vault
+    bake: {bevel_m: 0.035, edge_m: 0.15}
+
+  access_cube:
+    program: tools/kiln_kit/structures/access_cube.kiln.js
+    kit: kiln_kit
+    detail: lean
+    asset: assets/models/facilities/dry_cube/shell
+    materials: &worn_steel
+      infra_metal: {look: painted_steel, name: steel_worn}
+      infra_metal_light: {look: painted_steel, name: steel_worn}
+
+  access_cube_slab:
+    program: tools/kiln_kit/structures/access_cube_slab.kiln.js
+    kit: kiln_kit
+    detail: lean
+    asset: assets/models/facilities/dry_cube/shell_slab
+    materials: *worn_steel
+
+  # The structure kit's power plant hall: a trial beside the hand-placed hall the game uses (README, "Baked
+  # concrete look").
+  power_plant_hall_kit:
+    program: tools/structure_kit/power_plant.kiln.js
+    asset: assets/models/facilities/power_plant/hall_kit
+    bake: {bevel_m: 0.06, edge_m: 0.3, size: 4096, cage_m: 0.03, ray_m: 0.15}
+    materials:
+      concrete: {look: concrete_panel}
+
+  hub_junction_vault:
+    program: tools/kiln_kit/structures/hub_junction.kiln.js
+    kit: kiln_kit
+    detail: lean
+    asset: assets/models/facilities/hub_junction/vault
+    bake: {bevel_m: 0.04, edge_m: 0.18}
+
+  sensor_array_node:
+    program: tools/structure_kit/structures/sensor_array_node.kiln.js
+    asset: assets/models/facilities/sensor_array/node
+    bake: {bevel_m: 0.04, edge_m: 0.18}
+    materials:
+      infra_metal: {look: painted_steel, name: steel_worn}
+      infra_metal_light: {look: painted_steel, name: steel_worn}
+
+  drone_bay_hangar:
+    program: tools/structure_kit/structures/drone_bay_hangar.kiln.js
+    asset: assets/models/facilities/drone_bay/hangar
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+
+  # The air depot's works: the tank yard and the docking gantry (#2425).
+  air_depot_works:
+    program: tools/structure_kit/structures/air_depot_works.kiln.js
+    asset: assets/models/facilities/air_depot/works
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+    materials:
+      infra_metal: {look: painted_steel, name: steel_worn}
+      infra_metal_light: {look: painted_steel, name: steel_worn}
+      pipe_metal: {look: painted_steel, name: steel_worn}
+
+  # The deterrent pylon: plinth, column, fins, collar, emitter and mast (#2428).
+  deterrent_pylon_tower:
+    program: tools/structure_kit/structures/deterrent_pylon_tower.kiln.js
+    asset: assets/models/facilities/deterrent_pylon/tower
+    bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
+    materials: *worn_steel

@@ -1,0 +1,51 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/air_depot/works/air_depot_works.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/air_depot/works/materials/concrete_cast.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/air_depot/works/materials/concrete_cast_dark.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/roles/glass.tres" id="5"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_lamp_amber.tres" id="6"]
+[ext_resource type="Material" path="res://assets/models/facilities/air_depot/works/materials/steel_worn.tres" id="7"]
+
+[node name="AirDepotWorks" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"concrete_dark": ExtResource("4"),
+&"glass": ExtResource("5"),
+&"infra_lamp_amber": ExtResource("6"),
+&"infra_metal": ExtResource("7"),
+&"infra_metal_light": ExtResource("7")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Sockets" type="Node3D" parent="."]
+
+[node name="Socket_panel_station" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 2.25, 2)
+metadata/kind = &"panel"
+metadata/id = &"station"
+metadata/size = Vector2(2.6, 1.8)
+metadata/live = true
+
+[node name="Socket_panel_power_cell" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 8, 2, 2)
+metadata/kind = &"panel"
+metadata/id = &"power_cell"
+metadata/size = Vector2(1.2, 1.1)
+metadata/live = true
+
+[node name="Socket_collar_dock" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 7.5, -8)
+metadata/kind = &"collar"
+metadata/id = &"dock"
+metadata/live = true
+
+[node name="Socket_window_chamber" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 12, -10)
+metadata/kind = &"window"
+metadata/id = &"chamber"
+metadata/size = Vector2(4, 0.3)
+metadata/live = true

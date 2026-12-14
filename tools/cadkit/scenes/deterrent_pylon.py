@@ -9,7 +9,11 @@ later behaviour can put them out one by one. Anchors (Marker3D, at the program's
 `Emitter`, `LampRing` and `NetworkControl` (the column's centre: the program gives it no position of its own).
 
 Frame: the site frame, metres in Godot (millimetres in CAD): X along the ledge, Y up from the seabed, the front toward -Z.
-Every part is a local solid in this facility's GLB (break-off rule, docs/asset_process.md 10.5).
+
+The tower itself (everything but the lamps) is one baked structure (#2428): a structure-kit program
+(tools/structure_kit/structures/deterrent_pylon_tower.kiln.js) built and baked by `structure.py build
+deterrent_pylon_tower`, instanced as `Structure`. The solids this script makes are its massing, for the brief's checks,
+and are never exported; the build fails if the baked tower's bounds leave the massing's by more than `TOWER_FIT`.
 """
 import json
 import math
@@ -19,13 +23,16 @@ import build123d as bd
 
 from cadkit import facility_checks, site
 from cadkit.library import REPO, note, out_dir, res, write_entry
-from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "deterrent_pylon", "facilities"
 USES: list[str] = []
 PROGRAM = REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
 TRIANGLE_BUDGET = 60000
+TOWER_SCENE = "res://assets/models/facilities/deterrent_pylon/tower/deterrent_pylon_tower.tscn"
+TOWER_GLB = REPO / "assets" / "models" / "facilities" / SLUG / "tower" / "deterrent_pylon_tower.glb"
+TOWER_FIT = 250.0                # how far (mm) the baked tower's bounds may differ from the massing's
 TOL = 30.0                       # mm: contact and height tolerance
 
 # The look. Everything below is parameters in millimetres.
@@ -134,7 +141,7 @@ def build() -> dict:
     ring_y0, ring_y1 = mm(lam.base), mm(lam.top)
     collar = upright(COLLAR_SIDES, COLLAR_R, ring_y0, ring_y1 - ring_y0, chamfer_top=100.0)
     lamp_y = (ring_y0 + ring_y1) / 2
-    lamp_at = apothem(COLLAR_SIDES, COLLAR_R)
+    lamp_at = COLLAR_R - 10.0            # the baked collar is round (radius COLLAR_R): the bezels sink 50 mm into it
 
     drum_r = mm(emi.r)
     e0, e1 = mm(emi.base), mm(emi.top)
@@ -225,17 +232,23 @@ def build() -> dict:
     expect(abs(hi(mast)[1] - m1) <= TOL, f"the mast tops out at {hi(mast)[1]:.0f} mm; the program says {m1:.0f} mm")
 
     # --- write ---
-    body: list[Solid] = [Solid(plinth, "concrete_dark"), Solid(column, "concrete")]
-    body += [Solid(f, "concrete") for f in fins.values()] + [Solid(r, "concrete_dark") for r in ribs]
-    body += [Solid(collar, "infra_metal"), Solid(drum, "infra_metal")] + [Solid(x, "trim_black") for x in xducers]
-    body += [Solid(mast, "infra_metal_light")] + [s for h in hatches.values() for s in h]
-    rep = export_solids_glb(body, d / f"{SLUG}.glb", "PylonBody")
+    # the baked tower stands where its massing does, within TOWER_FIT (it goes below the seabed; the massing stops at it)
+    built = read_glb(TOWER_GLB)
+    boxes = [bbox_mm(s) for s in everything if s not in lamp_shapes]
+    for ax, name in enumerate("xyz"):
+        m0_, m1_ = min(b[0][ax] for b in boxes), max(b[1][ax] for b in boxes)
+        b0, b1 = built["bounds"][0][ax] * 1000.0, built["bounds"][1][ax] * 1000.0
+        lo_ok = b0 <= m0_ + TOWER_FIT if ax == 1 else abs(b0 - m0_) <= TOWER_FIT
+        expect(lo_ok and abs(b1 - m1_) <= TOWER_FIT,
+               f"the baked tower spans {b0:.0f}..{b1:.0f} mm in {name}; its massing spans {m0_:.0f}..{m1_:.0f}: "
+               "rebuild it (structure.py build deterrent_pylon_tower)")
+    tower_tris = sum(built["surfaces"].values())
     lrep = export_solids_glb(lamp, d / f"{SLUG}_lamp.glb", "PylonLamp")
-    tris = rep["triangles"] + LAMP_COUNT * lrep["triangles"]
+    tris = tower_tris + LAMP_COUNT * lrep["triangles"]
     expect(tris <= TRIANGLE_BUDGET, f"{tris} triangles; the budget for facilities is {TRIANGLE_BUDGET}")
 
     s = Scene("DeterrentPylon", script=None)
-    s.node("Structure", instance=rep["glb"])
+    s.node("Structure", instance=TOWER_SCENE)
     s.node("CellBay", type_="Marker3D", props={"transform": Xform(origin=(*sp["cell_bay"]["at"][:1], sp["cell_bay"]["y"], sp["cell_bay"]["at"][1]))})
     s.node("ArmPanel", type_="Marker3D", props={"transform": Xform(origin=(*sp["arm_panel"]["at"][:1], sp["arm_panel"]["y"], sp["arm_panel"]["at"][1]))})
     s.node("Emitter", type_="Marker3D", props={"transform": Xform(origin=(emi.at[0], (emi.base + emi.top) / 2, emi.at[1]))})
@@ -267,7 +280,7 @@ def build() -> dict:
         "uses": [],
         "triangles": tris,
         "triangle_budget": TRIANGLE_BUDGET,
-        "triangles_by_part": {"structure": rep["triangles"], "lamp (x16)": lrep["triangles"]},
+        "triangles_by_part": {"structure": tower_tris, "lamp (x16)": lrep["triangles"]},
     })
     return {"slug": SLUG, "triangles": tris}
 

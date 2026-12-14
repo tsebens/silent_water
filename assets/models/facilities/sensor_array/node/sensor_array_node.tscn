@@ -1,0 +1,56 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/sensor_array/node/sensor_array_node.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/sensor_array/node/materials/concrete_cast.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/sensor_array/node/materials/concrete_cast_dark.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_lamp_amber.tres" id="5"]
+[ext_resource type="Material" path="res://assets/models/facilities/sensor_array/node/materials/steel_worn.tres" id="6"]
+
+[node name="SensorArrayNode" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"concrete_dark": ExtResource("4"),
+&"infra_lamp_amber": ExtResource("5"),
+&"infra_metal": ExtResource("6"),
+&"infra_metal_light": ExtResource("6")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Sockets" type="Node3D" parent="."]
+
+[node name="Socket_hatch_data_coil" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 2.4, -2.5)
+metadata/kind = &"hatch"
+metadata/id = &"data_coil"
+metadata/size = Vector2(1, 0.8)
+metadata/live = true
+
+[node name="Socket_hatch_power_cell" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -2.5, 2, -2.5)
+metadata/kind = &"hatch"
+metadata/id = &"power_cell"
+metadata/size = Vector2(1, 0.8)
+metadata/live = true
+
+[node name="Socket_hatch_reset_panel" type="Marker3D" parent="Sockets"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 3.5, 2.2, 0)
+metadata/kind = &"hatch"
+metadata/id = &"reset_panel"
+metadata/size = Vector2(1, 0.8)
+metadata/live = true
+
+[node name="Socket_hatch_cable_splice" type="Marker3D" parent="Sockets"]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -5, 1.6, 0)
+metadata/kind = &"hatch"
+metadata/id = &"cable_splice"
+metadata/size = Vector2(1, 0.8)
+metadata/live = true
+
+[node name="Socket_mast_node_mast" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 2.5, 4.5, 1.5)
+metadata/kind = &"mast"
+metadata/id = &"node_mast"
+metadata/live = true

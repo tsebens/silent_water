@@ -1,0 +1,39 @@
+{
+ "structure": "hub_junction_vault",
+ "triangles": 484,
+ "triangles_by_role": {
+  "concrete": 20,
+  "concrete_dark": 344,
+  "hazard_stripe": 12,
+  "infra_lamp_amber": 12,
+  "trim_black": 12
+ },
+ "bounds_m": {
+  "min": [
+   -5.15,
+   -1.2,
+   -3.22
+  ],
+  "max": [
+   5.15,
+   2.15,
+   3.26
+  ]
+ },
+ "sockets": [
+  "breaker_bay",
+  "readout",
+  "gland_trunk_2",
+  "gland_feed_in",
+  "gland_trunk_3",
+  "gland_trunk_4",
+  "gland_trunk_5",
+  "gland_trunk_1",
+  "gland_trunk_6"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "3ee08b04ac1a05e0",
+  "materials": "b401bf2c94ce5774"
+ }
+}
