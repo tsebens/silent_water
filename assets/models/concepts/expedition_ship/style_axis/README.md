@@ -98,3 +98,14 @@ stations side dressing.
 or fore (`b`); `c`/`d` the map table in a shallow pit at the centre, pool fore (`c`) or aft (`d`); `e` asymmetric
 terraces; `f` asymmetric split level. The cutaways came out illustrated rather than painterly, which suits reading a
 layout; `e` and `f` follow their briefs loosely.
+
+**Pick (Tristan):** round 8's `e`, the asymmetric terraces: nonsensical from one standpoint, but distinct, novel and
+quick to internalize. The pit is liked too, but less; ways to combine them were invited.
+
+## Round 9 (2026-12-14): terraces, and the pit folded in
+
+`round9/round9.py` edits round 8's `e` (camera and style kept): `a_amphitheatre` (the terraces become broad seating
+steps descending to the map table in a pit at their foot, open toward the sub), `b_balcony_pit` (the table recessed
+into its mid-level terrace; the dish barely reads), `c_pit_under_terraces` (the table in a pit on the lower floor
+between the pool and the terraces) and `d_eye_level` (`e` unchanged, from the floor beside the pool). The wear in
+these follows round 8's `e`, heavier than the round 7 look.
