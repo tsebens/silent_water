@@ -4,16 +4,18 @@ extends RefCounted
 ## (docs/station_generation.md, "Tunnels", M32.5). Works on the 10 m macro height, like the siter.
 ##
 ## A tunnel leaves a free tunnel socket straight out of its port for [member TunnelKit.port_run_m], then runs on the
-## program's 0.5 m grid in eight directions, turning only by 45 or 90 degrees with at least
-## [member TunnelKit.min_run_m] of straight between bends, and enters the other socket the same way. The search is A*
+## program's 0.5 m grid in eight directions, turning only by 45 or 90 degrees with room between bends for the kit's
+## bend pieces ([method TunnelKit.run_before]), and enters the other socket the same way. The search is A*
 ## over (cell, heading, run since the last bend), costing metres of run plus a price per bend. A cell is closed when
 ## the tunnel there would come within [member TunnelKit.keep_out_m] of another structure, a dock's approach or a
 ## tunnel already routed, touch either structure it joins, leave the site, or meet ground it could never clear. (The
 ## siter keeps only [member SitingRules.gap_m] between structures, so between the two it joins a tunnel may run
 ## along a wall.)
 ##
-## The floor is level through each port and ramps between them no steeper than [member TunnelKit.max_slope]; a shaft
-## at the far port takes any rise left, up to [member TunnelKit.shaft_max_m]. The route holds when its floor stands
+## The floor is level through each port, each bend piece and the shaft, and ramps evenly over the rest of the
+## straights, no steeper than [member TunnelKit.max_slope]. A shaft takes any rise the ramp cannot make, between
+## [member TunnelKit.shaft_min_m] and [member TunnelKit.shaft_max_m]; it stands on the straight with the most room
+## ([member TunnelKit.shaft_length_m] and the bends' setbacks), at its middle. The route holds when its floor stands
 ## between [member TunnelKit.clearance_m] and [member TunnelKit.stilt_max_m] above the ground all along it (or in a
 ## trench no deeper than [member TunnelKit.cut_max_m]) and it is no longer than the link allows, with
 ## [member TunnelKit.detour_max] for bending round what is in the way. Socket pairs are tried nearest first. Same inputs give the same routes.
@@ -237,7 +239,7 @@ func _stub_clear(from: Vector2i, to: Vector2i, own: End) -> bool:
 
 ## The cells from [param start] to [param goal], or empty with [member reason] set.
 func _search(start: Vector2i, d_start: int, goal: Vector2i, d_goal: int) -> Array[Vector2i]:
-	var run_max: int = ceili(kit.min_run_m / GRID_M)
+	var run_max: int = ceili(kit.run_before(2) / GRID_M - 1e-4)
 	var runs: int = run_max + 1
 	var n: int = _size.x * _size.y * 8 * runs
 	var best: PackedFloat32Array = PackedFloat32Array()
@@ -265,7 +267,7 @@ func _search(start: Vector2i, d_start: int, goal: Vector2i, d_goal: int) -> Arra
 		var c: Vector2i = _cell(idx)
 		if c == goal:
 			var t: int = turn_of(d, d_goal)
-			if t == 0 or (t <= 2 and run >= run_max):
+			if t == 0 or (t <= 2 and run * GRID_M >= kit.run_before(t) - 1e-4):
 				return _trace(s, parent, runs)
 			# Arrived at the wrong heading: carry on through, to come back round.
 		expanded += 1
@@ -273,7 +275,7 @@ func _search(start: Vector2i, d_start: int, goal: Vector2i, d_goal: int) -> Arra
 			reason = "route search gave up"
 			return []
 		for turn: int in [0, -1, 1, -2, 2]:
-			if turn != 0 and run < run_max:
+			if turn != 0 and run * GRID_M < kit.run_before(absi(turn)) - 1e-4:
 				continue
 			var nd: int = posmod(d + turn, 8)
 			var nc: Vector2i = c + DIRS[nd]
@@ -364,7 +366,7 @@ func _ground_at(c: Vector2i) -> float:
 
 
 ## Waypoints and floors of [param r] from the full cell [param line] (socket, port stub, search, port stub, socket),
-## floors ramped from [param fa] to [param fb]. False with [member reason] set when the floor cannot meet the ground.
+## from floor [param fa] to [param fb]. False with [member reason] set when the floor cannot meet the ground.
 func _profile(r: Route, line: Array[Vector2i], fa: float, fb: float, port: int) -> bool:
 	# Expand the stubs into single cells so every cell of the line is one step from the next.
 	var cells: Array[Vector2i] = []
@@ -375,52 +377,129 @@ func _profile(r: Route, line: Array[Vector2i], fa: float, fb: float, port: int) 
 		for s: int in range(steps):
 			cells.append(from + (to - from) / steps * s)
 	cells.append(line[line.size() - 1])
+	var last: int = cells.size() - 1
 	var i_a: int = port
-	var i_b: int = cells.size() - 1 - port
+	var i_b: int = last - port
 	var dist: PackedFloat32Array = PackedFloat32Array([0.0])
 	for k: int in range(1, cells.size()):
 		dist.append(dist[k - 1] + Vector2(cells[k] - cells[k - 1]).length() * GRID_M)
-	var middle: float = dist[i_b] - dist[i_a]
+	# Waypoints: the ends, the ports' ends and every bend, with its turn in octants.
+	var keep: Array[int] = []
+	var turns: Dictionary = {}
+	for k: int in range(cells.size()):
+		var t: int = 0
+		if k > 0 and k < last:
+			t = turn_of(_heading(Vector2(cells[k] - cells[k - 1])), _heading(Vector2(cells[k + 1] - cells[k])))
+		if k == 0 or k == last or k == i_a or k == i_b or t > 0:
+			keep.append(k)
+			turns[k] = t
+			if t > 0:
+				r.bends += 1
+	# Each step is level (ports, bends, the shaft) or ramps.
+	var level: PackedByteArray = PackedByteArray()
+	level.resize(last)
+	for j: int in range(last):
+		var mid: float = (dist[j] + dist[j + 1]) * 0.5
+		level[j] = 1 if (j < i_a or j >= i_b) else 0
+		for k: int in keep:
+			if int(turns[k]) > 0 and absf(mid - dist[k]) < kit.setback(turns[k]):
+				level[j] = 1
 	var rise: float = fb - fa
-	var ramp: float = clampf(rise, -kit.max_slope * middle, kit.max_slope * middle)
-	r.shaft_m = absf(rise - ramp)
-	if r.shaft_m > kit.shaft_max_m:
+	var ramp_len: float = _ramp_length(level, dist)
+	var shaft_at: int = -1
+	var shaft: float = 0.0
+	if absf(rise) > kit.max_slope * ramp_len + 1e-4:
+		shaft_at = _shaft_cell(keep, level, dist, i_a, i_b)
+		if shaft_at < 0:
+			reason = "no straight long enough for the shaft"
+			return false
+		for j: int in range(last):
+			if absf((dist[j] + dist[j + 1]) * 0.5 - dist[shaft_at]) < kit.shaft_length_m * 0.5:
+				level[j] = 1
+		ramp_len = _ramp_length(level, dist)
+		shaft = maxf(absf(rise) - kit.max_slope * ramp_len, minf(absf(rise), kit.shaft_min_m))
+		if shaft > kit.shaft_max_m:
+			reason = "too steep for the shaft"
+			return false
+	var slope: float = (rise - signf(rise) * shaft) / ramp_len if ramp_len > 0.0 else 0.0
+	if absf(slope) > kit.max_slope + 1e-4:
 		reason = "too steep for the shaft"
 		return false
-	var floors: PackedFloat32Array = PackedFloat32Array()
-	for k: int in range(cells.size()):
-		var f: float = fa
-		if k >= i_b:
-			f = fa + ramp
-		elif k > i_a and middle > 0.0:
-			f = fa + ramp * (dist[k] - dist[i_a]) / middle
-		if k > i_b:
-			f = fb
+	# Walk the floor, checking it against the ground at every cell between the sockets.
+	var floors: PackedFloat32Array = PackedFloat32Array([fa])
+	var after_shaft: float = fa
+	for k: int in range(1, cells.size()):
+		var f: float = floors[k - 1] + (0.0 if level[k - 1] == 1 else slope * (dist[k] - dist[k - 1]))
+		if k - 1 == shaft_at:
+			f += signf(rise) * shaft
 		floors.append(f)
-		var above: float = f - _ground_at(cells[k])
-		if k > 0 and k < cells.size() - 1 and (above < kit.clearance_m - kit.cut_max_m or above > kit.stilt_max_m):
+		if k == shaft_at:
+			after_shaft = f + signf(rise) * shaft
+		var lo: float = f
+		var hi: float = after_shaft if k == shaft_at else f
+		var g: float = _ground_at(cells[k])
+		if k < last and (minf(lo, hi) - g < kit.clearance_m - kit.cut_max_m or maxf(lo, hi) - g > kit.stilt_max_m):
 			reason = "floor cannot meet the ground"
 			return false
-	# Keep the ports' ends, the shaft and every bend.
-	r.length_m = dist[dist.size() - 1] + r.shaft_m
-	for k: int in range(cells.size()):
-		var keep: bool = k == 0 or k == cells.size() - 1 or k == i_a or k == i_b
-		if not keep:
-			keep = cells[k] - cells[k - 1] != cells[k + 1] - cells[k]
-			if keep:
-				r.bends += 1
-		if not keep:
-			continue
+	if absf(floors[last] - fb) > 0.01:
+		reason = "the floor does not meet the far port"
+		return false
+	r.shaft_m = shaft
+	r.length_m = dist[last] + shaft
+	if shaft_at >= 0 and not keep.has(shaft_at):
+		keep.append(shaft_at)
+		keep.sort()
+	for k: int in keep:
 		r.cells.append(cells[k])
 		r.floors.append(floors[k])
-		if k == i_b and r.shaft_m > 0.0:
+		if k == shaft_at:
 			r.cells.append(cells[k])
-			r.floors.append(fb)
-	if i_b > 0 and i_b < cells.size() - 1 and cells[i_b] - cells[i_b - 1] != cells[i_b + 1] - cells[i_b]:
-		r.bends += 1
-	if i_a > 0 and i_a < cells.size() - 1 and cells[i_a] - cells[i_a - 1] != cells[i_a + 1] - cells[i_a]:
-		r.bends += 1
+			r.floors.append(floors[k] + signf(rise) * shaft)
 	return true
+
+
+## Length (m) of the steps of the line that ramp.
+static func _ramp_length(level: PackedByteArray, dist: PackedFloat32Array) -> float:
+	var total: float = 0.0
+	for j: int in range(level.size()):
+		if level[j] == 0:
+			total += dist[j + 1] - dist[j]
+	return total
+
+
+## The cell at the middle of the free stretch of the straight between the ports' ends with the most room for a shaft,
+## or -1 when none has [member TunnelKit.shaft_length_m]. Free means clear of the bends' setbacks.
+func _shaft_cell(keep: Array[int], level: PackedByteArray, dist: PackedFloat32Array, i_a: int, i_b: int) -> int:
+	var best: int = -1
+	var best_room: float = 0.0
+	for n: int in range(keep.size() - 1):
+		var k0: int = keep[n]
+		var k1: int = keep[n + 1]
+		if k0 < i_a or k1 > i_b:
+			continue
+		# The free stretch: the steps of this straight that ramp.
+		var j0: int = -1
+		var j1: int = -1
+		for j: int in range(k0, k1):
+			if level[j] == 0:
+				if j0 < 0:
+					j0 = j
+				j1 = j + 1
+		if j0 < 0:
+			continue
+		var room: float = dist[j1] - dist[j0]
+		if room + 1e-4 < kit.shaft_length_m or room <= best_room:
+			continue
+		var middle: float = (dist[j0] + dist[j1]) * 0.5
+		var at: int = j0
+		for k: int in range(j0, j1 + 1):
+			if absf(dist[k] - middle) < absf(dist[at] - middle):
+				at = k
+		if dist[at] - dist[j0] + 1e-4 < kit.shaft_length_m * 0.5 or dist[j1] - dist[at] + 1e-4 < kit.shaft_length_m * 0.5:
+			continue
+		best = at
+		best_room = room
+	return best
 
 
 # Binary heap of [f, counter, state], least f first, ties by counter so the order never depends on the platform.

@@ -149,7 +149,7 @@ func test_a_rise_ramps_then_shafts_then_is_refused() -> void:
 	r = router.link(&"habitat_1", &"lab_1", 40.0)
 	expect(r != null, "a 6 m rise: %s" % router.reason)
 	if r != null:
-		expect_near(r.shaft_m, 6.0 - 26.0 * _kit().max_slope, 0.01, "the ramp's shortfall in a shaft")
+		expect_near(r.shaft_m, 6.0 - (26.0 - _kit().shaft_length_m) * _kit().max_slope, 0.01, "the ramp's shortfall in a shaft, which takes its own length of the straight")
 		var p: StationProgram = _program(_pair(30.0, 0.0, FLOOR_Y + 6.0), router.routes)
 		expect_eq(p.problems(LIBRARY), PackedStringArray(), "a shaft is a waypoint given twice")
 		expect_eq(p.tunnels[0].shafts().size(), 1, "one shaft")
