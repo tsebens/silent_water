@@ -169,3 +169,18 @@ func test_a_deck_carries_the_cable_to_its_edge() -> void:
 		elif p.z > 5.5 and p.z < 7.0:
 			expect(p.y < 0.45, "past the edge it comes down: y %.3f at z %.2f" % [p.y, p.z])
 	site.free()
+
+
+func test_glands_facing_each_other_closely_get_a_straight_cable() -> void:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_link_a", Vector3(0.0, 0.0, 0.0), 0.0)
+	_gland(site, "Gland_link_b", Vector3(0.0, 0.0, 5.0), PI)
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	expect(pts.size() > 3, "the short cable is laid")
+	var length: float = 0.0
+	for k: int in range(1, pts.size()):
+		expect(absf(pts[k].x) < 0.01, "it runs straight between the plugs (x %.3f)" % pts[k].x)
+		length += pts[k].distance_to(pts[k - 1])
+	expect(length < 5.0, "with no loop: %.2f m between plugs 4.3 m apart" % length)
+	site.free()

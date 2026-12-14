@@ -2,8 +2,9 @@ slug: drone_bay
 group: facilities
 kind: facility
 summary: 'Drone bay site: a ribbed concrete hangar on a plinth, open at the front under a deep roof slab, three
-  cradles on a charging spine (a survey drone racked in the west one), beacon mast, pinger, work lights, power_in
-  stub, the shared dry cube behind it and a lost drone on the seabed. Static; anchors only.'
+  cradles on a charging spine (a survey drone racked in the west one), beacon mast, pinger, work lights, the shared
+  dry cube behind it, the glands of its two cables (laid by the game) and a lost drone on the seabed. Static; anchors
+  only.'
 tags:
 - facility
 - drone bay
@@ -31,7 +32,7 @@ footprint_mm:
 - 32000.0
 - 27000.0
 mount: 'the program''s site frame: seabed at Y=0, front toward -Z; the lost drone lies off the pad'
-triangles: 1912
+triangles: 2140
 built_by: tools/cadkit/scenes/drone_bay.py
 files:
 - component.yaml

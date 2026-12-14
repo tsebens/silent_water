@@ -34,13 +34,23 @@ static func exit_point(e: End, tuning: NetworkTuning, radius: float) -> Vector2:
 
 
 ## A cable straight from gland to gland: the two leads joined by a straight run between their exit points. For ends
-## near enough that no routing over terrain is wanted (a site's own cables). Heights are the tips'; the cable is
+## near enough that no routing over terrain is wanted (a site's own cables). Glands facing each other too closely
+## for two leads get a straight cable, plug to plug. Heights are the tips'; the cable is
 ## seated on the ground when it is laid ([CableRun]).
 static func between(a: End, b: End, tuning: NetworkTuning, radius: float, step: float = LEAD_STEP_M) -> PackedVector3Array:
 	var from: Vector2 = exit_point(a, tuning, radius)
 	var to: Vector2 = exit_point(b, tuning, radius)
-	var n: int = maxi(int(ceil(from.distance_to(to) / maxf(step, 0.01))), 1)
 	var route: PackedVector3Array = PackedVector3Array()
+	var room: float = 2.0 * radius
+	if (to - from).dot(a.axis) < room or (from - to).dot(b.axis) < room:
+		# Glands too near each other for two leads (their exit points are within a bend of meeting, or pass): the
+		# cable runs plug to plug.
+		var gap: float = Vector2(a.tip.x, a.tip.z).distance_to(Vector2(b.tip.x, b.tip.z))
+		var m: int = maxi(int(ceil(gap / maxf(step, 0.01))), 1)
+		for k: int in m + 1:
+			route.append(a.tip.lerp(b.tip, float(k) / m))
+		return route
+	var n: int = maxi(int(ceil(from.distance_to(to) / maxf(step, 0.01))), 1)
 	for k: int in n + 1:
 		var p: Vector2 = from.lerp(to, float(k) / n)
 		route.append(Vector3(p.x, lerpf(a.tip.y, b.tip.y, float(k) / n), p.y))

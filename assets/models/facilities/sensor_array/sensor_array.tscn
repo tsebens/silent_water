@@ -53,6 +53,13 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 0.3, -11.14)
 [node name="Gland_power_in" parent="." instance=ExtResource("3")]
 transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, -5, 0, 1)
 
+[node name="Lead_power_in" type="Marker3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.4758, 0, 3.26623)
+
+[node name="Cable_power_in" type="Node3D" parent="."]
+metadata/from = "Gland_power_in"
+metadata/to = "Lead_power_in"
+
 [node name="Post1" parent="." instance=ExtResource("4")]
 transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, -30, 0, -12)
 

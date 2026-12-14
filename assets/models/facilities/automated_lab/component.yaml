@@ -3,8 +3,8 @@ group: facilities
 kind: facility
 summary: 'Automated lab site: an armoured gable wedge on a stepped plinth with a ribbed ridge and beacon mast, six
   science module bays (three per 45 degree face, each holding a module scene), a carousel hatch on the east end
-  and the power cell hatch on the west, an intake mast, two work lights, data and power cables and the shared dry
-  cube. Static; anchors only. Frame: ground at Y=0, front toward -Z.'
+  and the power cell hatch on the west, an intake mast, two work lights, the shared dry cube, and the glands of
+  its two cables (laid by the game). Static; anchors only. Frame: ground at Y=0, front toward -Z.'
 tags:
 - facility
 - site
@@ -45,11 +45,10 @@ footprint_mm:
 - 6500
 - 13600
 mount: 'site frame: ground at Y=0, front toward -Z; sub_hover is at the sub''s keel'
-triangles: 35801
+triangles: 34460
 built_by: tools/cadkit/scenes/automated_lab.py
 files:
 - automated_lab.tscn
-- automated_lab_cables.glb
 - automated_lab_masts.glb
 - component.yaml
 - review/.gdignore
