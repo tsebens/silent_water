@@ -4,11 +4,12 @@ A low armoured gable pod on a stepped plinth, a ribbed ridge with a beacon mast,
 45 degree faces (three per side, each holding a science module scene), a sample carousel on the east gable end and the
 power cell housing on the west, each behind a `service_hatch`, the sampling intake on a mast at a corner of the plinth, two
 work lights, the `lab_link` and `network_in` cables, and the shared `dry_cube` on its plinth. A facilities scene
-(docs/asset_process.md, 10): the baked pod and each rigid set are their own GLBs; static; anchors only, no script.
+(docs/asset_process.md, 10): each rigid set is its own GLB; static; anchors only, no script.
 
-The two plinths are baked concrete structures (tools/structure_kit: `structure.py build automated_lab_plinth` and
-`access_cube_plinth`), instanced under `Exterior`. The plinth solids this script makes are their massing, for the checks,
-and are never exported; the build fails if a baked plinth's bounds leave its massing's by more than `PLINTH_FIT`.
+The pod and the two plinths are baked structures (tools/structure_kit: `structure.py build automated_lab_pod`,
+`automated_lab_plinth` and `access_cube_plinth`): the pod, a concrete gable armoured in steel, is instanced as `Pod`,
+the plinths under `Exterior`. The pod, housing and plinth solids this script makes are their massing, for the checks,
+and are never exported; the build fails if a baked one's bounds leave its massing's by more than `PLINTH_FIT`.
 
 The layout is read from `assets/models/facilities/automated_lab/program.yaml` with `cadkit.site.load` and the program wins.
 Site frame: metres in the scene, ground at Y=0, the front (where the sub comes in) toward -Z. CAD in millimetres.
@@ -20,7 +21,7 @@ import math
 
 import build123d as bd
 
-from cadkit import blender_bake, site as site_mod
+from cadkit import site as site_mod
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, ngon_prism, read_glb
@@ -30,12 +31,8 @@ SLUG, GROUP = "automated_lab", "facilities"
 USES = ["service_hatch", "dry_cube", "scan_module", "sweep_module", "probe_module", "camera_module"]
 PROGRAM = REPO / "assets/models/facilities/automated_lab/program.yaml"
 BUDGET = 60000
-# The pod and its housings take cadkit's baked route (#2429, docs/asset_process.md 8.4): their edges are filleted on a
-# high-poly and baked to maps, and the steel takes the structural steel look. They are their own GLB so the map is
-# spent on the steel alone.
-BAKE = {"target_triangles": 8000, "cap": 20000, "fillet_mm": 6}
-LOOKS = {"infra_metal": "plate_steel", "infra_metal_light": "plate_steel"}
 PLINTH_DIR = REPO / "assets/models/facilities/automated_lab/plinth"
+POD_DIR = REPO / "assets/models/facilities/automated_lab/pod"
 CUBE_PLINTH_DIR = REPO / "assets/models/facilities/dry_cube/plinth"
 PLINTH_FIT = 60.0                # how far (mm) a baked plinth's bounds may differ from its massing's
 
@@ -391,17 +388,17 @@ def build() -> dict:
     ext, masts, cables = lab.exterior(), lab.masts(), lab.cables()
     placed = checks(lab, ext, masts, cables)
 
-    pod_solids = [Solid(ext["pod"], "infra_metal"), Solid(ext["housings"], "infra_metal_light")]
     mast_solids = [Solid(masts["intake"], "infra_metal"),
                    Solid(masts["ridge_mast"], "trim_black"), Solid(masts["beacon"], "infra_lamp_red"),
                    Solid(masts["work_lights"], "trim_black"), Solid(masts["work_lamps"], "infra_lamp_amber")]
     cable_solids = [Solid(cables["lab_link"], "concrete_dark"), Solid(cables["network_in"], "concrete_dark")]
     cx, cy, cz = lab.cube_at
     plinth_tris = 0
-    for key, folder, stem, off in (("plinth", PLINTH_DIR, "automated_lab_plinth", (0.0, 0.0, 0.0)),
-                                   ("chamber_plinth", CUBE_PLINTH_DIR, "access_cube_plinth", (cx, 0.0, cz))):
+    for massing, folder, stem, off in ((ext["plinth"], PLINTH_DIR, "automated_lab_plinth", (0.0, 0.0, 0.0)),
+                                       (ext["chamber_plinth"], CUBE_PLINTH_DIR, "access_cube_plinth", (cx, 0.0, cz)),
+                                       (ext["pod"] + ext["housings"], POD_DIR, "automated_lab_pod", (0.0, 0.0, 0.0))):
         built = read_glb(folder / f"{stem}.glb")
-        m0, m1 = bbox_mm(ext[key])
+        m0, m1 = bbox_mm(massing)
         for ax, name in enumerate("xyz"):
             b0, b1 = built["bounds"][0][ax] * 1000.0 + off[ax], built["bounds"][1][ax] * 1000.0 + off[ax]
             lo_ok = b0 <= m0[ax] + PLINTH_FIT if ax == 1 else abs(b0 - m0[ax]) <= PLINTH_FIT
@@ -409,11 +406,9 @@ def build() -> dict:
                    f"the baked {stem} spans {b0:.0f}..{b1:.0f} mm in {name}; its massing spans {m0[ax]:.0f}..{m1[ax]:.0f}: "
                    f"rebuild it (structure.py build {stem})")
         plinth_tris += sum(built["surfaces"].values())
-    r_pod = export_solids_glb(pod_solids, d / f"{SLUG}_pod.glb", "AutomatedLabPod", bake=BAKE)
-    blender_bake.set_looks(d / f"{SLUG}_pod.glb", LOOKS)
     r_mast = export_solids_glb(mast_solids, d / f"{SLUG}_masts.glb", "AutomatedLabMasts")
     r_cab = export_solids_glb(cable_solids, d / f"{SLUG}_cables.glb", "AutomatedLabCables")
-    own = plinth_tris + r_pod["triangles"] + r_mast["triangles"] + r_cab["triangles"]
+    own = plinth_tris + r_mast["triangles"] + r_cab["triangles"]
     used = sum(entry(m)["triangles"] for m in MODULES.values()) + 2 * entry("service_hatch")["triangles"] + entry("dry_cube")["triangles"]
     total = own + used
     expect(total <= BUDGET, f"{total} triangles ({own} own, {used} instanced); the facilities budget is {BUDGET}")
@@ -423,7 +418,7 @@ def build() -> dict:
     s.node("Plinth", parent="Exterior", instance="res://assets/models/facilities/automated_lab/plinth/automated_lab_plinth.tscn")
     s.node("CubePlinth", parent="Exterior", instance="res://assets/models/facilities/dry_cube/plinth/access_cube_plinth.tscn",
            props={"transform": Xform(origin=(cx / 1000, 0.0, cz / 1000))})
-    s.node("Pod", instance=r_pod["glb"])
+    s.node("Pod", instance="res://assets/models/facilities/automated_lab/pod/automated_lab_pod.tscn")
     s.node("Masts", instance=r_mast["glb"])
     s.node("Cables", instance=r_cab["glb"])
     s.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx / 1000, cy / 1000, cz / 1000))})
