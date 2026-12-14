@@ -4,7 +4,7 @@ A low armoured gable pod on a stepped plinth, a ribbed ridge with a beacon mast,
 45 degree faces (three per side, each holding a science module scene), a sample carousel on the east gable end and the
 power cell housing on the west, each behind a `service_hatch`, the sampling intake on a mast at a corner of the plinth, two
 work lights, and the shared `dry_cube` on its plinth. No cable is built (#2465): `lab_link` is a pair of glands
-(`Gland_lab_link` on the pod's north wall and the cube's `Gland_south`) and `network_in` a lead from the cube's
+(`Gland_lab_link` on the pod's west gable end, beside the cell housing, and the cube's `Gland_south`) and `network_in` a lead from the cube's
 `Gland_north` off the site (`cadkit.site_cables`); the game lays both when the site is placed
 (`src/network/site_cables.gd`), over the two plinths' tops (`Deck_*`). A facilities scene
 (docs/asset_process.md, 10): each rigid set is its own GLB; static; anchors only, no script.
@@ -28,7 +28,7 @@ from cadkit import site as site_mod, site_cables
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, ngon_prism, read_glb
-from cadkit.tscn import Scene, Xform
+from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "automated_lab", "facilities"
 USES = ["service_hatch", "dry_cube", "cable_gland", "scan_module", "sweep_module", "probe_module", "camera_module"]
@@ -372,8 +372,14 @@ def build() -> dict:
     s.node("Pod", instance="res://assets/models/facilities/automated_lab/pod/automated_lab_pod.tscn")
     s.node("Masts", instance=r_mast["glb"])
     s.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx / 1000, cy / 1000, cz / 1000))})
-    # lab_link: laid at runtime between the pod's gland (north wall, between the middle bands) and the cube's south one
-    s.node("Gland_lab_link", instance=gland["scene"], props={"transform": Xform(origin=(0.0, lab.pod_y0 / 1000, lab.hz / 1000))})
+    # lab_link: laid at runtime between the pod's gland and the cube's south one. The gland is on the west gable end,
+    # on the strip of wall north of the cell housing: the sloped faces are where a diver works the modules (Tristan).
+    cell = lab.el["cell_housing"]
+    gland_z = (cell.box[3] + lab.hz / 1000) / 2
+    expect(gland_z - cell.box[3] >= gland["radius_mm"] / 1000 and lab.hz / 1000 - gland_z >= gland["radius_mm"] / 1000,
+           "the lab_link gland does not fit on the gable end beside the cell housing")
+    s.node("Gland_lab_link", instance=gland["scene"],
+           props={"transform": Xform(rot_y(-90.0), (lab.x0 / 1000, lab.pod_y0 / 1000, gland_z))})
     site_cables.link(s, "lab_link", "Gland_lab_link", "DryCube/Gland_south")
     # network_in: from the cube's north gland off the site, toward the program's next point on the way to a junction
     ni = next(c for c in lab.site.p["cables"] if c["id"] == "network_in")
