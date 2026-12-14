@@ -1,0 +1,8 @@
+{
+  "model": "gemini-nano-banana-2.1",
+  "references": [
+    "round6/c_green_both.jpg",
+    "round6/d_green_lead.jpg"
+  ],
+  "prompt": "Repaint the FIRST image. Keep everything in it exactly: the camera, framing and perspective; the architecture; the rows of skylight windows in the sloped ceiling panels on BOTH SIDES of the overhead gantry (no skylight over the gantry's centre line, the gantry keeps its own ceiling); the potted plants on the galleries; the green-teal lockers; signal-yellow railings; oxide-red safety boards; slate-blue gantry; the map table and display; the terminal at the fore railing; light wear only; pale morning daylight mixing with warm interior light. ONE CHANGE: repaint the angled structural frames (the ribs that run up the walls and over the ceiling) and the gallery fascias in the muted FOREST GREEN of the SECOND image, replacing their orange. Orange remains only on the submarine and small safety details. Cream and off-white panels between the frames. The submarine over the pool is clean and well kept, matte grey with safety-orange details, pointing away from the camera. Cyan only on the map and screens. Home base: bright, calm, pleasant, a competent working ship. No people. No text, logos or readable labels. Concept art, 16:9."
+}
