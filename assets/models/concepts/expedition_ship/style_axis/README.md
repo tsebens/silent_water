@@ -33,3 +33,16 @@ shot (`round2/prompts.json`). Layout only as inspiration; the sub is still the m
 | `d_module_wall` | Pool off-centre before a wall of racked module pods; map table as the room's centre |
 | `e_windows_to_sea` | Windows along the outer wall onto the night sea |
 | `f_pin_table` | Close-up: the map as a physical pin relief with projected cyan contours |
+
+**Pick (Tristan):** the mezzanine ring (b): depth, and the sub present and centred.
+
+## Round 3 (2026-12-14): the mezzanine ring, one layout from four cameras
+
+Layout (`round3/round3.py`): the sub points fore, as the ship does. The gallery rings the hall and is deeper at the
+fore end, a platform with the pin map table in its middle and the sub maintenance terminal at its railing, facing
+the sub. The science lab is on the mezzanine, aft of the sub. Lower floor: the moon pool, dive-suit lockers under the
+side galleries, and the contract terminal fore of the sub, under the fore platform. More wear, slightly more conduit.
+
+Shot 3 used round 2's `b` as a style reference. With the reference, shots 1, 2 and 4 copied its camera and ignored
+the layout (kept in `round3/rejected/`), so they were re-made text-only (`NOREF=1`), with the style written out.
+Text-only follows the layout but over-shoots the wear in places.
