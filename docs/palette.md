@@ -128,8 +128,13 @@ The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark
 writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,
 `docs/asset_process.md` 8.4; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
 
-`plate_steel` is a **draft** for steel on seabed structures (heavy grey paint wearing to rust, not to bright metal): a
-`MaterialInstance` of `painted_steel`, used by nothing yet and Tristan's to accept or replace.
+`plate_steel` is a **draft** for steel on seabed structures (heavy grey paint wearing to rust, not to bright metal),
+on its own shader, `assets/palette/shaders/steel_wear.gdshader`. That shader samples in object-space metres (as the
+concrete one does), so the paint grain stays the same size on a hatch and on a twenty-metre bottle and no per-asset
+`tile` is needed. Rust comes in patches (`rust_cover`, `rust_patch_m`), gathers on baked edges and in creases
+(`rust_edges`, `rust_crevice`) and runs down walls (`rust_runs`); a primer rim shows round each patch (`primer_rim`);
+silt settles on up-facing steel (the `silt` group). `debug_view` shows each mask. It is used by nothing yet and is
+Tristan's to accept or replace.
 
 Concrete has looks as well, on `assets/materials/shaders/concrete_wear.gdshader` (`tools/kiln_spike/README.md`, "The power
 plant"): `concrete_cast` (board-marked, cast in place), `concrete_panel` (steel-panel formed, the plant hall's walls) and

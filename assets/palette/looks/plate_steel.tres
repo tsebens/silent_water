@@ -1,21 +1,32 @@
-[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=3 format=3]
+[gd_resource type="ShaderMaterial" load_steps=11 format=3]
 
-[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="1_p"]
-[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="2_s"]
+[ext_resource type="Shader" path="res://assets/palette/shaders/steel_wear.gdshader" id="1_s"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/matte_panel/matte_panel_detail.png" id="2_pd"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/matte_panel/matte_panel_normal.png" id="3_pn"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/matte_panel/matte_panel_roughness.png" id="4_pr"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/hull_plate/hull_plate_worn_detail.png" id="5_rd"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/hull_plate/hull_plate_worn_normal.png" id="6_rn"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/hull_plate/hull_plate_worn_roughness.png" id="7_rr"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/concrete_silt/concrete_silt_albedo.jpg" id="8_sa"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/concrete_silt/concrete_silt_normal.png" id="9_sn"]
+[ext_resource type="Texture2D" path="res://assets/palette/textures/concrete_silt/concrete_silt_roughness.jpg" id="10_sr"]
 
 [resource]
 resource_name = "plate_steel"
-script = ExtResource("2_s")
-parent = ExtResource("1_p")
-overrides = {
-&"ao_protects": 0.0,
-&"base_color": Color(0.43529412, 0.43529412, 0.47058824, 1),
-&"base_roughness": 0.85,
-&"base_wear": 0.04,
-&"breakup_strength": 0.9,
-&"edge_hi": 0.7,
-&"edge_lo": 0.08,
-&"worn_color": Color(0.4, 0.2, 0.12, 1),
-&"worn_metallic": 0.1,
-&"worn_roughness": 1.7
-}
+shader = ExtResource("1_s")
+shader_parameter/paint_color = Color(0.43529412, 0.43529412, 0.47058824, 1)
+shader_parameter/paint_detail = ExtResource("2_pd")
+shader_parameter/paint_normal = ExtResource("3_pn")
+shader_parameter/paint_roughness_map = ExtResource("4_pr")
+shader_parameter/primer_color = Color(0.7804, 0.6392, 0.4863, 1)
+shader_parameter/rust_color = Color(0.4, 0.2, 0.12, 1)
+shader_parameter/rust_detail = ExtResource("5_rd")
+shader_parameter/rust_normal = ExtResource("6_rn")
+shader_parameter/rust_roughness_map = ExtResource("7_rr")
+shader_parameter/silt_albedo = ExtResource("8_sa")
+shader_parameter/silt_normal = ExtResource("9_sn")
+shader_parameter/silt_roughness = ExtResource("10_sr")
+shader_parameter/primer_rim = 0.35
+shader_parameter/rust_cover = 0.12
+shader_parameter/rust_crevice = 0.5
+shader_parameter/rust_runs = 0.35
