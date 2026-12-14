@@ -226,12 +226,16 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 	var front: PackedFloat32Array = cap.front
 	# The ground the cap lies on: the carved rock's own top behind the face, as far back as the carve reaches, then the
 	# ground as it was (the guide runs along the middle of the wall, so the old slope lies under the rock's top). The
-	# carve stops a block where the ground behind it falls below the top (RockCarve, "stop the block where the ground
-	# behind falls"), and never runs back further than the style's deep: so does the roof here.
+	# carve runs a block back until the ground behind comes up to its top, and where it never does stops it where the
+	# ground behind falls below the top (RockCarve, #2462): so does the roof here.
 	var deep: float = plan.style.deep
 	var roof: PackedFloat32Array = PackedFloat32Array()
 	roof.resize(n)
 	for i: int in n:
+		var vh: float = RockCarve._hill_behind(plan, i, front[i], plan.top_u[i] - 1.0)
+		if is_finite(vh):
+			roof[i] = vh
+			continue
 		roof[i] = front[i] - deep
 		for k: int in range(plan.j0, -1, -1):
 			var v: float = plan.v_of(k)

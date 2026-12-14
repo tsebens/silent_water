@@ -38,6 +38,8 @@ const NEAR: PackedVector2Array = [Vector2(0, 0), Vector2(1, 0), Vector2(-1, 0), 
 const CRACK_SCALE_M: float = 32.0
 ## Triangles smaller than this are left out.
 const SLIVER_M2: float = 1.0e-5
+## Under this a triangle whose facing strays from its face's is rounding noise too, and is left out.
+const NOISE_M2: float = 1.0e-3
 ## What the seabed stands at where there is none (no ground given).
 const NO_GROUND: float = -1.0e6
 ## The seabed is sampled once on a grid this fine under the blocks, then interpolated.
@@ -174,9 +176,11 @@ static func build(cs: RockCarve.Cells, blocks: Array[RockCarve.Block], ground: C
 				out.color.append(Color(wear, s.y, seed_f, crack))
 				out.custom0.append_array(PackedFloat32Array([s.x, s.z, hs[k], s.w]))
 			# Godot's front faces wind clockwise as seen: the face's corners run counter-clockwise about its normal.
-			# Slivers (nearly in line corners, whose facing is rounding noise) are left out.
+			# Slivers (nearly in line corners, whose facing is rounding noise) are left out, and tiny triangles that face astray.
 			for k: int in range(1, n - 1):
-				if (f.world[k] - f.world[0]).cross(f.world[k + 1] - f.world[0]).length() < 2.0 * SLIVER_M2:
+				var cr: Vector3 = (f.world[k] - f.world[0]).cross(f.world[k + 1] - f.world[0])
+				var twice: float = cr.length()
+				if twice < 2.0 * SLIVER_M2 or (twice < 2.0 * NOISE_M2 and (cr / twice).dot(f.normal) < 0.99):
 					continue
 				out.index.append_array(PackedInt32Array([base, base + k + 1, base + k]))
 	return out

@@ -19,6 +19,10 @@ const BUCKET_M: float = 8.0
 const PIECE_MAX_M: float = 40.0
 ## Spacing of the knots the slab's outline runs through.
 const KNOT_M: float = 12.0
+## How far past the point where the hill comes up to a block's top the block runs on into it, and the furthest back
+## from its face that point is looked for.
+const HILL_PAST_M: float = 2.0
+const HILL_REACH_M: float = 150.0
 
 
 ## One cell of the face in the (u, y) plane.
@@ -677,24 +681,35 @@ static func block(cs: Cells, ci: int) -> Block:
 		top_min = minf(top_min, plan.top_u[i])
 		rb = minf(rb, plan.room_b[i])
 		trim = trim or plan.opp_near[i] == 1
-	# A face is carried to the world by its corners, so across a bend it is a chord: how wide a strip stays within a
-	# quarter unit of the curve.
-	var du_bend: float = maxf(1.5, sqrt(2.0 / (1.0 / kap + 30.0)) / kap) if kap > 1.0e-4 else 1.0e9
 	var short: bool = false
 	var wall_m: float = plan.wall(m.x)
 	var y_ref: float = minf(ConvexSolid.box(p).w, top_min) - 1.0
 	var vface: float = wall_m + z0
-	var vb: float = -INF
+	# Run the block back into the hill: on the generator's slopes the ground behind a block high on the face comes up to
+	# its top only well behind it, and a block stopped short stands in front of the hill with water behind it (#2462).
+	# Where the ground behind comes up to the block's top within HILL_REACH_M at every sample it spans, the block runs
+	# back to there (past the style's depth: that bounds how far its sides show, not how far the hill lies).
+	var v_hill: float = INF
 	for i: int in range(i0, i1 + 1):
-		for k: int in range(plan.j0, -1, -1):
-			var v: float = plan.v_of(k)
-			if plan.ground_at(i, k) < y_ref and v < vface - 1.0:
-				vb = maxf(vb, v)
-				break
-	if vb > -INF:  # stop the block where the ground behind falls below it
-		var lg: float = maxf(4.0, vface - vb + 1.0)
-		short = short or lg < l_back
-		l_back = minf(l_back, lg)
+		var vh: float = _hill_behind(plan, i, vface, y_ref)
+		if not is_finite(vh):
+			v_hill = -INF
+			break
+		v_hill = minf(v_hill, vh)
+	if is_finite(v_hill):
+		l_back = maxf(l_back, vface - v_hill + HILL_PAST_M)
+	else:
+		var vb: float = -INF
+		for i: int in range(i0, i1 + 1):
+			for k: int in range(plan.j0, -1, -1):
+				var v: float = plan.v_of(k)
+				if plan.ground_at(i, k) < y_ref and v < vface - 1.0:
+					vb = maxf(vb, v)
+					break
+		if vb > -INF:  # the ground behind does not come up to it: stop the block where it falls below it
+			var lg: float = maxf(4.0, vface - vb + 1.0)
+			short = short or lg < l_back
+			l_back = minf(l_back, lg)
 	if is_finite(rb) and not trim:  # half the room behind, less a margin, so the far side's blocks fit too
 		var lr: float = maxf(2.0, 0.45 * rb + vface)
 		short = short or lr < l_back
@@ -703,6 +718,9 @@ static func block(cs: Cells, ci: int) -> Block:
 		var lb: float = maxf(2.0, 0.7 * (vface + 1.0 / cmax))
 		short = short or lb < l_back
 		l_back = minf(l_back, lb)
+	# A face is carried to the world by its corners, so across a bend it is a chord: how wide a strip stays within a
+	# quarter unit of the curve, as deep as the block runs back.
+	var du_bend: float = maxf(1.5, sqrt(2.0 / (1.0 / kap + maxf(30.0, l_back))) / kap) if kap > 1.0e-4 else 1.0e9
 	var zc: Callable = func(x: Vector2) -> float: return zfront(plan, c, x)
 	# Chips come off what stands proud: corners first, then edges.
 	var cs_pts: PackedVector2Array = PackedVector2Array()
@@ -928,3 +946,22 @@ static func _half(q: PackedVector3Array, h: float, sg: float) -> PackedVector3Ar
 		if (d0 < -1.0e-9 and d1 > 1.0e-9) or (d0 > 1.0e-9 and d1 < -1.0e-9):
 			r.append(p0 + (p1 - p0) * (d0 / (d0 - d1)))
 	return r if r.size() >= 3 else PackedVector3Array()
+
+
+## Where, going back from [param vface] at sample [param i], the ground first comes up to [param y] (above the base):
+## its v, or -INF when it does not within [constant HILL_REACH_M]. On the plan's own samples, then on the ground grid
+## past them.
+static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float) -> float:
+	var stop: float = vface - HILL_REACH_M
+	for k: int in range(plan.j0, -1, -1):
+		var v: float = plan.v_of(k)
+		if v < stop:
+			return -INF
+		if v < vface - 1.0 and plan.ground_at(i, k) >= y:
+			return v
+	var v: float = minf(plan.v_lo, vface - 1.0) - 2.0
+	while v >= stop:
+		if plan.nat(plan.us[i], v) >= y:
+			return v
+		v -= 2.0
+	return -INF
