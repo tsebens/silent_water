@@ -94,6 +94,9 @@ class Cells:
 	## The cells in buckets along u, by index into [member list]; and the widest cell.
 	var buckets: Array[PackedInt32Array] = []
 	var widest: float = 0.0
+	## Per cell, how its block runs back ([method RockCarve.runs]): (v of its face, how far back it runs, 1 where a
+	## limit cut it short, the v where its top starts falling at the run slope).
+	var runs: PackedVector4Array = PackedVector4Array()
 
 	## Weathering strength of `kind` at (u, y), 0..1.
 	func w(kind: StringName, u: float, y: float) -> float:
@@ -415,6 +418,7 @@ static func cells(plan: RockCarvePlan) -> Cells:
 		out.warps.append(waves)
 	out.bend_amp = q.bend
 	out.index()
+	runs(out)
 	return out
 
 
@@ -592,6 +596,120 @@ static func proud(cs: Cells, ci: int) -> Array:
 	return [pr, reach]
 
 
+## Each cell's run back ([member Cells.runs]), worked down the face from the top: a block's top stays level under what
+## lies on it, and falls at the run slope behind where that ends (the deepest of the blocks on it), or behind its own
+## face with nothing on it (#2462). A block above ends where it runs back to, or where its falling top meets its bottom.
+static func runs(cs: Cells) -> void:
+	var plan: RockCarvePlan = cs.plan
+	var n: int = cs.list.size()
+	cs.runs.resize(n)
+	var tops: Array = []
+	for ci: int in n:
+		tops.append([ConvexSolid.box(cs.list[ci].p).w, ci])
+	tops.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) > float(b[0]))
+	var done: PackedByteArray = PackedByteArray()
+	done.resize(n)
+	var tn: float = tan(deg_to_rad(plan.style.run_slope_deg))
+	for t: Array in tops:
+		var ci: int = t[1]
+		var c: Cell = cs.list[ci]
+		var p: PackedVector2Array = c.p
+		var m: int = p.size()
+		var v_fall: float = INF
+		var ytop: float = float(t[0])
+		var v_top: float = INF  # its face at its top (the rearmost of it)
+		for k: int in m:
+			if p[k].y >= ytop - 0.5:
+				v_top = minf(v_top, plan.wall(c.m.x) + zfront(plan, c, p[k]))
+			var e: Vector2 = p[(k + 1) % m] - p[k]
+			if e.x > -0.3 * e.length():  # not an upper edge (the polygon winds counter-clockwise)
+				continue
+			var nrm: Vector2 = Vector2(e.y, -e.x) / (e.length() + 1.0e-12)
+			for f: float in [0.2, 0.5, 0.8]:
+				var o: int = cell_at(cs, p[k] + e * f + nrm * 0.15)
+				if o < 0 or o == ci or done[o] == 0 or plan.w_end(cs.list[o].m.x) < 0.25:
+					continue
+				var ro: Vector4 = cs.runs[o]
+				var back: float = ro.x - ro.y
+				if tn > 0.0:
+					var bo: Vector4 = ConvexSolid.box(cs.list[o].p)
+					back = maxf(back, ro.w - (bo.w - bo.z) / tn)
+				v_fall = minf(v_fall, back - 1.0)
+		if not is_finite(v_fall):
+			v_fall = v_top
+		cs.runs[ci] = _run(cs, ci, v_fall)
+		done[ci] = 1
+
+
+## How cell `ci`'s block runs back, its top falling from [param v_fall]: (v of its face, how far back it runs, 1 where a
+## limit cut it short, v_fall).
+static func _run(cs: Cells, ci: int, v_fall: float) -> Vector4:
+	var plan: RockCarvePlan = cs.plan
+	var q: RockCarveStyle = plan.style
+	var c: Cell = cs.list[ci]
+	var p: PackedVector2Array = c.p
+	var m: Vector2 = c.m
+	var reach: float = proud(cs, ci)[1] as float
+	var l_back: float = minf(q.deep, reach)
+	var umin: float = INF
+	var umax: float = -INF
+	for x: Vector2 in p:
+		var xb: Vector2 = cs.bend(x)
+		umin = minf(umin, xb.x)
+		umax = maxf(umax, xb.x)
+	var i0: int = clampi(roundi((umin - plan.u_lo) / plan.ds), 0, plan.n_l - 1)
+	var i1: int = clampi(roundi((umax - plan.u_lo) / plan.ds), 0, plan.n_l - 1)
+	var cmax: float = -INF
+	var top_min: float = INF
+	var rb: float = INF
+	var trim: bool = false
+	for i: int in range(i0, i1 + 1):
+		cmax = maxf(cmax, plan.curv[i])
+		top_min = minf(top_min, plan.top_u[i])
+		rb = minf(rb, plan.room_b[i])
+		trim = trim or plan.opp_near[i] == 1
+	var short: bool = false
+	var y_ref: float = minf(ConvexSolid.box(p).w, top_min) - 1.0
+	var vface: float = plan.wall(m.x) + zfront(plan, c, m)
+	# Run the block back into the hill: on the generator's slopes the ground behind a block high on the face comes up to
+	# its top only well behind it, and a block stopped short stands in front of the hill with water behind it (#2462).
+	# Where the ground behind comes up to the block's top within HILL_REACH_M at every sample it spans, the block runs
+	# back to there (past the style's depth: that bounds how far its sides show, not how far the hill lies).
+	var v_hill: float = INF
+	for i: int in range(i0, i1 + 1):
+		var vh: float = _hill_behind(plan, i, vface, y_ref, v_fall)
+		if not is_finite(vh):
+			v_hill = -INF
+			break
+		v_hill = minf(v_hill, vh)
+	if is_finite(v_hill):
+		# As deep as reaching the hill takes, and as its sides show; a block whose sides could show without end (nothing
+		# beside it) needs no more than the hill (the style's depth would run it on past the hill's edge).
+		var sides: float = reach if reach < q.deep else 4.0
+		l_back = maxf(sides, vface - v_hill + HILL_PAST_M)
+	else:
+		var vb: float = -INF
+		for i: int in range(i0, i1 + 1):
+			for k: int in range(plan.j0, -1, -1):
+				var v: float = plan.v_of(k)
+				if plan.ground_at(i, k) < y_ref and v < vface - 1.0:
+					vb = maxf(vb, v)
+					break
+		if vb > -INF:  # the ground behind does not come up to it: stop the block where it falls below it
+			var lg: float = maxf(4.0, vface - vb + 1.0)
+			short = short or lg < l_back
+			l_back = minf(l_back, lg)
+	if is_finite(rb) and not trim:  # half the room behind, less a margin, so the far side's blocks fit too
+		var lr: float = maxf(2.0, 0.45 * rb + vface)
+		short = short or lr < l_back
+		l_back = minf(l_back, lr)
+	if cmax > 1.0e-4 and not trim:  # round a bend the lines going back close on each other: stop well short
+		var lb: float = maxf(2.0, 0.7 * (vface + 1.0 / cmax))
+		short = short or lb < l_back
+		l_back = minf(l_back, lb)
+	return Vector4(vface, l_back, 1.0 if short else 0.0, v_fall)
+
+
 ## The blocks of the cells whose middle lies in [u0, u1) (all of them by default).
 static func blocks(cs: Cells, u0: float = -INF, u1: float = INF) -> Array[Block]:
 	var out: Array[Block] = []
@@ -664,65 +782,19 @@ static func block(cs: Cells, ci: int) -> Block:
 		return null
 	var cen: Vector2 = ConvexSolid.centroid(pts)
 	var z0: float = zfront(plan, c, m)
-	var l_back: float = minf(q.deep, reach)
+	var run: Vector4 = cs.runs[ci]
+	var vface: float = run.x
+	var l_back: float = run.y
+	var short: bool = run.z > 0.5
 	var umin: float = INF
 	var umax: float = -INF
 	for x: Vector2 in pts:
 		umin = minf(umin, x.x)
 		umax = maxf(umax, x.x)
-	var i0: int = clampi(roundi((umin - plan.u_lo) / plan.ds), 0, plan.n_l - 1)
-	var i1: int = clampi(roundi((umax - plan.u_lo) / plan.ds), 0, plan.n_l - 1)
-	var cmax: float = -INF
 	var kap: float = 0.0
-	var top_min: float = INF
-	var rb: float = INF
-	var trim: bool = false
-	for i: int in range(i0, i1 + 1):
-		cmax = maxf(cmax, plan.curv[i])
+	for i: int in range(clampi(roundi((umin - plan.u_lo) / plan.ds), 0, plan.n_l - 1),
+			clampi(roundi((umax - plan.u_lo) / plan.ds), 0, plan.n_l - 1) + 1):
 		kap = maxf(kap, absf(plan.curv[i]))
-		top_min = minf(top_min, plan.top_u[i])
-		rb = minf(rb, plan.room_b[i])
-		trim = trim or plan.opp_near[i] == 1
-	var short: bool = false
-	var wall_m: float = plan.wall(m.x)
-	var y_ref: float = minf(ConvexSolid.box(p).w, top_min) - 1.0
-	var vface: float = wall_m + z0
-	# Run the block back into the hill: on the generator's slopes the ground behind a block high on the face comes up to
-	# its top only well behind it, and a block stopped short stands in front of the hill with water behind it (#2462).
-	# Where the ground behind comes up to the block's top within HILL_REACH_M at every sample it spans, the block runs
-	# back to there (past the style's depth: that bounds how far its sides show, not how far the hill lies).
-	var v_hill: float = INF
-	for i: int in range(i0, i1 + 1):
-		var vh: float = _hill_behind(plan, i, vface, y_ref)
-		if not is_finite(vh):
-			v_hill = -INF
-			break
-		v_hill = minf(v_hill, vh)
-	if is_finite(v_hill):
-		# As deep as reaching the hill takes, and as its sides show; a block whose sides could show without end (nothing
-		# beside it) needs no more than the hill (the style's depth would run it on past the hill's edge).
-		var sides: float = reach if reach < q.deep else 4.0
-		l_back = maxf(sides, vface - v_hill + HILL_PAST_M)
-	else:
-		var vb: float = -INF
-		for i: int in range(i0, i1 + 1):
-			for k: int in range(plan.j0, -1, -1):
-				var v: float = plan.v_of(k)
-				if plan.ground_at(i, k) < y_ref and v < vface - 1.0:
-					vb = maxf(vb, v)
-					break
-		if vb > -INF:  # the ground behind does not come up to it: stop the block where it falls below it
-			var lg: float = maxf(4.0, vface - vb + 1.0)
-			short = short or lg < l_back
-			l_back = minf(l_back, lg)
-	if is_finite(rb) and not trim:  # half the room behind, less a margin, so the far side's blocks fit too
-		var lr: float = maxf(2.0, 0.45 * rb + vface)
-		short = short or lr < l_back
-		l_back = minf(l_back, lr)
-	if cmax > 1.0e-4 and not trim:  # round a bend the lines going back close on each other: stop well short
-		var lb: float = maxf(2.0, 0.7 * (vface + 1.0 / cmax))
-		short = short or lb < l_back
-		l_back = minf(l_back, lb)
 	# A face is carried to the world by its corners, so across a bend it is a chord: how wide a strip stays within a
 	# quarter unit of the curve, as deep as the block runs back.
 	var du_bend: float = maxf(1.5, sqrt(2.0 / (1.0 / kap + maxf(30.0, l_back))) / kap) if kap > 1.0e-4 else 1.0e9
@@ -752,6 +824,16 @@ static func block(cs: Cells, ci: int) -> Block:
 		var cn: Vector3 = Vector3(o.x + r.randfn(0.0, 0.15), o.y + r.randfn(0.0, 0.15), r.randf_range(0.5, 1.1)).normalized()
 		var xq: Vector3 = Vector3(x.x - m.x, x.y - m.y, (zc.call(x) as float) - z0)
 		chips.append(Vector4(cn.x, cn.y, cn.z, xq.dot(cn) - t.z * minf(1.0, span / 6.0)))
+	# Behind where what lies on it ends (its face, with nothing on it) its top falls going back at the run slope, so what
+	# runs back sinks into its own bottom and the ground behind instead of standing out as a long straight beam (#2462).
+	var slope_cut: Vector4 = Vector4.ZERO
+	var tn: float = tan(deg_to_rad(q.run_slope_deg))
+	if tn > 0.0:
+		var ytop: float = -INF
+		for x: Vector2 in pts:
+			ytop = maxf(ytop, x.y)
+		var sn: Vector3 = Vector3(0.0, 1.0, -tn).normalized()
+		slope_cut = Vector4(sn.x, sn.y, sn.z, sn.dot(Vector3(0.0, ytop - m.y, run.w - vface)))
 	var blk: Block = Block.new()
 	blk.cell = ci
 	blk.u = m.x
@@ -787,6 +869,12 @@ static func block(cs: Cells, ci: int) -> Block:
 			f.append(ConvexSolid.Face.make(PackedVector3Array([qf[a], qb[a], qb[b], qf[b]]), w))
 		var inner: Array[Vector4] = [Vector4(wn[0].x, wn[0].y, wn[0].z, qf[0].dot(wn[0])),
 				Vector4(wn[nn - 1].x, wn[nn - 1].y, wn[nn - 1].z, qf[0].dot(wn[nn - 1]))]
+		if slope_cut != Vector4.ZERO:
+			var gs: Array[ConvexSolid.Face] = ConvexSolid.clip(f, Vector3(slope_cut.x, slope_cut.y, slope_cut.z),
+					slope_cut.w)
+			if gs.size() < 4:
+				continue
+			f = gs
 		for ch: Vector4 in chips:
 			var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, Vector3(ch.x, ch.y, ch.z), ch.w)
 			if g.size() >= 4:
@@ -953,13 +1041,14 @@ static func _half(q: PackedVector3Array, h: float, sg: float) -> PackedVector3Ar
 	return r if r.size() >= 3 else PackedVector3Array()
 
 
-## Where, going back from [param vface] at sample [param i], the ground first comes up to [param y] (above the base),
-## or to within [constant HILL_DIP_M] of it (a brow just short of the top still holds the block's back; looking on past
-## it for ground the full height ran a thin top block far out across the plateau behind, #2462): its v, or -INF when
-## it does not within [constant HILL_REACH_M], or dips on the way (more than [constant HILL_DIP_M] below the highest it
-## has come up to): a block run back over a dip would bridge it, hanging in the water. On the plan's own samples, then
-## on the ground grid past them.
-static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float) -> float:
+## Where, going back from [param vface] at sample [param i], the ground first comes up to [param y] (above the base)
+## fallen at the run slope behind [param v_fall] (where the block's top falls, [method runs]), or to within
+## [constant HILL_DIP_M] of it (a brow just short of the top still holds the block's back; looking on past it for ground
+## the full height ran a thin top block far out across the plateau behind, #2462): its v, or -INF when it does not
+## within [constant HILL_REACH_M], or dips on the way (more than [constant HILL_DIP_M] below the highest it has come up
+## to): a block run back over a dip would bridge it, hanging in the water. On the plan's own samples, then on the ground
+## grid past them.
+static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float, v_fall: float = INF) -> float:
 	var stop: float = vface - HILL_REACH_M
 	var g_max: float = -INF
 	for k: int in range(plan.j0, -1, -1):
@@ -969,7 +1058,7 @@ static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float) ->
 		if v >= vface - 1.0:
 			continue
 		var g: float = plan.ground_at(i, k)
-		if g >= y - HILL_DIP_M:
+		if g >= y - HILL_DIP_M - run_drop(plan, v_fall - v):
 			return v
 		g_max = maxf(g_max, g)
 		if g < g_max - HILL_DIP_M:
@@ -977,10 +1066,15 @@ static func _hill_behind(plan: RockCarvePlan, i: int, vface: float, y: float) ->
 	var v: float = minf(plan.v_lo, vface - 1.0) - 2.0
 	while v >= stop:
 		var g: float = plan.nat(plan.us[i], v)
-		if g >= y - HILL_DIP_M:
+		if g >= y - HILL_DIP_M - run_drop(plan, v_fall - v):
 			return v
 		g_max = maxf(g_max, g)
 		if g < g_max - HILL_DIP_M:
 			return -INF
 		v -= 2.0
 	return -INF
+
+
+## How far a block's top has fallen [param back] metres behind where it starts falling, at the style's run slope.
+static func run_drop(plan: RockCarvePlan, back: float) -> float:
+	return tan(deg_to_rad(plan.style.run_slope_deg)) * maxf(back, 0.0)

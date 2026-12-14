@@ -340,3 +340,35 @@ func test_a_brow_just_short_of_the_top_holds_the_block() -> void:
 			held += 1
 	print("  brow: %d of %d samples hold the block at the brow" % [held, tried])
 	expect(tried > 0 and held == tried, "a block 1.5 m over the brow stops at it: %d of %d" % [held, tried])
+
+
+func test_a_top_falls_behind_what_lies_on_it() -> void:
+	# A block's top stays level only under what lies on it: behind that (behind its face, with nothing on it) it falls at
+	# the run slope, so a lower block run back past the one on it does not stand out as a long beam (#2462).
+	var c: Array = _carved(_hill(60.0))
+	var fms: Array[RockFormations.Formation] = c[0]
+	var level: float = 0.0
+	var falling: float = 0.0
+	for fm: RockFormations.Formation in fms:
+		var plan: RockCarvePlan = RockCarvePlan.build(fm, c[2] as TerrainGrid, RockCarveStyle.preset(&"blend"))
+		var cs: RockCarve.Cells = RockCarve.cells(plan)
+		var slope_ny: float = cos(deg_to_rad(plan.style.run_slope_deg))
+		for b: RockCarve.Block in RockCarve.blocks(cs):
+			var v_fall: float = cs.runs[b.cell].w
+			for f: RockCarve.RockFace in b.faces:
+				if f.normal.y < 0.9 or f.frame.size() < 3:
+					continue
+				var v_max: float = -INF
+				for x: Vector3 in f.frame:
+					v_max = maxf(v_max, x.z)
+				var a: float = 0.0
+				for k: int in range(1, f.world.size() - 1):
+					a += (f.world[k] - f.world[0]).cross(f.world[k + 1] - f.world[0]).length() * 0.5
+				if v_max < v_fall - 1.0:  # wholly behind where its top falls
+					if f.normal.y > 0.5 * (1.0 + slope_ny):
+						level += a
+					else:
+						falling += a
+	print("  tops behind the fall: %.0f m² level, %.0f m² falling" % [level, falling])
+	expect(falling > 0.0, "some tops fall behind what lies on them")
+	expect(level < 0.01 * (level + falling), "no top stays level behind where it falls: %.0f m²" % level)

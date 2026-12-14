@@ -226,13 +226,13 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 	var front: PackedFloat32Array = cap.front
 	# The ground the cap lies on: the carved rock's own top behind the face, as far back as the carve reaches, then the
 	# ground as it was (the guide runs along the middle of the wall, so the old slope lies under the rock's top). The
-	# carve runs a block back until the ground behind comes up to its top, and where it never does stops it where the
-	# ground behind falls below the top (RockCarve, #2462): so does the roof here.
+	# carve runs a block back, its top falling at the run slope, until the ground behind comes up to it, and where it
+	# never does stops it where the ground behind falls below the top (RockCarve, #2462): so does the roof here.
 	var deep: float = plan.style.deep
 	var roof: PackedFloat32Array = PackedFloat32Array()
 	roof.resize(n)
 	for i: int in n:
-		var vh: float = RockCarve._hill_behind(plan, i, front[i], plan.top_u[i] - 1.0)
+		var vh: float = RockCarve._hill_behind(plan, i, front[i], plan.top_u[i] - 1.0, front[i])
 		if is_finite(vh):
 			roof[i] = vh
 			continue
@@ -245,7 +245,9 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 	var ground: Callable = func(u: float, v: float) -> float:
 		var q: Vector2 = point(p, u, v)
 		var g: float = height.sample(q.x, q.y)
-		return maxf(g, ip(p, u, top_abs)) if v > ip(p, u, roof) else g
+		if v <= ip(p, u, roof):
+			return g
+		return maxf(g, ip(p, u, top_abs) - RockCarve.run_drop(plan, ip(p, u, front) - v))  # the rock's top, falling back
 	# Behind the rim, where the ground first falls well below the top going back (a wall on a ridge).
 	var stop: PackedFloat32Array = PackedFloat32Array()
 	stop.resize(n)
