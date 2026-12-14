@@ -2,8 +2,9 @@
 class_name StationLabSiteView
 extends Control
 ## One trial in the Station Lab, top-down: the terrain slice, the site circle, the structures (filled on a pad and
-## slab, outlined and cross-hatched on stilts, a cantilever's overhang dashed), each dock's approach, and the tunnel
-## links (solid when required, dashed when optional; red when longer than allowed). A caption gives the seed and the
+## slab, outlined and cross-hatched on stilts, a cantilever's overhang dashed), each dock's approach, and the tunnels
+## as routed (solid when required, dashed when optional, a ring at each shaft; a link left unrouted is a red dashed
+## line between its nearest sockets). A caption gives the seed and the
 ## rung, or why the trial stopped. World x runs right and z down.
 
 const CAPTION_H: float = 34.0
@@ -52,13 +53,16 @@ func _draw() -> void:
 	for r: Rect2 in drawing.approaches:
 		_dashed_rect(_screen_rect(r, origin, scale), Color(pal.color(StationLabDrawing.APPROACH_SWATCH), 0.9), 1.5)
 	for k: StationLabDrawing.Link in drawing.links:
-		var c: Color = pal.color(&"light_alarm") if k.length_m > k.max_length_m else pal.color(StationLabDrawing.LINK_SWATCH)
-		var a: Vector2 = to_screen.call(k.a)
-		var b: Vector2 = to_screen.call(k.b)
-		if k.required:
-			draw_line(a, b, c, 2.0, true)
-		else:
-			draw_dashed_line(a, b, c, 1.5, 5.0)
+		var c: Color = pal.color(StationLabDrawing.LINK_SWATCH) if k.routed else pal.color(&"light_alarm")
+		for i: int in range(k.points.size() - 1):
+			var a: Vector2 = to_screen.call(k.points[i])
+			var b: Vector2 = to_screen.call(k.points[i + 1])
+			if k.required and k.routed:
+				draw_line(a, b, c, 2.0, true)
+			else:
+				draw_dashed_line(a, b, c, 1.5, 5.0)
+		for p: Vector2 in k.shafts:
+			draw_arc(to_screen.call(p), 3.0, 0.0, TAU, 16, c, 1.5, true)
 	for sh: StationLabDrawing.Shape in drawing.shapes:
 		var c: Color = pal.color(StationLabDrawing.kind_swatch(sh.kind))
 		var r: Rect2 = _screen_rect(sh.rect, origin, scale)

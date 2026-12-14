@@ -15,7 +15,8 @@ the baked shell against the program's sizes and places the two shared parts on i
 
 The shell is solid: there is no interior yet (it is a later arc). The interior's anchors (`console`, `breakers`,
 `data_coil`, `locker`, `chamber`) stay where the first cube had them, so the sites' objectives keep their places.
-`shell_slab/access_cube_slab.tscn` is the same shell on its own 0.5 m slab; no site uses it yet.
+`shell_slab/access_cube_slab.tscn` is the same shell on its own 0.5 m slab; `plinth/access_cube_plinth.tscn` is that slab alone, for a
+site that instances this scene (the automated lab does).
 
 Frame (site, `facilities`): floor at Y=0, cube centred on X and Z, lock and its hatch toward +X. Metres.
 """
@@ -24,10 +25,10 @@ import json
 from cadkit import library
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import expect, read_glb
-from cadkit.tscn import Scene, Xform
+from cadkit.tscn import Scene, Xform, rot_y
 
 SLUG, GROUP = "dry_cube", "facilities"
-USES: list[str] = ["docking_collar", "capsule_wall_hatch"]
+USES: list[str] = ["docking_collar", "capsule_wall_hatch", "cable_gland"]
 
 SHELL_SCENE = "res://assets/models/facilities/dry_cube/shell/access_cube.tscn"
 SHELL_GLB = library.REPO / "assets" / "models" / "facilities" / SLUG / "shell" / "access_cube.glb"
@@ -40,6 +41,7 @@ FLOOR_TOP = 0.35                             # the first cube's floor deck; the 
 SEAL_UP = 0.345                              # the docking collar's seal face above its mount (its component.yaml)
 DIVER_CLEAR = (1.0, 2.0)                      # the clear opening a suited diver needs, metres (width, height)
 HX = CUBE_X / 2
+GLAND_Z = 1.44                               # the kick course on the long walls: a gland's brim seats on it
 
 
 def sockets() -> dict[str, dict]:
@@ -103,6 +105,13 @@ def build() -> dict:
     # the hatch's frame: wall face on Z=0, the operator toward +Z; here +Z is +X, out of the lock
     s.node("LockHatch", instance=hatch["variants"]["left"],
            props={"transform": Xform.frame((0, 0, -scale), (0, scale, 0), (scale, 0, 0), tuple(lock["at"]))})
+    # A field cable gland on each long side, at the foot of the wall between the middle ribs: always there, for
+    # whichever site stands beside the cube to lay a cable to (SiteCables; a site may use either, both or neither).
+    gland = entry("cable_gland")["sizes"]["field"]
+    s.node("Gland_south", instance=gland["scene"], props={"transform": Xform(rot_y(180.0), (0.0, 0.0, -GLAND_Z))})
+    s.node("Gland_north", instance=gland["scene"], props={"transform": Xform(rot_y(0.0), (0.0, 0.0, GLAND_Z))})
+    triangles += 2 * gland["triangles"]
+    expect(triangles <= 60000, f"{triangles} triangles with the glands; the facilities budget is 60000")
     for name, pos in anchors_m().items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     s.write(d / f"{SLUG}.tscn")
@@ -115,7 +124,7 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "facility",
         "summary": "Access cube: a baked ribbed concrete shell (kiln-modelled), 4 x 3 x 3 m, with a diver's lock (1.5 x 2 x 2.5 m) on +X "
-                   "closed by a capsule_wall_hatch scaled to a suited diver (1.0 x 2.0 m clear), and a docking_collar facing up on the roof (seal face 3.345 m up) where the sub "
+                   "closed by a capsule_wall_hatch scaled to a suited diver (1.0 x 2.0 m clear), a field cable_gland at the foot of each long wall (Gland_south, Gland_north: a site lays its cable to either), and a docking_collar facing up on the roof (seal face 3.345 m up) where the sub "
                    "docks. Solid: no interior yet; its anchors mark where the console, breakers, data coil reader and locker "
                    "will stand. Static apart from the hatch.",
         "tags": ["facility", "access cube", "docking collar", "roof hatch", "dry cube", "chamber", "diver lock", "maintenance", "drone bay", "automated lab"],

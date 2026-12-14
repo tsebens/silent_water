@@ -6,7 +6,7 @@ extends HSplitContainer
 ## Editing the siting rules (the button opens them in the Inspector) re-sites every seed on its cached terrain.
 
 const COLUMNS: int = 3
-const LEGEND: String = "Filled: on a pad and slab. Hatched: on stilts. Label: slot and floor height. Dashed box: a cantilever's overhang; green, a dock's approach. Lines: tunnels, straight socket to socket (dashed when optional, red when too long). Blue tint: within reach of the feature the dock prefers. Circle: the site. Contours every 2 m."
+const LEGEND: String = "Filled: on a pad and slab. Hatched: on stilts. Label: slot and floor height. Dashed box: a cantilever's overhang; green, a dock's approach. Lines: tunnels as routed (dashed when optional; a ring is a shaft); red dashed, a link left unrouted. Blue tint: within reach of the feature the dock prefers. Circle: the site. Contours every 2 m."
 
 var model: StationLabModel = StationLabModel.new()
 

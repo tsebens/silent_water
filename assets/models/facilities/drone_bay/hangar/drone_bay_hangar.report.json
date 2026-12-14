@@ -1,0 +1,30 @@
+{
+ "structure": "drone_bay_hangar",
+ "triangles": 664,
+ "triangles_by_role": {
+  "concrete": 432,
+  "concrete_dark": 72,
+  "infra_lamp_amber": 160
+ },
+ "bounds_m": {
+  "min": [
+   -10,
+   -0.4,
+   -4
+  ],
+  "max": [
+   10,
+   6.7,
+   12
+  ]
+ },
+ "sockets": [
+  "Socket_mast_mast",
+  "Socket_pinger_pinger"
+ ],
+ "warnings": [],
+ "stamp": {
+  "geometry": "ed38666bc1794f78",
+  "materials": "4f82a306a9d8efd7"
+ }
+}

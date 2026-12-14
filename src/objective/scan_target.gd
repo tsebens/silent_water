@@ -43,6 +43,8 @@ func _build() -> void:
 	var scene: Node3D = (load(SITE_SCENE) as PackedScene).instantiate() as Node3D
 	scene.name = "Site"
 	add_child(scene)
+	# The site's own cables, gland to gland, on the ground it stands on.
+	SiteCables.lay_for(scene, get_node_or_null("../Site") as TerrainSite)
 	var anchor: Marker3D = scene.get_node_or_null("beacon") as Marker3D
 	var beacon: OmniLight3D = OmniLight3D.new()
 	beacon.name = "Beacon"

@@ -1,0 +1,31 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/hangar/drone_bay_hangar.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/drone_bay/hangar/materials/concrete_cast.tres" id="3"]
+[ext_resource type="Material" path="res://assets/models/facilities/drone_bay/hangar/materials/concrete_cast_dark.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/roles/infra_lamp_amber.tres" id="5"]
+
+[node name="DroneBayHangar" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"concrete_dark": ExtResource("4"),
+&"infra_lamp_amber": ExtResource("5")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Sockets" type="Node3D" parent="."]
+
+[node name="Socket_mast_mast" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 7.5, 6.7, 7)
+metadata/kind = &"mast"
+metadata/id = &"mast"
+metadata/live = true
+
+[node name="Socket_pinger_pinger" type="Marker3D" parent="Sockets"]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -7.5, 6.7, -2.5)
+metadata/kind = &"pinger"
+metadata/id = &"pinger"
+metadata/live = true

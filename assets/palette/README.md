@@ -13,14 +13,17 @@ src/palette/                       code: how a surface is computed
 assets/palette/                    content: what surfaces look like
   palette.tres                       colour swatches
   roles/                             one material per role
-  shaders/                           the two wear shaders every look is built on: wear_blend.gdshader (paint over
+  shaders/                           the wear shaders every look is built on: wear_blend.gdshader (paint over
                                      metal, masks and normal baked per part: cadkit's baked route) and
                                      edge_wear_paint.gdshader (a coat over worn metal, one wear map per part: the
-                                     sub's hull)
+                                     sub's hull); and steel_wear.gdshader (paint, rust and silt on structural
+                                     steel, sampled in metres: the plate_steel look)
   looks/                             parent looks on those shaders, shared by every asset group: painted_steel,
                                      orange_paint, dark_paint (wear_blend), bare_steel (painted_steel worn through
                                      everywhere: a MaterialInstance of it) and coat_grey, coat_ochre, coat_dark
-                                     (edge_wear_paint, the sub's finishes). Named after the surface, never after
+                                     (edge_wear_paint, the sub's finishes), plate_steel (steel_wear, structural steel), and concrete_cast,
+                                     concrete_cast_dark, concrete_panel (on assets/materials/shaders/
+                                     concrete_wear.gdshader, for baked concrete structures). Named after the surface, never after
                                      an asset. An asset's material is a MaterialInstance of a look that adds only
                                      its own maps, so tuning a look changes every asset on it
   textures/<surface>/                shared tiling textures, one folder per surface:

@@ -1,0 +1,17 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/lab/surface_material_map.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/plinth/access_cube_plinth.glb" id="2"]
+[ext_resource type="Material" path="res://assets/models/facilities/dry_cube/plinth/materials/concrete_cast.tres" id="3"]
+[ext_resource type="Material" path="res://assets/palette/roles/hazard_stripe.tres" id="4"]
+
+[node name="AccessCubePlinth" type="Node3D"]
+script = ExtResource("1")
+materials = Dictionary[StringName, Material]({
+&"concrete": ExtResource("3"),
+&"hazard_stripe": ExtResource("4")
+})
+
+[node name="Model" parent="." instance=ExtResource("2")]
+
+[node name="Sockets" type="Node3D" parent="."]

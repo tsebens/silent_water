@@ -128,6 +128,22 @@ The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark
 writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,
 `docs/asset_process.md` 8.4; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
 
+`plate_steel` is a **draft** for steel on seabed structures (heavy grey paint wearing to rust, not to bright metal),
+on its own shader, `assets/palette/shaders/steel_wear.gdshader`. That shader samples in object-space metres (as the
+concrete one does), so the paint grain stays the same size on a hatch and on a twenty-metre bottle and no per-asset
+`tile` is needed. Rust comes in patches (`rust_cover`, `rust_patch_m`), gathers on baked edges and in creases
+(`rust_edges`, `rust_crevice`) and runs down walls (`rust_runs`); a primer rim shows round each patch (`primer_rim`);
+silt settles on up-facing steel (the `silt` group). `debug_view` shows each mask. The baked structures' steel and the automated lab's pod use it
+(`tools/structure_kit/structures.yaml`); it is Tristan's to tune or replace.
+
+Concrete has looks as well, on `assets/materials/shaders/concrete_wear.gdshader` (`tools/kiln_spike/README.md`, "The power
+plant"): `concrete_cast` (board-marked, cast in place), `concrete_panel` (steel-panel formed, the plant hall's walls) and
+`concrete_cast_dark` (a `MaterialInstance` of `concrete_cast` with a darker `base_tint`, for the `concrete_dark` role). Every
+baked concrete structure's materials are instances of these that add only the structure's three maps, so tuning one
+look retunes every vault, cube and hall. The structure pipeline writes those instances from
+`tools/structure_kit/structures.yaml` (`tools/structure_kit/README.md`); by default `concrete` takes `concrete_cast` and
+`concrete_dark` takes `concrete_cast_dark`.
+
 `MaterialInstance` (`src/palette/material_instance.gd`) is a `ShaderMaterial` that **inherits** from another: `parent` is a
 look or another instance (they nest) and `overrides` holds only what differs, typically an asset's three baked maps
 (`baked_normal`, `ao_map`, `edge_map`). It uses the parent's shader and parameters, refreshes when anything up the chain

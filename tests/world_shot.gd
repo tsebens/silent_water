@@ -406,7 +406,7 @@ func _ready() -> void:
 		for e: String in errors:
 			printerr("[shot] " + e)
 		printerr("[shot] cameras: " + ", ".join(camera_names()))
-		get_tree().quit(2)
+		_quit(2)
 		return
 	print("[shot] renderer: ", renderer_label())
 	var size: Vector2i = cfg["size"]
@@ -447,12 +447,12 @@ func _run(cfg: Dictionary) -> void:
 		return
 	if spec.has("bank"):
 		if not _place_bank_camera(String(spec["bank"])):
-			get_tree().quit(1)
+			_quit(1)
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
 	if spec.has("formation"):
 		if not _place_formation_camera():
-			get_tree().quit(1)
+			_quit(1)
 			return
 		spec = {"pos": _cam.position, "look": _bank_look, "fov": spec["fov"]}
 		await _await_formations()
@@ -461,7 +461,7 @@ func _run(cfg: Dictionary) -> void:
 		_floor_out = DiveTerrain.output(_game.site_seed)
 		if _floor_out == null:
 			printerr("[shot] no terrain for seed %d (--floor)" % _game.site_seed)
-			get_tree().quit(1)
+			_quit(1)
 			return
 	var pos: Vector3 = spec["pos"]
 	_cam.fov = float(spec["fov"])
@@ -495,9 +495,9 @@ func _run(cfg: Dictionary) -> void:
 	var err: Error = final.save_png(out_path)
 	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
 	# A shot with no creatures finishes while the terrain's worker jobs are still running, and quitting under them aborts
-	# the engine at shutdown; give them a moment to drain (the PNG is already written).
+	# the engine at shutdown: wait them out (the PNG is already written), and give anything else a moment.
 	await get_tree().create_timer(QUIT_GRACE_S).timeout
-	get_tree().quit(0 if err == OK else 1)
+	_quit(0 if err == OK else 1)
 
 
 ## The `biome_<id>` cameras: one shot per view, on the finished detail ground, tiled with captions when there are several.
@@ -505,7 +505,7 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 	var out: TerrainOutput = DiveTerrain.output(_game.site_seed)
 	if out == null:
 		printerr("[shot] no terrain for seed %d" % _game.site_seed)
-		get_tree().quit(1)
+		_quit(1)
 		return
 	var t0: int = Time.get_ticks_msec()
 	# Every detail tile, so the view stands on the 2 m ground with its decoration wherever the biome lies.
@@ -521,7 +521,7 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 		var v: Dictionary = biome_view(out, biome, String(view))
 		if not bool(v["found"]):
 			printerr("[shot] seed %d has no %s ground" % [_game.site_seed, biome])
-			get_tree().quit(1)
+			_quit(1)
 			return
 		var pos: Vector3 = v["pos"]
 		var look: Vector3 = v["look"]
@@ -554,7 +554,7 @@ func _run_biome(cfg: Dictionary, biome: StringName, fov: float) -> void:
 	var err: Error = final.save_png(out_path)
 	print("[shot] wrote %s (%s)" % [out_path, error_string(err)])
 	await get_tree().create_timer(QUIT_GRACE_S).timeout
-	get_tree().quit(0 if err == OK else 1)
+	_quit(0 if err == OK else 1)
 
 
 ## Puts the camera out in front of a formation ([method formation_view]) with the sub behind it; false if the map has
@@ -665,3 +665,14 @@ func _sheet_captioned(shots: Array[Image], captions: Array[String]) -> Image:
 	var img: Image = vp.get_texture().get_image()
 	vp.queue_free()
 	return img
+
+
+## Quit once the terrain's worker jobs are done: the engine stops its script threads before the scene tree's exit
+## notifications run, so a job still running at shutdown aborts it ([method TerrainSite.drain_all]).
+func _quit(code: int) -> void:
+	var site: TerrainSite = _game.site if _game != null else null
+	if site != null and site.formations != null:
+		print("[shot] formation jobs still running at quit: %d stretches, cells %s" % [site.formations.pending_count(),
+				"busy" if site.formations._cells_busy() else "idle"])
+	TerrainSite.drain_all(get_tree())
+	get_tree().quit(code)

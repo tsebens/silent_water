@@ -1,0 +1,87 @@
+[
+  {
+    "name": "Socket_panel_station",
+    "kind": "panel",
+    "id": "station",
+    "position": [
+      0,
+      2.25,
+      2
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      2.6,
+      1.8
+    ],
+    "live": true,
+    "mass": "ValveHouse",
+    "side": "south"
+  },
+  {
+    "name": "Socket_panel_power_cell",
+    "kind": "panel",
+    "id": "power_cell",
+    "position": [
+      8,
+      2,
+      2
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      1.2,
+      1.1
+    ],
+    "live": true,
+    "mass": "Charger",
+    "side": "south"
+  },
+  {
+    "name": "Socket_collar_dock",
+    "kind": "collar",
+    "id": "dock",
+    "position": [
+      0,
+      7.5,
+      -8
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": null,
+    "live": true,
+    "mass": "Arm",
+    "side": "free"
+  },
+  {
+    "name": "Socket_window_chamber",
+    "kind": "window",
+    "id": "chamber",
+    "position": [
+      0,
+      12,
+      -10
+    ],
+    "normal": [
+      0,
+      0,
+      -1
+    ],
+    "size": [
+      4,
+      0.3
+    ],
+    "live": true,
+    "mass": "Chamber",
+    "side": "south"
+  }
+]

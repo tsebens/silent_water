@@ -24,5 +24,9 @@
   "diver_lock",
   "dock"
  ],
- "warnings": []
+ "warnings": [],
+ "stamp": {
+  "geometry": "ad5e59f9a4a65da7",
+  "materials": "4d3590fb7f6ec238"
+ }
 }

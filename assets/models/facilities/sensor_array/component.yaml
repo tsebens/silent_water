@@ -1,10 +1,10 @@
 slug: sensor_array
 group: facilities
 kind: facility
-summary: 'Sensor array: an unmanned seabed site. Ribbed concrete node vault on a plinth with a cable bay, a beacon
-  mast with pinger and red beacon, two work lights, six sensor_post instances in a fan, armoured cables (cable_2
-  cut) and service_hatch instances at the node and cable bay. Static; anchors only (service point ids, node, sub_hover,
-  beacon).'
+summary: 'Sensor array: an unmanned seabed site. A baked, kiln-modelled node building (ribbed concrete vault on
+  a plinth with a steel cable bay), a beacon mast with pinger and red beacon, two work lights, six sensor_post instances
+  in a fan, a cable_gland at each end of every cable (the cables are laid at runtime, gland to gland) and service_hatch
+  instances at the node and cable bay. Static; anchors only (service point ids, node, sub_hover, beacon).'
 tags:
 - facility
 - sensor array
@@ -13,6 +13,7 @@ tags:
 - node
 - sensor post
 - cable
+- gland
 - beacon
 - raindrop
 scene: res://assets/models/facilities/sensor_array/sensor_array.tscn
@@ -20,6 +21,7 @@ behaviour:
   script: null
 anchors:
 - beacon
+- cable_2_break
 - cable_splice
 - data_coil
 - node
@@ -40,12 +42,12 @@ mount: 'the program''s site frame: ground at Y=0, front toward -z; sensor posts 
 uses:
 - sensor_post
 - service_hatch
-triangles: 7156
+- cable_gland
+triangles: 10320
 built_by: tools/cadkit/scenes/sensor_array.py
 files:
 - component.yaml
 - review/.gdignore
 - review/cameras.json
 - sensor_array.tscn
-- sensor_array_cables.glb
-- sensor_array_exterior.glb
+- sensor_array_site.glb

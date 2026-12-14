@@ -1,6 +1,8 @@
-[gd_resource type="Resource" script_class="SitingRules" format=3]
+[gd_resource type="Resource" script_class="SitingRules" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/station_gen/siting_rules.gd" id="1_img70"]
+[ext_resource type="Resource" path="res://assets/station_gen/tunnel_kit.tres" id="2_tkit"]
 
 [resource]
 script = ExtResource("1_img70")
+tunnel_kit = ExtResource("2_tkit")

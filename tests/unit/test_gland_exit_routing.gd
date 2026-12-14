@@ -108,7 +108,7 @@ func test_ends_at_glands_and_never_loops_onto_the_route() -> void:
 	expect(o != null, "no viable seed")
 	if o == null:
 		return
-	var reach: float = NetworkStage.JOIN_REACH_M + 10.0
+	var reach: float = CablePath.JOIN_REACH_M + 10.0
 	for l: NetworkLine in o.network.lines:
 		var pl: PackedVector3Array = l.polyline
 		var ends: Array = _ends(o.network, l)
@@ -132,11 +132,11 @@ func test_a_lead_joins_a_route_that_turns_hard_without_a_loop() -> void:
 	route.append(Vector3(0.0, -100.0, t.gland_exit_m + 3.0))
 	for k: int in range(1, 12):
 		route.append(Vector3(3.0 * k, -100.0, t.gland_exit_m + 3.0))
-	var got: Array = NetworkStage._join(route, false, tip, axis, heights, t, 3.0)
+	var got: Array = CablePath.join(route, false, tip, axis, heights, t, 3.0)
 	var lead: PackedVector3Array = got[0]
 	expect(int(got[1]) > 0, "the lead joins past the route's first point")
-	expect(NetworkStage._turning(lead) < PI / 2.0 + 0.3, "lead turns %.0f deg" % rad_to_deg(NetworkStage._turning(lead)))
-	expect(NetworkStage._turning(got[2] as PackedVector3Array) > PI, "joining at the first point would loop")
+	expect(CablePath.turning(lead) < PI / 2.0 + 0.3, "lead turns %.0f deg" % rad_to_deg(CablePath.turning(lead)))
+	expect(CablePath.turning(got[2] as PackedVector3Array) > PI, "joining at the first point would loop")
 	var end: Vector3 = lead[lead.size() - 1]
 	expect_near(end.distance_to(route[int(got[1])]), 0.0, 0.01)
 

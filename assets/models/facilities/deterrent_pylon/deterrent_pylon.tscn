@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://assets/models/facilities/deterrent_pylon/deterrent_pylon.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/deterrent_pylon/tower/deterrent_pylon_tower.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/deterrent_pylon/deterrent_pylon_lamp.glb" id="2"]
 
 [node name="DeterrentPylon" type="Node3D"]
@@ -20,52 +20,52 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14.5, 0)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.25, 0)
 
 [node name="Lamp00" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.35388)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 2.39)
 
 [node name="Lamp01" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.92388, 0, 0.382683, 0, 1, 0, -0.382683, 0, 0.92388, 0.900793, 0, 2.17471)
+transform = Transform3D(0.92388, 0, 0.382683, 0, 1, 0, -0.382683, 0, 0.92388, 0.914613, 0, 2.20807)
 
 [node name="Lamp02" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 1.66445, 0, 1.66445)
+transform = Transform3D(0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, 0.707107, 1.68999, 0, 1.68999)
 
 [node name="Lamp03" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.382683, 0, 0.92388, 0, 1, 0, -0.92388, 0, 0.382683, 2.17471, 0, 0.900793)
+transform = Transform3D(0.382683, 0, 0.92388, 0, 1, 0, -0.92388, 0, 0.382683, 2.20807, 0, 0.914613)
 
 [node name="Lamp04" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 2.35388, 0, 1.44134e-16)
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 2.39, 0, 1.46345e-16)
 
 [node name="Lamp05" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.382683, 0, 0.92388, 0, 1, 0, -0.92388, 0, -0.382683, 2.17471, 0, -0.900793)
+transform = Transform3D(-0.382683, 0, 0.92388, 0, 1, 0, -0.92388, 0, -0.382683, 2.20807, 0, -0.914613)
 
 [node name="Lamp06" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, 1.66445, 0, -1.66445)
+transform = Transform3D(-0.707107, 0, 0.707107, 0, 1, 0, -0.707107, 0, -0.707107, 1.68999, 0, -1.68999)
 
 [node name="Lamp07" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.92388, 0, 0.382683, 0, 1, 0, -0.382683, 0, -0.92388, 0.900793, 0, -2.17471)
+transform = Transform3D(-0.92388, 0, 0.382683, 0, 1, 0, -0.382683, 0, -0.92388, 0.914613, 0, -2.20807)
 
 [node name="Lamp08" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 2.88268e-16, 0, -2.35388)
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 2.92691e-16, 0, -2.39)
 
 [node name="Lamp09" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.92388, 0, -0.382683, 0, 1, 0, 0.382683, 0, -0.92388, -0.900793, 0, -2.17471)
+transform = Transform3D(-0.92388, 0, -0.382683, 0, 1, 0, 0.382683, 0, -0.92388, -0.914613, 0, -2.20807)
 
 [node name="Lamp10" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, -1.66445, 0, -1.66445)
+transform = Transform3D(-0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, -0.707107, -1.68999, 0, -1.68999)
 
 [node name="Lamp11" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-0.382683, 0, -0.92388, 0, 1, 0, 0.92388, 0, -0.382683, -2.17471, 0, -0.900793)
+transform = Transform3D(-0.382683, 0, -0.92388, 0, 1, 0, 0.92388, 0, -0.382683, -2.20807, 0, -0.914613)
 
 [node name="Lamp12" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(-1.83697e-16, 0, -1, 0, 1, 0, 1, 0, -1.83697e-16, -2.35388, 0, -4.32402e-16)
+transform = Transform3D(-1.83697e-16, 0, -1, 0, 1, 0, 1, 0, -1.83697e-16, -2.39, 0, -4.39036e-16)
 
 [node name="Lamp13" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.382683, 0, -0.92388, 0, 1, 0, 0.92388, 0, 0.382683, -2.17471, 0, 0.900793)
+transform = Transform3D(0.382683, 0, -0.92388, 0, 1, 0, 0.92388, 0, 0.382683, -2.20807, 0, 0.914613)
 
 [node name="Lamp14" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -1.66445, 0, 1.66445)
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, -1.68999, 0, 1.68999)
 
 [node name="Lamp15" parent="LampRing" instance=ExtResource("2")]
-transform = Transform3D(0.92388, 0, -0.382683, 0, 1, 0, 0.382683, 0, 0.92388, -0.900793, 0, 2.17471)
+transform = Transform3D(0.92388, 0, -0.382683, 0, 1, 0, 0.382683, 0, 0.92388, -0.914613, 0, 2.20807)
 
 [node name="NetworkControl" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 7.5, 0)
