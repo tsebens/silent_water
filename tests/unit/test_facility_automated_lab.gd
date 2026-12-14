@@ -122,6 +122,8 @@ func test_site_bounds() -> void:
 func test_no_node_has_a_script_of_its_own() -> void:
 	var lab: Node3D = _load()
 	for n: String in ["Exterior", "Pod", "Masts", "Cables", "DryCube"]:
-		expect(lab.get_node(n).get_script() == null, "%s has no script" % n)
+		# The baked pod's root carries SurfaceMaterialMap, which only puts materials on its surfaces.
+		var node: Node = lab.get_node(n)
+		expect(node.get_script() == null or node is SurfaceMaterialMap, "%s has no script" % n)
 	expect(lab.get_script() == null, "the lab has no script")
 	lab.queue_free()

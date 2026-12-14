@@ -109,3 +109,10 @@ structures:
     program: tools/structure_kit/structures/access_cube_plinth.kiln.js
     asset: assets/models/facilities/dry_cube/plinth
     bake: {size: 1024}
+
+  # The automated lab's pod: a concrete gable armoured with steel bands, ridge slats and bay frames (#2429).
+  automated_lab_pod:
+    program: tools/structure_kit/structures/automated_lab_pod.kiln.js
+    asset: assets/models/facilities/automated_lab/pod
+    bake: {bevel_m: 0.012, edge_m: 0.05}
+    materials: *worn_steel
