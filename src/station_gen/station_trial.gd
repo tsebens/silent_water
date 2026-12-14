@@ -43,7 +43,8 @@ class Setup:
 	## reaches the terrain, so tuning siting or anything else past step 2 keeps the key.
 	func terrain_key(station_recipe: CompoundRecipe, seed_value: int) -> int:
 		var e: StationEntry = station_recipe.site_entry()
-		var parts: Array = [seed_value, e.id, e.depth_band, e.footprint_m, e.max_relief_m, replace_id]
+		var parts: Array = [seed_value, e.id, e.depth_band, e.footprint_m, e.max_relief_m, e.core_m, e.levels_footprint,
+				replace_id]
 		for a: FeatureAttractor in e.attractors:
 			parts.append([a.feature, a.max_m, a.weight])
 		return hash(parts)
