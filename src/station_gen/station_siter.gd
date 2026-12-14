@@ -8,8 +8,8 @@ extends RefCounted
 ## to one already placed, deferring a slot whose apart rule names a kind not yet placed, larger shells first. Each
 ## slot takes the best-scoring shell, centre and quarter turn on a lattice around the site that passes every hard
 ## rule: inside the site; clear of other structures and of the dock's approach; a required feature near; its apart
-## rules met; every required tunnel within length; able to stand there (the ground's relief within the shell's
-## tallest stilts, and a cantilever's overhang over a drop).
+## rules met; every required tunnel within length and within the climb its ramp and shaft can make; able to stand
+## there (the ground's relief within the shell's tallest stilts, and a cantilever's overhang over a drop).
 ## The score rewards preferred site tags, a preferred feature within reach, a dock's approach over a drop, short
 ## tunnels, facing sockets and staying central, plus seeded noise.
 ##
@@ -304,6 +304,15 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 	spot.rect = rect
 	if not _stand(spot):
 		return null
+	var kit: TunnelKit = rules.kit()
+	for l: CompoundRecipe.Link in recipe.links:
+		var other: StringName = l.b if l.a == slot.id else (l.a if l.b == slot.id else &"")
+		var p: Spot = _spot(placed, other)
+		if p == null or not l.required:
+			continue
+		var run: float = maxf(0.0, float(_link(def, c, turns, p)[0]) - kit.port_run_m * 2.0)
+		if absf(spot.base_y - p.base_y) > run * kit.max_slope + kit.shaft_max_m:
+			return _reject("tunnel too steep")
 	if def.kind == &"dock":
 		for p: Spot in placed:
 			if _approach(spot).intersects(p.rect):
