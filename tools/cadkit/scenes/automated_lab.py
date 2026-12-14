@@ -16,7 +16,7 @@ import math
 
 import build123d as bd
 
-from cadkit import site as site_mod
+from cadkit import blender_bake, site as site_mod
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, ngon_prism
@@ -26,6 +26,10 @@ SLUG, GROUP = "automated_lab", "facilities"
 USES = ["service_hatch", "dry_cube", "scan_module", "sweep_module", "probe_module", "camera_module"]
 PROGRAM = REPO / "assets/models/facilities/automated_lab/program.yaml"
 BUDGET = 60000
+# The exterior (pod, housings, plinths) takes cadkit's baked route (#2429, docs/asset_process.md 8.4): its edges are
+# filleted on a high-poly and baked to maps, and its roles take worn looks.
+BAKE = {"target_triangles": 9000, "cap": 20000, "fillet_mm": 6}
+LOOKS = {"infra_metal": "painted_steel", "infra_metal_light": "painted_steel", "concrete": "concrete_cast"}
 
 # the wedge: all from the program's pod element, in mm
 PLINTH_STEP_H, PLINTH_INSET = 150.0, 100.0        # the plinth's lower slab, and the inset of its upper slab
@@ -385,7 +389,8 @@ def build() -> dict:
                    Solid(masts["ridge_mast"], "trim_black"), Solid(masts["beacon"], "infra_lamp_red"),
                    Solid(masts["work_lights"], "trim_black"), Solid(masts["work_lamps"], "infra_lamp_amber")]
     cable_solids = [Solid(cables["lab_link"], "concrete_dark"), Solid(cables["network_in"], "concrete_dark")]
-    r_ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "AutomatedLabExterior")
+    r_ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "AutomatedLabExterior", bake=BAKE)
+    blender_bake.set_looks(d / f"{SLUG}_exterior.glb", LOOKS)
     r_mast = export_solids_glb(mast_solids, d / f"{SLUG}_masts.glb", "AutomatedLabMasts")
     r_cab = export_solids_glb(cable_solids, d / f"{SLUG}_cables.glb", "AutomatedLabCables")
     own = r_ext["triangles"] + r_mast["triangles"] + r_cab["triangles"]
