@@ -12,7 +12,9 @@ extends RefCounted
 ## - **Behind the top's front** the silt banks steeply back up to the ground as it was.
 ## - Where the rock fades (an open end's taper, or no ground to hold it up) the cut fades with it.
 ##
-## The cut only lowers the ground. Several formations: the lowest cut wins.
+## The cut only lowers the ground. Several formations (both walls of a chasm, say): each point takes the cut of the
+## guide it is nearest to, blended over a few metres ([constant BLEND_M]), so a wall's cut in front of its foot never
+## runs on up the far wall.
 
 ## How far behind the prototype's limit the cut stays, for the weathering that comes after the limit (weak beds,
 ## flutes, joint jitter) and the bend of the cut lines.
@@ -32,6 +34,8 @@ const EASE_PAST_FOOT_M: float = 14.0
 const REACH_M: float = 90.0
 ## Spacing of the profile samples along the guide.
 const STEP_M: float = 2.0
+## Where several formations reach a point, a farther one's cut counts e^(-extra distance / this).
+const BLEND_M: float = 4.0
 
 
 ## What the cut needs along one formation's guide, one entry per sample (every [member step_m] along the guide; heights
@@ -210,19 +214,39 @@ class Field:
 				out.append(pi)
 		return out
 
-	## The ground at world (x, z), natural height `natural`, after the cut of every formation (or of those in `only`).
+	## The ground at world (x, z), natural height `natural`, after the cut of every formation (or of those in `only`):
+	## the cuts of the formations whose guides reach the point, weighted by how near each guide is.
 	func height_at(x: float, z: float, natural: float, only: PackedInt32Array = PackedInt32Array()) -> float:
 		var q: Vector2 = Vector2(x, z)
-		var out: float = natural
 		var count: int = only.size() if not only.is_empty() else profiles.size()
+		var cuts: PackedFloat32Array = PackedFloat32Array()
+		var dists: PackedFloat32Array = PackedFloat32Array()
+		var nearest: float = INF
 		for k: int in count:
 			var pi: int = only[k] if not only.is_empty() else k
 			if reach[pi].has_point(q):
-				out = minf(out, _lowered(pi, q, natural))
-		return out
+				var c: Vector2 = _cut(pi, q, natural)
+				if is_finite(c.y):
+					cuts.append(c.x)
+					dists.append(c.y)
+					nearest = minf(nearest, c.y)
+		if cuts.size() == 1:
+			return natural - cuts[0]
+		var num: float = 0.0
+		var den: float = 0.0
+		for k: int in cuts.size():
+			var wk: float = exp(-(dists[k] - nearest) / BLEND_M)
+			num += wk * cuts[k]
+			den += wk
+		return natural - (num / den if den > 0.0 else 0.0)
 
 	## One formation's cut at q, from its nearest sample within reach.
 	func _lowered(pi: int, q: Vector2, natural: float) -> float:
+		return natural - _cut(pi, q, natural).x
+
+	## How deep one formation cuts at q (x, from its nearest sample within reach), and how far q is from its guide
+	## (y: |v|; INF where the guide does not reach, past an open end or beyond [constant REACH_M]).
+	func _cut(pi: int, q: Vector2, natural: float) -> Vector2:
 		var p: Profile = profiles[pi]
 		var b: Dictionary = bins[pi]
 		var r: int = ceili(REACH_M / BIN_M)
@@ -240,7 +264,7 @@ class Field:
 						best_d = d2
 						i = j
 		if i < 0:
-			return natural
+			return Vector2(0.0, INF)
 		var n: int = p.size()
 		var along: float = (q - p.line[i]).dot(p.tangent[i]) / p.step_m
 		# Between this sample and its neighbour on the side the point lies.
@@ -248,16 +272,17 @@ class Field:
 		var a: float = along
 		if along < 0.0:
 			if not p.closed and i == 0:
-				return natural  # past the open start: no rock there
+				return Vector2(0.0, INF)  # past the open start: no rock there
 			i0 = posmod(i - 1, n)
 			a = 1.0 + along
 		elif not p.closed and i == n - 1:
-			return natural  # past the open end
+			return Vector2(0.0, INF)  # past the open end
 		a = clampf(a, 0.0, 1.0)
 		var i1: int = (i0 + 1) % n
 		var org: Vector2 = p.line[i0].lerp(p.line[i1], a)
 		var nrm: Vector2 = p.normal[i0].lerp(p.normal[i1], a).normalized()
-		return p.lowered(i0, a, (q - org).dot(nrm), natural)
+		var v: float = (q - org).dot(nrm)
+		return Vector2(natural - p.lowered(i0, a, v, natural), absf(v))
 
 
 ## The macro height grid after the cut: a new grid, `height` itself is left as it was.
@@ -267,6 +292,12 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 	var mark: PackedInt32Array = PackedInt32Array()
 	mark.resize(height.nx * height.nz)
 	mark.fill(-1)
+	# Per cell, the formations that can cut it: one, or (cell -> PackedInt32Array) where several can.
+	var first: PackedInt32Array = PackedInt32Array()
+	first.resize(height.nx * height.nz)
+	first.fill(-1)
+	var more: Dictionary = {}
+	var touched: PackedInt32Array = PackedInt32Array()
 	var cells: PackedInt32Array = PackedInt32Array()
 	for pi: int in field.profiles.size():
 		var p: Profile = field.profiles[pi]
@@ -288,6 +319,15 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 				v += height.cell_m * 0.5
 			i += along
 		for k: int in cells:
-			var w: Vector2 = height.cell_to_world(k % height.nx, k / height.nx)
-			g.data[k] = minf(g.data[k], field._lowered(pi, w, height.data[k]))
+			if first[k] < 0:
+				first[k] = pi
+				touched.append(k)
+			else:
+				var l: PackedInt32Array = more.get(k, PackedInt32Array([first[k]])) as PackedInt32Array
+				l.append(pi)
+				more[k] = l
+	for k: int in touched:
+		var w: Vector2 = height.cell_to_world(k % height.nx, k / height.nx)
+		var only: PackedInt32Array = more.get(k, PackedInt32Array([first[k]])) as PackedInt32Array
+		g.data[k] = minf(g.data[k], field.height_at(w.x, w.y, height.data[k], only))
 	return g

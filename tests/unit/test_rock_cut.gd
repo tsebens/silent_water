@@ -59,6 +59,55 @@ func test_the_cut_only_lowers_and_lays_a_floor_at_the_foot() -> void:
 	expect_near(at.call(85.0) as float, nat.call(85.0) as float, 0.05, "far out in front, the ground stays")
 
 
+## A trench along x: walls at z = 0 (facing +z) and z = 40 (facing -z), a narrow floor between that rises 15 m
+## towards the second wall, so that wall's foot lies well above the first's.
+func _trench() -> TerrainGrid:
+	var g: TerrainGrid = TerrainGrid.create(48, 40, CELL_M)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var p: Vector2 = g.cell_to_world(i, j)
+			var sb: float = smoothstep(30.0, 50.0, p.y)
+			g.data[g.index(i, j)] = -100.0 - 60.0 * smoothstep(-10.0, 10.0, p.y) + 60.0 * sb \
+					+ 15.0 * clampf((p.y - 5.0) / 30.0, 0.0, 1.0) * (1.0 - sb)
+	return g
+
+
+func test_each_wall_of_a_trench_keeps_its_own_cut() -> void:
+	var g: TerrainGrid = _trench()
+	var got: Array = _cut(g)
+	var fms: Array[RockFormations.Formation] = got[0] as Array[RockFormations.Formation]
+	expect_eq(fms.size(), 2, "both walls are found")
+	if fms.size() != 2:
+		return
+	var both: RockCut.Field = RockCut.Field.make(fms)
+	var cut: TerrainGrid = (got[1] as RockCut.Result).height
+	var checked: int = 0
+	var bad: int = 0
+	for k: int in 2:
+		var own: RockCut.Field = RockCut.Field.from_profiles([fms[k].cut] as Array[RockCut.Profile])
+		var other: RockCut.Profile = fms[1 - k].cut
+		var mine: RockCut.Profile = fms[k].cut
+		for j: int in g.nz:
+			for i: int in range(10, g.nx - 10):
+				var w: Vector2 = g.cell_to_world(i, j)
+				var d_mine: float = _dist(mine, w)
+				if d_mine > 40.0 or _dist(other, w) < d_mine + 16.0:
+					continue
+				checked += 1
+				var alone: float = own.height_at(w.x, w.y, g.data[g.index(i, j)])
+				if both.height_at(w.x, w.y, g.data[g.index(i, j)]) < alone - 0.5 or cut.data[g.index(i, j)] < alone - 0.5:
+					bad += 1
+	expect(checked > 50, "points well nearer one wall: %d" % checked)
+	expect_eq(bad, 0, "where one wall is well nearer, the far wall's cut does not dig it down")
+
+
+func _dist(p: RockCut.Profile, w: Vector2) -> float:
+	var best: float = INF
+	for q: Vector2 in p.line:
+		best = minf(best, q.distance_to(w))
+	return best
+
+
 func test_no_carved_face_is_hidden_by_the_cut_ground() -> void:
 	var g: TerrainGrid = _scarp()
 	var got: Array = _cut(g)

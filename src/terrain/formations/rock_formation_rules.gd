@@ -10,7 +10,10 @@ extends Resource
 @export_range(5.0, 80.0, 0.5) var steep_deg: float = 24.0
 ## A steep patch of fewer cells than this is left bare.
 @export_range(1, 400) var min_cells: int = 6
-## Steep ground nearer a chasm or tributary footprint than this is a chasm wall, dressed later (M36.7), not here.
+## Off: steep ground near a chasm or tributary is left bare (as before M36.7).
+@export var chasm_walls: bool = true
+## A guide most of whose samples lie nearer a chasm or tributary footprint than this is a chasm wall (kind &"chasm":
+## it takes the rim cap, [member rim]). Without [member chasm_walls], steep ground this near is left bare.
 @export_range(0.0, 400.0, 5.0) var chasm_clear_m: float = 60.0
 ## Steep ground within this share of a seamount's radius beyond the radius is its flank, not dressed yet.
 @export_range(0.0, 2.0, 0.05) var seamount_clear_frac: float = 0.3
