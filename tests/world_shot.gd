@@ -667,7 +667,8 @@ func _sheet_captioned(shots: Array[Image], captions: Array[String]) -> Image:
 	return img
 
 
-## Quit once the terrain's worker jobs are done (a job still running at shutdown aborts the engine).
+## Quit once the terrain's worker jobs are done: the engine stops its script threads before the scene tree's exit
+## notifications run, so a job still running at shutdown aborts it ([method TerrainSite.drain_all]).
 func _quit(code: int) -> void:
 	var site: TerrainSite = _game.site if _game != null else null
 	if site != null and site.formations != null:
