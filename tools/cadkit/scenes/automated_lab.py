@@ -420,8 +420,8 @@ def build() -> dict:
 
     s = Scene("AutomatedLab")
     s.node("Exterior", type_="Node3D")
-    s.node("Plinth", parent="Exterior", instance=res(PLINTH_DIR / "automated_lab_plinth.tscn"))
-    s.node("CubePlinth", parent="Exterior", instance=res(CUBE_PLINTH_DIR / "access_cube_plinth.tscn"),
+    s.node("Plinth", parent="Exterior", instance="res://assets/models/facilities/automated_lab/plinth/automated_lab_plinth.tscn")
+    s.node("CubePlinth", parent="Exterior", instance="res://assets/models/facilities/dry_cube/plinth/access_cube_plinth.tscn",
            props={"transform": Xform(origin=(cx / 1000, 0.0, cz / 1000))})
     s.node("Pod", instance=r_pod["glb"])
     s.node("Masts", instance=r_mast["glb"])
