@@ -109,7 +109,8 @@ func test_hatches_sit_on_the_gable_ends() -> void:
 func test_site_bounds() -> void:
 	var lab: Node3D = _load()
 	var ext: AABB = _aabb_of(lab, lab.get_node("Exterior") as Node3D)
-	expect(absf(ext.position.y) < 0.05, "the plinth is on the ground (%.3f)" % ext.position.y)
+	# The baked plinths carry a skirt below the seabed.
+	expect(ext.position.y <= 0.05 and ext.position.y >= -0.45, "the plinth is on the ground (%.3f)" % ext.position.y)
 	expect(absf(ext.position.x + 2.6) < 0.1 and absf(ext.end.x - 3.9) < 0.1, "the plinths span x -2.6..3.9 (%s)" % ext)
 	var pod: AABB = _aabb_of(lab, lab.get_node("Pod") as Node3D)
 	expect(absf(pod.end.y - 1.62) < 0.15, "the ribbed ridge tops out near 1.6 m (%.3f)" % pod.end.y)
