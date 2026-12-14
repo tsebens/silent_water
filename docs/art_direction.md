@@ -91,14 +91,17 @@ Interior surfaces (hull shell, deck, hatch and fittings) share one procedural ma
 
 ## The expedition ship
 
-The operational deck's look is locked in `assets/models/concepts/expedition_ship/deck/concept/` (Tristan,
-2026-12-14, #2453). It sits between the stations' brutalism and the sub's modern interior: a clean, panelled,
-cove-lit working deck, competent and cared for, aged by decades at sea, with exposed conduit runs. Never rusty or
-derelict, and never so sleek it reads as a spaceship or a hospital.
+The operational deck's concept is locked in `assets/models/concepts/expedition_ship/deck/concept/` (Tristan,
+2026-12-14, #2453). The deck is **home base**: bright, calm, pleasant and appealing, deliberately distinct from the
+dark, oppressive dives, while still a competent working ship.
 
-- **Colour adds texture.** Restrained colour on paint and trim (painted frames and railings, colour-banded conduit,
-  coloured equipment) gives depth to otherwise monochrome steel. Use **several distinct hues, not only orange**
-  (Tristan, 2026-12-14). Cyan stays reserved for information, and the light rules above still hold.
+- **Light:** daylight through skylights in the sloped ceiling panels, mixed with warm-white interior light. Light
+  wear only; never dingy or cave-like.
+- **Colour adds texture.** Cream and off-white panels between forest-green structural ribs; signal-yellow railings,
+  green-teal lockers, oxide-red safety points, a slate-blue gantry, colour-banded conduit, a few plants. Use
+  **several distinct hues, not only orange** (Tristan, 2026-12-14); orange stays on the sub and safety details.
+  Cyan stays reserved for information.
+- **Layout:** open plan, asymmetric, with varied levels; the sub and the map table are the two focal points.
 
 ## Props and equipment
 
