@@ -3,7 +3,7 @@
 [ext_resource type="Texture2D" path="res://assets/models/facilities/air_depot/works/maps/air_depot_works_normal.png" id="1"]
 [ext_resource type="Texture2D" path="res://assets/models/facilities/air_depot/works/maps/air_depot_works_ao.png" id="2"]
 [ext_resource type="Texture2D" path="res://assets/models/facilities/air_depot/works/maps/air_depot_works_edges.png" id="3"]
-[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4"]
+[ext_resource type="Material" path="res://assets/palette/looks/plate_steel.tres" id="4"]
 [ext_resource type="Script" path="res://src/palette/material_instance.gd" id="5"]
 
 [resource]
@@ -13,6 +13,5 @@ parent = ExtResource("4")
 overrides = {
 &"ao_map": ExtResource("2"),
 &"baked_normal": ExtResource("1"),
-&"edge_map": ExtResource("3"),
-&"tile": 141.8
+&"edge_map": ExtResource("3")
 }

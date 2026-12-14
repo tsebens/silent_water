@@ -42,8 +42,8 @@ structures:
     detail: lean
     asset: assets/models/facilities/dry_cube/shell
     materials: &worn_steel
-      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
-      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal: {look: plate_steel, name: steel_worn}
+      infra_metal_light: {look: plate_steel, name: steel_worn}
 
   access_cube_slab:
     program: tools/kiln_kit/structures/access_cube_slab.kiln.js
@@ -73,8 +73,8 @@ structures:
     asset: assets/models/facilities/sensor_array/node
     bake: {bevel_m: 0.04, edge_m: 0.18}
     materials:
-      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
-      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal: {look: plate_steel, name: steel_worn}
+      infra_metal_light: {look: plate_steel, name: steel_worn}
 
   drone_bay_hangar:
     program: tools/structure_kit/structures/drone_bay_hangar.kiln.js
@@ -87,9 +87,9 @@ structures:
     asset: assets/models/facilities/air_depot/works
     bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
     materials:
-      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
-      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
-      pipe_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal: {look: plate_steel, name: steel_worn}
+      infra_metal_light: {look: plate_steel, name: steel_worn}
+      pipe_metal: {look: plate_steel, name: steel_worn}
 
   # The deterrent pylon: plinth, column, fins, collar, emitter and mast (#2428).
   deterrent_pylon_tower:
@@ -97,3 +97,15 @@ structures:
     asset: assets/models/facilities/deterrent_pylon/tower
     bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
     materials: *worn_steel
+
+  # The automated lab's stepped plinth (#2429).
+  automated_lab_plinth:
+    program: tools/structure_kit/structures/automated_lab_plinth.kiln.js
+    asset: assets/models/facilities/automated_lab/plinth
+    bake: {bevel_m: 0.02, edge_m: 0.08, size: 1024}
+
+  # The access cube's plinth alone, for sites that instance the `dry_cube` scene (#2452).
+  access_cube_plinth:
+    program: tools/structure_kit/structures/access_cube_plinth.kiln.js
+    asset: assets/models/facilities/dry_cube/plinth
+    bake: {size: 1024}

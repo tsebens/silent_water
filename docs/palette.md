@@ -133,8 +133,8 @@ on its own shader, `assets/palette/shaders/steel_wear.gdshader`. That shader sam
 concrete one does), so the paint grain stays the same size on a hatch and on a twenty-metre bottle and no per-asset
 `tile` is needed. Rust comes in patches (`rust_cover`, `rust_patch_m`), gathers on baked edges and in creases
 (`rust_edges`, `rust_crevice`) and runs down walls (`rust_runs`); a primer rim shows round each patch (`primer_rim`);
-silt settles on up-facing steel (the `silt` group). `debug_view` shows each mask. It is used by nothing yet and is
-Tristan's to accept or replace.
+silt settles on up-facing steel (the `silt` group). `debug_view` shows each mask. The baked structures' steel and the automated lab's pod use it
+(`tools/structure_kit/structures.yaml`); it is Tristan's to tune or replace.
 
 Concrete has looks as well, on `assets/materials/shaders/concrete_wear.gdshader` (`tools/kiln_spike/README.md`, "The power
 plant"): `concrete_cast` (board-marked, cast in place), `concrete_panel` (steel-panel formed, the plant hall's walls) and
