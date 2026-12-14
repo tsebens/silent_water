@@ -55,6 +55,7 @@ hall (#2364's concept and program) rebuilt with the kit: 69 lines against the ha
 - **Network cables are not modelled.** The network's construction routine lays them at runtime. A structure offers
   a gland socket (`Socket_gland_<id>`, +Z out along the cable, with the gland part's gauge recorded) and nothing more.
   `pipeRun` is for the structure's own fixed plumbing.
+  A site's own cables are laid the same way, between two glands (`docs/asset_process.md`, 10.6).
 - **Where the kit stops.** Anything with behaviour, or that many structures share, is its own scene and the kit only
   marks its place: tunnel segments (`tunnelPort`), the docking collar (`mount` or `anchor`, kind `collar`; the scene is
   `assets/models/facility_parts/docking_collar`, placed with its +Z on the socket's), ladders (`ladder`: rung spacing,

@@ -89,3 +89,32 @@ func test_no_node_has_a_script() -> void:
 		expect(n.get_script() == null or n is SurfaceMaterialMap, "%s has no script" % n.name)
 		stack.append_array(n.get_children())
 	site.queue_free()
+
+
+## The model builds no cables: every post's cable is a pair of glands, laid between them when the site is placed (#2464).
+func test_cables_are_gland_pairs_laid_clear_of_the_building() -> void:
+	var site: Node3D = _load()
+	expect(site.get_node_or_null("Cables") == null, "the scene carries no built cables")
+	var found: Dictionary = SiteCables.pairs(site)
+	expect(found.size() == 6, "six cables, one per post (%d)" % found.size())
+	expect(site.get_node_or_null("Gland_power_in") != null, "the network feed's gland is on the plinth")
+	var cables: SiteCables = SiteCables.lay_for(site)
+	# The node's plinth, in plan: nothing but a cable's first step out of its gland is over it.
+	var plinth: Rect2 = Rect2(-5.0, -4.0, 10.0, 8.0)
+	for n: int in range(1, 7):
+		var cable: String = "cable_%d" % n
+		var pts: PackedVector3Array = cables.cable_points(cable)
+		expect(pts.size() > 10, "%s is laid" % cable)
+		if pts.is_empty():
+			continue
+		var post: Node3D = site.get_node("Post%d" % n) as Node3D
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[pts.size() - 1]
+		expect(absf(a.z + 4.35) < 0.05 and plinth.grow(0.5).has_point(Vector2(a.x, a.z)), "%s starts at its plinth gland (%s)" % [cable, a])
+		expect(Vector2(b.x - post.position.x, b.z - post.position.z).length() < 1.5, "%s ends at its post (%s)" % [cable, b])
+		var inside: int = 0
+		for p: Vector3 in pts:
+			if plinth.grow(-0.01).has_point(Vector2(p.x, p.z)):
+				inside += 1
+		expect(inside == 0, "%s does not pass through the building (%d samples inside the plinth)" % [cable, inside])
+	site.free()

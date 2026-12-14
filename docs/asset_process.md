@@ -738,6 +738,15 @@ the arm's underside, the hatch is under it); and the approach corridor at the su
 reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
 station's reads `cadkit.facility.load`.
 
+**A site's cables are laid, not modelled** (#2463, #2464). A cable is a pair of `cable_gland` instances that are
+direct children of the site scene, named `Gland_<cable>_a` and `Gland_<cable>_b`; the build script places the glands
+(on a baked structure, on its `kit.gland` sockets) and exports no cable. When the site is placed,
+`SiteCables.lay_for(scene, terrain)` (`src/network/site_cables.gd`) lays each cable between its two glands with the
+logic that lays the network's lines: `CablePath` plans the run out of each gland's axis, `CableRun` settles it on
+the ground and draws it, `CableBed` drapes it over a cable already laid. The gland's size (field, trunk, hub) is
+the cable's gauge. `tests/scene_shot.gd` lays them too, so review renders show them. The sensor array is built this
+way; the automated lab, the drone bay and the air depot still export cable solids (#2465).
+
 ## 11. Organic assets
 
 Creatures, plants and corals in the `organics` group (Tristan, 2026-11-29). There are too many of them to wait on
