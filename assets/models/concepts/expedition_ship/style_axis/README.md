@@ -56,3 +56,14 @@ wanted more widely: restrained, but enough to give texture and depth to otherwis
 `round4/round4.py` repaints round 3's shot 1 (camera and architecture kept) with shot 2 as a second reference: the
 maintenance terminal at the fore railing facing the sub, shot 2's warm painted frames, banded conduit and amber
 lights, and a little less grime. Three variants; the sub kept shot 1's battered look in all three.
+
+**Reopened (Tristan, 2026-12-14):** the locked hero still feels too dingy, dark and cave-like. The ship is home base:
+it should feel pleasant and appealing, distinct from the dark, oppressive dives.
+
+## Round 5 (2026-12-14): home base
+
+`round5/round5.py` repaints round 4's `hero_v3` (camera and architecture kept) five ways: `a_cleaner` (less wear,
+more light), `b_warm_lit` (bright warm evening-hangar light, off-white panels), `c_colourful` (several functional
+hues: yellow railings, teal-green lockers, oxide-red safety points, slate-blue gantry), `d_homely` (signs of a crew
+living here: coffee station, rug, plants, jackets, framed pictures) and `e_skylight` (a skylight strip with morning
+daylight). The sub kept the reference's battered look in all five.

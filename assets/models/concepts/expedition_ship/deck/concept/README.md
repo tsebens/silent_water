@@ -1,6 +1,6 @@
 # Expedition ship: operational deck, look reference
 
-`deck_look.jpg`: locked by Tristan on 2026-12-14 (#2453) as the look and broad layout of the operational deck.
+`deck_look.jpg`: locked by Tristan on 2026-12-14 (#2453), **then reopened the same day** as too dingy and dark (round 5 in `../../style_axis/`). Until a new pick, read it for layout only. It was locked as the look and broad layout of the operational deck.
 It is round 4's `hero_v3` from `../../style_axis/`, where the rounds that led to it are kept.
 
 - **Look:** step 4 of the industrial-to-sleek axis (clean, panelled, chamfered, cove-lit, competent), aged by decades
