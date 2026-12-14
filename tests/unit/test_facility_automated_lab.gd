@@ -109,9 +109,11 @@ func test_hatches_sit_on_the_gable_ends() -> void:
 func test_site_bounds() -> void:
 	var lab: Node3D = _load()
 	var ext: AABB = _aabb_of(lab, lab.get_node("Exterior") as Node3D)
-	expect(absf(ext.position.y) < 0.05, "the plinth is on the ground (%.3f)" % ext.position.y)
+	# The baked plinths carry a skirt below the seabed.
+	expect(ext.position.y <= 0.05 and ext.position.y >= -0.45, "the plinth is on the ground (%.3f)" % ext.position.y)
 	expect(absf(ext.position.x + 2.6) < 0.1 and absf(ext.end.x - 3.9) < 0.1, "the plinths span x -2.6..3.9 (%s)" % ext)
-	expect(absf(ext.end.y - 1.62) < 0.15, "the ribbed ridge tops out near 1.6 m (%.3f)" % ext.end.y)
+	var pod: AABB = _aabb_of(lab, lab.get_node("Pod") as Node3D)
+	expect(absf(pod.end.y - 1.62) < 0.15, "the ribbed ridge tops out near 1.6 m (%.3f)" % pod.end.y)
 	var masts: AABB = _aabb_of(lab, lab.get_node("Masts") as Node3D)
 	expect(absf(masts.end.y - 2.32) < 0.05, "the beacon tops the ridge mast at 2.32 m (%.3f)" % masts.end.y)
 	lab.queue_free()
@@ -119,7 +121,27 @@ func test_site_bounds() -> void:
 
 func test_no_node_has_a_script_of_its_own() -> void:
 	var lab: Node3D = _load()
-	for n: String in ["Exterior", "Masts", "Cables", "DryCube"]:
-		expect(lab.get_node(n).get_script() == null, "%s has no script" % n)
+	for n: String in ["Exterior", "Pod", "Masts", "Cables", "DryCube"]:
+		# The baked pod's root carries SurfaceMaterialMap, which only puts materials on its surfaces.
+		var node: Node = lab.get_node(n)
+		expect(node.get_script() == null or node is SurfaceMaterialMap, "%s has no script" % n)
 	expect(lab.get_script() == null, "the lab has no script")
+	lab.queue_free()
+
+
+## The link to the access cube is laid gland to gland (#2465): the pod's gland to the cube's south one.
+func test_lab_link_is_laid_between_the_pod_and_the_cube() -> void:
+	var lab: Node3D = _load()
+	expect(lab.get_node_or_null("DryCube/Gland_south") != null and lab.get_node_or_null("DryCube/Gland_north") != null,
+			"the access cube carries a gland on each side")
+	var found: Dictionary = SiteCables.pairs(lab)
+	expect(found.has("lab_link"), "lab_link is a pair of glands (%s)" % [found.keys()])
+	var cables: SiteCables = SiteCables.lay_for(lab)
+	var pts: PackedVector3Array = cables.cable_points("lab_link") if cables != null else PackedVector3Array()
+	expect(pts.size() > 10, "lab_link is laid (%d samples)" % pts.size())
+	if pts.size() > 1:
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[pts.size() - 1]
+		expect(absf(a.x) < 0.05 and absf(a.z - 1.25) < 0.05, "it leaves the pod's north wall (%s)" % a)
+		expect(absf(b.x) < 0.05 and absf(b.z - 8.21) < 0.1 and b.y > 0.6, "it ends in the cube's south gland, above its plinth (%s)" % b)
 	lab.queue_free()

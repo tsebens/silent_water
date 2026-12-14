@@ -7,8 +7,6 @@ extends RefCounted
 ## the same record.
 
 const _SEED_SALT: int = 0x4E57A6E1
-## Sample spacing of a gland lead, metres.
-const LEAD_STEP_M: float = 2.0
 
 
 ## The network sub-seed for a terrain seed.
@@ -111,14 +109,8 @@ static func lead_radius(tuning: NetworkTuning, gauge: int) -> float:
 	return maxf(tuning.min_bend_radius_m, CableGauges.bend_radius_for(gauge))
 
 
-## A line's whole polyline, from plug end to plug end: start lead, the route between the two gland exit points, end lead reversed. An
-## off-map line has no end gland and runs on to its source.
-## How far (m) from a route's end a gland lead may join it instead, to avoid a loop.
-const JOIN_REACH_M: float = 30.0
-## Extra turning (radians) a later join point must save to be chosen over a nearer one.
-const JOIN_SLACK_RAD: float = 0.2
-
-
+## A line's whole polyline, from plug end to plug end: start lead, the route between the two gland exit points, end
+## lead reversed ([method CablePath.assemble]). An off-map line has no end gland and runs on to its source.
 static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, heights: TerrainGrid,
 		tuning: NetworkTuning) -> PackedVector3Array:
 	var ja: NetworkJunction = rec.junction(l.from_junction)
@@ -126,101 +118,18 @@ static func _assemble(rec: NetworkRecord, l: NetworkLine, router: LineRouter, he
 	var a: Vector2 = gland_exit_point(ja, ga, tuning, l.gauge)
 	var radius: float = lead_radius(tuning, l.gauge)
 	var jb: NetworkJunction = rec.junction(l.to_junction) if l.to_junction >= 0 else null
-	var gb: int = -1
+	var end: CablePath.End = null
 	var b: Vector2
 	if jb != null:
-		gb = jb.gland_ids[jb.line_ids.find(l.id)]
+		var gb: int = jb.gland_ids[jb.line_ids.find(l.id)]
 		b = gland_exit_point(jb, gb, tuning, l.gauge)
+		end = gland_end(jb, gb)
 	else:
 		var far: Vector3 = _far_end(rec, l)
 		b = Vector2(far.x, far.z)
-	var route: PackedVector3Array = router.route(a, b)
-	var start: Array = _join(route, false, gland_tip(ja, ga), gland_axis(ja, ga), heights, tuning, radius)
-	var out: PackedVector3Array = start[0]
-	out[0] = gland_tip(ja, ga)
-	out.resize(out.size() - 1)
-	var first: int = start[1]
-	var last: int = route.size() - 1
-	var end_lead: PackedVector3Array = PackedVector3Array()
-	if jb != null:
-		var end: Array = _join(route, true, gland_tip(jb, gb), gland_axis(jb, gb), heights, tuning, radius)
-		end_lead = end[0]
-		end_lead[0] = gland_tip(jb, gb)
-		last = route.size() - 1 - int(end[1])
-	if last < first:
-		# The two joins overlap on a short route: both leads join its ends.
-		out = start[2]
-		out[0] = gland_tip(ja, ga)
-		out.resize(out.size() - 1)
-		first = 0
-		last = route.size() - 1
-		var end_ends: Array = _join(route, true, gland_tip(jb, gb), gland_axis(jb, gb), heights, tuning, radius)
-		end_lead = end_ends[2]
-		end_lead[0] = gland_tip(jb, gb)
-	out.append_array(route.slice(first, last + 1))
-	if jb != null:
-		out.resize(out.size() - 1)
-		for k: int in range(end_lead.size() - 1, -1, -1):
-			out.append(end_lead[k])
-	return out
+	return CablePath.assemble(router.route(a, b), gland_end(ja, ga), end, heights, tuning, radius)
 
 
-## The lead from a gland (plug end [param tip], facing [param axis]) onto one end of [param route], and how many
-## route points it replaces. Of the route points within [constant JOIN_REACH_M] of that end, it joins the one it
-## reaches turning least beyond the heading change it has to make, no tighter than [param radius] (a nearer point
-## wins unless a farther one saves [constant JOIN_SLACK_RAD]). A route that turns hard just after its exit point
-## would otherwise force the stiff lead into a full loop to meet it there (#2309).
-## Returns [lead, points cut, the lead onto the route's very end].
-static func _join(route: PackedVector3Array, at_end: bool, tip: Vector3, axis: Vector2, heights: TerrainGrid,
-		tuning: NetworkTuning, radius: float) -> Array:
-	var n: int = route.size()
-	var base: Vector3 = route[n - 1] if at_end else route[0]
-	var fallback: PackedVector3Array = PackedVector3Array()
-	var best: Array = []
-	var best_excess: float = INF
-	for k: int in range(n - 1):
-		var i: int = n - 1 - k if at_end else k
-		var p: Vector3 = route[i]
-		if k > 0 and Vector2(p.x - base.x, p.z - base.z).length() > JOIN_REACH_M:
-			break
-		var rest: PackedVector3Array = route.slice(0, i + 1) if at_end else route.slice(i)
-		var head: Vector2 = _heading_into(rest, at_end)
-		var lead: PackedVector3Array = GlandLead.build(tip, axis, Vector2(p.x, p.z), head, heights, tuning,
-				LEAD_STEP_M, radius)
-		if k == 0:
-			fallback = lead
-		var need: float = absf(axis.angle_to(head)) if head.length() > 0.0001 else 0.0
-		var excess: float = _turning(lead) - need
-		if excess < best_excess - JOIN_SLACK_RAD:
-			best = [lead, k, fallback]
-			best_excess = excess
-	if best.is_empty():
-		return [fallback, 0, fallback]
-	best[2] = fallback
-	return best
-
-
-## Total plan turning (radians) along [param pl].
-static func _turning(pl: PackedVector3Array) -> float:
-	var total: float = 0.0
-	var prev: Vector2 = Vector2.ZERO
-	for k: int in range(1, pl.size()):
-		var d: Vector2 = Vector2(pl[k].x - pl[k - 1].x, pl[k].z - pl[k - 1].z)
-		if d.length() < 0.001:
-			continue
-		if prev != Vector2.ZERO:
-			total += absf(prev.angle_to(d))
-		prev = d
-	return total
-
-
-## Plan direction the lead at one end of [param route] must arrive with: along the route, away from that end.
-static func _heading_into(route: PackedVector3Array, at_end: bool) -> Vector2:
-	var n: int = route.size()
-	var base: Vector3 = route[n - 1] if at_end else route[0]
-	for k: int in range(1, n):
-		var q: Vector3 = route[n - 1 - k] if at_end else route[k]
-		var d: Vector2 = Vector2(q.x - base.x, q.z - base.z)
-		if d.length() >= 2.0:
-			return d
-	return Vector2.ZERO
+## Gland [param index] on [param j] as a cable end.
+static func gland_end(j: NetworkJunction, index: int) -> CablePath.End:
+	return CablePath.End.at(gland_tip(j, index), gland_axis(j, index))

@@ -55,6 +55,7 @@ hall (#2364's concept and program) rebuilt with the kit: 69 lines against the ha
 - **Network cables are not modelled.** The network's construction routine lays them at runtime. A structure offers
   a gland socket (`Socket_gland_<id>`, +Z out along the cable, with the gland part's gauge recorded) and nothing more.
   `pipeRun` is for the structure's own fixed plumbing.
+  A site's own cables are laid the same way, between two glands (`docs/asset_process.md`, 10.6).
 - **Where the kit stops.** Anything with behaviour, or that many structures share, is its own scene and the kit only
   marks its place: tunnel segments (`tunnelPort`), the docking collar (`mount` or `anchor`, kind `collar`; the scene is
   `assets/models/facility_parts/docking_collar`, placed with its +Z on the socket's), ladders (`ladder`: rung spacing,
@@ -143,7 +144,7 @@ the model into one mesh and drops its empty nodes, which is why the sockets are 
 | `bake.edge_m` | The edge mask's radius: how far wear reaches in from an edge. About a twentieth of the structure's height |
 | `bake.size` | The maps' side in pixels: 2048 up to about 10 m, 4096 for a building |
 | `bake.cage_m`, `ray_m`, `weld_m`, `smooth_deg` | The baker's cage, ray reach, vertex weld and smoothing angle; rarely changed |
-| `materials.<role>` | `look: <name>` binds a look from `assets/palette/looks` to this asset's maps (a `MaterialInstance`, `docs/palette.md`). By default `concrete` takes `concrete_cast` and `concrete_dark` takes `concrete_cast_dark`. `copy: <path>` (rarely needed) copies another asset's wear material and binds the copy to this asset's maps. A role not listed, and without a default, takes its role material |
+| `materials.<role>` | `look: <name>` binds a look from `assets/palette/looks` to this asset's maps (a `MaterialInstance`, `docs/palette.md`). `repeat_m: <metres>` with it, for a look that tiles its surface textures per UV unit (`painted_steel` and the others on `wear_blend.gdshader`), sets the instance's `tile` so one repeat is that many metres on this structure: without it a structure's paint is magnified by its size (a 57 m atlas shows a hatch's paint 23 times too large). By default `concrete` takes `concrete_cast` and `concrete_dark` takes `concrete_cast_dark`. `copy: <path>` (rarely needed) copies another asset's wear material and binds the copy to this asset's maps. A role not listed, and without a default, takes its role material |
 
 **Materials without a bake.** `structure.py materials <slug>` rewrites the materials and the scene from the manifest
 and leaves the mesh and maps alone (`--all` for every structure). Use it after changing a `materials` entry.

@@ -63,7 +63,7 @@ parent = ExtResource("4")
 overrides = {{
 &"ao_map": ExtResource("2"),
 &"baked_normal": ExtResource("1"),
-&"edge_map": ExtResource("3")
+&"edge_map": ExtResource("3"){extra}
 }}
 """
 
@@ -198,6 +198,39 @@ def read_glb(path: Path) -> dict:
     return json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
 
 
+def metres_per_uv(path: Path) -> float:
+    """How many metres one UV unit covers on a baked GLB: the square root of its surface area over its UV area. The
+    bake packs every island at one texel density, so one number describes the whole mesh."""
+    data = path.read_bytes()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    doc, blob = json.loads(data[20:20 + jlen]), data[20 + jlen + 8:]
+
+    def read(i: int) -> list[tuple]:
+        a = doc["accessors"][i]
+        v = doc["bufferViews"][a["bufferView"]]
+        n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[a["type"]]
+        fmt = {5126: "f", 5123: "H", 5125: "I"}[a["componentType"]]
+        size = struct.calcsize(fmt) * n
+        off, stride = v.get("byteOffset", 0) + a.get("byteOffset", 0), v.get("byteStride") or size
+        return [struct.unpack_from(f"<{n}{fmt}", blob, off + k * stride) for k in range(a["count"])]
+
+    area = uv_area = 0.0
+    for mesh in doc["meshes"]:
+        for prim in mesh["primitives"]:
+            pos, uv = read(prim["attributes"]["POSITION"]), read(prim["attributes"]["TEXCOORD_0"])
+            idx = [i[0] for i in read(prim["indices"])] if "indices" in prim else list(range(len(pos)))
+            for k in range(0, len(idx), 3):
+                a, b, c = (pos[idx[k + j]] for j in range(3))
+                e, f = [b[j] - a[j] for j in range(3)], [c[j] - a[j] for j in range(3)]
+                area += 0.5 * ((e[1] * f[2] - e[2] * f[1]) ** 2 + (e[2] * f[0] - e[0] * f[2]) ** 2
+                               + (e[0] * f[1] - e[1] * f[0]) ** 2) ** 0.5
+                a, b, c = (uv[idx[k + j]] for j in range(3))
+                uv_area += 0.5 * abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+    if uv_area <= 0.0:
+        raise Fail(f"{path.name}: no UV area to measure")
+    return (area / uv_area) ** 0.5
+
+
 def triangles_by_role(js: dict) -> dict[str, int]:
     out: dict[str, int] = {}
     for mesh in js.get("meshes", []):
@@ -286,6 +319,18 @@ def step_bake(s: Structure) -> None:
     Image.open(maps / f"{s.stem}_edges_wide.png").convert("L").save(s.asset / "maps" / f"{s.stem}_edges.png", optimize=True)
 
 
+def look_shader(look: Path) -> str:
+    """The source of the shader a look uses, following a MaterialInstance to its parent."""
+    text = look.read_text()
+    m = re.search(r'type="Shader" path="res://([^"]+)"', text)
+    if m:
+        return (REPO / m.group(1)).read_text()
+    m = re.search(r'type="Material" path="res://([^"]+)"', text)
+    if not m:
+        raise Fail(f"{res(look)} names neither a shader nor a parent")
+    return look_shader(REPO / m.group(1))
+
+
 def step_materials(s: Structure, used: list[str]) -> dict[str, str]:
     """Write each role's material where the manifest gives one. Returns role -> res:// path, in the model's order."""
     maps = res(s.asset / "maps" / s.stem)
@@ -303,7 +348,15 @@ def step_materials(s: Structure, used: list[str]) -> dict[str, str]:
             look = LOOKS / f"{spec['look']}.tres"
             if not look.exists():
                 raise Fail(f"{s.slug}: no look {res(look)}")
-            path.write_text(LOOK_INSTANCE.format(maps=maps, look=res(look), name=path.stem))
+            extra = ""
+            if "repeat_m" in spec:
+                # The look tiles its surface textures per UV unit (wear_blend's `tile`): set it so one repeat is
+                # `repeat_m` metres on this structure, whatever its size.
+                if "uniform float tile" not in look_shader(look):
+                    raise Fail(f"{s.slug}: `repeat_m` is for a look whose shader has `tile`; {res(look)} has none")
+                tile = metres_per_uv(s.asset / f"{s.stem}.glb") / float(spec["repeat_m"])
+                extra = f',\n&"tile": {tile:.1f}'
+            path.write_text(LOOK_INSTANCE.format(maps=maps, look=res(look), name=path.stem, extra=extra))
         else:
             # A copy of another asset's wear material, bound to this asset's maps in place of that asset's.
             src = REPO / spec["copy"]

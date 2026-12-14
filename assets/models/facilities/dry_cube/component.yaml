@@ -2,7 +2,8 @@ slug: dry_cube
 group: facilities
 kind: facility
 summary: 'Access cube: a baked ribbed concrete shell (kiln-modelled), 4 x 3 x 3 m, with a diver''s lock (1.5 x 2
-  x 2.5 m) on +X closed by a capsule_wall_hatch scaled to a suited diver (1.0 x 2.0 m clear), and a docking_collar
+  x 2.5 m) on +X closed by a capsule_wall_hatch scaled to a suited diver (1.0 x 2.0 m clear), a field cable_gland
+  at the foot of each long wall (Gland_south, Gland_north: a site lays its cable to either), and a docking_collar
   facing up on the roof (seal face 3.345 m up) where the sub docks. Solid: no interior yet; its anchors mark where
   the console, breakers, data coil reader and locker will stand. Static apart from the hatch.'
 tags:
@@ -33,7 +34,7 @@ footprint_mm:
 - 5500.0
 - 3000.0
 mount: floor at Y=0, cube centred on X and Z, lock and its hatch toward +X
-triangles: 26234
+triangles: 26770
 built_by: tools/cadkit/scenes/dry_cube.py
 files:
 - component.yaml
