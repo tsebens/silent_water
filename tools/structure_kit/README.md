@@ -163,7 +163,7 @@ edge mask at the structure's scale); then the materials, scene and stamp. The co
 (`assets/palette/looks/concrete_*.tres`, Tristan's to tune) are listed in `docs/palette.md`; their wear shader and
 texture sets are described in `tools/kiln_spike/README.md`, "The power plant".
 
-**The first-batch programs.** Four structures (the field and trunk junction vaults, the access cube with and
+**The first-batch programs.** Five structures (the field, trunk and hub junction vaults, the access cube with and
 without its slab) are written against the earlier `tools/kiln_kit/kit.js`; their entries say `kit: kiln_kit`, and
 their scenes have no socket markers (cadkit reads their `sockets.json`). They move onto this kit under #2404.
 
