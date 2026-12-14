@@ -104,6 +104,31 @@ func test_trial_reports_terrain_failure_and_unplaced_site() -> void:
 	expect_eq(u.outcome, StationTrial.Outcome.NOT_PLACED, "no placement for the station")
 
 
+## The terrain retries as a dive does (#2435): the seed, then derived seeds. A map of the third seed tried counts
+## three tries, and the summary and tally say so.
+func test_terrain_retries_like_a_dive() -> void:
+	var setup: StationTrial.Setup = _setup()
+	var seeds: Array[int] = setup.terrain_seeds(5)
+	expect_eq(seeds, DiveTerrain.seed_candidates(5), "the dive's seeds, in the dive's order")
+	expect_eq(seeds[0], 5, "the trial's own seed first")
+	var single: StationTrial.Setup = _setup()
+	single.terrain_tries = 1
+	expect_eq(single.terrain_seeds(5), [5] as Array[int], "one try takes the seed alone")
+	expect(single.terrain_key(single.recipe(), 5) != setup.terrain_key(setup.recipe(), 5), "and is another terrain")
+	var third: TerrainOutput = _shelf(setup.brief.id)
+	third.seed_value = seeds[2]
+	var t: StationTrial = StationTrial.run(setup, 5, {setup.terrain_key(setup.recipe(), 5): third})
+	expect_eq(t.outcome, StationTrial.Outcome.SITED, "sited: %s" % t.summary())
+	expect_eq(t.terrain_tries, 3, "the third seed tried")
+	expect_eq(t.terrain_seed, seeds[2])
+	expect(t.summary().contains("try 3"), "the summary says which try: %s" % t.summary())
+	var tally: StationTrial.Tally = StationTrial.Tally.new()
+	tally.add(t)
+	tally.add(StationTrial.run(setup, 7, _cache(setup, 7)))
+	expect_eq(tally.terrain_tries, {1: 1, 3: 1}, "tries counted per passing terrain")
+	expect(" ".join(tally.lines()).contains("Terrain seeds tried: 1 try 1, 3 tries 1"), "and reported: %s" % "\n".join(tally.lines()))
+
+
 func test_tally_counts_outcomes_and_rungs() -> void:
 	var setup: StationTrial.Setup = _setup()
 	var tally: StationTrial.Tally = StationTrial.Tally.new()
