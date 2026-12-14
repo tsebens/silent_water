@@ -78,6 +78,7 @@ func test_shelf_takes_every_structure_at_the_first_rung() -> void:
 	expect_eq(r.rung, StationSiter.RUNG_FIRST, "rung; rejections %s" % r.rejections)
 	expect_eq(r.program.structures.size(), 5, "five structures")
 	expect_eq(r.program.problems(LIBRARY), PackedStringArray(), "program problems")
+	_expect_required_tunnels(r)
 	for p: StationProgram.Placed in r.program.structures:
 		expect(LIBRARY.structure(p.structure) != null, "%s is a library shell" % p.structure)
 		expect(_centre(p).length() <= _recipe().footprint_m, "%s inside the site" % p.slot)
@@ -123,6 +124,7 @@ func test_no_chasm_still_sites_the_dock_on_the_flat() -> void:
 	expect_eq(r.program.structures.size(), 5, "five structures")
 	expect(_of_kind(r.program, &"dock") != null, "a dock")
 	expect_eq(r.program.problems(LIBRARY), PackedStringArray(), "program problems")
+	_expect_required_tunnels(r)
 
 
 func test_small_gap_stands_on_a_slab_and_large_on_stilts() -> void:
@@ -146,3 +148,20 @@ func test_too_steep_falls_back_to_the_compact_station() -> void:
 		expect(not r.program.structures[0].pad, "on stilts")
 	expect(r.rejections.has("too much relief for stilts"), "refused for the relief: %s" % r.rejections)
 	expect_eq(r.program.problems(LIBRARY), PackedStringArray(), "program problems")
+
+
+## Every required link of the recipe has its tunnel, and every tunnel stays within its link's length and the kit's
+## detour.
+func _expect_required_tunnels(r: StationSiter.Result) -> void:
+	var recipe: CompoundRecipe = _recipe()
+	for l: CompoundRecipe.Link in recipe.links:
+		var found: StationProgram.Tunnel = null
+		for t: StationProgram.Tunnel in r.program.tunnels:
+			if (t.a_slot == l.a and t.b_slot == l.b) or (t.a_slot == l.b and t.b_slot == l.a):
+				found = t
+		if found == null:
+			expect(not l.required, "required tunnel %s-%s routed" % [l.a, l.b])
+			continue
+		expect(found.length_m() <= l.max_length_m * SITING.kit().detour_max + 0.01, "%s-%s within its length" % [l.a, l.b])
+	expect_eq(r.program.tunnels.size() + r.dropped.size(),
+		recipe.links.size(), "a tunnel or a note for every link: dropped %s" % r.dropped)

@@ -165,7 +165,9 @@ func test_drawing_matches_the_program() -> void:
 		expect_near(sh.rect.get_area(), def.size_m().x * def.size_m().y, 0.01, "%s footprint area" % sh.slot)
 	for k: StationLabDrawing.Link in d.links:
 		if k.required:
+			expect(k.routed, "a required tunnel %s-%s is routed" % [k.slot_a, k.slot_b])
 			expect(k.length_m <= k.max_length_m + 0.01, "a required tunnel within its length")
+		expect(k.points.size() >= 2, "a line for %s-%s" % [k.slot_a, k.slot_b])
 	var img: Image = d.ground_image(t.terrain)
 	expect(img != null, "a ground image")
 	if img != null:
