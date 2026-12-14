@@ -181,3 +181,26 @@ func test_biome_view_stands_in_the_biome_and_looks_along_it() -> void:
 	expect(fl.x - fp.x > 100.0, "the long view follows the tongue east")
 	expect(not bool(WorldShot.biome_view(out, &"c", "diver")["found"]), "no ground of an absent biome")
 	expect(not bool(WorldShot.biome_view(TerrainOutput.new(), &"b", "diver")["found"]), "no biome map")
+
+
+func test_formation_camera_stands_in_front_of_the_face() -> void:
+	expect(not WorldShot.camera_spec("formation").is_empty(), "the formation camera is known")
+	expect(WorldShot.camera_names().has("formation"), "and listed")
+	# A scarp along x at z = 0, its face looking toward +z (down the slope).
+	var g: TerrainGrid = TerrainGrid.create(48, 36, 10.0)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var p: Vector2 = g.cell_to_world(i, j)
+			g.data[g.index(i, j)] = -100.0 - 60.0 * smoothstep(-10.0, 10.0, p.y)
+	var out: TerrainOutput = TerrainOutput.new()
+	out.height = g
+	expect(not bool(WorldShot.formation_view(out)["found"]), "no formation, no view")
+	out.formations = RockFormations.find(g, [], {}, {}, RockFormationRules.new(), 5).formations
+	var v: Dictionary = WorldShot.formation_view(out)
+	expect(bool(v["found"]), "a view of the formation")
+	var pos: Vector3 = v["pos"]
+	var look: Vector3 = v["look"]
+	expect(pos.z > 30.0, "out in front of the face: z %.0f" % pos.z)
+	expect(pos.y > g.sample(pos.x, pos.z), "over the ground")
+	expect(look.y < -110.0 and look.y > -150.0, "looking at the middle of the face: y %.0f" % look.y)
+	expect(absf(look.z) < 20.0, "at the face: z %.0f" % look.z)

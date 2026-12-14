@@ -72,6 +72,8 @@ func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
 	scene.hint_label.visible = false
 	var shots: Array[Image] = []
 	scene.snap_camera()
+	scene.focus_site()
+	scene.site.finish_formations()
 	shots.append(await _grab(scene, cell))
 	var start: Vector3 = scene.site.start_point()
 	# Look from the start toward the map's centre, so the view runs over the map rather than off its edge.
@@ -89,7 +91,9 @@ func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
 		scene._apply_camera()
 		scene.focus_site()
 		scene.site.finish_decoration()
-		print("[shot] %.0f m over the start: %d decorated tiles" % [v.x, scene.site.decorated_tile_count()])
+		scene.site.finish_formations()
+		print("[shot] %.0f m over the start: %d decorated tiles, %d formation stretches" % [v.x,
+				scene.site.decorated_tile_count(), scene.site.formations.built_count() if scene.site.formations != null else 0])
 		shots.append(await _grab(scene, cell))
 	var targets: Array[Vector3] = [_junction_at(scene, NetworkJunction.Size.FIELD), _junction_at(scene, NetworkJunction.Size.PLANT),
 			scene.dive.sensor_array.position if scene.dive.sensor_array != null else Vector3.INF]
@@ -108,6 +112,7 @@ func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
 		scene._apply_camera()
 		scene.focus_site()
 		scene.site.finish_decoration()
+		scene.site.finish_formations()
 		shots.append(await _grab(scene, cell))
 	var columns: int = 3
 	var rows: int = ceili(shots.size() / float(columns))

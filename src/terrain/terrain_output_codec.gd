@@ -7,7 +7,7 @@ extends RefCounted
 ## corrupt or wrong-version buffer; it never returns a partial output. Timings are stored but are not part of equality.
 
 ## Bump when the byte layout changes.
-const FORMAT_VERSION: int = 3
+const FORMAT_VERSION: int = 4
 const MAGIC: PackedByteArray = [0x53, 0x57, 0x54, 0x4f]  # "SWTO"
 const HEADER_SIZE: int = 44
 
@@ -15,7 +15,7 @@ const HEADER_SIZE: int = 44
 const FIELDS: PackedStringArray = [
 	"ok", "stopped_at", "seed_value", "reasons", "height", "sediment", "accumulation", "features", "vents",
 	"landform_classes", "biome_map", "start", "apex_seed", "territory", "territory_cells", "placements",
-	"pad_levels", "network", "formations", "early_verdict", "late_verdict", "log", "timings_ms",
+	"pad_levels", "network", "formations", "uncut_cells", "uncut_heights", "early_verdict", "late_verdict", "log", "timings_ms",
 ]
 
 
@@ -40,6 +40,8 @@ static func encode(out: TerrainOutput) -> PackedByteArray:
 		"pad_levels": out.pad_levels,
 		"network": _network_to(out.network),
 		"formations": _formations_to(out.formations),
+		"uncut_cells": out.uncut_cells,
+		"uncut_heights": out.uncut_heights,
 		"early_verdict": _early_to(out.early_verdict),
 		"late_verdict": _late_to(out.late_verdict),
 		"log": out.log,
@@ -95,7 +97,8 @@ static func _from_dict(d: Dictionary) -> TerrainOutput:
 		"vents": TYPE_PACKED_VECTOR3_ARRAY, "landform_classes": TYPE_PACKED_BYTE_ARRAY, "biome_map": TYPE_NIL,
 		"start": TYPE_VECTOR3, "apex_seed": TYPE_VECTOR3, "territory": TYPE_PACKED_BYTE_ARRAY,
 		"territory_cells": TYPE_INT, "placements": TYPE_DICTIONARY, "pad_levels": TYPE_DICTIONARY,
-		"network": TYPE_NIL, "formations": TYPE_ARRAY, "early_verdict": TYPE_NIL, "late_verdict": TYPE_NIL, "log": TYPE_PACKED_STRING_ARRAY,
+		"network": TYPE_NIL, "formations": TYPE_ARRAY, "uncut_cells": TYPE_PACKED_INT32_ARRAY,
+		"uncut_heights": TYPE_PACKED_FLOAT32_ARRAY, "early_verdict": TYPE_NIL, "late_verdict": TYPE_NIL, "log": TYPE_PACKED_STRING_ARRAY,
 		"timings_ms": TYPE_DICTIONARY,
 	}
 	for key: String in FIELDS:
@@ -145,6 +148,13 @@ static func _from_dict(d: Dictionary) -> TerrainOutput:
 		if fm == null:
 			return null
 		o.formations.append(fm)
+	o.uncut_cells = d["uncut_cells"]
+	o.uncut_heights = d["uncut_heights"]
+	if o.uncut_cells.size() != o.uncut_heights.size():
+		return null
+	for k: int in o.uncut_cells:
+		if o.height == null or k < 0 or k >= o.height.data.size():
+			return null
 	o.early_verdict = _early_from(d["early_verdict"], failed)
 	o.late_verdict = _late_from(d["late_verdict"], failed)
 	o.log = d["log"]
