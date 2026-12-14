@@ -450,6 +450,14 @@ static func approach_rect(def: StructureDef, c: Vector2, turns: int, siting_rule
 		Vector2(w, siting_rules.approach_length_m))
 
 
+## World rectangle (x, z) of the part of [param def]'s footprint that bears on the ground: all of it, or a cantilever's
+## footprint less its overhang.
+static func support_rect(def: StructureDef, c: Vector2, turns: int) -> Rect2:
+	if def.support != &"cantilever":
+		return _rect(def, c, turns)
+	return _split_front(def, c, turns, def.overhang_cells * GRID_M)[1]
+
+
 ## World rectangle (x, z) of a cantilevered shell's overhang; empty for a grounded one.
 static func overhang_rect(def: StructureDef, c: Vector2, turns: int) -> Rect2:
 	if def.support != &"cantilever":
