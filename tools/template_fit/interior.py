@@ -19,8 +19,10 @@ Writes:
   behind the glass), so the hull is open to the dome. `dome__Glass` becomes a shell: the outer face of the old lump and
   an inner face one wall thickness in.
 - `<name>_interior.glb`: `Lining`, the inside face of the hull (one wall thickness in from the outside, facing inward),
-  `DomeSeal`, a ring over the joint between the lining and the glass, and one `Bulkhead_<name>` slab per bulkhead, cut to the hull's section there, with a capsule opening per hatch.
-- `<name>_interior.tscn`: that mesh on the `interior_panel` role, and a `capsule_wall_hatch` in every opening.
+  `DomeSeal`, a ring over the joint between the lining and the glass, one `Deck_<level>` per deck, cut to
+  the hull's plan under it, the ladder shaft's two `ShaftWall_<side>` walls, and one `Bulkhead_<name>` slab per bulkhead, cut to the hull's section there, with a capsule opening per hatch.
+- `<name>_interior.tscn`: that mesh on the `interior_panel` role, a `capsule_wall_hatch` in every opening, and the
+  shaft's `ladder`s (one from each deck to the next, and one from the top deck to the roof).
 - `<name>.tscn`: the glass moves to the palette's `glass` role, and the interior scene is instanced as `Interior`.
 
 How the hollow is made: the hull and the dome lump are joined into one solid, the distance to that solid's surface is
@@ -47,12 +49,17 @@ GLASS_ROLE = "res://assets/palette/roles/glass.tres"
 PANEL_ROLE = "res://assets/palette/roles/interior_panel.tres"
 HATCH = {"left": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn",
          "right": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn"}
+LADDER = "res://assets/models/facility_parts/ladder/ladder.tscn"
+LADDER_PITCH = 0.3                  # ladder: rung spacing (m)
+LADDER_CLIMB_LINE = 0.5             # and how far from its wall the climber is (m)
+MIN_PIECE = 0.02                    # a scrap of deck or wall smaller than this is dropped (m2)
 HATCH_CLEAR = (0.60, 1.20)          # capsule_wall_hatch: the clear opening (m)
 HATCH_COLLAR = (0.89, 1.36)         # its collar's footprint on the bulkhead (m)
 HEADROOM = 1.80                     # what --sections sizes a deck for: the player (1.75 m) and a little air (m)
 HATCH_SILL = 0.25                   # the opening's lower edge above the deck (m)
 PITCH = 0.025                       # grid spacing for the distance field (m)
 EMBED = 0.03                        # how far a bulkhead's edge runs into the hull wall (m)
+DECK_EMBED = 0.02                   # and a deck's edge, at its walking surface (m)
 DOME_GROW = 0.002                   # the dome lump is grown this much before the join, so no paper-thin gap is left
 INTRUDER_GAP = 0.03                 # the lining stands this far off a part that reaches in through the hull (m)
 LAP = 0.015                         # the lining runs this far under the edge of the glass's inner face (m)
@@ -265,14 +272,37 @@ def capsule(x: float, y: float, w: float, h: float) -> Polygon:
     return Polygon(up + down)
 
 
-def section(field: np.ndarray, origin: np.ndarray, z: float, thick: float, level: float) -> Polygon:
-    """The cabin's outline (x, y) that holds over the whole thickness of a slab at z."""
-    k0 = int(np.floor((z - thick / 2 - origin[2]) / PITCH)); k1 = int(np.ceil((z + thick / 2 - origin[2]) / PITCH))
-    worst = field[:, :, k0:k1 + 1].max(axis=2)
-    rings = [Polygon(origin[:2] + c * PITCH) for c in measure.find_contours(worst, level) if len(c) > 3]
-    if not rings:
-        raise SystemExit(f"no cabin at z = {z}")
-    return max(rings, key=lambda p: p.area).buffer(0).simplify(0.003)
+PLANE = {0: (1, 2), 1: (2, 0), 2: (0, 1)}        # a slab across an axis: the two axes its outline is drawn in
+
+
+def section(field: np.ndarray, origin: np.ndarray, axis: int, at: float, thick: float, level: float):
+    """The cabin's outline that holds over the whole thickness of a slab across an axis, centred on `at`: a shapely
+    shape in the PLANE axes of that axis, holes included."""
+    k0 = int(np.floor((at - thick / 2 - origin[axis]) / PITCH)); k1 = int(np.ceil((at + thick / 2 - origin[axis]) / PITCH))
+    worst = np.take(field, range(k0, k1 + 1), axis=axis).max(axis=axis)
+    if axis == 1:
+        worst = worst.T                           # (x, z) to (z, x)
+    start = origin[list(PLANE[axis])]
+    rings = sorted((Polygon(start + c * PITCH).buffer(0) for c in measure.find_contours(worst, level) if len(c) > 3), key=lambda r: -r.area)
+    shape = Polygon()
+    for r in rings:                               # a ring inside another is a hole in it
+        shape = shape.symmetric_difference(r)
+    return shape.simplify(0.003)
+
+
+def pieces(shape) -> list[Polygon]:
+    return [g for g in getattr(shape, "geoms", [shape]) if isinstance(g, Polygon) and g.area > MIN_PIECE]
+
+
+def slab(shape, axis: int, at: float, thick: float) -> dict:
+    """A flat-shaded slab across an axis, centred on `at`, from an outline in that axis's PLANE."""
+    tris = []
+    for piece in pieces(shape):
+        m = trimesh.creation.extrude_polygon(piece, thick)
+        t = np.array(m.triangles); t[:, :, 2] += at - thick / 2
+        back = np.empty(3, int); back[[*PLANE[axis], axis]] = (0, 1, 2)
+        tris.append(t[:, :, back])
+    return flat(np.vstack(tris))
 
 
 # ---- the build ------------------------------------------------------------------------------------------------------
@@ -356,9 +386,9 @@ def main() -> None:
                 print(f"  z {z:5.1f}: floor {spans[-1][1]:6.2f}  ceiling {spans[-1][2]:6.2f}  height {spans[-1][0]:5.2f}")
 
     # The bulkheads, each cut to the cabin's outline where it stands, and their hatches.
-    levels = spec["levels_m"]; slabs: dict[str, dict] = {}; hatches: list[dict] = []
+    levels = spec["levels_m"]; slabs: dict[str, dict] = {}; hatches: list[dict] = []; ladders: list[dict] = []
     for b in spec["bulkheads"]:
-        outline = section(field, origin, b["z"], thick, -(wall - EMBED)); plate = outline
+        outline = max(pieces(section(field, origin, 2, b["z"], thick, -(wall - EMBED))), key=lambda g: g.area); plate = outline
         for hk in b.get("hatches", []):
             x = hk.get("x", 0.0); y = levels[hk["level"]] + HATCH_SILL + HATCH_CLEAR[1] / 2
             if not outline.contains(shapely.box(x - HATCH_COLLAR[0] / 2, y - HATCH_COLLAR[1] / 2, x + HATCH_COLLAR[0] / 2, y + HATCH_COLLAR[1] / 2)):
@@ -367,11 +397,45 @@ def main() -> None:
             aft = hk["operator"] == "aft"            # the operator's side; the leaf swings to the other
             hatches.append({"name": f"hatch_{b['name']}_{hk['level']}", "side": hk.get("hinge", "left"), "turn": not aft,
                             "at": (x, y, b["z"] + (thick / 2 if aft else -thick / 2))})
-        slab = trimesh.creation.extrude_polygon(plate, thick)
-        slab.apply_translation((0, 0, b["z"] - thick / 2))
-        slabs[b["name"]] = flat(np.array(slab.triangles))
+        slabs[f"Bulkhead_{b['name']}"] = slab(plate, 2, b["z"], thick)
         lo, hi = outline.bounds[:2], outline.bounds[2:]
-        print(f"bulkhead {b['name']} at z {b['z']}: {hi[0] - lo[0]:.2f} m wide, y {lo[1]:.2f} to {hi[1]:.2f}, {len(slab.faces)} triangles")
+        print(f"bulkhead {b['name']} at z {b['z']}: {hi[0] - lo[0]:.2f} m wide, y {lo[1]:.2f} to {hi[1]:.2f}, {len(slabs['Bulkhead_' + b['name']]['faces'])} triangles")
+
+    # The ladder shaft: two fore-and-aft walls between two bulkheads, and the ladder on one of them.
+    shaft = spec.get("shaft"); hole = None
+    if shaft:
+        station = {b["name"]: b["z"] for b in spec["bulkheads"]}
+        z0, z1 = station[shaft["fore"]], station[shaft["aft"]]; half, wt = shaft["half_width_m"], shaft["wall_m"]
+        for side, sign in (("port", -1), ("starboard", 1)):
+            outline = section(field, origin, 0, sign * half, wt, -(wall - EMBED)).intersection(shapely.box(-1e3, z0, 1e3, z1))
+            slabs[f"ShaftWall_{side}"] = slab(outline, 0, sign * half, wt)
+        sign = -1 if shaft["ladder_side"] == "port" else 1
+        face = sign * (half - wt / 2)                # the ladder's wall, and the climb hole in the decks beside it
+        hole = shapely.box(z0 + thick / 2, min(face, face - sign * shaft["climb_hole_m"]), z1 - thick / 2, max(face, face - sign * shaft["climb_hole_m"]))
+        order = sorted(levels, key=lambda k: levels[k])
+        for k, level in enumerate(order):            # a ladder from each deck to the next, and from the top deck to the roof
+            foot = levels[level]
+            if k + 1 < len(order):
+                rise = levels[order[k + 1]] - foot; rungs = int(rise / LADDER_PITCH)
+                landing = (0.0, rise - rungs * LADDER_PITCH, shaft["climb_hole_m"] - LADDER_CLIMB_LINE + (2 * half - wt - shaft["climb_hole_m"]) / 2)
+            else:
+                top = section(field, origin, 2, (z0 + z1) / 2, PITCH, -wall).intersection(shapely.box(face - 0.3, foot, face + 0.3, 1e3)).bounds[3]
+                rungs = int((top - foot) / LADDER_PITCH); landing = None
+            ladders.append({"name": f"ladder_{level}", "at": (face, foot, (z0 + z1) / 2), "sign": sign, "rungs": rungs, "step_off": landing})
+            print(f"ladder from the {level} deck: {rungs} rungs" + ("" if landing else " to the roof (not climbable yet: nothing to step off to)"))
+
+    # The decks: the cabin's outline in plan under each level, with the climb hole in every deck but the lowest.
+    deck = spec["deck_m"]
+    for d in spec.get("decks", []):
+        y = levels[d["level"]]
+        t = d.get("thick_m", deck)                   # cut to the cabin at the walking surface, so the floor reaches the lining
+        outline = section(field, origin, 1, y - PITCH / 2, PITCH, -(wall - DECK_EMBED))
+        fore, aft = d.get("z", [None, None])
+        outline = outline.intersection(shapely.box(-1e3 if fore is None else fore, -1e3, 1e3 if aft is None else aft, 1e3))
+        if hole is not None and y > min(levels.values()):
+            outline = outline.difference(hole)
+        slabs[f"Deck_{d['level']}"] = slab(outline, 1, y - t / 2, t)
+        print(f"deck {d['level']} at y {y}: {sum(g.area for g in pieces(outline)):.1f} m2, {len(slabs['Deck_' + d['level']]['faces'])} triangles")
 
     # The model, with the shell's meshes replaced.
     for prim, mesh in [(hull_prim, new_hull), (glass_prim, new_glass), *replaced]:
@@ -383,7 +447,7 @@ def main() -> None:
     idoc: dict = {"asset": {"version": "2.0", "generator": "template_fit/interior.py"}, "scene": 0, "scenes": [{"nodes": []}],
                   "nodes": [], "meshes": [], "accessors": [], "bufferViews": []}
     iblob = bytearray()
-    for node, mesh in [("Lining", lining), ("DomeSeal", seal)] + [(f"Bulkhead_{k}", m) for k, m in slabs.items()]:
+    for node, mesh in [("Lining", lining), ("DomeSeal", seal)] + list(slabs.items()):
         idoc["meshes"].append({"name": node, "primitives": [primitive(idoc, iblob, mesh)]})
         idoc["nodes"].append({"name": node, "mesh": len(idoc["meshes"]) - 1}); idoc["scenes"][0]["nodes"].append(len(idoc["nodes"]) - 1)
     write_glb(asset / f"{name}_interior.glb", idoc, iblob)
@@ -395,6 +459,7 @@ def main() -> None:
     lines = ["[gd_scene format=3]", "", f'[ext_resource type="PackedScene" path="{res(asset / (name + "_interior.glb"))}" id="model"]',
              f'[ext_resource type="Material" path="{PANEL_ROLE}" id="panel"]']
     lines += [f'[ext_resource type="PackedScene" path="{HATCH[s]}" id="hatch_{s}"]' for s in sides]
+    lines += [f'[ext_resource type="PackedScene" path="{LADDER}" id="ladder"]'] if ladders else []
     lines += ["", f'[node name="{name}_interior" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
     for node in idoc["nodes"]:
         lines += [f'[node name="{node["name"]}" parent="Model"]', 'surface_material_override/0 = ExtResource("panel")', ""]
@@ -402,6 +467,12 @@ def main() -> None:
         s = -1 if hk["turn"] else 1
         lines += [f'[node name="{hk["name"]}" parent="." instance=ExtResource("hatch_{hk["side"]}")]',
                   f'transform = Transform3D({s}, 0, 0, 0, 1, 0, 0, 0, {s}, {hk["at"][0]:.4f}, {hk["at"][1]:.4f}, {hk["at"][2]:.4f})', ""]
+    for ld in ladders:                               # the ladder's frame: its wall on Z = 0, standing out along +Z
+        s = -ld["sign"]
+        lines += [f'[node name="{ld["name"]}" parent="." instance=ExtResource("ladder")]',
+                  f'transform = Transform3D(0, 0, {s}, 0, 1, 0, {-s}, 0, 0, {ld["at"][0]:.4f}, {ld["at"][1]:.4f}, {ld["at"][2]:.4f})',
+                  f'rungs = {ld["rungs"]}']
+        lines += [f'step_off = Vector3({ld["step_off"][0]:.3f}, {ld["step_off"][1]:.3f}, {ld["step_off"][2]:.3f})', ""] if ld["step_off"] else ["climbable = false", ""]
     lines += ['[editable path="Model"]', ""]
     (asset / f"{name}_interior.tscn").write_text("\n".join(lines))
 

@@ -125,3 +125,76 @@ func test_the_model_is_scaled_for_two_standing_decks() -> void:
 	var lining: AABB = _mesh(n, ^"Interior/Model/Lining").get_aabb()
 	expect(float(levels["upper"]) - 0.1 - float(levels["lower"]) >= 1.75, "the lower deck has standing headroom")
 	expect(lining.end.y - float(levels["upper"]) >= 1.75, "the upper deck has standing headroom")
+
+
+func _station(spec: Dictionary, bulkhead: String) -> float:
+	for b: Dictionary in spec["bulkheads"]:
+		if b["name"] == bulkhead:
+			return float(b["z"])
+	return NAN
+
+
+## How many of a mesh's triangles have their centre inside a box in plan (x from x0 to x1, z from z0 to z1).
+func _triangles_over(mi: MeshInstance3D, x0: float, x1: float, z0: float, z1: float) -> int:
+	var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var count: int = 0
+	for i: int in range(0, idx.size(), 3):
+		var c: Vector3 = (verts[idx[i]] + verts[idx[i + 1]] + verts[idx[i + 2]]) / 3.0
+		if c.x > x0 and c.x < x1 and c.z > z0 and c.z < z1:
+			count += 1
+	return count
+
+
+func test_each_deck_is_at_its_level_and_the_upper_one_has_the_climb_hole() -> void:
+	var n: Node3D = _make()
+	var spec: Dictionary = _spec()
+	var levels: Dictionary = spec["levels_m"]
+	var shaft: Dictionary = spec["shaft"]
+	for d: Dictionary in spec["decks"]:
+		var deck: MeshInstance3D = _mesh(n, NodePath("Interior/Model/Deck_%s" % d["level"]))
+		expect(deck != null, "the %s deck is there" % d["level"])
+		if deck != null:
+			expect_near(deck.get_aabb().end.y, float(levels[d["level"]]), 0.001, "the %s deck's walking surface" % d["level"])
+	# The shaft, inside its walls and bulkheads, in plan. The ladder is on the port wall: the hole is beside it.
+	var inner: float = float(shaft["half_width_m"]) - float(shaft["wall_m"]) / 2.0
+	var z0: float = _station(spec, shaft["fore"]) + float(spec["bulkhead_m"]) / 2.0
+	var z1: float = _station(spec, shaft["aft"]) - float(spec["bulkhead_m"]) / 2.0
+	var edge: float = -inner + float(shaft["climb_hole_m"])
+	var upper: MeshInstance3D = _mesh(n, ^"Interior/Model/Deck_upper")
+	var lower: MeshInstance3D = _mesh(n, ^"Interior/Model/Deck_lower")
+	expect_eq(_triangles_over(upper, -inner + 0.05, edge - 0.05, z0 + 0.05, z1 - 0.05), 0, "the upper deck is open beside the ladder")
+	expect(_triangles_over(upper, edge, inner, z0, z1) > 0, "the rest of the shaft's floor is a landing")
+	expect(_triangles_over(lower, -inner, inner, z0, z1) > 0, "the lower deck is the shaft's floor")
+	expect(inner - edge >= 0.6, "the landing is wide enough to stand on")
+
+
+func test_the_shaft_has_two_walls_and_a_ladder_from_each_deck() -> void:
+	var n: Node3D = _make()
+	var spec: Dictionary = _spec()
+	var levels: Dictionary = spec["levels_m"]
+	var shaft: Dictionary = spec["shaft"]
+	var half: float = float(shaft["half_width_m"])
+	for side: Array in [["port", -1.0], ["starboard", 1.0]]:
+		var w: MeshInstance3D = _mesh(n, NodePath("Interior/Model/ShaftWall_%s" % side[0]))
+		expect(w != null, "the %s shaft wall is there" % side[0])
+		if w != null:
+			expect_near(w.get_aabb().get_center().x, float(side[1]) * half, 0.001, "the %s shaft wall's place" % side[0])
+			expect(w.get_aabb().size.y > 3.6, "the %s shaft wall runs past both decks" % side[0])
+	var face: float = -(half - float(shaft["wall_m"]) / 2.0)
+	var lower: Ladder = n.get_node_or_null(^"Interior/ladder_lower") as Ladder
+	var upper: Ladder = n.get_node_or_null(^"Interior/ladder_upper") as Ladder
+	expect(lower != null and upper != null, "a library ladder from each deck")
+	if lower == null or upper == null:
+		return
+	for l: Ladder in [lower, upper]:
+		expect_near(l.position.x, face, 0.001, "the ladder stands on the port wall's face")
+		expect_near(l.basis.z.x, 1.0, 0.001, "and stands out into the shaft")
+	expect_near(lower.position.y, float(levels["lower"]), 0.001, "the lower ladder's foot is on the lower deck")
+	expect_near(upper.position.y, float(levels["upper"]), 0.001, "the upper ladder's foot is at the upper deck")
+	# The lower climb ends on the landing, at the upper deck's height.
+	expect_near(lower.position.y + lower.height_m() + lower.step_off.y, float(levels["upper"]), 0.001, "the climb ends at the upper deck")
+	var lands: float = face + lower.climb_line_m + lower.step_off.z
+	expect(lands > face + float(shaft["climb_hole_m"]) + 0.3 and lands < -face - 0.3, "the climber steps off onto the landing")
+	expect(lower.climbable, "the lower ladder can be climbed")
+	expect(not upper.climbable, "the upper ladder waits for the roof hatch")

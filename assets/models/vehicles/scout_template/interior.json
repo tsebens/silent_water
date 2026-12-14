@@ -1,17 +1,20 @@
 {
- "about": "The scout's interior, read by tools/template_fit/interior.py. scale enlarges the whole solid model about its origin, every part alike, before anything else; every other length here is in the enlarged model's metres, except dome, which is in the solid model's. It is 1.15 so that two decks fit between the cockpit and aft shaft bulkheads with 1.80 m of headroom each (the player is 1.75 m) and a 0.10 m slab between: 3.70 m, where the unscaled cabin has 3.23 m (interior.py --sections prints the table). shell_parts are solids that count as hull, so the cabin runs up into them (the roof spine). wall_m is the hull's and the glass's thickness. bulkhead_m is a bulkhead's thickness. levels_m are the deck heights (y, sub frame). dome is the glass sphere from tools/template_fit/parts/dome.py. Each bulkhead stands across the hull at z and is cut to the cabin's outline there. A hatch is a capsule_wall_hatch on a level, its opening 0.25 m above that deck: operator is the side it is worked from (fore or aft; the leaf swings to the other side), hinge is left or right, x is its centre off the centreline (default 0). lining_triangles is the budget for the hull's inside face. The lining bends around any other part that reaches in through the hull; ignore_parts names the parts it should not bend around (the dome's rim sits in the glass, not in the cabin).",
+ "about": "The scout's interior, read by tools/template_fit/interior.py. scale enlarges the whole solid model about its origin, every part alike, before anything else; every other length here is in the enlarged model's metres, except dome, which is in the solid model's. It is 1.15 so that two decks fit between the cockpit and aft shaft bulkheads with 1.80 m of headroom each (the player is 1.75 m) and a 0.10 m slab between: 3.70 m, where the unscaled cabin has 3.23 m (interior.py --sections prints the table). shell_parts are solids that count as hull, so the cabin runs up into them (the roof spine). wall_m is the hull's and the glass's thickness. bulkhead_m is a bulkhead's thickness. levels_m are the deck heights (y, sub frame). dome is the glass sphere from tools/template_fit/parts/dome.py. Each bulkhead stands across the hull at z and is cut to the cabin's outline there. A hatch is a capsule_wall_hatch on a level, its opening 0.25 m above that deck: operator is the side it is worked from (fore or aft; the leaf swings to the other side), hinge is left or right, x is its centre off the centreline (default 0). deck_m is a deck's thickness, below its level (thick_m on a deck overrides it: the lower deck is a thin plate, because a thick one would come out through the hull's curved bottom). A deck in decks is cut to the cabin's plan under its level; z, if given, limits it to [fore, aft] (null for no limit). shaft is the ladder shaft: two fore-and-aft walls at half_width_m either side of the centreline, between the bulkheads named fore and aft; the ladder stands on the ladder_side wall, and every deck but the lowest has a hole climb_hole_m wide beside that wall, the rest of the shaft's floor being the landing. lining_triangles is the budget for the hull's inside face. The lining bends around any other part that reaches in through the hull; ignore_parts names the parts it should not bend around (the dome's rim sits in the glass, not in the cabin).",
  "scale": 1.15,
  "shell_parts": ["hull__RoofSlab"],
  "wall_m": 0.06,
  "bulkhead_m": 0.08,
  "lining_triangles": 6000,
  "ignore_parts": ["dome__Rim"],
+ "deck_m": 0.10,
+ "decks": [{"level": "lower", "thick_m": 0.03}, {"level": "upper", "z": [-2.20, null]}],
+ "shaft": {"fore": "shaft_fore", "aft": "shaft_aft", "half_width_m": 0.90, "wall_m": 0.06, "ladder_side": "port", "climb_hole_m": 0.80},
  "levels_m": {"lower": -1.83, "upper": 0.07},
  "dome": {"centre_y": 0.12, "centre_z": -2.74, "radius": 1.29, "window_y": 0.18, "window_half_w": 1.28, "window_half_h": 1.15},
  "bulkheads": [
   {"name": "cockpit", "z": -2.20, "hatches": [{"level": "lower", "operator": "aft"}]},
-  {"name": "shaft_fore", "z": -0.85, "hatches": [{"level": "lower", "operator": "aft"}, {"level": "upper", "operator": "aft"}]},
-  {"name": "shaft_aft", "z": 0.30, "hatches": [{"level": "lower", "operator": "fore"}, {"level": "upper", "operator": "fore"}]},
+  {"name": "shaft_fore", "z": -0.85, "hatches": [{"level": "lower", "operator": "aft", "x": 0.40}, {"level": "upper", "operator": "aft", "x": 0.40}]},
+  {"name": "shaft_aft", "z": 0.30, "hatches": [{"level": "lower", "operator": "fore", "x": 0.40}, {"level": "upper", "operator": "fore", "x": 0.40}]},
   {"name": "machinery", "z": 1.85, "hatches": []}
  ]
 }
