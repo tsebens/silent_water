@@ -78,6 +78,14 @@ func _notification(what: int) -> void:
 		_drain_decoration()
 
 
+## Wait out the worker jobs of every site in [param tree]. Call it before [method SceneTree.quit]: the engine stops its
+## script threads before the scene tree's exit notifications run, so a job still running then (a formation's carve
+## can take many seconds) aborts the engine.
+static func drain_all(tree: SceneTree) -> void:
+	for n: Node in tree.get_nodes_in_group(&"terrain_site"):
+		(n as TerrainSite)._drain_decoration()
+
+
 ## A placement job still running on a worker thread must not outlive the site (aborts the engine at exit).
 func _drain_decoration() -> void:
 	for t: TerrainTile in _pending.keys():

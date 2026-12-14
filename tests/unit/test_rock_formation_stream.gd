@@ -182,6 +182,51 @@ func test_collision_comes_one_stretch_a_frame_nearest_first() -> void:
 	s.free()
 
 
+func test_fallen_rock_comes_and_goes_with_its_stretch() -> void:
+	var s: RockFormationStream = _stream()
+	var f: Vector3 = Vector3(0.0, -150.0, 40.0)
+	s.update_focus([f] as Array[Vector3])
+	s.finish()
+	s.update_focus([f] as Array[Vector3])
+	var rocks: int = 0
+	var hulls: int = 0
+	var with_rock: RockFormationStream.Stretch = null
+	for st: RockFormationStream.Stretch in s.stretches():
+		if s.node_of(st) == null:
+			continue
+		rocks += st.rock_xf.size()
+		for b: MultiMeshInstance3D in st.rock_batches:
+			expect(b.get_parent() == s.node_of(st), "batches hang under the stretch's node")
+		if st.body != null:
+			for c: Node in st.body.get_children():
+				hulls += 1 if (c as CollisionShape3D).shape is ConvexPolygonShape3D else 0
+		if with_rock == null and not st.rock_xf.is_empty():
+			with_rock = st
+	expect(rocks > 50, "rock lies at the foot: %d" % rocks)
+	expect(hulls > 0, "the boulders near the focus collide: %d" % hulls)
+	var drawn: int = 0
+	if with_rock != null:
+		for b: MultiMeshInstance3D in with_rock.rock_batches:
+			drawn += b.multimesh.instance_count
+		expect(drawn >= with_rock.rock_xf.size(), "every rock drawn: %d for %d" % [drawn, with_rock.rock_xf.size()])
+	s.update_focus([f + Vector3(0.0, 0.0, 5000.0)] as Array[Vector3])
+	var left: int = 0
+	for st: RockFormationStream.Stretch in s.stretches():
+		left += st.rock_xf.size() + st.rock_batches.size()
+	expect_eq(left, 0, "out of range, the rock goes with the stretch")
+	s.clear()
+	s.rockfall = false
+	s.setup(_output())
+	s.update_focus([f] as Array[Vector3])
+	s.finish()
+	rocks = 0
+	for st: RockFormationStream.Stretch in s.stretches():
+		rocks += st.rock_xf.size()
+	expect(s.built_count() > 0 and rocks == 0, "rockfall off: the rock alone")
+	s.clear()
+	s.free()
+
+
 func test_the_site_streams_its_formations() -> void:
 	var site: TerrainSite = TerrainSite.new()
 	site.fog_distance = 100.0

@@ -12,8 +12,15 @@ extends Node3D
 ## allows. Stretches within [member collision_range] of any focus point get a body (exterior layer, a concave shape
 ## of the mesh's triangles).
 ##
+## With [member rockfall] on, each formation's fallen rock ([RockFall], worked out with its cells, on the cut ground)
+## comes with its stretches: the decoration's boulders and cobbles in one [MultiMeshInstance3D] per shape, under the
+## stretch's node, and the boulders' convex hulls in its body.
+##
 ## Every stretch is built from the formation's seed alone, so it is the same whenever and wherever it is built, and on
 ## every peer. Nothing is synced.
+
+const BOULDERS: String = "res://assets/decorations/rock_boulders.tres"
+const COBBLES: String = "res://assets/decorations/rock_cobbles.tres"
 
 ## Metres of guide per stretch.
 const STRETCH_M: float = 60.0
@@ -32,6 +39,8 @@ const REACH_BACK_M: float = 50.0
 ## Stretches given collision a frame, nearest first. A shape costs about 1.5 µs a triangle to build (a 60 m stretch is
 ## up to about 7k), so it is spread like the meshes.
 @export var collision_per_frame: int = 1
+## Fallen rock at the foot of each formation ([RockFall]).
+@export var rockfall: bool = true
 ## Formations whose cells are kept after their last stretch goes (most recently used first).
 @export var keep_cells: int = 4
 
@@ -52,10 +61,22 @@ class Stretch:
 	var body: StaticBody3D = null
 	## The finished mesh's triangles, for its collision shape.
 	var faces: PackedVector3Array = PackedVector3Array()
+	## Its fallen rocks, and their batches (under [member node]).
+	var rocks: Array[RockFall.Rock] = []
+	var rock_batches: Array[MultiMeshInstance3D] = []
+	## Each drawn rock's transform (in the node's frame), entry (0 boulders, 1 cobbles) and shape, for collision.
+	var rock_xf: Array[Transform3D] = []
+	var rock_shape: PackedInt32Array = PackedInt32Array()
+
+	func has_geometry() -> bool:
+		return not faces.is_empty() or not rock_xf.is_empty()
 
 
 var _natural: TerrainGrid = null
 var _material: RockFormationMaterial = null
+## The rock library: [boulders, cobbles] ([DecorationDef]), loaded at the first rock; and the decorator's part cache.
+var _rock_defs: Array[DecorationDef] = []
+var _rock_parts: Dictionary = {}
 var _stretches: Array[Stretch] = []
 ## formation index -> {task, cells: Array (RockCarve.Cells once done)}.
 var _cells: Dictionary = {}
@@ -84,6 +105,8 @@ func setup(out: TerrainOutput, carve_style: RockCarveStyle = null) -> void:
 	style = carve_style
 	if out == null or out.height == null:
 		return
+	if rockfall and not out.formations.is_empty():
+		_load_rocks()
 	for fi: int in out.formations.size():
 		var fm: RockFormations.Formation = out.formations[fi]
 		var n: int = fm.line.size()
@@ -129,7 +152,7 @@ func update_focus(focus_points: Array[Vector3]) -> void:
 		for p: Vector3 in focus_points:
 			d = minf(d, _distance(s.rect, p))
 		if collision_range > 0.0 and d <= collision_range:
-			if s.body == null and s.node != null and not s.faces.is_empty():
+			if s.body == null and s.node != null and s.has_geometry():
 				wanting.append(s)
 				nearest[s] = d
 		else:
@@ -195,6 +218,7 @@ func _complete_stretch(s: Stretch) -> void:
 	var r: Array = job.result as Array
 	s.set_meta(&"arrays", r[0] if not r.is_empty() else null)
 	s.faces = r[1] if r.size() > 1 else PackedVector3Array()
+	s.rocks = r[2] if r.size() > 2 else [] as Array[RockFall.Rock]
 	_ready.append(s)
 
 
@@ -258,7 +282,8 @@ func _queue(s: Stretch) -> void:
 		var fm: RockFormations.Formation = output.formations[s.formation]
 		var st: RockCarveStyle = style if style != null else RockCarveStyle.preset(&"blend")
 		_cells[s.formation] = {"cells": holder,
-				"task": WorkerThreadPool.add_task(_cells_job.bind(fm, _natural, st, holder), false, "rock formation cells")}
+				"task": WorkerThreadPool.add_task(_cells_job.bind(fm, _natural, output.height if rockfall else null, st,
+				holder), false, "rock formation cells")}
 	_pending[s] = {}
 	poll()
 
@@ -275,12 +300,17 @@ func _cells_busy() -> bool:
 
 
 ## On a worker: the formation's plan and cells, with the cell lookup grid made up front (stretch jobs share them and
-## must only read).
-static func _cells_job(fm: RockFormations.Formation, ground: TerrainGrid, st: RockCarveStyle, holder: Array) -> void:
+## must only read), then its fallen rock on [param cut] (none when null): holder becomes [cells, rocks].
+static func _cells_job(fm: RockFormations.Formation, ground: TerrainGrid, cut: TerrainGrid, st: RockCarveStyle,
+		holder: Array) -> void:
 	var plan: RockCarvePlan = RockCarvePlan.build(fm, ground, st)
 	var cs: RockCarve.Cells = RockCarve.cells(plan)
 	RockCarve.cell_at(cs, Vector2.ZERO)
+	var rocks: Array[RockFall.Rock] = []
+	if cut != null:
+		rocks = RockFall.place(cs, func(x: float, z: float) -> float: return cut.sample(x, z))
 	holder.append(cs)
+	holder.append(rocks)
 
 
 ## On a worker: one stretch's blocks and mesh arrays, about the stretch's own origin.
@@ -297,6 +327,8 @@ func _stretch_job(s: Stretch, holder: Array, result: Array) -> void:
 		faces[k] = a.vertex[a.index[k]]
 	result.append(a)
 	result.append(faces)
+	result.append(RockFall.between(holder[1] as Array[RockFall.Rock], s.u0, s.u1) if holder.size() > 1
+			else [] as Array[RockFall.Rock])
 
 
 func _origin(s: Stretch) -> Vector3:
@@ -308,19 +340,107 @@ func _apply(s: Stretch) -> void:
 	var a: RockMesh.Arrays = s.get_meta(&"arrays") as RockMesh.Arrays
 	s.remove_meta(&"arrays")
 	_built[s] = true
-	if a == null or a.is_empty():
+	var empty: bool = a == null or a.is_empty()
+	if empty:
 		s.faces = PackedVector3Array()
-		return
+		if s.rocks.is_empty():
+			return
 	if _material == null:
 		_material = RockFormationMaterial.for_role(&"floor_rock")
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Formation_%d_%d" % [s.formation, s.index]
-	mi.mesh = a.to_mesh()
+	if not empty:
+		mi.mesh = a.to_mesh()
 	mi.material_override = _material
 	mi.position = _origin(s)
 	add_child(mi)
 	s.node = mi
+	_add_rocks(s)
 	_touch_cells(s.formation)
+
+
+## The stretch's fallen rocks as the decoration's boulders and cobbles, one batch per shape, each rock scaled to its
+## size and set down with the bottom of its turned box on its resting point.
+func _add_rocks(s: Stretch) -> void:
+	s.rock_xf.clear()
+	s.rock_shape.clear()
+	if s.rocks.is_empty():
+		return
+	_load_rocks()
+	var origin: Vector3 = s.node.position
+	var bm: BiomeMap.Result = output.biome_map
+	# (entry, shape) -> [transforms, silts]
+	var groups: Dictionary = {}
+	for r: RockFall.Rock in s.rocks:
+		var e: int = 1 if r.cobble else 0
+		var def: DecorationDef = _rock_defs[e]
+		if def == null:
+			continue
+		var v: int = r.variant % (def.variants.size() + 1)
+		var parts: Array[DecoratorTile.PropMesh] = DecoratorTile.parts_of(def, _rock_parts, v)
+		if parts.is_empty():
+			continue
+		var box: AABB = _box_of(parts)
+		var sc: float = r.size / maxf(box.get_longest_axis_size(), 1.0e-3)
+		var b: Basis = r.basis.scaled(Vector3.ONE * sc)
+		var lo: float = INF
+		for k: int in 8:
+			lo = minf(lo, (b * box.get_endpoint(k)).y)
+		var mid: Vector3 = b * box.get_center()
+		var xf: Transform3D = Transform3D(b, r.rest - origin - Vector3(mid.x, lo, mid.z))
+		var key: Vector2i = Vector2i(e, v)
+		if not groups.has(key):
+			groups[key] = [[] as Array[Transform3D], [] as Array[float]]
+		(groups[key][0] as Array[Transform3D]).append(xf)
+		var silt: float = 0.0
+		if bm != null:
+			var c: Vector2i = output.height.world_to_cell(r.rest.x, r.rest.z)
+			silt = Decorator.silt_at(bm, c.x, c.y)
+		(groups[key][1] as Array[float]).append(silt)
+		s.rock_xf.append(xf)
+		s.rock_shape.append(e * 1000 + v)
+	var keys: Array = groups.keys()
+	keys.sort()
+	for key: Vector2i in keys:
+		var def: DecorationDef = _rock_defs[key.x]
+		var xfs: Array[Transform3D] = groups[key][0]
+		var silts: Array[float] = groups[key][1]
+		for part: DecoratorTile.PropMesh in DecoratorTile.parts_of(def, _rock_parts, key.y):
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.mesh = part.mesh
+			mm.instance_count = xfs.size()
+			for i: int in xfs.size():
+				mm.set_instance_transform(i, xfs[i] * part.local)
+				mm.set_instance_custom_data(i, Color(silts[i], def.burial_depth, 0.0, 0.0))
+			var inst: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			inst.name = "Rocks_%s_%d" % [def.id, key.y]
+			inst.multimesh = mm
+			inst.material_override = part.override
+			s.node.add_child(inst)
+			s.rock_batches.append(inst)
+
+
+## The rock library and its meshes, read once (at setup, so the first stretch does not pay for it mid-dive).
+func _load_rocks() -> void:
+	if not _rock_defs.is_empty():
+		return
+	_rock_defs = [load(BOULDERS) as DecorationDef, load(COBBLES) as DecorationDef]
+	for def: DecorationDef in _rock_defs:
+		if def == null:
+			continue
+		for v: int in def.variants.size() + 1:
+			DecoratorTile.parts_of(def, _rock_parts, v)
+			if def.collides:
+				DecoratorTile.convex_of(def, _rock_parts, v)
+
+
+static func _box_of(parts: Array[DecoratorTile.PropMesh]) -> AABB:
+	var box: AABB = parts[0].local * parts[0].mesh.get_aabb()
+	for k: int in range(1, parts.size()):
+		box = box.merge(parts[k].local * parts[k].mesh.get_aabb())
+	return box
 
 
 func _drop(s: Stretch) -> void:
@@ -340,22 +460,38 @@ func _drop(s: Stretch) -> void:
 			s.node.free()
 		s.node = null
 	s.faces = PackedVector3Array()
+	s.rocks = [] as Array[RockFall.Rock]
+	s.rock_batches.clear()
+	s.rock_xf.clear()
+	s.rock_shape.clear()
 	_built.erase(s)
 
 
 func _enable_collision(s: Stretch) -> void:
-	if s.body != null or s.node == null or s.faces.is_empty():
+	if s.body != null or s.node == null or not s.has_geometry():
 		return
-	var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
-	shape.set_faces(s.faces)
-	shape.backface_collision = true
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	cs.shape = shape
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = "Collision"
 	body.collision_layer = TerrainTile.LAYER_EXTERIOR
 	body.collision_mask = 0
-	body.add_child(cs)
+	if not s.faces.is_empty():
+		var shape: ConcavePolygonShape3D = ConcavePolygonShape3D.new()
+		shape.set_faces(s.faces)
+		shape.backface_collision = true
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		cs.shape = shape
+		body.add_child(cs)
+	# The boulders collide by their hulls, as the decoration's do; cobbles are too small to matter.
+	for k: int in s.rock_xf.size():
+		if s.rock_shape[k] >= 1000:
+			continue
+		var hull: Dictionary = DecoratorTile.convex_of(_rock_defs[0], _rock_parts, s.rock_shape[k])
+		if hull.is_empty():
+			continue
+		var rc: CollisionShape3D = CollisionShape3D.new()
+		rc.shape = hull.shape
+		rc.transform = s.rock_xf[k] * (hull.local as Transform3D)
+		body.add_child(rc)
 	s.node.add_child(body)
 	s.body = body
 

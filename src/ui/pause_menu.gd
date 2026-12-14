@@ -28,6 +28,7 @@ class Session:
 	func quit_game(tree: SceneTree) -> void:
 		if Net.is_online():
 			Net.leave()
+		TerrainSite.drain_all(tree)
 		tree.quit()
 
 var session: Session = Session.new()
