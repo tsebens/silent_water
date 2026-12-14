@@ -1,14 +1,19 @@
 class_name SiteCables
 extends Node3D
-## Lays a site's own cables. A cable is a pair of cable glands (`assets/models/facility_parts/cable_gland`) that are
-## direct children of the site scene, named `Gland_<cable>_a` and `Gland_<cable>_b`: the site's model places the
-## glands and builds no cable. Each cable leaves its two glands along their axes and is joined between them
+## Lays a site's own cables. A cable is a pair of cable glands (`assets/models/facility_parts/cable_gland`): the
+## site's model places the glands and builds no cable. The pair is named one of two ways:
+## - two glands that are direct children of the site scene, named `Gland_<cable>_a` and `Gland_<cable>_b`;
+## - a `Cable_<cable>` child of the site whose `from` and `to` metadata are the paths of its two glands from the
+##   site's root. This reaches a gland inside an instanced part (the access cube carries one on each side, for
+##   whichever site stands beside it).
+## Each cable leaves its two glands along their axes and is joined between them
 ## ([CablePath]), then settles on the ground as the network's lines do ([CableRun]), draping over a cable laid
 ## before it ([CableBed]). Heaviest gauge first, then by name. A gland with no partner gets no cable.
 ##
 ## The node is a child of the site and works in the site's frame; the site stands upright (it may be turned).
 
 const PREFIX: String = "Gland_"
+const LINK_PREFIX: String = "Cable_"
 const NODE_NAME: String = "SiteCables"
 ## Sample spacing of a cable's planned path, metres.
 const STEP_M: float = 0.5
@@ -36,11 +41,17 @@ static func lay_for(site: Node3D, ground: TerrainSite = null) -> SiteCables:
 	return c
 
 
-## The cables of [param site]: cable name -> [gland a, gland b], for every complete pair among its children.
+## The cables of [param site]: cable name -> [gland a, gland b], for every complete pair among its children and
+## every `Cable_<cable>` child whose two glands exist.
 static func pairs(site: Node) -> Dictionary:
 	var ends: Dictionary = {}
 	for child: Node in site.get_children():
 		var node_name: String = String(child.name)
+		if node_name.begins_with(LINK_PREFIX) and child.has_meta(&"from") and child.has_meta(&"to"):
+			var from: Node3D = site.get_node_or_null(NodePath(String(child.get_meta(&"from")))) as Node3D
+			var to: Node3D = site.get_node_or_null(NodePath(String(child.get_meta(&"to")))) as Node3D
+			ends[node_name.substr(LINK_PREFIX.length())] = [from, to]
+			continue
 		if not (child is Node3D) or not node_name.begins_with(PREFIX):
 			continue
 		var slot: int = 0 if node_name.ends_with("_a") else (1 if node_name.ends_with("_b") else -1)

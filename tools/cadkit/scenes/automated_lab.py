@@ -3,7 +3,10 @@
 A low armoured gable pod on a stepped plinth, a ribbed ridge with a beacon mast, six science module bays set into its two
 45 degree faces (three per side, each holding a science module scene), a sample carousel on the east gable end and the
 power cell housing on the west, each behind a `service_hatch`, the sampling intake on a mast at a corner of the plinth, two
-work lights, the `lab_link` and `network_in` cables, and the shared `dry_cube` on its plinth. A facilities scene
+work lights, the `network_in` cable, and the shared `dry_cube` on its plinth. The `lab_link` cable is not built: it
+is a pair of glands (`Gland_lab_link` on the pod's north wall and the cube's `Gland_south`, named by the
+`Cable_lab_link` node) and is laid between them when the site is placed (`src/network/site_cables.gd`, #2465); its
+path here is massing for the checks. A facilities scene
 (docs/asset_process.md, 10): each rigid set is its own GLB; static; anchors only, no script.
 
 The pod and the two plinths are baked structures (tools/structure_kit: `structure.py build automated_lab_pod`,
@@ -28,7 +31,7 @@ from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, ng
 from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "automated_lab", "facilities"
-USES = ["service_hatch", "dry_cube", "scan_module", "sweep_module", "probe_module", "camera_module"]
+USES = ["service_hatch", "dry_cube", "cable_gland", "scan_module", "sweep_module", "probe_module", "camera_module"]
 PROGRAM = REPO / "assets/models/facilities/automated_lab/program.yaml"
 BUDGET = 60000
 PLINTH_DIR = REPO / "assets/models/facilities/automated_lab/plinth"
@@ -391,7 +394,7 @@ def build() -> dict:
     mast_solids = [Solid(masts["intake"], "infra_metal"),
                    Solid(masts["ridge_mast"], "trim_black"), Solid(masts["beacon"], "infra_lamp_red"),
                    Solid(masts["work_lights"], "trim_black"), Solid(masts["work_lamps"], "infra_lamp_amber")]
-    cable_solids = [Solid(cables["lab_link"], "concrete_dark"), Solid(cables["network_in"], "concrete_dark")]
+    cable_solids = [Solid(cables["network_in"], "concrete_dark")]
     cx, cy, cz = lab.cube_at
     plinth_tris = 0
     for massing, folder, stem, off in ((ext["plinth"], PLINTH_DIR, "automated_lab_plinth", (0.0, 0.0, 0.0)),
@@ -409,7 +412,9 @@ def build() -> dict:
     r_mast = export_solids_glb(mast_solids, d / f"{SLUG}_masts.glb", "AutomatedLabMasts")
     r_cab = export_solids_glb(cable_solids, d / f"{SLUG}_cables.glb", "AutomatedLabCables")
     own = plinth_tris + r_mast["triangles"] + r_cab["triangles"]
-    used = sum(entry(m)["triangles"] for m in MODULES.values()) + 2 * entry("service_hatch")["triangles"] + entry("dry_cube")["triangles"]
+    gland = entry("cable_gland")["sizes"]["field"]
+    used = (sum(entry(m)["triangles"] for m in MODULES.values()) + 2 * entry("service_hatch")["triangles"] + entry("dry_cube")["triangles"]
+            + gland["triangles"])
     total = own + used
     expect(total <= BUDGET, f"{total} triangles ({own} own, {used} instanced); the facilities budget is {BUDGET}")
 
@@ -422,6 +427,9 @@ def build() -> dict:
     s.node("Masts", instance=r_mast["glb"])
     s.node("Cables", instance=r_cab["glb"])
     s.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx / 1000, cy / 1000, cz / 1000))})
+    # lab_link: laid at runtime between the pod's gland (north wall, between the middle bands) and the cube's south one
+    s.node("Gland_lab_link", instance=gland["scene"], props={"transform": Xform(origin=(0.0, lab.pod_y0 / 1000, lab.hz / 1000))})
+    s.node("Cable_lab_link", props={"metadata/from": "Gland_lab_link", "metadata/to": "DryCube/Gland_south"})
     for name, pos in anchors(lab).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     for n, slug in MODULES.items():

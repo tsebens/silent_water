@@ -81,3 +81,29 @@ func test_gauge_follows_the_gland() -> void:
 	expect(SiteCables.gauge_of(hub) == 3, "a hub gland holds a hub cable")
 	hub.free()
 	site.free()
+
+
+## A `Cable_<name>` child names its two glands by path, so one may be inside an instanced part.
+func test_a_cable_node_names_glands_by_path() -> void:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_pod", Vector3.ZERO, 0.0)
+	var part: Node3D = Node3D.new()
+	part.name = "Cube"
+	part.position = Vector3(0.0, 0.0, 9.0)
+	site.add_child(part)
+	_gland(part, "Gland_south", Vector3(0.0, 0.0, -1.5), PI)
+	var link: Node3D = Node3D.new()
+	link.name = "Cable_link"
+	link.set_meta(&"from", "Gland_pod")
+	link.set_meta(&"to", "Cube/Gland_south")
+	site.add_child(link)
+	var found: Dictionary = SiteCables.pairs(site)
+	expect(found.size() == 1 and found.has("link"), "the cable node makes a pair (%s)" % [found.keys()])
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	var b: CablePath.End = SiteCables.end_of(site, part.get_node("Gland_south") as Node3D)
+	expect(absf(b.tip.z - (9.0 - 1.5 - 0.3528)) < 0.001, "the nested gland's plug end is in the site's frame (%s)" % b.tip)
+	expect(pts.size() > 5 and pts[pts.size() - 1].distance_to(b.tip) < 0.02, "the cable ends at the nested gland")
+	link.set_meta(&"to", "Cube/Missing")
+	expect(SiteCables.pairs(site).is_empty(), "a cable node whose gland is missing makes no pair")
+	site.free()

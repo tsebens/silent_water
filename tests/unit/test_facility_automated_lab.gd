@@ -127,3 +127,21 @@ func test_no_node_has_a_script_of_its_own() -> void:
 		expect(node.get_script() == null or node is SurfaceMaterialMap, "%s has no script" % n)
 	expect(lab.get_script() == null, "the lab has no script")
 	lab.queue_free()
+
+
+## The link to the access cube is laid gland to gland (#2465): the pod's gland to the cube's south one.
+func test_lab_link_is_laid_between_the_pod_and_the_cube() -> void:
+	var lab: Node3D = _load()
+	expect(lab.get_node_or_null("DryCube/Gland_south") != null and lab.get_node_or_null("DryCube/Gland_north") != null,
+			"the access cube carries a gland on each side")
+	var found: Dictionary = SiteCables.pairs(lab)
+	expect(found.has("lab_link"), "lab_link is a pair of glands (%s)" % [found.keys()])
+	var cables: SiteCables = SiteCables.lay_for(lab)
+	var pts: PackedVector3Array = cables.cable_points("lab_link") if cables != null else PackedVector3Array()
+	expect(pts.size() > 10, "lab_link is laid (%d samples)" % pts.size())
+	if pts.size() > 1:
+		var a: Vector3 = pts[0]
+		var b: Vector3 = pts[pts.size() - 1]
+		expect(absf(a.x) < 0.05 and absf(a.z - 1.25) < 0.05, "it leaves the pod's north wall (%s)" % a)
+		expect(absf(b.x) < 0.05 and absf(b.z - 8.21) < 0.1 and b.y > 0.6, "it ends in the cube's south gland, above its plinth (%s)" % b)
+	lab.queue_free()
