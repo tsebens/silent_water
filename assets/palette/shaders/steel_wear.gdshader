@@ -142,7 +142,11 @@ void fragment() {
 	nb.xy *= baked_normal_strength;
 	vec3 nb_view = normalize(TANGENT * nb.x + BINORMAL * nb.y + NORMAL * nb.z);
 	vec3 n_obj = normalize((inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(nb_view, 0.0)).xyz);
-	vec3 n_geo = normalize(obj_nrm);
+	// The face's own normal, from the surface's derivatives: a decimated low-poly carries smoothed vertex normals
+	// (its baked normal map corrects the shading), and projecting by those smears the textures down its walls.
+	vec3 n_face = cross(dFdx(obj_pos), dFdy(obj_pos));
+	vec3 n_geo = dot(n_face, n_face) > 0.0 ? normalize(n_face) : normalize(obj_nrm);
+	if (dot(n_geo, obj_nrm) < 0.0) n_geo = -n_geo;
 
 	float edge = texture(edge_map, UV).r;
 	float ao = texture(ao_map, UV).r;

@@ -15,7 +15,8 @@ the baked shell against the program's sizes and places the two shared parts on i
 
 The shell is solid: there is no interior yet (it is a later arc). The interior's anchors (`console`, `breakers`,
 `data_coil`, `locker`, `chamber`) stay where the first cube had them, so the sites' objectives keep their places.
-`shell_slab/access_cube_slab.tscn` is the same shell on its own 0.5 m slab; no site uses it yet.
+`shell_slab/access_cube_slab.tscn` is the same shell on its own 0.5 m slab; `plinth/access_cube_plinth.tscn` is that slab alone, for a
+site that instances this scene (the automated lab does).
 
 Frame (site, `facilities`): floor at Y=0, cube centred on X and Z, lock and its hatch toward +X. Metres.
 """
