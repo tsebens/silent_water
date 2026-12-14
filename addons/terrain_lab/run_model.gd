@@ -222,6 +222,8 @@ func compute(cfg: TerrainConfiguration) -> Dictionary:
 	for k: int in found.formations.size():
 		found.formations[k].cut = cut.profiles[k]
 	surface = cut.height
+	out.uncut_cells = cut.uncut_cells
+	out.uncut_heights = cut.uncut_heights
 	out.height = surface
 	out.log.append_array(cut.log)
 

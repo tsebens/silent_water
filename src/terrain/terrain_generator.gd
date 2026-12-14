@@ -102,6 +102,8 @@ static func generate(preset: MapPreset, stations: StationList, rules: TerrainRul
 	for k: int in found.formations.size():
 		found.formations[k].cut = cut.profiles[k]
 	surface = cut.height
+	out.uncut_cells = cut.uncut_cells
+	out.uncut_heights = cut.uncut_heights
 	out.height = surface
 	t = _mark(out, &"rock_cut", t)
 	_report(on_stage, &"rock_cut")
