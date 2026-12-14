@@ -86,3 +86,15 @@ the central strip over the gantry.
 `round7/round7.py` repaints round 6's `c_green_both` with `d_green_lead` as the colour reference: forest-green
 frames and gallery fascias, orange kept to the sub and safety details. Three variants. `combo_v2` keeps the
 gantry's ceiling solid with skylights only at the sides; `v1` and `v3` brought the central skylight back.
+
+**Direction (Tristan):** round 7's `combo_v2` look (not yet locked). Now explore layouts: open plan with varied levels;
+asymmetric, distinctive use of vertical and lateral space; the sub and the map table the two focal points, other
+stations side dressing.
+
+## Round 8 (2026-12-14): layouts, as cutaways
+
+`round8/round8.py`, text-only, the round 7 look written out, one isometric cutaway per layout:
+`a`/`b` the map table on a platform over the science lab, stairs either side, joined to a mezzanine, pool aft (`a`)
+or fore (`b`); `c`/`d` the map table in a shallow pit at the centre, pool fore (`c`) or aft (`d`); `e` asymmetric
+terraces; `f` asymmetric split level. The cutaways came out illustrated rather than painterly, which suits reading a
+layout; `e` and `f` follow their briefs loosely.
