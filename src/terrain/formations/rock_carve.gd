@@ -34,6 +34,8 @@ class Cell:
 	var ty: float = 0.0
 	var m: Vector2 = Vector2.ZERO
 	var bucket: int = -1
+	## Carried to the parts it is cut into (the rim cap marks the slab a piece came from, [RockRim]).
+	var tag: int = -1
 
 	static func make(poly: PackedVector2Array, depth: float, bevel: float) -> Cell:
 		var c: Cell = Cell.new()
@@ -204,6 +206,7 @@ class _Work:
 				var k: Cell = Cell.make(part, c.d, c.bev)
 				k.tu = c.tu
 				k.ty = c.ty
+				k.tag = c.tag
 				if jrng != null:
 					k.d = c.d + jrng.randf_range(0.0, jit)
 					k.bev = maxf(c.bev, bev)

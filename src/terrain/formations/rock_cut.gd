@@ -62,6 +62,12 @@ class Profile:
 	## The lowest foot (the batter's origin) and the batter's tangent.
 	var foot_min: float = 0.0
 	var tanb: float = 0.0
+	## The rim cap of a chasm wall (M36.7), or null.
+	var cap: RockRim.Cap = null
+
+	## How far from the guide the cut reaches: further behind a capped rim.
+	func reach_m() -> float:
+		return maxf(REACH_M, -RockCarvePlan._min(cap.front) + cap.back + 10.0) if cap != null else REACH_M
 
 	func size() -> int:
 		return line.size()
@@ -93,14 +99,22 @@ class Profile:
 		if y > q:
 			y = (room + tanb * foot_min + SETBACK_SLOPE * q) / (tanb + SETBACK_SLOPE)
 		lid = maxf(lid, y)
-		# Behind the top's front, the silt banks back up.
+		# Behind the top's front, the silt banks back up: behind a rim cap more gently, back to the ground as it was
+		# well behind it.
 		var vt: float = wl - tanb * (tp - foot_min)
 		if v < vt:
-			lid = maxf(lid, tp + 0.35 + BANK * (vt - v))
+			if cap == null:
+				lid = maxf(lid, tp + 0.35 + BANK * (vt - v))
+			else:
+				lid = maxf(lid, tp + 0.35 + lerpf(cap.bank[i], cap.bank[i1], a) * (vt - v))
+				var kb: float = clampf((vt - v - RockRim.BANK_KEEP_M) / RockRim.BANK_KEEP_OVER_M, 0.0, 1.0)
+				lid += kb * kb * (3.0 - 2.0 * kb) * (maxf(h, lid) - lid)
 		# Out in front, the cut eases out past where the foot lay.
 		var k: float = clampf((fv + EASE_PAST_FOOT_M + EASE_M - v) / EASE_M, 0.0, 1.0)
 		k = k * k * (3.0 - 2.0 * k)
-		return natural + wt * k * minf(lid - h, 0.0)
+		var out: float = natural + wt * k * minf(lid - h, 0.0)
+		# The silt lies no higher than the tops of the rim's slabs near the rim.
+		return cap.limit(i, a, v, out) if cap != null else out
 
 
 ## The profile of a formation, from its plan (heights relative to the plan's base).
@@ -149,9 +163,21 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 		res.log.append("rock cut: none")
 		return res
 	var style: RockCarveStyle = rules.carve_style()
+	var n_caps: int = 0
+	var n_slabs: int = 0
+	var cap_us: int = 0
 	for fm: RockFormations.Formation in formations:
 		var coarse: RockFormations.Formation = fm.decimated(maxi(1, roundi(STEP_M / fm.step_m)))
-		res.profiles.append(profile(RockCarvePlan.build(coarse, height, style, true)))
+		var plan: RockCarvePlan = RockCarvePlan.build(coarse, height, style, true)
+		var p: Profile = profile(plan)
+		if fm.kind == &"chasm" and rules.rim_share > 0.0:
+			var tc: int = Time.get_ticks_usec()
+			p.cap = RockRim.layout(plan, p, height, rules.rim_share, rules.rim_bed_m)
+			cap_us += Time.get_ticks_usec() - tc
+			if p.cap != null:
+				n_caps += 1
+				n_slabs += p.cap.slabs.size()
+		res.profiles.append(p)
 	res.height = cut_grid(height, Field.from_profiles(res.profiles))
 	var lowered: int = 0
 	var most: float = 0.0
@@ -163,7 +189,8 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 		if d > 0.05:
 			lowered += 1
 		most = maxf(most, d)
-	res.log.append("rock cut: %d formations, %d cells lowered, deepest %.1f m" % [formations.size(), lowered, most])
+	res.log.append("rock cut: %d formations, %d cells lowered, deepest %.1f m; %d rim caps of %d slabs (%d ms)" % [
+			formations.size(), lowered, most, n_caps, n_slabs, cap_us / 1000])
 	return res
 
 
@@ -199,7 +226,7 @@ class Field:
 				var l: PackedInt32Array = b[key] as PackedInt32Array
 				l.append(i)
 				b[key] = l
-			f.reach.append(r.grow(REACH_M))
+			f.reach.append(r.grow(p.reach_m()))
 			f.bins.append(b)
 		return f
 
@@ -245,13 +272,14 @@ class Field:
 		return natural - _cut(pi, q, natural).x
 
 	## How deep one formation cuts at q (x, from its nearest sample within reach), and how far q is from its guide
-	## (y: |v|; INF where the guide does not reach, past an open end or beyond [constant REACH_M]).
+	## (y: |v|; INF where the guide does not reach, past an open end or beyond [method Profile.reach_m]).
 	func _cut(pi: int, q: Vector2, natural: float) -> Vector2:
 		var p: Profile = profiles[pi]
 		var b: Dictionary = bins[pi]
-		var r: int = ceili(REACH_M / BIN_M)
+		var reach_m: float = p.reach_m()
+		var r: int = ceili(reach_m / BIN_M)
 		var c: Vector2i = Vector2i(floori(q.x / BIN_M), floori(q.y / BIN_M))
-		var best_d: float = REACH_M * REACH_M
+		var best_d: float = reach_m * reach_m
 		var i: int = -1
 		for bz: int in range(c.y - r, c.y + r + 1):
 			for bx: int in range(c.x - r, c.x + r + 1):
@@ -307,7 +335,7 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 		var along: int = maxi(1, floori(height.cell_m * 0.2 / p.step_m))
 		var i: int = 0
 		while i < p.size():
-			var v: float = -REACH_M
+			var v: float = -p.reach_m()
 			var v_end: float = minf(p.foot_v[i] + EASE_PAST_FOOT_M + EASE_M, REACH_M) + height.cell_m
 			while v <= v_end:
 				var x: Vector2 = p.line[i] + p.normal[i] * v

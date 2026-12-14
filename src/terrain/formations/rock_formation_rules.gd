@@ -26,6 +26,9 @@ extends Resource
 @export_range(10.0, 300.0, 5.0) var level_radius_m: float = 40.0
 ## A guide shorter than this is not dressed (the prototype's 60 m).
 @export_range(10.0, 1000.0, 5.0) var min_length_m: float = 60.0
+## A ring (a knob or a pit) smaller than this radius is not dressed: the carve runs deeper than the ring is wide and
+## its blocks fan into the middle.
+@export_range(0.0, 200.0, 5.0) var min_ring_radius_m: float = 40.0
 ## Spacing of the guide's samples.
 @export_range(0.25, 5.0, 0.25) var guide_step_m: float = 1.0
 ## Gaussian smoothing of the guide, metres (the prototype's `guide_smooth`).
@@ -47,6 +50,14 @@ extends Resource
 @export_range(0.0, 60.0, 0.5) var band_smooth_m: float = 15.0
 ## A formation whose median drop (top less foot) is less than this is not dressed.
 @export_range(0.0, 200.0, 0.5) var min_drop_m: float = 8.0
+
+
+@export_group("Rim")
+## The rim cap of a chasm wall: very large horizontal slabs behind its top, each about this share of the wall's median
+## height across (the prototype's `RIM`); 0 for none.
+@export_range(0.0, 1.5, 0.05) var rim_share: float = 0.5
+## The bedding planes the cap's slab tops step by, metres.
+@export_range(0.5, 12.0, 0.1) var rim_bed_m: float = 4.2
 
 
 @export_group("Cut")

@@ -321,6 +321,9 @@ func _stretch_job(s: Stretch, holder: Array, result: Array) -> void:
 	var ground: Callable = func(x: float, z: float) -> float: return g.sample(x, z)
 	var origin: Vector3 = _origin(s)
 	var a: RockMesh.Arrays = RockMesh.build(cs, blocks, ground, origin)
+	var prof: RockCut.Profile = output.formations[s.formation].cut
+	if prof != null and prof.cap != null:  # a chasm wall's rim cap (M36.7)
+		RockRim.mesh(prof, prof.cap, cs.plan.style, s.u0, s.u1, ground, origin, a)
 	var faces: PackedVector3Array = PackedVector3Array()
 	faces.resize(a.index.size())
 	for k: int in a.index.size():
@@ -536,10 +539,13 @@ static func _rect(fm: RockFormations.Formation, u0: float, u1: float) -> Rect2:
 	var i1: int = ceili(u1 / fm.step_m)
 	var r: Rect2 = Rect2()
 	var first: bool = true
+	var back: float = REACH_BACK_M
+	if fm.cut != null and fm.cut.cap != null:  # the rim cap reaches further back
+		back = maxf(back, fm.cut.reach_m())
 	for i: int in range(i0, i1 + 1):
 		var k: int = posmod(i, n) if fm.closed else clampi(i, 0, n - 1)
 		var out: float = (fm.foot_v[k] if k < fm.foot_v.size() else 0.0) + REACH_OUT_M
-		for p: Vector2 in [fm.line[k] + fm.normal[k] * out, fm.line[k] - fm.normal[k] * REACH_BACK_M]:
+		for p: Vector2 in [fm.line[k] + fm.normal[k] * out, fm.line[k] - fm.normal[k] * back]:
 			if first:
 				r = Rect2(p, Vector2.ZERO)
 				first = false

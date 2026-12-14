@@ -7,7 +7,7 @@ extends RefCounted
 ## corrupt or wrong-version buffer; it never returns a partial output. Timings are stored but are not part of equality.
 
 ## Bump when the byte layout changes.
-const FORMAT_VERSION: int = 4
+const FORMAT_VERSION: int = 5
 const MAGIC: PackedByteArray = [0x53, 0x57, 0x54, 0x4f]  # "SWTO"
 const HEADER_SIZE: int = 44
 
@@ -288,7 +288,60 @@ static func _cut_to(c: RockCut.Profile) -> Variant:
 		return null
 	return {"closed": c.closed, "step_m": c.step_m, "line": c.line, "tangent": c.tangent, "normal": c.normal,
 			"base": c.base, "wall": c.wall, "foot": c.foot, "yq": c.yq, "top": c.top, "foot_v": c.foot_v, "w": c.w,
-			"foot_min": c.foot_min, "tanb": c.tanb}
+			"foot_min": c.foot_min, "tanb": c.tanb, "cap": _cap_to(c.cap)}
+
+
+## A rim cap (M36.7), or null. The silt grid is not stored: it is made again from the slabs.
+static func _cap_to(cap: RockRim.Cap) -> Variant:
+	if cap == null:
+		return null
+	var slabs: Array = []
+	for sl: RockRim.Slab in cap.slabs:
+		slabs.append([sl.uw, sl.top, sl.shows, sl.u, sl.bev, sl.id])
+	return {"seed": cap.seed_value, "rim_w": cap.rim_w, "front": cap.front, "bank": cap.bank, "w_clear": cap.w_clear,
+			"dip": cap.dip, "back": cap.back, "slabs": slabs}
+
+
+## A rim cap back, null for none, or false when it is malformed. `p` is its profile (for the silt grid).
+static func _cap_from(v: Variant, p: RockCut.Profile) -> Variant:
+	if v == null:
+		return null
+	if typeof(v) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = v
+	if not (_has(d, "seed", TYPE_INT) and _has(d, "rim_w", TYPE_FLOAT) and _has(d, "w_clear", TYPE_FLOAT)
+			and _has(d, "back", TYPE_FLOAT) and _has(d, "dip", TYPE_VECTOR2) and _has(d, "slabs", TYPE_ARRAY)
+			and _has(d, "front", TYPE_PACKED_FLOAT32_ARRAY) and _has(d, "bank", TYPE_PACKED_FLOAT32_ARRAY)):
+		return false
+	var cap: RockRim.Cap = RockRim.Cap.new()
+	cap.seed_value = d["seed"]
+	cap.rim_w = d["rim_w"]
+	cap.w_clear = d["w_clear"]
+	cap.back = d["back"]
+	cap.dip = d["dip"]
+	cap.front = d["front"]
+	cap.bank = d["bank"]
+	if cap.front.size() != p.size() or cap.bank.size() != p.size():
+		return false
+	for r: Variant in d["slabs"] as Array:
+		if typeof(r) != TYPE_ARRAY or (r as Array).size() != 6:
+			return false
+		var a: Array = r
+		if typeof(a[0]) != TYPE_PACKED_VECTOR2_ARRAY or typeof(a[1]) != TYPE_FLOAT or typeof(a[2]) != TYPE_BOOL \
+				or typeof(a[3]) != TYPE_FLOAT or typeof(a[4]) != TYPE_FLOAT or typeof(a[5]) != TYPE_INT:
+			return false
+		var sl: RockRim.Slab = RockRim.Slab.new()
+		sl.uw = a[0]
+		sl.top = a[1]
+		sl.shows = a[2]
+		sl.u = a[3]
+		sl.bev = a[4]
+		sl.id = a[5]
+		if sl.uw.size() < 3:
+			return false
+		cap.slabs.append(sl)
+	cap.build_grid(p)
+	return cap
 
 
 ## A cut profile back, null for none, or false when it is malformed.
@@ -326,6 +379,10 @@ static func _cut_from(v: Variant) -> Variant:
 	for a: Variant in [c.tangent, c.normal, c.base, c.wall, c.foot, c.yq, c.top, c.foot_v, c.w]:
 		if (a as Variant).size() != n:
 			return false
+	var cap: Variant = _cap_from(d.get("cap"), c)
+	if typeof(cap) == TYPE_BOOL:
+		return false
+	c.cap = cap as RockRim.Cap
 	return c
 
 

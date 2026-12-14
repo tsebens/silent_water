@@ -16,8 +16,8 @@ extends RefCounted
 ##    v: downslope).
 ## 4. **Band.** On lines out along the normal, every [member RockFormationRules.band_step_m], the steep band through
 ##    the guide: its top and foot heights and how far out the foot is, smoothed along the guide. A guide shorter than
-##    [member RockFormationRules.min_length_m] or with a median drop under [member RockFormationRules.min_drop_m] is
-##    not kept.
+##    [member RockFormationRules.min_length_m] (or a ring smaller than [member RockFormationRules.min_ring_radius_m])
+##    or with a median drop under [member RockFormationRules.min_drop_m] is not kept.
 ##
 ## Static and deterministic: the same inputs give the same formations in the same order, each with its own sub-seed.
 ## Nothing here changes the terrain; the seabed cut is M36.3.
@@ -159,7 +159,7 @@ static func find(height: TerrainGrid, forms: Array[TerrainLandforms.Form], field
 	var dropped_low: int = 0
 	for ch: Dictionary in chains:
 		var fm: Formation = _frame(height, ch["points"] as PackedVector2Array, ch["closed"] as bool, rules)
-		if fm == null or fm.length_m() < rules.min_length_m:
+		if fm == null or fm.length_m() < rules.min_length_m or (fm.closed and ring_radius(fm) < rules.min_ring_radius_m):
 			dropped_short += 1
 			continue
 		_measure_band(height, fm, rules)
@@ -178,6 +178,12 @@ static func find(height: TerrainGrid, forms: Array[TerrainLandforms.Form], field
 	res.log.append("formations: %d cliffs and %d chasm walls, %.0f m of face (%d guides too short, %d too low), %d ms" % [
 			res.formations.size() - n_chasm, n_chasm, total_m, dropped_short, dropped_low, Time.get_ticks_msec() - t0])
 	return res
+
+
+## A ring's size: twice its area over its length (a circle's radius).
+static func ring_radius(fm: Formation) -> float:
+	var a: float = absf(ConvexSolid.signed_area(fm.line))
+	return 2.0 * a / maxf(fm.length_m(), 1.0e-6)
 
 
 ## &"chasm" where most of the guide lies within [member RockFormationRules.chasm_clear_m] of a chasm or tributary
