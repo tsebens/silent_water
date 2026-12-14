@@ -42,6 +42,8 @@ elements:
   - {id: work_light_e, role: light, cylinder: {at: [6.5, -5], radius: 0.25}, height: 3.0}
 
 # Cables on the seabed: from the node's cable bay to each post. One may carry a break (an objective variant).
+# The model builds no cable: each is laid at runtime between a gland on the node's plinth and one on its post
+# (#2464), so `path` is the plan's sketch of the run, not its geometry.
 cables:
   - {id: cable_1, from: cable_bay, to: post_1, path: [[-5, 0], [-14, -4], [-30, -12]]}
   - {id: cable_2, from: cable_bay, to: post_2, path: [[-5, -0.5], [-12, -8], [-18, -15]], break_at: [-14, -10.4]}

@@ -135,6 +135,8 @@ static func curvature_at(a: Vector2, b: Vector2, c: Vector2) -> float:
 	return 2.0 * absf((b - a).cross(c - a)) / d
 
 
+## [param heights] null (no terrain to hand: a site's own cable) leaves the lead level at the exit height; the cable
+## is seated when it is laid.
 static func _drape(plan: PackedVector2Array, exit_h: float, heights: TerrainGrid, drape_m: float) -> PackedVector3Array:
 	var dist: PackedFloat32Array = PackedFloat32Array()
 	var run: float = 0.0
@@ -148,10 +150,10 @@ static func _drape(plan: PackedVector2Array, exit_h: float, heights: TerrainGrid
 	for i: int in range(plan.size()):
 		if dist[i] <= drape_m or i == 0:
 			reach = dist[i]
-			ref = heights.sample(plan[i].x, plan[i].y)
+			ref = heights.sample(plan[i].x, plan[i].y) if heights != null else exit_h
 	var out: PackedVector3Array = PackedVector3Array()
 	for i: int in range(plan.size()):
-		var ground: float = heights.sample(plan[i].x, plan[i].y)
+		var ground: float = heights.sample(plan[i].x, plan[i].y) if heights != null else exit_h
 		var h: float = ground
 		if dist[i] < reach and reach > 0.0:
 			var u: float = 1.0 - dist[i] / reach

@@ -1,0 +1,27 @@
+{
+ "structure": "automated_lab_pod",
+ "triangles": 760,
+ "triangles_by_role": {
+  "concrete": 16,
+  "infra_metal": 696,
+  "infra_metal_light": 48
+ },
+ "bounds_m": {
+  "min": [
+   -1.45,
+   0.3,
+   -0.945
+  ],
+  "max": [
+   1.45,
+   1.62,
+   0.945
+  ]
+ },
+ "sockets": [],
+ "warnings": [],
+ "stamp": {
+  "geometry": "63b5bb7a0fd0b9ef",
+  "materials": "4d3590fb7f6ec238"
+ }
+}

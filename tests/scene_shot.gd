@@ -37,6 +37,8 @@ func _ready() -> void:
 	get_window().size = Vector2i(1280, 800)
 	var scene: Node3D = (load(args[0]) as PackedScene).instantiate() as Node3D
 	add_child(scene)
+	# A site's own cables are laid when it is placed (SiteCables): lay them here too, on the flat seabed.
+	SiteCables.lay_for(scene)
 	_sample_source(args[0])
 	_lights()
 	var seabed: bool = args.has("--seabed")

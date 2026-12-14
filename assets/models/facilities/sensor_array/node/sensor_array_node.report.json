@@ -1,18 +1,18 @@
 {
  "structure": "sensor_array_node",
- "triangles": 488,
+ "triangles": 1160,
  "triangles_by_role": {
   "concrete": 376,
-  "concrete_dark": 24,
+  "concrete_dark": 696,
   "infra_lamp_amber": 32,
   "infra_metal": 24,
   "infra_metal_light": 32
  },
  "bounds_m": {
   "min": [
-   -5.06,
+   -5.09,
    -0.4,
-   -4
+   -4.09
   ],
   "max": [
    5,
@@ -21,6 +21,13 @@
   ]
  },
  "sockets": [
+  "Socket_gland_cable_1",
+  "Socket_gland_cable_2",
+  "Socket_gland_cable_3",
+  "Socket_gland_cable_4",
+  "Socket_gland_cable_5",
+  "Socket_gland_cable_6",
+  "Socket_gland_power_in",
   "Socket_hatch_data_coil",
   "Socket_hatch_power_cell",
   "Socket_hatch_reset_panel",
@@ -29,7 +36,7 @@
  ],
  "warnings": [],
  "stamp": {
-  "geometry": "2c498124a5fc869b",
-  "materials": "7bc20c7ad12faa55"
+  "geometry": "b38bddc30860db5e",
+  "materials": "4d3590fb7f6ec238"
  }
 }
