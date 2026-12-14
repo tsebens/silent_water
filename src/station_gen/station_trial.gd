@@ -1,8 +1,8 @@
 class_name StationTrial
 extends RefCounted
 ## One generated station on one seed, start to finish as far as it goes today: the recipe, the terrain with the
-## recipe's site entry, and siting (docs/station_generation.md, steps 1 to 4). The Station Lab and the headless seed
-## runs (tools/station_runs.gd) both use it; [StationTrial.Tally] counts many trials.
+## recipe's site entry, siting and its tunnels (docs/station_generation.md, steps 1 to 5). The Station Lab and the
+## headless seed runs (tools/station_runs.gd) both use it; [StationTrial.Tally] counts many trials.
 ##
 ## The station is one site among the dive's placeholder sites: its entry replaces the placeholder with the brief's
 ## id, or else [member Setup.replace_id], so the map keeps the same number of sites as the game's.
@@ -175,9 +175,10 @@ func summary() -> String:
 	var tried: String = ""
 	if terrain_tries > 1:
 		tried = " on terrain seed %d (try %d)" % [terrain_seed, terrain_tries]
-	return "seed %d: rung %d (%s)%s, %d structures, terrain %d ms%s, siting %d ms" % [seed_value, result.rung,
-		StationSiter.RUNG_NAMES[result.rung], tried, result.program.structures.size(), terrain_ms,
-		" (cached)" if terrain_cached else "", siting_ms]
+	var dropped: String = " (%d dropped)" % result.dropped.size() if not result.dropped.is_empty() else ""
+	return "seed %d: rung %d (%s)%s, %d structures, %d tunnels%s, terrain %d ms%s, siting %d ms" % [seed_value,
+		result.rung, StationSiter.RUNG_NAMES[result.rung], tried, result.program.structures.size(),
+		result.program.tunnels.size(), dropped, terrain_ms, " (cached)" if terrain_cached else "", siting_ms]
 
 
 ## Counts over many trials, by step: how many failed where, the rungs siting reached, and why candidates were
@@ -196,6 +197,9 @@ class Tally:
 	## Rejection reason to the total over sited trials.
 	var rejections: Dictionary = {}
 	var attempts: int = 0
+	## Tunnels routed, and optional links dropped by why, over sited trials.
+	var tunnels: int = 0
+	var dropped: Dictionary = {}
 	var terrain_ms: int = 0
 	var siting_ms: int = 0
 	var sited: int = 0
@@ -217,6 +221,10 @@ class Tally:
 		attempts += t.result.attempts
 		for r: String in t.result.rejections:
 			rejections[r] = int(rejections.get(r, 0)) + int(t.result.rejections[r])
+		tunnels += t.result.program.tunnels.size()
+		for d: String in t.result.dropped:
+			var why: String = d.get_slice(": ", 1)
+			dropped[why] = int(dropped.get(why, 0)) + 1
 
 	## Share of sited trials that reached [param rung] (0 to 1).
 	func rung_share(rung: int) -> float:
@@ -243,6 +251,7 @@ class Tally:
 			out.append("Mean attempts %.1f, mean siting %d ms, mean terrain %d ms" % [float(attempts) / sited,
 				siting_ms / sited, terrain_ms / maxi(trials, 1)])
 			out.append("Rejections: %s" % _counts(rejections))
+			out.append("Tunnels: %d routed%s" % [tunnels, "" if dropped.is_empty() else ", optional links dropped: " + _counts(dropped)])
 		return out
 
 	static func _counts(d: Dictionary) -> String:

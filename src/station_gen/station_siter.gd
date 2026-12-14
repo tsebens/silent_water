@@ -1,20 +1,24 @@
 class_name StationSiter
 extends RefCounted
 ## Step 4 of a generated station: place a recipe's structures on the terrain around the site the terrain chose
-## (docs/station_generation.md, "Steps at load"). Works on the 10 m macro height and the feature fields; writes a
-## [StationProgram] with structures and no tunnels.
+## (docs/station_generation.md, "Steps at load"), then step 5, route the tunnels between them with a [TunnelRouter].
+## Works on the 10 m macro height and the feature fields; writes a [StationProgram] with structures and tunnels.
 ##
 ## Slots go in order: those needing or preferring a feature first (the dock gets first pick), then each slot linked
 ## to one already placed, deferring a slot whose apart rule names a kind not yet placed, larger shells first. Each
 ## slot takes the best-scoring shell, centre and quarter turn on a lattice around the site that passes every hard
 ## rule: inside the site; clear of other structures and of the dock's approach; a required feature near; its apart
-## rules met; every required tunnel within length; able to stand there (the ground's relief within the shell's
-## tallest stilts, and a cantilever's overhang over a drop).
+## rules met; every required tunnel within length and within the climb its ramp and shaft can make; able to stand
+## there (the ground's relief within the shell's tallest stilts, and a cantilever's overhang over a drop).
 ## The score rewards preferred site tags, a preferred feature within reach, a dock's approach over a drop, short
 ## tunnels, facing sockets and staying central, plus seeded noise.
 ##
 ## Each structure's underside sits level with the highest ground under its supported part: on a stamped pad and a
 ## slab when the largest gap is small ([member SitingRules.slab_max_gap_m]), else on stilts.
+##
+## Once every slot is placed, each link both ends of which stand is routed, required links first, then nearest
+## first. An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed; an optional
+## tunnel that cannot be routed is dropped and noted in [member Result.dropped].
 ##
 ## When a slot cannot be placed the attempt fails and the ladder steps down, never back: more tries, then without
 ## optional structures and links, then a compact compound (each kind's smallest shell, half the gap), then the
@@ -41,6 +45,8 @@ class Result:
 	## Slot to a short line on how it sits: shell, support, largest gap, site tags.
 	var notes: Dictionary = {}
 	var log: PackedStringArray = PackedStringArray()
+	## Optional links left without a tunnel, as "a-b: why".
+	var dropped: PackedStringArray = PackedStringArray()
 
 
 ## A structure as placed in one attempt, in world metres.
@@ -92,8 +98,11 @@ func _ladder(seed_value: int) -> void:
 		for t: int in range(tries):
 			result.attempts += 1
 			var spots: Array[Spot] = _attempt(rung, rng.randi())
-			if not spots.is_empty():
-				_finish(spots, rung, seed_value)
+			if spots.is_empty():
+				continue
+			var router: TunnelRouter = _route(spots, rung)
+			if router != null:
+				_finish(spots, rung, seed_value, router)
 				return
 	if library.structure(rules.fallback_structure) == null:
 		result.log.append("no fallback structure %s in the library" % rules.fallback_structure)
@@ -102,7 +111,7 @@ func _ladder(seed_value: int) -> void:
 	_finish([_fallback_spot()], RUNG_FALLBACK, seed_value)
 
 
-func _finish(spots: Array[Spot], rung: int, seed_value: int) -> void:
+func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRouter = null) -> void:
 	var p: StationProgram = StationProgram.new()
 	p.station_id = recipe.brief.id
 	p.seed_value = seed_value
@@ -118,6 +127,18 @@ func _finish(spots: Array[Spot], rung: int, seed_value: int) -> void:
 		placed.pad = s.pad
 		p.structures.append(placed)
 		result.notes[s.slot] = s.note
+	if router != null:
+		for r: TunnelRouter.Route in router.routes:
+			var t: StationProgram.Tunnel = StationProgram.Tunnel.new()
+			t.a_slot = r.a_slot
+			t.a_socket = r.a_socket
+			t.b_slot = r.b_slot
+			t.b_socket = r.b_socket
+			for k: int in range(r.cells.size()):
+				t.path.append(r.cells[k].x)
+				t.path.append(r.cells[k].y)
+				t.floors_cm.append(roundi(r.floors[k] * 100.0))
+			p.tunnels.append(t)
 	result.program = p
 	result.rung = rung
 	result.log.append("%s: rung %d (%s) after %d attempts" % [recipe.brief.id, rung, RUNG_NAMES[rung], result.attempts])
@@ -139,6 +160,31 @@ func _attempt(rung: int, attempt_seed: int) -> Array[Spot]:
 			return []
 		placed.append(spot)
 	return placed
+
+
+## Step 5: route the tunnels between [param spots]. The router holding them, or null when a required one cannot be
+## routed. Optional links are left out from [constant RUNG_REQUIRED_ONLY] on, as siting leaves them.
+func _route(spots: Array[Spot], rung: int) -> TunnelRouter:
+	var router: TunnelRouter = TunnelRouter.make(rules.kit(), height, centre, radius, spots, rules)
+	var links: Array = []
+	for l: CompoundRecipe.Link in recipe.links:
+		if (not l.required and rung >= RUNG_REQUIRED_ONLY) or _spot(spots, l.a) == null or _spot(spots, l.b) == null:
+			continue
+		var d: float = _spot(spots, l.a).centre.distance_to(_spot(spots, l.b).centre)
+		links.append([0 if l.required else 1, d, String(l.a), String(l.b), l])
+	links.sort_custom(func(x: Array, y: Array) -> bool: return _less(x.slice(0, 4), y.slice(0, 4)))
+	var dropped: PackedStringArray = PackedStringArray()
+	for e: Array in links:
+		var l: CompoundRecipe.Link = e[4]
+		if router.link(l.a, l.b, l.max_length_m) != null:
+			continue
+		if l.required:
+			_reject("tunnel not routed")
+			result.log.append("rung %d: no tunnel %s-%s (%s)" % [rung, l.a, l.b, router.reason])
+			return null
+		dropped.append("%s-%s: %s" % [l.a, l.b, router.reason])
+	result.dropped = dropped
+	return router
 
 
 ## Placement order (see the class description). With [param shuffle], slots of equal standing are taken in a
@@ -258,6 +304,15 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 	spot.rect = rect
 	if not _stand(spot):
 		return null
+	var kit: TunnelKit = rules.kit()
+	for l: CompoundRecipe.Link in recipe.links:
+		var other: StringName = l.b if l.a == slot.id else (l.a if l.b == slot.id else &"")
+		var p: Spot = _spot(placed, other)
+		if p == null or not l.required:
+			continue
+		var run: float = maxf(0.0, float(_link(def, c, turns, p)[0]) - kit.port_run_m * 2.0)
+		if absf(spot.base_y - p.base_y) > run * kit.max_slope + kit.shaft_max_m:
+			return _reject("tunnel too steep")
 	if def.kind == &"dock":
 		for p: Spot in placed:
 			if _approach(spot).intersects(p.rect):

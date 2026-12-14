@@ -133,9 +133,21 @@ func _program() -> StationProgram:
 	t.a_socket = &"t_back"
 	t.b_slot = &"maintenance_1"
 	t.b_socket = &"t_front"
-	t.path = PackedInt32Array([120, -30, 120, -20])
+	var a: Vector2i = _socket_cell(p.structures[1], &"t_back")
+	var b: Vector2i = _socket_cell(p.structures[0], &"t_front")
+	t.path = PackedInt32Array([a.x, a.y, b.x, a.y, b.x, b.y])
+	t.floors_cm = PackedInt32Array([-31250, -31250, -31250])
 	p.tunnels.append(t)
 	return p
+
+
+static func _socket_cell(placed: StationProgram.Placed, socket: StringName) -> Vector2i:
+	var def: StructureDef = LIBRARY.structure(placed.structure)
+	for so: StructureSocket in def.sockets_of(&"tunnel"):
+		if so.id == socket:
+			var at: Vector2 = StationSiter.socket_world(def, Vector2(placed.cell) * StationProgram.GRID_M, placed.turns, so)
+			return Vector2i((at / StationProgram.GRID_M).round())
+	return Vector2i.ZERO
 
 
 func test_program_round_trips_through_bytes() -> void:
@@ -156,3 +168,30 @@ func test_program_checks() -> void:
 	p.structures[1].turns = 4
 	p.tunnels[0].b_socket = &"t_nowhere"
 	expect_eq(p.problems(LIBRARY).size(), 3, "layout outside the fit table, bad rotation, missing socket: %s" % p.problems(LIBRARY))
+
+
+func test_program_checks_tunnel_paths() -> void:
+	var p: StationProgram = _program()
+	var t: StationProgram.Tunnel = p.tunnels[0]
+	t.floors_cm.resize(2)
+	expect_eq(p.problems(LIBRARY).size(), 1, "a floor short: %s" % p.problems(LIBRARY))
+	p = _program()
+	t = p.tunnels[0]
+	t.path[0] += 1
+	expect(" ".join(p.problems(LIBRARY)).contains("start and end on its sockets"), "off its socket: %s" % p.problems(LIBRARY))
+	p = _program()
+	t = p.tunnels[0]
+	t.path[2] += 3
+	expect(" ".join(p.problems(LIBRARY)).contains("eight directions"), "a knight's move: %s" % p.problems(LIBRARY))
+	p = _program()
+	t = p.tunnels[0]
+	var a: Vector2i = Vector2i(t.path[0], t.path[1])
+	var b: Vector2i = Vector2i(t.path[4], t.path[5])
+	# Out 20 cells, then straight back past the start: a 180 degree turn.
+	t.path = PackedInt32Array([a.x, a.y, a.x + 20, a.y, a.x - 20, a.y, b.x, a.y, b.x, b.y])
+	t.floors_cm = PackedInt32Array([0, 0, 0, 0, 0])
+	expect(" ".join(p.problems(LIBRARY)).contains("more than 90 degrees"), "doubling back: %s" % p.problems(LIBRARY))
+	p = _program()
+	var again: StationProgram.Tunnel = StationProgram.Tunnel.from_dict(p.tunnels[0].to_dict())
+	p.tunnels.append(again)
+	expect(" ".join(p.problems(LIBRARY)).contains("already joined"), "a socket joined twice: %s" % p.problems(LIBRARY))
