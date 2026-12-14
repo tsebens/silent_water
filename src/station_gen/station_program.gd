@@ -54,7 +54,8 @@ class Tunnel:
 	## Waypoints in 0.5 m cells, x and z interleaved, from a's socket to b's: the ports' ends and every bend. Each
 	## run between two is straight in one of eight directions. A shaft is a waypoint given twice.
 	var path: PackedInt32Array = PackedInt32Array()
-	## Floor height at each waypoint (cm, world y); the floor ramps evenly between two.
+	## Floor height at each waypoint (cm, world y). Between two the floor is level through a port's run, within a
+	## bend's setback and round a shaft, and ramps evenly over the rest: [method run_floor].
 	var floors_cm: PackedInt32Array = PackedInt32Array()
 
 	func to_dict() -> Dictionary:
@@ -87,6 +88,61 @@ class Tunnel:
 			if pts[i] == pts[i - 1]:
 				out.append(pts[i])
 		return out
+
+	## The runs on plan, each as its first and last waypoint's index; a shaft's two waypoints make no run.
+	func runs() -> Array[Vector2i]:
+		var pts: PackedVector2Array = points()
+		var out: Array[Vector2i] = []
+		for i: int in range(1, pts.size()):
+			if pts[i] != pts[i - 1]:
+				out.append(Vector2i(i - 1, i))
+		return out
+
+	## True when waypoint [param i] is one of a shaft's two.
+	func is_shaft(i: int) -> bool:
+		var pts: PackedVector2Array = points()
+		return (i > 0 and pts[i] == pts[i - 1]) or (i + 1 < pts.size() and pts[i] == pts[i + 1])
+
+	## The octants (0 to 2) the path turns at waypoint [param i]; 0 at the ends and at a shaft.
+	func turn_at(i: int) -> int:
+		var pts: PackedVector2Array = points()
+		var j: int = i - 1
+		while j >= 0 and pts[j] == pts[i]:
+			j -= 1
+		var k: int = i + 1
+		while k < pts.size() and pts[k] == pts[i]:
+			k += 1
+		if j < 0 or k >= pts.size():
+			return 0
+		return roundi(absf((pts[i] - pts[j]).angle_to(pts[k] - pts[i])) / (PI * 0.25))
+
+	## The floor along run [param r] of [method runs]: knots of (metres from its first waypoint, floor y), as the
+	## router lays it. The ports' runs are level; elsewhere the floor is level for the whole grid steps that reach into
+	## a bend's setback or a shaft's half length ([TunnelKit]) and ramps evenly between.
+	func run_floor(r: int, kit: TunnelKit) -> PackedVector2Array:
+		var run: Vector2i = runs()[r]
+		var pts: PackedVector2Array = points()
+		var length: float = pts[run.x].distance_to(pts[run.y])
+		var fa: float = floors_cm[run.x] / 100.0
+		var fb: float = floors_cm[run.y] / 100.0
+		var out: PackedVector2Array = PackedVector2Array([Vector2(0.0, fa)])
+		var step: float = GRID_M * (1.0 if is_zero_approx((pts[run.y] - pts[run.x]).x * (pts[run.y] - pts[run.x]).y) else sqrt(2.0))
+		var wa: float = _level_reach(run.x, step, kit)
+		var wb: float = _level_reach(run.y, step, kit)
+		if r == 0 or r == runs().size() - 1 or wa + wb >= length - 1e-3:
+			out.append(Vector2(length, fb))
+			return out
+		if wa > 0.0:
+			out.append(Vector2(wa, fa))
+		if wb > 0.0:
+			out.append(Vector2(length - wb, fb))
+		out.append(Vector2(length, fb))
+		return out
+
+	## How far the floor stays level from waypoint [param i] along a run of [param step] grid steps.
+	func _level_reach(i: int, step: float, kit: TunnelKit) -> float:
+		var half: float = kit.shaft_length_m * 0.5 if is_shaft(i) else kit.setback(turn_at(i))
+		return ceilf((half - 1e-3) / step) * step if half > 0.0 else 0.0
 
 	static func from_dict(d: Dictionary) -> Tunnel:
 		var t: Tunnel = Tunnel.new()

@@ -97,18 +97,18 @@ Built in M32.4 (#2319):
 
 Built at load from a segment kit: straight runs, fixed-angle bends, and a stair or ladder shaft for a height change beyond what the slope allows. Tunnels stand on stilts like the structures. Slope is capped at what a crew carrying a survivor can climb; widths and headroom follow the carry-route clearances (`cadkit plan`). A link past the length or climb limit is dropped if optional and forces a re-site if required. The reactor's tunnel is optional: without it the crew follows the power line through the water (design doc, "Shared systems").
 
-Routing is built in M32.5 (#2320); the 3D segment pieces are M32.15 (#2457).
+Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32.15 (#2457).
 
 - **The kit** is a Resource of sizes and limits, `TunnelKit` (`assets/station_gen/tunnel_kit.tres`, referenced by the siting rules as `tunnel_kit`):
 
   | Setting | Value |
   | --- | --- |
-  | Width | 3 m |
+  | Width | 3.1 m over the ribs; 2.4 m clear, 2.6 m headroom |
   | Keep-out from other structures and tunnels | 1 m |
   | Straight out of a port | 2 m |
-  | Bends | 45° and 90°, at least 2 m of straight between them, at most 8 |
+  | Bends | 45° and 90°, at most 8. A bend piece takes its setback of straight on each side (0.65 m at 45°, 1.5 m at 90°), so before a bend the straight is at least the larger of 2 m and the 90° setback plus this bend's |
   | Steepest ramp | 0.15 |
-  | Tallest shaft | 10 m |
+  | Shaft | 1 to 10 m tall, 3 m of level straight |
   | Floor above the ground | 0.5 to 8 m, or a trench up to 1.5 m deep |
   | Routed length | up to 1.5 × the link's limit |
 
@@ -120,15 +120,23 @@ Routing is built in M32.5 (#2320); the 3D segment pieces are M32.15 (#2457).
     - Touching either structure being joined. Siting keeps only 4 m between structures, so a tunnel may run along the wall of a structure it joins.
     - Leaving the site (its radius plus 12 m).
     - Ground the floor could never clear.
-  - **Floor.** It is level through each port and ramps between the ports. A shaft at the far port takes whatever rise the ramp cannot. The route holds when the floor stays within its height above the ground all along it.
+  - **Floor.** It is level through each port, through every grid step that reaches into a bend's setback, and round a shaft; it ramps evenly over the rest. A shaft stands at the middle of the straight with the most room and takes whatever rise the ramp cannot (at least 1 m). The route holds when the floor stays within its height above the ground all along it.
 - **On the ladder.** An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed: it counts as the rejection "tunnel not routed", and the next try or rung follows. An optional tunnel that cannot be routed is dropped and noted in `StationSiter.Result.dropped`.
-- **In the program** (`StationProgram` version 2), a tunnel's `path` holds its waypoints: the sockets, the ports' ends and every bend. `floors_cm` holds a floor for each waypoint. A shaft is a waypoint given twice, with two floors. `problems()` checks:
+- **In the program** (`StationProgram` version 2), a tunnel's `path` holds its waypoints: the sockets, the ports' ends and every bend. `floors_cm` holds a floor for each waypoint. A shaft is a waypoint given twice, with two floors. Between two waypoints the floor follows the rule above; `Tunnel.run_floor(run, kit)` gives it as knots, for the pads and the builder alike. `problems()` checks:
   - the path starts and ends on its sockets;
   - each run is in one of eight directions;
   - no bend is past 90°;
   - no socket is joined twice.
 - **Ground.** `StationPads` cuts the ground along each tunnel to the clearance below its floor, in squares as wide as the tunnel. A trench is made the same way.
 - **Station Lab.** It draws each tunnel as routed: dashed when optional, with a ring at a shaft. A link left unrouted is a red dashed line between its nearest sockets.
+- **The pieces** (M32.15) are one cadkit scene set, `tunnel_kit` (`tools/cadkit/scenes/tunnel_kit.py`, `facility_parts`), in the look Tristan chose on 2026-12-14 (concept: `assets/models/concepts/infrastructure/tunnel_kit/`): brutalist concrete lower walls, a faceted glass upper arch in steel mullions, an amber neon line along the crown spine, chamfered concrete portal ribs. The pieces are a 1 m run, a rib, a mid-bay steel frame, 45° and 90° bends, the port collar, a stilt, and a shaft's door wall, panel and slab. The build fails if the bends' lengths differ from the kit's setbacks.
+- **The builder** (`TunnelBuilder`, `src/station_gen/tunnel_builder.gd`) lays one program tunnel out from the pieces, in world space.
+  - A run is one stretched run piece per stretch of constant slope, sheared so walls and ribs stay vertical, and cut back by the setback of the bend at each end or by half a shaft.
+  - Bends stand level on their vertex; a left turn is the right-turn piece laid the other way round.
+  - Ribs stand at every joint and at most 2 m apart, none inside a collar, with a steel frame mid-bay.
+  - A stilt stands under a rib wherever the ground is more than 0.3 m below the slab.
+  - A shaft is a concrete well with a doorway at each floor and the ladder under the upper one.
+  - `src/station_gen/tunnel_demo.tscn` shows a hand-laid route with bends, ramps, a shaft and stilts.
 
 ## Rooms
 
@@ -166,7 +174,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
 | M32.10 (#2346) | Saved terrain slices as fixed siting test sites (built) |
-| M32.15 (#2457) | Tunnel segment kit: the 3D pieces |
+| M32.15 (#2457) | Tunnel segment kit: the 3D pieces and the builder (built) |
 
 ## Order of work
 

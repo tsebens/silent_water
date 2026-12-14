@@ -50,19 +50,30 @@ static func tunnel_stamps(tunnel: StationProgram.Tunnel, kit: TunnelKit, blend_m
 	var pts: PackedVector2Array = tunnel.points()
 	var step: float = kit.width_m * 0.5
 	var half: Vector2 = Vector2(kit.width_m, kit.width_m) * 0.5
-	for i: int in range(1, mini(pts.size(), tunnel.floors_cm.size())):
-		var a: Vector2 = pts[i - 1]
-		var b: Vector2 = pts[i]
+	var runs: Array[Vector2i] = tunnel.runs()
+	for r: int in range(runs.size()):
+		var a: Vector2 = pts[runs[r].x]
+		var b: Vector2 = pts[runs[r].y]
 		var run: float = a.distance_to(b)
-		if run <= 0.0:
-			continue
-		var fa: float = tunnel.floors_cm[i - 1] / 100.0
-		var fb: float = tunnel.floors_cm[i] / 100.0
+		var knots: PackedVector2Array = tunnel.run_floor(r, kit)
 		var pieces: int = maxi(1, ceili(run / step))
 		for k: int in range(pieces + 1):
-			var t0: float = maxf(0.0, (k - 0.5) / pieces)
-			var t1: float = minf(1.0, (k + 0.5) / pieces)
-			var lowest: float = minf(lerpf(fa, fb, t0), lerpf(fa, fb, t1))
+			var d0: float = maxf(0.0, (k - 0.5) / pieces) * run
+			var d1: float = minf(1.0, (k + 0.5) / pieces) * run
+			var lowest: float = minf(floor_at(knots, d0), floor_at(knots, d1))
+			for n: Vector2 in knots:
+				if n.x > d0 and n.x < d1:
+					lowest = minf(lowest, n.y)
 			var at: Vector2 = a.lerp(b, float(k) / pieces)
 			out.append(TerrainStamp.make(Rect2(at - half, half * 2.0), lowest - kit.clearance_m, false, blend_m))
 	return out
+
+
+## The floor at [param d] metres along a run, from its knots ([method StationProgram.Tunnel.run_floor]).
+static func floor_at(knots: PackedVector2Array, d: float) -> float:
+	for i: int in range(1, knots.size()):
+		if d <= knots[i].x or i == knots.size() - 1:
+			var span: float = knots[i].x - knots[i - 1].x
+			var t: float = clampf((d - knots[i - 1].x) / span, 0.0, 1.0) if span > 0.0 else 1.0
+			return lerpf(knots[i - 1].y, knots[i].y, t)
+	return knots[0].y

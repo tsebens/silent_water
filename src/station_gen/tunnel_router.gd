@@ -367,6 +367,12 @@ func _ground_at(c: Vector2i) -> float:
 
 ## Waypoints and floors of [param r] from the full cell [param line] (socket, port stub, search, port stub, socket),
 ## from floor [param fa] to [param fb]. False with [member reason] set when the floor cannot meet the ground.
+## True when the step from d0 to d1 reaches within `half` of `at` (a little slack, so a step that only meets the
+## window's edge stays out of it).
+static func _touches(d0: float, d1: float, at: float, half: float) -> bool:
+	return d0 < at + half - 1e-3 and d1 > at - half + 1e-3
+
+
 func _profile(r: Route, line: Array[Vector2i], fa: float, fb: float, port: int) -> bool:
 	# Expand the stubs into single cells so every cell of the line is one step from the next.
 	var cells: Array[Vector2i] = []
@@ -398,11 +404,11 @@ func _profile(r: Route, line: Array[Vector2i], fa: float, fb: float, port: int) 
 	# Each step is level (ports, bends, the shaft) or ramps.
 	var level: PackedByteArray = PackedByteArray()
 	level.resize(last)
+	# A step is level when any of it lies within a bend's setback, so the level stretch covers the bend piece.
 	for j: int in range(last):
-		var mid: float = (dist[j] + dist[j + 1]) * 0.5
 		level[j] = 1 if (j < i_a or j >= i_b) else 0
 		for k: int in keep:
-			if int(turns[k]) > 0 and absf(mid - dist[k]) < kit.setback(turns[k]):
+			if int(turns[k]) > 0 and _touches(dist[j], dist[j + 1], dist[k], kit.setback(turns[k])):
 				level[j] = 1
 	var rise: float = fb - fa
 	var ramp_len: float = _ramp_length(level, dist)
@@ -414,7 +420,7 @@ func _profile(r: Route, line: Array[Vector2i], fa: float, fb: float, port: int) 
 			reason = "no straight long enough for the shaft"
 			return false
 		for j: int in range(last):
-			if absf((dist[j] + dist[j + 1]) * 0.5 - dist[shaft_at]) < kit.shaft_length_m * 0.5:
+			if _touches(dist[j], dist[j + 1], dist[shaft_at], kit.shaft_length_m * 0.5):
 				level[j] = 1
 		ramp_len = _ramp_length(level, dist)
 		shaft = maxf(absf(rise) - kit.max_slope * ramp_len, minf(absf(rise), kit.shaft_min_m))

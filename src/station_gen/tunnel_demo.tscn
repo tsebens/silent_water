@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/tunnel_demo.gd" id="1"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_stage.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://src/lab/demo_camera.tscn" id="3"]
+
+[node name="TunnelDemo" type="Node3D"]
+script = ExtResource("1")
+
+[node name="DemoStage" parent="." instance=ExtResource("2")]
+grid_half_cells = 60
+
+[node name="DemoCamera" parent="." instance=ExtResource("3")]
+framing_size = 30.0
+focus_point = Vector3(16, 2, -12)
