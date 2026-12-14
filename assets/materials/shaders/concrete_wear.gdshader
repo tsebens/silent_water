@@ -8,6 +8,7 @@ shader_type spatial;
 //   silt     silt and biofilm: on top faces, in crevices, a thin film everywhere
 // Masks come from maps baked from a bevelled high-poly (tools/kiln_spike/plant/prep_bake_bpy.py, then cadkit's baker),
 // sampled at UV: edge_map (1 on convex edges, 0 on faces and in creases), ao_map (1 open, 0 enclosed), baked_normal.
+// Geometry built at load carries its masks in the mesh instead (masks_from_mesh).
 // The surface sets are sampled triplanar in OBJECT space (the world moves round the sub, so world space would swim),
 // one tile per `tile_m` metres (the base set per `base_tile_m`), with the image's up along +Y on walls so board marks run level.
 // Every layer meets the one below by height (the layer's own height texture), so the weathering shows first where the
@@ -19,6 +20,16 @@ uniform sampler2D baked_normal : hint_normal, filter_linear_mipmap;
 uniform sampler2D ao_map : hint_default_white, filter_linear_mipmap;
 uniform sampler2D edge_map : hint_default_black, filter_linear_mipmap;
 uniform float baked_normal_strength : hint_range(0.0, 2.0) = 1.0;
+
+group_uniforms mesh_masks;
+// Masks from the mesh, not the baked maps, for geometry built at load (a swept tunnel run, #2471). On each face, UV2
+// holds the distance (m) to the two section edges that bound it, and COLOR whether each is convex (r, g: an arris,
+// which wears) or concave (b, a: a crease, which occludes), 0..1 by how sharp. The baked normal is flat.
+uniform bool masks_from_mesh = false;
+uniform float mesh_edge_peak : hint_range(0.0, 1.0) = 0.6;     // edge mask on the arris (a baked map's is ~0.6)
+uniform float mesh_edge_m = 0.11;                              // its fall-off across the face, metres (0.1 at 20 cm)
+uniform float mesh_ao_depth : hint_range(0.0, 1.0) = 0.5;     // occlusion in a crease
+uniform float mesh_ao_m = 0.3;                                 // its fall-off across the face, metres
 
 group_uniforms base;
 uniform vec4 base_tint : source_color = vec4(1.0);
@@ -96,6 +107,13 @@ uniform int debug_view : hint_range(0, 5) = 0;                 // 1 edge, 2 ao, 
 varying vec3 obj_pos;
 varying vec3 obj_nrm;
 
+// The edge and AO masks a face carries in UV2 and COLOR (see mesh_masks).
+vec2 mesh_masks(vec2 d, vec4 c) {
+	float e = mesh_edge_peak * max(c.r * exp(-d.x / mesh_edge_m), c.g * exp(-d.y / mesh_edge_m));
+	float o = 1.0 - mesh_ao_depth * max(c.b * exp(-d.x / mesh_ao_m), c.a * exp(-d.y / mesh_ao_m));
+	return vec2(e, o);
+}
+
 void vertex() {
 	obj_pos = VERTEX;
 	obj_nrm = NORMAL;
@@ -159,7 +177,7 @@ float height_mix(float m, float h_top, float h_below) {
 
 void fragment() {
 	// Baked shape normal, tangent space -> view -> object.
-	vec3 nb = texture(baked_normal, UV).xyz * 2.0 - 1.0;
+	vec3 nb = masks_from_mesh ? vec3(0.0, 0.0, 1.0) : texture(baked_normal, UV).xyz * 2.0 - 1.0;
 	nb.xy *= baked_normal_strength;
 	vec3 nb_view = normalize(TANGENT * nb.x + BINORMAL * nb.y + NORMAL * nb.z);
 	vec3 n_obj = normalize((inverse(MODEL_MATRIX) * INV_VIEW_MATRIX * vec4(nb_view, 0.0)).xyz);
@@ -167,6 +185,11 @@ void fragment() {
 
 	float edge = texture(edge_map, UV).r;
 	float ao = texture(ao_map, UV).r;
+	if (masks_from_mesh) {
+		vec2 mm = mesh_masks(UV2, COLOR);
+		edge = mm.x;
+		ao = mm.y;
+	}
 	Tri t = tri_setup(obj_pos, n_geo, tile_m);
 	Tri tb = tri_setup(obj_pos, n_geo, base_tile_m);
 

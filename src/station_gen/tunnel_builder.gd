@@ -9,9 +9,11 @@ extends RefCounted
 ## along the centre line into one mesh in real metres, a joint at every station ([method TunnelPath.stations]: piece
 ## ends, every [constant SWEEP_STEP_M] round a curve, and every knot), each joint mitred on plan and sheared, not
 ## tilted, so walls, glass and ribs stay vertical on a ramp. Concrete is textured in object space, so the mesh is never
-## scaled. Each face along the section takes its baked maps from the middle of the piece, away from its cut ends, so a
-## long straight is as clean as a short one. The sweep stops either side of a shaft and at the sockets, where the
-## collars stand.
+## scaled. The piece's baked maps belong to its own 1 m UVs, so the sweep makes its own from the section's known edges
+## (as the rock formations do from their bevels, [RockCarve]): every face along the run runs between two section
+## edges, each convex (an arris that wears) or concave (a crease that occludes) by how its neighbours meet it, and
+## carries its distance to each, for the wear shaders' edge and occlusion masks, with UVs in metres at the piece's
+## texel density. The sweep stops either side of a shaft and at the sockets, where the collars stand.
 ##
 ## Ribs stand at most [constant RIB_EVERY_M] apart along the centre line (none inside a collar) and at the shaft's
 ## landings, with a steel frame between two; a stilt stands under a rib wherever the ground falls away below the slab.
@@ -46,6 +48,17 @@ const FOOT_PROUD_M: float = 0.15
 const STEP_THROUGH_M: float = 1.5
 ## The run piece's length along -Z (m).
 const RUN_PIECE_M: float = 1.0
+## The wear shaders' switch to read their masks from the mesh (concrete_wear, wear_blend; #2471).
+const MESH_MASKS: StringName = &"masks_from_mesh"
+## A turn between two faces of the section under this (degrees) is a facet of a curve, not an edge; past
+## [constant EDGE_FULL_DEG] it is a full edge.
+const EDGE_MIN_DEG: float = 15.0
+const EDGE_FULL_DEG: float = 45.0
+## A cap's distance to any edge (m): far enough that it carries no edge mask.
+const CAP_CLEAR_M: float = 10.0
+
+## Materials made to read their masks from the mesh, by the piece's material.
+static var _masked: Dictionary = {}
 
 
 ## The tunnel's geometry in world space. [param ground] maps a map position (x, z in metres) to the ground's height;
@@ -132,12 +145,14 @@ static func _frame_at(path: TunnelPath, s: float) -> Transform3D:
 
 
 ## [param source]'s section swept along [param path] through each list of joints (distances) in [param joints], as
-## one mesh in the path's space with the source's materials.
+## one mesh in the path's space. Its UVs and wear masks come from the section's edges ([method _section]); a surface
+## whose shader can read them ([constant MESH_MASKS]) gets a [MaterialInstance] over the piece's material that does.
 static func _sweep(source: MeshInstance3D, path: TunnelPath, joints: Array[PackedFloat32Array]) -> MeshInstance3D:
 	var mesh: ArrayMesh = ArrayMesh.new()
 	var out: MeshInstance3D = MeshInstance3D.new()
+	var corners: Dictionary = _corners(source.mesh)
 	for surface: int in range(source.mesh.get_surface_count()):
-		var section: Dictionary = _section(source.mesh.surface_get_arrays(surface))
+		var section: Dictionary = _section(source.mesh.surface_get_arrays(surface), corners)
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var any: bool = false
@@ -146,65 +161,179 @@ static func _sweep(source: MeshInstance3D, path: TunnelPath, joints: Array[Packe
 		if not any:
 			continue
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
-		mesh.surface_set_material(mesh.get_surface_count() - 1, source.get_active_material(surface))
+		mesh.surface_set_material(mesh.get_surface_count() - 1, masked(source.get_active_material(surface)))
 	out.mesh = mesh
 	return out
 
 
-## The run piece's surface as triangles: each corner's section position (x, y), which end it is at (0 at z = 0, 1 at
-## the far end), normal, tangent and texture position (for a face along the run, halfway between its ends). Caps
-## (faces across the section) are kept apart.
-static func _section(arrays: Array) -> Dictionary:
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var tangents: PackedFloat32Array = PackedFloat32Array()
-	if arrays[Mesh.ARRAY_TANGENT] != null:
-		tangents = arrays[Mesh.ARRAY_TANGENT]
-	var uvs: PackedVector2Array = PackedVector2Array()
-	if arrays[Mesh.ARRAY_TEX_UV] != null:
-		uvs = arrays[Mesh.ARRAY_TEX_UV]
+## [param material] reading its wear masks from the mesh ([constant MESH_MASKS] on), when its shader can; else
+## [param material] itself. One instance per material.
+static func masked(material: Material) -> Material:
+	var sm: ShaderMaterial = material as ShaderMaterial
+	if sm == null:
+		return material
+	if _masked.has(sm):
+		return _masked[sm]
+	var mi: MaterialInstance = sm as MaterialInstance
+	var shader: Shader = mi.get_parent_shader() if mi != null else sm.shader
+	var can: bool = false
+	if shader != null:
+		for u: Dictionary in shader.get_shader_uniform_list():
+			can = can or StringName(u["name"]) == MESH_MASKS
+	var out: Material = material
+	if can:
+		var inst: MaterialInstance = MaterialInstance.new()
+		inst.parent = sm
+		inst.overrides = {MESH_MASKS: true}
+		out = inst
+	_masked[sm] = out
+	return out
+
+
+## The section's corners, over every surface of the run piece [param mesh]: section point (mm) to the faces along the
+## run that meet there, each as [direction away from the point along the section, outward normal in the section].
+static func _corners(mesh: Mesh) -> Dictionary:
+	var out: Dictionary = {}
+	for surface: int in range(mesh.get_surface_count()):
+		var arrays: Array = mesh.surface_get_arrays(surface)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = _index(arrays)
+		for t: int in range(0, index.size(), 3):
+			var seg: Array = _segment(verts, normals, index, t)
+			if seg.is_empty():
+				continue
+			var pa: Vector2 = seg[0]
+			var pb: Vector2 = seg[1]
+			var n: Vector2 = seg[2]
+			var d: Vector2 = (pb - pa).normalized()
+			for e: Array in [[pa, d], [pb, -d]]:
+				var key: Vector2i = _mm(e[0] as Vector2)
+				var list: Array = out.get(key, [])
+				var known: bool = false
+				for o: Array in list:
+					known = known or ((o[0] as Vector2).dot(e[1] as Vector2) > 0.999 and (o[1] as Vector2).dot(n) > 0.999)
+				if not known:
+					list.append([e[1], n])
+				out[key] = list
+	return out
+
+
+## A face along the run (triangle [param t] of [param index]) as its section edge: [A, B, outward normal], A and B
+## its two section points in a fixed order; empty for a cap (a face across the section).
+static func _segment(verts: PackedVector3Array, normals: PackedVector3Array, index: PackedInt32Array, t: int) -> Array:
+	var pts: Array[Vector2] = []
+	var n: Vector2 = Vector2.ZERO
+	for k: int in range(3):
+		var v: Vector3 = verts[index[t + k]]
+		var q: Vector2 = Vector2(v.x, v.y)
+		n += Vector2(normals[index[t + k]].x, normals[index[t + k]].y)
+		var seen: bool = false
+		for o: Vector2 in pts:
+			seen = seen or o.distance_to(q) < 0.0005
+		if not seen:
+			pts.append(q)
+	if pts.size() != 2 or n.length() < 1e-4:
+		return []
+	var a: Vector2 = pts[0]
+	var b: Vector2 = pts[1]
+	if _mm(b) < _mm(a):
+		var tmp: Vector2 = a
+		a = b
+		b = tmp
+	return [a, b, n.normalized()]
+
+
+static func _mm(q: Vector2) -> Vector2i:
+	return Vector2i(roundi(q.x * 1000.0), roundi(q.y * 1000.0))
+
+
+static func _index(arrays: Array) -> PackedInt32Array:
 	var index: PackedInt32Array = PackedInt32Array()
 	if arrays[Mesh.ARRAY_INDEX] != null:
 		index = arrays[Mesh.ARRAY_INDEX]
 	if index.is_empty():
-		for i: int in range(verts.size()):
+		for i: int in range((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()):
 			index.append(i)
+	return index
+
+
+## How a face with outward normal [param n] meets the others at a corner [param at] of [param corners], leaving it
+## along [param along]: Vector2(convex, concave), each 0..1 by how sharp the turn is. A turn under
+## [constant EDGE_MIN_DEG] (a facet of a curve) is neither.
+static func _corner_kind(corners: Dictionary, at: Vector2, along: Vector2, n: Vector2) -> Vector2:
+	var out: Vector2 = Vector2.ZERO
+	for o: Array in corners.get(_mm(at), []):
+		var t2: Vector2 = o[0]
+		var n2: Vector2 = o[1]
+		if t2.dot(along) > 0.999 and n2.dot(n) > 0.999:
+			continue
+		var turn: float = rad_to_deg(acos(clampf(n.dot(n2), -1.0, 1.0)))
+		var w: float = smoothstep(EDGE_MIN_DEG, EDGE_FULL_DEG, turn)
+		var side: float = n.dot(t2)
+		if side < -0.05:
+			out.x = maxf(out.x, w)
+		elif side > 0.05:
+			out.y = maxf(out.y, w)
+	return out
+
+
+## The run piece's surface as triangles, each corner with its section position (x, y), which end it is at (0 at
+## z = 0, 1 at the far end) and normal, and, for a face along the run, its section edge from [method _segment] with
+## how each end meets the faces beside it ([param corners]). Caps (faces across the section) are kept apart. Texture
+## density: the piece's own, UV units per metre, so the paint tiles as on the piece.
+static func _section(arrays: Array, corners: Dictionary) -> Dictionary:
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = PackedVector2Array()
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		uvs = arrays[Mesh.ARRAY_TEX_UV]
+	var index: PackedInt32Array = _index(arrays)
 	var end: PackedByteArray = PackedByteArray()
 	end.resize(verts.size())
 	for i: int in range(verts.size()):
 		end[i] = 1 if verts[i].z < -RUN_PIECE_M * 0.5 else 0
-	var uv: PackedVector2Array = uvs.duplicate()
-	if not uvs.is_empty():
-		var partner: Dictionary = {}
-		for i: int in range(verts.size()):
-			partner[_corner_key(verts[i], normals[i], end[i])] = i
-		for i: int in range(verts.size()):
-			var other: Variant = partner.get(_corner_key(verts[i], normals[i], 1 - end[i]))
-			if other != null:
-				uv[i] = (uvs[i] + uvs[int(other)]) * 0.5
 	var sides: PackedInt32Array = PackedInt32Array()
+	var edges: Array = []
 	var near_cap: PackedInt32Array = PackedInt32Array()
 	var far_cap: PackedInt32Array = PackedInt32Array()
+	var uv_area: float = 0.0
+	var area: float = 0.0
 	for t: int in range(0, index.size(), 3):
 		var e: int = end[index[t]] + end[index[t + 1]] + end[index[t + 2]]
 		var tri: PackedInt32Array = index.slice(t, t + 3)
 		if e == 0:
 			near_cap.append_array(tri)
-		elif e == 3:
+			continue
+		if e == 3:
 			far_cap.append_array(tri)
-		else:
-			sides.append_array(tri)
-	return {"verts": verts, "normals": normals, "tangents": tangents, "uv": uv, "end": end, "sides": sides,
-		"near_cap": near_cap, "far_cap": far_cap}
-
-
-static func _corner_key(v: Vector3, n: Vector3, end: int) -> Vector4i:
-	return Vector4i(roundi(v.x * 1000.0), roundi(v.y * 1000.0), end,
-		roundi(n.x * 100.0) * 1000000 + roundi(n.y * 100.0) * 1000 + roundi(n.z * 100.0))
+			continue
+		var seg: Array = _segment(verts, normals, index, t)
+		if seg.is_empty():
+			continue
+		var pa: Vector2 = seg[0]
+		var pb: Vector2 = seg[1]
+		var n: Vector2 = seg[2]
+		var d: Vector2 = (pb - pa).normalized()
+		var ka: Vector2 = _corner_kind(corners, pa, d, n)
+		var kb: Vector2 = _corner_kind(corners, pb, -d, n)
+		sides.append_array(tri)
+		edges.append([pa, pb, Color(ka.x, kb.x, ka.y, kb.y)])
+		var v0: Vector3 = verts[tri[0]]
+		area += (verts[tri[1]] - v0).cross(verts[tri[2]] - v0).length() * 0.5
+		if not uvs.is_empty():
+			var u0: Vector2 = uvs[tri[0]]
+			uv_area += absf((uvs[tri[1]] - u0).cross(uvs[tri[2]] - u0)) * 0.5
+	var density: float = sqrt(uv_area / area) if area > 1e-6 and uv_area > 0.0 else 1.0
+	return {"verts": verts, "normals": normals, "end": end, "sides": sides, "edges": edges, "near_cap": near_cap,
+		"far_cap": far_cap, "density": density}
 
 
 ## The section swept through the joints [param js] (distances along [param path]): a segment between each two, the
-## caps only at the two ends. False when the stretch is empty.
+## caps only at the two ends. Each face along the run gets UV (metres across its section edge from A, and along the
+## path, at the piece's density), UV2 (metres to its edge's two ends) and COLOR (how each end meets its neighbours:
+## r, g convex; b, a concave), the masks the wear shaders read ([constant MESH_MASKS]). False when the stretch is
+## empty.
 static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, js: PackedFloat32Array) -> bool:
 	if js.size() < 2 or js[js.size() - 1] - js[0] < 1e-3:
 		return false
@@ -227,30 +356,53 @@ static func _sweep_span(st: SurfaceTool, section: Dictionary, path: TunnelPath, 
 		across.append(-TunnelPath.left(b) / maxf(b.dot(d_out), 0.2))
 	var verts: PackedVector3Array = section["verts"]
 	var normals: PackedVector3Array = section["normals"]
-	var tangents: PackedFloat32Array = section["tangents"]
-	var uv: PackedVector2Array = section["uv"]
 	var end: PackedByteArray = section["end"]
+	var sides: PackedInt32Array = section["sides"]
+	var edges: Array = section["edges"]
+	var density: float = section["density"]
 	for k: int in range(chords.size()):
-		var tris: PackedInt32Array = (section["sides"] as PackedInt32Array).duplicate()
-		if k == 0:
-			tris.append_array(section["near_cap"] as PackedInt32Array)
-		if k == chords.size() - 1:
-			tris.append_array(section["far_cap"] as PackedInt32Array)
 		var d: Vector2 = chords[k]
 		var right: Vector3 = Vector3(-d.y, 0.0, d.x)
 		var back: Vector3 = -Vector3(d.x, 0.0, d.y)
-		for i: int in tris:
-			var j: int = k + end[i]
+		for f: int in range(edges.size()):
+			var pa: Vector2 = edges[f][0]
+			var pb: Vector2 = edges[f][1]
+			var kinds: Color = edges[f][2]
+			var dir: Vector2 = (pb - pa).normalized()
+			var t3: Vector3 = (right * dir.x + Vector3.UP * dir.y).normalized()
+			for c: int in range(3):
+				var i: int = sides[f * 3 + c]
+				var v: Vector3 = verts[i]
+				var q: Vector2 = Vector2(v.x, v.y)
+				var nw: Vector3 = (right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized()
+				st.set_normal(nw)
+				st.set_tangent(Plane(t3, signf(nw.cross(t3).dot(-back)) if absf(nw.cross(t3).dot(-back)) > 1e-6 else 1.0))
+				st.set_uv(Vector2((q - pa).dot(dir), js[k + end[i]]) * density)
+				st.set_uv2(Vector2(q.distance_to(pa), q.distance_to(pb)))
+				st.set_color(kinds)
+				_put(st, at, floors, across, k + end[i], v)
+		var caps: PackedInt32Array = PackedInt32Array()
+		if k == 0:
+			caps.append_array(section["near_cap"] as PackedInt32Array)
+		if k == chords.size() - 1:
+			caps.append_array(section["far_cap"] as PackedInt32Array)
+		for i: int in caps:
 			var v: Vector3 = verts[i]
-			var side: Vector2 = across[j] * v.x
-			st.set_normal((right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized())
-			if not tangents.is_empty():
-				var t: Vector3 = right * tangents[i * 4] + Vector3.UP * tangents[i * 4 + 1] + back * tangents[i * 4 + 2]
-				st.set_tangent(Plane(t.normalized(), tangents[i * 4 + 3]))
-			if not uv.is_empty():
-				st.set_uv(uv[i])
-			st.add_vertex(Vector3(at[j].x + side.x, floors[j] + v.y, at[j].y + side.y))
+			var nw: Vector3 = (right * normals[i].x + Vector3.UP * normals[i].y + back * normals[i].z).normalized()
+			st.set_normal(nw)
+			st.set_tangent(Plane(right, 1.0))
+			st.set_uv(Vector2(v.x, v.y) * density)
+			st.set_uv2(Vector2(CAP_CLEAR_M, CAP_CLEAR_M))
+			st.set_color(Color(0.0, 0.0, 0.0, 0.0))
+			_put(st, at, floors, across, k + end[i], v)
 	return true
+
+
+## Adds the section point [param v] at joint [param j]: mitred across, sheared up to the floor.
+static func _put(st: SurfaceTool, at: PackedVector2Array, floors: PackedFloat32Array, across: PackedVector2Array,
+		j: int, v: Vector3) -> void:
+	var side: Vector2 = across[j] * v.x
+	st.add_vertex(Vector3(at[j].x + side.x, floors[j] + v.y, at[j].y + side.y))
 
 
 ## A shaft at distance [param s]: a well with the lower tunnel's doorway at one end and the upper's at the other, the

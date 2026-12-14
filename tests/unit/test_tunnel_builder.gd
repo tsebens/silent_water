@@ -204,3 +204,33 @@ func test_the_demo_route_builds() -> void:
 	expect(_run_mesh(root) != null, "the run is swept")
 	expect(_pieces(root, "Stilt").size() > 0, "stilts where it rises off the ground")
 	root.free()
+
+
+func test_the_run_carries_its_wear_masks_from_its_section_edges() -> void:
+	var root: Node3D = TunnelBuilder.build(_tunnel(16.0, 9.0), _kit())
+	var run: MeshInstance3D = _run_mesh(root)
+	var masked: int = 0
+	var arrises: int = 0
+	var creases: int = 0
+	for i: int in range(run.mesh.get_surface_count()):
+		var mat: MaterialInstance = run.mesh.surface_get_material(i) as MaterialInstance
+		if mat != null and mat.overrides.get(TunnelBuilder.MESH_MASKS, false):
+			masked += 1
+			expect(mat.parent != null, "surface %d's mask material inherits the piece's" % i)
+		var a: Array = run.mesh.surface_get_arrays(i)
+		expect(a[Mesh.ARRAY_TEX_UV2] != null and a[Mesh.ARRAY_COLOR] != null, "surface %d carries UV2 and colour" % i)
+		if a[Mesh.ARRAY_COLOR] == null:
+			continue
+		for c: Color in a[Mesh.ARRAY_COLOR] as PackedColorArray:
+			arrises += 1 if maxf(c.r, c.g) > 0.99 else 0
+			creases += 1 if maxf(c.b, c.a) > 0.99 else 0
+	expect(masked >= 2, "the concrete and the steel read their masks from the mesh: %d" % masked)
+	expect(arrises > 0, "the section's arrises are found")
+	expect(creases > 0, "and its creases")
+	# UVs in metres along the tunnel: a straight's far end is its length (times the piece's density) from its start.
+	var a0: Array = run.mesh.surface_get_arrays(0)
+	var vmax: float = 0.0
+	for uv: Vector2 in a0[Mesh.ARRAY_TEX_UV] as PackedVector2Array:
+		vmax = maxf(vmax, uv.y)
+	expect(vmax > 1.0, "UVs run on along the tunnel, not repeat each joint: %.2f" % vmax)
+	root.free()
