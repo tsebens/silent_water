@@ -340,7 +340,7 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 	# A plate that does not fit (sheared round a bend, pinched, folded, fanned) is halved along the wall and tried again.
 	var halve: Callable = func(c: RockCarve.Cell) -> bool:
 		var bx: Vector4 = ConvexSolid.box(c.p)
-		if bx.y - bx.x < 1.2 * rim_w:
+		if bx.y - bx.x < 0.4 * rim_w:
 			return false
 		var um: float = 0.5 * (bx.x + bx.y)
 		for part: PackedVector2Array in ConvexSolid.split(c.p, Vector2(1.0, 0.0), um):
@@ -368,8 +368,9 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 			us += 3.0
 		q0 = ConvexSolid.split(q0, Vector2(0.0, 1.0), cw)[0]
 		var ar: float = ConvexSolid.area(q0) if q0.size() >= 3 else 0.0
-		if ar < MIN_AREA_M2:
-			why["small"] = int(why.get("small", 0)) + 1
+		if ar < MIN_AREA_M2:  # (a long plate the cap's reach cuts down somewhere along it is halved and tried again)
+			if ar >= 0.5 * ConvexSolid.area(c.p) or not halve.call(c):
+				why["small"] = int(why.get("small", 0)) + 1
 			continue
 		var um: float = ConvexSolid.centroid(q0).x
 		var wm: float = ConvexSolid.centroid(q0).y

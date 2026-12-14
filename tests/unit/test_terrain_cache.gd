@@ -5,8 +5,8 @@ extends TestCase
 ## Digest of the fixed-seed output below (see _golden). When it no longer matches, the generator's output changed:
 ## bump TerrainCache.GENERATOR_VERSION and paste the new digest here.
 const GOLDEN_SEED: int = 4
-const GOLDEN_VERSION: int = 16
-const GOLDEN_DIGEST: String = "c116b3be03ea0f340cbbd79cdb86aaeb820434362e966f38abf8ed7ff9d90804"
+const GOLDEN_VERSION: int = 17
+const GOLDEN_DIGEST: String = "a73ae9667f0fdfc918c7c7bfad96d5984a963fa8ba0018d6a284675b7bf60f34"
 
 var _saved_dir: String = ""
 var _saved_max: int = 0

@@ -309,6 +309,8 @@ static func _cells_job(fm: RockFormations.Formation, ground: TerrainGrid, cut: T
 	var rocks: Array[RockFall.Rock] = []
 	if cut != null:
 		rocks = RockFall.place(cs, func(x: float, z: float) -> float: return cut.sample(x, z))
+		if fm.cut != null and fm.cut.cap != null:  # and detritus on the rim cap's plates (#2470)
+			rocks.append_array(RockFall.place_top(cs, fm.cut))
 	holder.append(cs)
 	holder.append(rocks)
 

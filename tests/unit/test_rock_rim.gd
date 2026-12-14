@@ -245,3 +245,36 @@ func test_every_cliff_takes_a_cap_unless_asked_not_to() -> void:
 			expect(caps > 0, "the cliff takes a cap")
 		else:
 			expect_eq(caps, 0, "no cap with rim_cliffs off")
+
+
+func test_a_little_small_rock_lies_on_the_plates() -> void:
+	# Detritus on the cap (#2470): a few small rocks on the plates that show, far fewer and smaller than at the foot.
+	var got: Array = _cut()
+	var g: TerrainGrid = got[2]
+	var res: RockCut.Result = got[1]
+	for p: RockCut.Profile in _caps(got[0] as Array[RockFormations.Formation]):
+		var fm: RockFormations.Formation = null
+		for f: RockFormations.Formation in got[0] as Array[RockFormations.Formation]:
+			if f.cut == p:
+				fm = f
+		var cs: RockCarve.Cells = RockCarve.cells(RockCarvePlan.build(fm, g, RockCarveStyle.preset(&"blend")))
+		var top: Array[RockFall.Rock] = RockFall.place_top(cs, p)
+		var foot: Array[RockFall.Rock] = RockFall.place(cs, func(x: float, z: float) -> float:
+			return res.height.sample(x, z))
+		var mean_top: float = 0.0
+		var on: int = 0
+		for r: RockFall.Rock in top:
+			mean_top += r.size / top.size()
+			expect(r.size <= RockFall.TOP_BIGGEST * p.cap.rim_w * 1.15 + 1.0e-6, "a small rock: %.2f m" % r.size)
+			for s: RockRim.Slab in p.cap.slabs:
+				if s.shows and absf(r.rest.y + RockFall.SINK * r.size - s.top) < 1.5:
+					on += 1
+					break
+		var mean_foot: float = 0.0
+		for r: RockFall.Rock in foot:
+			mean_foot += r.size / maxf(foot.size(), 1.0)
+		print("  top: %d rocks, %.2f m on average; foot: %d, %.2f m" % [top.size(), mean_top, foot.size(), mean_foot])
+		expect(top.size() > 5, "some rocks lie on the plates")
+		expect(on == top.size(), "each rests on a plate that shows: %d of %d" % [on, top.size()])
+		expect(top.size() < 0.25 * foot.size(), "far fewer than at the foot")
+		expect(mean_top < 0.75 * mean_foot, "and smaller")
