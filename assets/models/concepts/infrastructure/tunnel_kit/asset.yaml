@@ -1,6 +1,6 @@
 slug: tunnel_kit
 issue: 2457
-stage: concept
+stage: locked
 description: 'STYLE B, glass upper arch: between each pair of ribs, the whole upper
   arch is thick glass in heavy dark steel frames with chunky mullions, warm-lit from
   inside, above solid concrete lower walls about waist height. Exterior view from
@@ -694,8 +694,18 @@ lineage:
   views: []
   options: {}
   source: {}
-locked: null
-decisions: []
+locked:
+  variant: v4
+  decision: approved
+  reviewer: Tristan
+  notes: 'Style B, glass upper arch: v4 interior and v8 exterior, chosen 2026-12-14'
+  at: '2026-12-14T19:32:25Z'
+decisions:
+- variant: v4
+  decision: approved
+  reviewer: Tristan
+  notes: 'Style B, glass upper arch: v4 interior and v8 exterior, chosen 2026-12-14'
+  at: '2026-12-14T19:32:25Z'
 brief: null
 cleanups: []
 checks: []
