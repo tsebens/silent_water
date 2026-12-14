@@ -4,7 +4,7 @@ A low armoured gable pod on a stepped plinth, a ribbed ridge with a beacon mast,
 45 degree faces (three per side, each holding a science module scene), a sample carousel on the east gable end and the
 power cell housing on the west, each behind a `service_hatch`, the sampling intake on a mast at a corner of the plinth, two
 work lights, the `lab_link` and `network_in` cables, and the shared `dry_cube` on its plinth. A facilities scene
-(docs/asset_process.md, 10): the exterior and each rigid set are their own GLBs; static; anchors only, no script.
+(docs/asset_process.md, 10): the plinths, the baked pod and each rigid set are their own GLBs; static; anchors only, no script.
 
 The layout is read from `assets/models/facilities/automated_lab/program.yaml` with `cadkit.site.load` and the program wins.
 Site frame: metres in the scene, ground at Y=0, the front (where the sub comes in) toward -Z. CAD in millimetres.
@@ -26,10 +26,11 @@ SLUG, GROUP = "automated_lab", "facilities"
 USES = ["service_hatch", "dry_cube", "scan_module", "sweep_module", "probe_module", "camera_module"]
 PROGRAM = REPO / "assets/models/facilities/automated_lab/program.yaml"
 BUDGET = 60000
-# The exterior (pod, housings, plinths) takes cadkit's baked route (#2429, docs/asset_process.md 8.4): its edges are
-# filleted on a high-poly and baked to maps, and its roles take worn looks.
-BAKE = {"target_triangles": 9000, "cap": 20000, "fillet_mm": 6}
-LOOKS = {"infra_metal": "painted_steel", "infra_metal_light": "painted_steel", "concrete": "concrete_cast"}
+# The pod and its housings take cadkit's baked route (#2429, docs/asset_process.md 8.4): their edges are filleted on a
+# high-poly and baked to maps, and the steel takes the worn painted look. They are their own GLB so the map is spent on
+# the steel alone; the two plinths stay in the exterior GLB, unbaked.
+BAKE = {"target_triangles": 8000, "cap": 20000, "fillet_mm": 6}
+LOOKS = {"infra_metal": "painted_steel", "infra_metal_light": "painted_steel"}
 
 # the wedge: all from the program's pod element, in mm
 PLINTH_STEP_H, PLINTH_INSET = 150.0, 100.0        # the plinth's lower slab, and the inset of its upper slab
@@ -383,23 +384,25 @@ def build() -> dict:
     ext, masts, cables = lab.exterior(), lab.masts(), lab.cables()
     placed = checks(lab, ext, masts, cables)
 
-    ext_solids = [Solid(ext["plinth"], "concrete"), Solid(ext["chamber_plinth"], "concrete"), Solid(ext["pod"], "infra_metal"),
-                  Solid(ext["housings"], "infra_metal_light")]
+    ext_solids = [Solid(ext["plinth"], "concrete"), Solid(ext["chamber_plinth"], "concrete")]
+    pod_solids = [Solid(ext["pod"], "infra_metal"), Solid(ext["housings"], "infra_metal_light")]
     mast_solids = [Solid(masts["intake"], "infra_metal"),
                    Solid(masts["ridge_mast"], "trim_black"), Solid(masts["beacon"], "infra_lamp_red"),
                    Solid(masts["work_lights"], "trim_black"), Solid(masts["work_lamps"], "infra_lamp_amber")]
     cable_solids = [Solid(cables["lab_link"], "concrete_dark"), Solid(cables["network_in"], "concrete_dark")]
-    r_ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "AutomatedLabExterior", bake=BAKE)
-    blender_bake.set_looks(d / f"{SLUG}_exterior.glb", LOOKS)
+    r_ext = export_solids_glb(ext_solids, d / f"{SLUG}_exterior.glb", "AutomatedLabExterior")
+    r_pod = export_solids_glb(pod_solids, d / f"{SLUG}_pod.glb", "AutomatedLabPod", bake=BAKE)
+    blender_bake.set_looks(d / f"{SLUG}_pod.glb", LOOKS)
     r_mast = export_solids_glb(mast_solids, d / f"{SLUG}_masts.glb", "AutomatedLabMasts")
     r_cab = export_solids_glb(cable_solids, d / f"{SLUG}_cables.glb", "AutomatedLabCables")
-    own = r_ext["triangles"] + r_mast["triangles"] + r_cab["triangles"]
+    own = r_ext["triangles"] + r_pod["triangles"] + r_mast["triangles"] + r_cab["triangles"]
     used = sum(entry(m)["triangles"] for m in MODULES.values()) + 2 * entry("service_hatch")["triangles"] + entry("dry_cube")["triangles"]
     total = own + used
     expect(total <= BUDGET, f"{total} triangles ({own} own, {used} instanced); the facilities budget is {BUDGET}")
 
     s = Scene("AutomatedLab")
     s.node("Exterior", instance=r_ext["glb"])
+    s.node("Pod", instance=r_pod["glb"])
     s.node("Masts", instance=r_mast["glb"])
     s.node("Cables", instance=r_cab["glb"])
     cx, cy, cz = lab.cube_at
