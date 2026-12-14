@@ -47,6 +47,18 @@ static func between(a: End, b: End, tuning: NetworkTuning, radius: float, step: 
 	return assemble(route, a, b, null, tuning, radius, step)
 
 
+## A cable from a gland to a point with no gland (a lead off a site): the lead out of [param a], then straight to
+## [param point] (plan x, z).
+static func to_point(a: End, point: Vector2, tuning: NetworkTuning, radius: float, step: float = LEAD_STEP_M) -> PackedVector3Array:
+	var from: Vector2 = exit_point(a, tuning, radius)
+	var n: int = maxi(int(ceil(from.distance_to(point) / maxf(step, 0.01))), 1)
+	var route: PackedVector3Array = PackedVector3Array()
+	for k: int in n + 1:
+		var p: Vector2 = from.lerp(point, float(k) / n)
+		route.append(Vector3(p.x, a.tip.y, p.y))
+	return assemble(route, a, null, null, tuning, radius, step)
+
+
 ## A cable's whole polyline, from plug end to plug end: the lead out of [param a], [param route] (which runs between
 ## the two exit points), the lead out of [param b] reversed. [param b] null is a cable with no end gland: it runs on
 ## to the route's end. [param heights] null leaves the leads at their tips' height.

@@ -1,7 +1,7 @@
 """air_depot: the exterior of the Raindrop air depot (#927, concept #1051), built from its site program.
 
 An unmanned site: a tank yard (two tall bottles in cradles on a plinth, a valve house with gauges and hand valves
-facing the gantry side, a charger with its cable stub, the gas main overhead on its post) and, in front of it, the
+facing the gantry side, a charger, the gas main overhead on its post) and, in front of it, the
 docking gantry: four legs, an arm with the lit collar let into its underside, and the dry transfer chamber above.
 `program.yaml` is authoritative for every position, size and anchor (cadkit.site.load).
 
@@ -9,7 +9,8 @@ The yard and the gantry are one baked structure, the works (#2425): a structure-
 (tools/structure_kit/structures/air_depot_works.kiln.js) built and baked by `structure.py build air_depot_works`. The
 solids this script makes for them are its massing, used for the dock checks and never exported; the build fails if
 the baked works' bounds leave the massing's by more than `WORKS_FIT`. `Exterior` holds the works as `Building`, beside
-`Site`: the lit collar ring, the work lights and the power cable stub, which this script exports. The valves are
+`Site`: the lit collar ring, and the work lights, which this script exports. The charger's power cable is not built (#2465): a gland on its
+east face and a lead off the site, laid by the game (`cadkit.site_cables`). The valves are
 `valve_wheel` and the gauges `gauge`, instanced at their service points with no wiring. No script: the dock, fill and
 charge functions are anchors only.
 
@@ -24,16 +25,17 @@ import numpy as np
 
 from cadkit import facility_checks as fc
 from cadkit import site as site_mod
+from cadkit import site_cables
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
 from cadkit.tscn import SName, Scene, Xform, rot_y
 
 SLUG, GROUP = "air_depot", "facilities"
-USES = ["valve_wheel", "gauge"]
+USES = ["valve_wheel", "gauge", "cable_gland"]
 WORKS_SCENE = "res://assets/models/facilities/air_depot/works/air_depot_works.tscn"
 WORKS_GLB = REPO / "assets" / "models" / "facilities" / "air_depot" / "works" / "air_depot_works.glb"
 WORKS_FIT = 350.0                    # how far (mm) the baked works' bounds may differ from the massing's
-SITE_PARTS = ("collar_ring", "cable_", "work_light")     # the parts (by name prefix) the site GLB keeps
+SITE_PARTS = ("collar_ring", "work_light")     # the parts (by name prefix) the site GLB keeps
 PROGRAM = REPO / "assets" / "models" / "facilities" / "air_depot" / "program.yaml"
 
 # Parameters, millimetres.
@@ -55,7 +57,6 @@ FIN_W, FIN_PITCH = 180.0, 1500.0     # the fascia ribs on the arm
 VALVE_SCALE, VALVE_DX = 5.0, 800.0   # the hand valves are the main feature: the kit wheel (120 mm) at 5x (0.6 m), two of them
 GAUGE_R, GAUGE_DX = 0.11, 400.0      # dial radius (m), and the spacing of the three gauges
 # The dials read the group "depot_readouts", which nothing is in yet: they idle until the fill function exists.
-CABLE_R, CABLE_RUN = 120.0, 3300.0   # the power cable stub
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, ch: float = 0.0) -> bd.Shape:
@@ -120,7 +121,7 @@ def parts(site) -> dict:
     put("station_hood", bx(cx - 1700.0, cx + 1700.0, fy1 + 130.0, fy1 + 330.0, z0 - 450.0, z0, 40.0), "infra_metal")
     put("station_hood_lamp", bx(cx - 1500.0, cx + 1500.0, fy1 + 90.0, fy1 + 130.0, z0 - 400.0, z0 - 60.0), "infra_lamp_amber")
     
-    # The charger and its power cable stub.
+    # The charger. Its power cable is laid by the game from a gland on its east face (build()).
     c = el["charger"]
     x0, x1, z0, z1 = (mm(q) for q in c.box)
     y0, y1 = mm(c.base), mm(c.top)
@@ -128,14 +129,6 @@ def parts(site) -> dict:
     put("charger_panel", bx(x0 + 400.0, x1 - 400.0, y0 + 500.0, y0 + 1600.0, z0 - PLATE_T, z0), "trim_black")
     put("charger_hood", bx(x0 + 250.0, x1 - 250.0, y0 + 1750.0, y0 + 1930.0, z0 - 400.0, z0, 30.0), "infra_metal")
     put("charger_hood_lamp", bx(x0 + 350.0, x1 - 350.0, y0 + 1710.0, y0 + 1750.0, z0 - 360.0, z0 - 40.0), "infra_lamp_amber")
-    cz_cable = mm(site.p["cables"][0]["path"][0][1])
-    cable_y = y0 + 700.0
-    reach = mm(12.6) - x1
-    put("cable_out", run((x1 - 100.0, cable_y, cz_cable), "x", reach + 100.0, CABLE_R), "trim_black")
-    put("cable_down", cyl(mm(12.6), cz_cable, CABLE_R, 0.0, cable_y + CABLE_R, 8), "trim_black")
-    dx, dz = (site.p["cables"][0]["path"][1][0] - site.p["cables"][0]["path"][0][0], site.p["cables"][0]["path"][1][1] - site.p["cables"][0]["path"][0][1])
-    ang = math.degrees(math.atan2(dx, dz))
-    put("cable_seabed", at(prism(8, CABLE_R, CABLE_RUN), x=mm(12.6), y=CABLE_R, z=cz_cable, ry=ang), "trim_black")
 
     # The docking gantry: four legs with footings and ties, the arm with its ribs and lit collar ring.
     for name in ("leg_w_front", "leg_w_back", "leg_e_front", "leg_e_back"):
@@ -292,7 +285,8 @@ def build() -> dict:
                "rebuild them (structure.py build air_depot_works)")
     lo = [min(a, b) for a, b in zip(rep["bbox_m"][0], built["bounds"][0])]
     hi = [max(a, b) for a, b in zip(rep["bbox_m"][1], built["bounds"][1])]
-    triangles = rep["triangles"] + sum(built["surfaces"].values())
+    gland = entry("cable_gland")["sizes"]["field"]
+    triangles = rep["triangles"] + sum(built["surfaces"].values()) + gland["triangles"]
     # The pad: the program's own report of the flat ground it needs.
     site.run()
     pad = site.pad
@@ -303,6 +297,15 @@ def build() -> dict:
     s.node("Exterior")
     s.node("Building", parent="Exterior", instance=WORKS_SCENE)
     s.node("Site", parent="Exterior", instance=rep["glb"])
+    # power_in (#2465): no cable is built. A gland on the charger's east face, where the program's cable starts, and a
+    # lead from it off the site toward the program's next point; the game lays it over the yard plinth's top.
+    power = next(c for c in site.p["cables"] if c["id"] == "power_in")
+    ch, yard = site.els["charger"], site.els["yard_plinth"]
+    gx, gz = ch.box[1], power["path"][0][1]
+    expect(ch.box[2] + 0.3 <= gz <= ch.box[3] - 0.3, "power_in starts on the charger's east face")
+    s.node("Gland_power_in", instance=gland["scene"], props={"transform": Xform(rot_y(90.0), (gx, ch.base, gz))})
+    site_cables.lead(s, "power_in", "Gland_power_in", (gx + gland["cable_exit_mm"][2] / 1000.0, gz), (1.0, 0.0), tuple(power["path"][1]))
+    site_cables.deck(s, "yard_plinth", *yard.box, yard.top)
     pos = anchors(site)
     south = Xform(basis=rot_y(180.0))
     for name, xyz in pos.items():
@@ -328,7 +331,7 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "facility",
         "summary": "Air depot site (unmanned), its yard and gantry one baked structure: two tall domed bottles in cradles on a plinth, a valve house with a bolted station (two big hand "
-                   "valves under three small gauges, hooded lamp) facing the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking gantry "
+                   "valves under three small gauges, hooded lamp) facing the gantry, a charger with the gland of its power cable (laid by the game), the gas main overhead on its post, and the docking gantry "
                    "(four legs, arm, lit collar in the underside, transfer chamber above). Anchors only for dock, fill, reserves, power and charge.",
         "tags": ["facility", "air", "depot", "unmanned", "dock", "gantry", "bottles", "valves", "gauges", "charger"],
         "scene": res(d / f"{SLUG}.tscn"),

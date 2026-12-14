@@ -3,10 +3,10 @@
 A low armoured gable pod on a stepped plinth, a ribbed ridge with a beacon mast, six science module bays set into its two
 45 degree faces (three per side, each holding a science module scene), a sample carousel on the east gable end and the
 power cell housing on the west, each behind a `service_hatch`, the sampling intake on a mast at a corner of the plinth, two
-work lights, the `network_in` cable, and the shared `dry_cube` on its plinth. The `lab_link` cable is not built: it
-is a pair of glands (`Gland_lab_link` on the pod's north wall and the cube's `Gland_south`, named by the
-`Cable_lab_link` node) and is laid between them when the site is placed (`src/network/site_cables.gd`, #2465); its
-path here is massing for the checks. A facilities scene
+work lights, and the shared `dry_cube` on its plinth. No cable is built (#2465): `lab_link` is a pair of glands
+(`Gland_lab_link` on the pod's north wall and the cube's `Gland_south`) and `network_in` a lead from the cube's
+`Gland_north` off the site (`cadkit.site_cables`); the game lays both when the site is placed
+(`src/network/site_cables.gd`), over the two plinths' tops (`Deck_*`). A facilities scene
 (docs/asset_process.md, 10): each rigid set is its own GLB; static; anchors only, no script.
 
 The pod and the two plinths are baked structures (tools/structure_kit: `structure.py build automated_lab_pod`,
@@ -24,7 +24,7 @@ import math
 
 import build123d as bd
 
-from cadkit import site as site_mod
+from cadkit import site as site_mod, site_cables
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import REPO, entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, box, expect, export_solids_glb, ngon_prism, read_glb
@@ -51,7 +51,6 @@ MODULE_GAP = 2.0                                   # the module's plate stands t
 HATCH_W, HATCH_H = 1000.0, 800.0                   # the service_hatch scene's own size (its entry)
 HATCH_SCALE = {"carousel_hatch": 0.5, "power_cell": 0.35}   # uniform; the gable ends are 0.8 m across
 MODULES = {1: "scan_module", 2: "sweep_module", 3: "probe_module", 4: "scan_module", 5: "camera_module", 6: "sweep_module"}
-CABLE_R = 75.0
 MAST_SIDES = 10
 S2 = math.sqrt(0.5)
 
@@ -78,19 +77,6 @@ def _slab(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, cham
 def _post(x: float, z: float, y0: float, y1: float, r: float, sides: int = MAST_SIDES) -> bd.Part:
     """An upright prism with corner radius r from y0 to y1."""
     return at(ngon_prism(sides, r, y1 - y0), x, y0, z, rx=-90)
-
-
-def _tube(p0, p1, r: float = CABLE_R) -> bd.Part:
-    """A cable segment between two points (mm), 8 sided."""
-    d = bd.Vector(*p1) - bd.Vector(*p0)
-    cyl = ngon_prism(8, r, d.length)
-    return cyl.moved(bd.Location(bd.Plane(origin=bd.Vector(*p0), z_dir=d)))
-
-
-def _cable(points) -> bd.Part:
-    parts = [_tube(a, b) for a, b in zip(points, points[1:])]
-    parts += [bd.Sphere(CABLE_R).moved(bd.Location(p)) for p in points[1:-1]]
-    return parts[0].fuse(*parts[1:])
 
 
 class Lab:
@@ -202,25 +188,6 @@ class Lab:
         return {"intake": intake, "ridge_mast": ridge_mast, "beacon": beacon,
                 "work_lights": lights[0] + lights[1], "work_lamps": lamps[0] + lamps[1]}
 
-    def cable_paths(self) -> dict[str, list[tuple[float, float, float]]]:
-        cp = self.el["cube_plinth"]
-        top = _mm(cp.top)
-        r = CABLE_R
-        lab_link = [(0.0, 500.0, 800.0), (0.0, 500.0, 1800.0), (0.0, r, 2300.0), (0.0, r, 7000.0),
-                    (0.0, top + r + 80.0, 7300.0), (0.0, top + r + 80.0, 8650.0)]
-        far = self.site.p["cables"][1]["path"]
-        ni = [(-1900.0, 850.0, 10000.0), (-3000.0, 850.0, 10000.0), (-3800.0, r, 10300.0),
-              (_mm(far[1][0]), r, _mm(far[1][1])), (_mm(far[2][0]), r, _mm(far[2][1]))]
-        return {"lab_link": lab_link, "network_in": ni}
-
-    def cables(self) -> dict[str, bd.Shape]:
-        out = {}
-        for name, pts in self.cable_paths().items():
-            cb = next(c for c in self.site.p["cables"] if c["id"] == name)
-            if "break_at" in cb:        # cut where the program says the line breaks
-                raise NotImplementedError(f"{name} has a break_at: cut the path there")
-            out[name] = _cable(pts)
-        return out
 
 
 def _overlap_xz(a, b) -> bool:
@@ -231,7 +198,7 @@ def _inside(shape: bd.Shape, p) -> bool:
     return bool(shape.is_inside(bd.Vector(*p)))
 
 
-def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
+def checks(lab: Lab, ext: dict, masts: dict) -> dict:
     """Every constraint the arc and the program set; returns the placed hatches (name -> (origin y mm, scale))."""
     el, prog = lab.el, lab.site
     # the program itself passes (acceptance 1)
@@ -249,7 +216,7 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
     expect(abs(_mm(prog.els["cube_lock"].box[1]) - cube_box[1][0]) < 1, "the cube's lock does not end where the program's lock does")
 
     # the obstacles for the water and keel checks: every built solid, by name, with its bbox
-    parts = {**{k: v for k, v in ext.items() if k != "pod_solid"}, **masts, **cables}
+    parts = {**{k: v for k, v in ext.items() if k != "pod_solid"}, **masts}
     boxes = {k: bbox_mm(v) for k, v in parts.items()}
     boxes["dry_cube"] = cube_box
 
@@ -324,25 +291,6 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
         xs = sorted(_mm(el[f"module_{n}"].at[0]) for n in side)
         expect(all(b - a >= BAY_OUT_W + 20 for a, b in zip(xs, xs[1:])), "two bay surrounds overlap")
 
-    # cables: the ends meet the pod and the dry cube
-    paths = lab.cable_paths()
-    pod_box = bbox_mm(ext["pod_solid"])
-
-    def inb(p, bb, slack=0.0):
-        return all(bb[0][i] - slack <= p[i] <= bb[1][i] + slack for i in range(3))
-    expect(inb(paths["lab_link"][0], pod_box), "lab_link does not start in the pod")
-    expect(_inside(ext["pod_solid"], paths["lab_link"][0]), "lab_link's start is not inside the pod's solid")
-    expect(inb(paths["lab_link"][-1], cube_box), "lab_link does not end in the dry cube")
-    expect(inb(paths["network_in"][0], cube_box), "network_in does not start at the dry cube")
-    cp_top = _mm(el["cube_plinth"].top)
-    expect(paths["lab_link"][-2][1] - CABLE_R >= cp_top - 1, "lab_link crosses the cube's plinth below its top")
-    for name, pts in paths.items():
-        cb = next(c for c in prog.p["cables"] if c["id"] == name)
-        ends = (_mm(cb["path"][0][0]), _mm(cb["path"][0][1])), (_mm(cb["path"][-1][0]), _mm(cb["path"][-1][1]))
-        expect(math.dist((pts[-1][0], pts[-1][2]), ends[1]) < (500 if name == "lab_link" else 1), f"{name} ends away from the program's run")
-        for p in pts:
-            expect(p[1] >= CABLE_R - 1, f"{name} runs below the ground")
-
     # keel clearance under sub_hover: nothing of the lab within 2.0 m below the keel inside the sub's footprint
     keel = _mm(prog.keel_y)
     hb = prog.hover_box()
@@ -355,7 +303,7 @@ def checks(lab: Lab, ext: dict, masts: dict, cables: dict) -> dict:
         saddle = el[dock["element"]]
         expect(abs(keel - _mm(saddle.top)) < 1, f"the sub's keel ({keel:.0f} mm) is not the saddle's top ({_mm(saddle.top):.0f} mm)")
         expect(abs(cube_box[1][1] - _mm(saddle.base)) < 1, "the dry cube's roof is not where the program's saddle starts")
-        other = [k for k in under if k not in ("dry_cube", "chamber_plinth", "lab_link", "network_in")]   # the cube, its plinth and the cables that feed it
+        other = [k for k in under if k not in ("dry_cube", "chamber_plinth")]   # the cube and its plinth
         expect(not other, f"resting on the cube, the sub's hull has {', '.join(other)} under it")
         return placed
     top = max(list(under.values()) + [0.0])
@@ -388,13 +336,12 @@ def cameras(lab: Lab) -> list[dict]:
 def build() -> dict:
     d = out_dir(GROUP, SLUG)
     lab = Lab()
-    ext, masts, cables = lab.exterior(), lab.masts(), lab.cables()
-    placed = checks(lab, ext, masts, cables)
+    ext, masts = lab.exterior(), lab.masts()
+    placed = checks(lab, ext, masts)
 
     mast_solids = [Solid(masts["intake"], "infra_metal"),
                    Solid(masts["ridge_mast"], "trim_black"), Solid(masts["beacon"], "infra_lamp_red"),
                    Solid(masts["work_lights"], "trim_black"), Solid(masts["work_lamps"], "infra_lamp_amber")]
-    cable_solids = [Solid(cables["network_in"], "concrete_dark")]
     cx, cy, cz = lab.cube_at
     plinth_tris = 0
     for massing, folder, stem, off in ((ext["plinth"], PLINTH_DIR, "automated_lab_plinth", (0.0, 0.0, 0.0)),
@@ -410,8 +357,7 @@ def build() -> dict:
                    f"rebuild it (structure.py build {stem})")
         plinth_tris += sum(built["surfaces"].values())
     r_mast = export_solids_glb(mast_solids, d / f"{SLUG}_masts.glb", "AutomatedLabMasts")
-    r_cab = export_solids_glb(cable_solids, d / f"{SLUG}_cables.glb", "AutomatedLabCables")
-    own = plinth_tris + r_mast["triangles"] + r_cab["triangles"]
+    own = plinth_tris + r_mast["triangles"]
     gland = entry("cable_gland")["sizes"]["field"]
     used = (sum(entry(m)["triangles"] for m in MODULES.values()) + 2 * entry("service_hatch")["triangles"] + entry("dry_cube")["triangles"]
             + gland["triangles"])
@@ -425,11 +371,18 @@ def build() -> dict:
            props={"transform": Xform(origin=(cx / 1000, 0.0, cz / 1000))})
     s.node("Pod", instance="res://assets/models/facilities/automated_lab/pod/automated_lab_pod.tscn")
     s.node("Masts", instance=r_mast["glb"])
-    s.node("Cables", instance=r_cab["glb"])
     s.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx / 1000, cy / 1000, cz / 1000))})
     # lab_link: laid at runtime between the pod's gland (north wall, between the middle bands) and the cube's south one
     s.node("Gland_lab_link", instance=gland["scene"], props={"transform": Xform(origin=(0.0, lab.pod_y0 / 1000, lab.hz / 1000))})
-    s.node("Cable_lab_link", props={"metadata/from": "Gland_lab_link", "metadata/to": "DryCube/Gland_south"})
+    site_cables.link(s, "lab_link", "Gland_lab_link", "DryCube/Gland_south")
+    # network_in: from the cube's north gland off the site, toward the program's next point on the way to a junction
+    ni = next(c for c in lab.site.p["cables"] if c["id"] == "network_in")
+    north = (cx / 1000, cz / 1000 + site_cables.CUBE_GLAND_TIP_M)
+    site_cables.lead(s, "network_in", "DryCube/Gland_north", north, (0.0, 1.0), tuple(ni["path"][1]))
+    # the plinths the two cables cross on top
+    pl, cp = lab.el["plinth"], lab.el["cube_plinth"]
+    site_cables.deck(s, "plinth", *pl.box, pl.top)
+    site_cables.deck(s, "cube_plinth", *cp.box, cp.top)
     for name, pos in anchors(lab).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     for n, slug in MODULES.items():
@@ -458,7 +411,7 @@ def build() -> dict:
         "kind": "facility",
         "summary": "Automated lab site: an armoured gable wedge on a stepped plinth with a ribbed ridge and beacon mast, six science "
                    "module bays (three per 45 degree face, each holding a module scene), a carousel hatch on the east end and the "
-                   "power cell hatch on the west, an intake mast, two work lights, data and power cables and the shared dry cube. "
+                   "power cell hatch on the west, an intake mast, two work lights, the shared dry cube, and the glands of its two cables (laid by the game). "
                    "Static; anchors only. Frame: ground at Y=0, front toward -Z.",
         "tags": ["facility", "site", "automated lab", "unmanned", "science", "module", "carousel", "intake", "beacon", "dry cube"],
         "scene": res(d / f"{SLUG}.tscn"),

@@ -738,14 +738,24 @@ the arm's underside, the hatch is under it); and the approach corridor at the su
 reads `layout.json` for the greybox. A site's build script reads its program with `cadkit.site.load(path)`, the way a
 station's reads `cadkit.facility.load`.
 
-**A site's cables are laid, not modelled** (#2463, #2464). A cable is a pair of `cable_gland` instances that are
-direct children of the site scene, named `Gland_<cable>_a` and `Gland_<cable>_b`; the build script places the glands
-(on a baked structure, on its `kit.gland` sockets) and exports no cable. When the site is placed,
-`SiteCables.lay_for(scene, terrain)` (`src/network/site_cables.gd`) lays each cable between its two glands with the
-logic that lays the network's lines: `CablePath` plans the run out of each gland's axis, `CableRun` settles it on
-the ground and draws it, `CableBed` drapes it over a cable already laid. The gland's size (field, trunk, hub) is
-the cable's gauge. `tests/scene_shot.gd` lays them too, so review renders show them. The sensor array is built this
-way; the automated lab's link to its access cube is a pair too (the cube carries a gland on each side for it), while the lab's network lead, the drone bay and the air depot still export cable solids (#2465).
+**A site's cables are laid, not modelled** (#2463, #2464, #2465). No site script exports a cable. It places
+`cable_gland` instances and names the cables, with the helpers in `tools/cadkit/cadkit/site_cables.py`:
+
+- **A cable between two glands.** Two glands that are direct children of the site scene, named `Gland_<cable>_a`
+  and `Gland_<cable>_b`; or `site_cables.link`, a `Cable_<cable>` node naming its two glands by path, which reaches
+  a gland inside an instanced part. The access cube carries a gland on each long side (`Gland_south`,
+  `Gland_north`) for whichever site stands beside it.
+- **A lead off the site** (a site's line to the network). `site_cables.lead`: a `Cable_<cable>` node from a gland
+  to a `Lead_<cable>` marker a few metres toward the program's next point. The cable runs to the marker and goes
+  into the seabed there.
+- **A deck.** `site_cables.deck`: a `Deck_<name>` node for a plinth's top, so a cable crosses the plinth on top
+  and drops off its edge instead of passing through it.
+
+On a baked structure a gland stands on a `kit.gland` socket. When the site is placed,
+`SiteCables.lay_for(scene, terrain)` (`src/network/site_cables.gd`) lays each cable with the logic that lays the
+network's lines: `CablePath` plans the run out of each gland's axis, `CableRun` settles it on the ground and draws
+it, `CableBed` drapes it over a cable already laid. The gland's size (field, trunk, hub) is the cable's gauge.
+`tests/scene_shot.gd` lays them too, so review renders show them.
 
 ## 11. Organic assets
 

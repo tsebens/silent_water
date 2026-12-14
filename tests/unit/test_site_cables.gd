@@ -119,3 +119,53 @@ func test_a_terrain_not_yet_generated_leaves_the_cable_flat() -> void:
 	expect(absf(mid.y - cables.cable_radius("link")) < 0.05, "and lies on flat ground: y %.3f" % mid.y)
 	site.free()
 	ground.free()
+
+
+## A site with a lead off it: one gland, and a marker 10 m out where the cable goes to ground.
+func _lead_site() -> Node3D:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_power_in", Vector3(0.0, 0.0, 0.0), 0.0)
+	var tail: Marker3D = Marker3D.new()
+	tail.name = "Lead_power_in"
+	tail.position = Vector3(2.0, 0.0, 10.0)
+	site.add_child(tail)
+	var link: Node3D = Node3D.new()
+	link.name = "Cable_power_in"
+	link.set_meta(&"from", "Gland_power_in")
+	link.set_meta(&"to", "Lead_power_in")
+	site.add_child(link)
+	return site
+
+
+func test_a_lead_off_the_site_runs_from_its_gland_into_the_seabed() -> void:
+	var site: Node3D = _lead_site()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null and cables.cable_names().size() == 1, "a gland and a point make a cable")
+	var pts: PackedVector3Array = cables.cable_points("power_in")
+	var r: float = cables.cable_radius("power_in")
+	var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_power_in") as Node3D).tip
+	expect(pts[0].distance_to(plug) < 0.01, "it starts at the plug")
+	var last: Vector3 = pts[pts.size() - 1]
+	expect(Vector2(last.x, last.z).distance_to(Vector2(2.0, 10.0)) < 0.01, "it ends at the marker: %s" % last)
+	expect(last.y < -r, "the end is under the seabed: y %.3f" % last.y)
+	var mid: Vector3 = pts[pts.size() / 2]
+	expect(mid.y > 0.0, "the middle lies on the seabed: y %.3f" % mid.y)
+	site.free()
+
+
+func test_a_deck_carries_the_cable_to_its_edge() -> void:
+	var site: Node3D = _lead_site()
+	var deck: Node3D = Node3D.new()
+	deck.name = "Deck_plinth"
+	deck.position = Vector3(0.0, 0.5, 1.0)
+	deck.set_meta(&"size", Vector2(6.0, 6.0))
+	site.add_child(deck)
+	(site.get_node("Gland_power_in") as Node3D).position.y = 0.5
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var r: float = cables.cable_radius("power_in")
+	for p: Vector3 in cables.cable_points("power_in"):
+		if p.z < 3.9:
+			expect(p.y >= 0.5 + r - 0.01, "on the deck the cable stays on top: y %.3f at z %.2f" % [p.y, p.z])
+		elif p.z > 5.5 and p.z < 7.0:
+			expect(p.y < 0.45, "past the edge it comes down: y %.3f at z %.2f" % [p.y, p.z])
+	site.free()
