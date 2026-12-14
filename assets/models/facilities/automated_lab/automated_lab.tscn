@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/facilities/automated_lab/plinth/automated_lab_plinth.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/plinth/access_cube_plinth.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://assets/models/facilities/automated_lab/automated_lab_pod.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/automated_lab/pod/automated_lab_pod.tscn" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/automated_lab/automated_lab_masts.glb" id="4"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/automated_lab/automated_lab_cables.glb" id="5"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/dry_cube.tscn" id="6"]
