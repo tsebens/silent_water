@@ -5,8 +5,7 @@ extends TestCase
 const SCENE: String = "res://assets/models/vehicles/scout_template/scout_template.tscn"
 const SPEC: String = "res://assets/models/vehicles/scout_template/interior.json"
 const HATCH: String = "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn"
-const DOME_CENTRE: Vector3 = Vector3(0.0, 0.12, -2.74)
-const DOME_RADIUS: float = 1.29
+const SOLID_LENGTH: float = 6.73  # the solid model, bow of the dome to the hull's stern (m), before interior.json's scale
 
 
 func _make() -> Node3D:
@@ -17,6 +16,14 @@ func _make() -> Node3D:
 
 func _spec() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(SPEC)) as Dictionary
+
+
+## The dome's centre and radius in the built model: interior.json gives them in the solid model's metres.
+func _dome() -> Array:
+	var spec: Dictionary = _spec()
+	var k: float = float(spec["scale"])
+	var d: Dictionary = spec["dome"]
+	return [Vector3(0.0, float(d["centre_y"]), float(d["centre_z"])) * k, float(d["radius"]) * k]
 
 
 func _mesh(n: Node3D, path: NodePath) -> MeshInstance3D:
@@ -31,14 +38,16 @@ func test_the_dome_is_glass_with_two_faces() -> void:
 	expect(mat != null, "the glass is on a palette role")
 	expect_eq(mat.resource_path, "res://assets/palette/roles/glass.tres", "the glass role")
 	expect(mat.opacity < 1.0, "glass is see-through")
+	var centre: Vector3 = _dome()[0]
+	var radius: float = _dome()[1]
 	var inner: int = 0
 	var outer: int = 0
 	var verts: PackedVector3Array = glass.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for v: Vector3 in verts:
-		var r: float = v.distance_to(DOME_CENTRE)
-		if r > DOME_RADIUS - 0.02:
+		var r: float = v.distance_to(centre)
+		if r > radius - 0.02:
 			outer += 1
-		elif r < DOME_RADIUS - 0.05:
+		elif r < radius - 0.05:
 			inner += 1
 	expect(outer > 50, "the glass has an outer face")
 	expect(inner > 50, "the glass has an inner face, a wall thickness in")
@@ -49,11 +58,12 @@ func test_the_hull_is_open_behind_the_dome() -> void:
 	var hull: MeshInstance3D = _mesh(n, ^"Model/hull__Hull")
 	var verts: PackedVector3Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var idx: PackedInt32Array = hull.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+	var centre: Vector3 = _dome()[0]
 	var blocked: int = 0
 	for i: int in range(0, idx.size(), 3):
 		var c: Vector3 = (verts[idx[i]] + verts[idx[i + 1]] + verts[idx[i + 2]]) / 3.0
 		# The solid hull had a flat wall on the plane through the dome's centre, inside the window.
-		if absf(c.z - DOME_CENTRE.z) < 0.01 and Vector2(c.x, c.y - DOME_CENTRE.y).length() < 0.8:
+		if absf(c.z - centre.z) < 0.01 and Vector2(c.x, c.y - centre.y).length() < 0.8:
 			blocked += 1
 	expect_eq(blocked, 0, "no hull face stands between the dome and the cabin")
 
@@ -63,11 +73,14 @@ func test_the_lining_sits_a_wall_thickness_inside_the_hull() -> void:
 	var lining: MeshInstance3D = _mesh(n, ^"Interior/Model/Lining")
 	expect(lining != null, "the lining is there")
 	var hull: AABB = _mesh(n, ^"Model/hull__Hull").get_aabb()
+	for part: String in _spec()["shell_parts"]:  # solids that count as hull: the cabin runs into them
+		hull = hull.merge(_mesh(n, NodePath("Model/%s" % part)).get_aabb())
 	var box: AABB = lining.get_aabb()
 	var wall: float = float(_spec()["wall_m"])
-	expect(hull.grow(-wall * 0.5).encloses(AABB(box.position + Vector3(0, 0, 1.0), box.size - Vector3(0, 0, 1.0))),
+	expect(hull.grow(-wall * 0.5).encloses(AABB(box.position + Vector3(0, 0, 1.2), box.size - Vector3(0, 0, 1.2))),
 		"the lining is inside the hull, behind the dome")
 	expect(box.size.x > hull.size.x - 4.0 * wall, "the lining is nearly as wide as the hull")
+	expect(box.size.z > 6.0, "the lining runs the length of the hull")
 	expect(lining.get_surface_override_material(0) != null, "the lining has a role material")
 
 
@@ -98,3 +111,17 @@ func test_every_bulkhead_and_hatch_in_the_spec_is_built() -> void:
 			expect_near(node.position.z, face, 0.001, "the hatch is on the bulkhead's face")
 			expect_near(node.basis.z.z, 1.0 if h["operator"] == "aft" else -1.0, 0.001, "the hatch faces its operator")
 	expect(hatches > 0, "the spec has hatches")
+
+
+func test_the_model_is_scaled_for_two_standing_decks() -> void:
+	var n: Node3D = _make()
+	var spec: Dictionary = _spec()
+	var k: float = float(spec["scale"])
+	var hull: AABB = _mesh(n, ^"Model/hull__Hull").get_aabb()
+	var glass: AABB = _mesh(n, ^"Model/dome__Glass").get_aabb()
+	expect_near(hull.end.z - glass.position.z, SOLID_LENGTH * k, 0.02, "the whole model carries the scale")
+	# Two decks: the player's 1.75 m under the slab, and under the roof hatch's trunk, the lowest ceiling.
+	var levels: Dictionary = spec["levels_m"]
+	var lining: AABB = _mesh(n, ^"Interior/Model/Lining").get_aabb()
+	expect(float(levels["upper"]) - 0.1 - float(levels["lower"]) >= 1.75, "the lower deck has standing headroom")
+	expect(lining.end.y - float(levels["upper"]) >= 1.75, "the upper deck has standing headroom")

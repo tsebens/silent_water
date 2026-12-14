@@ -27,18 +27,18 @@ surface_material_override/0 = ExtResource("panel")
 surface_material_override/0 = ExtResource("panel")
 
 [node name="hatch_cockpit_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.7500, -1.8600)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.9800, -2.1600)
 
 [node name="hatch_shaft_fore_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.7500, -0.7100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.9800, -0.8100)
 
 [node name="hatch_shaft_fore_upper" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.9000, -0.7100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.9200, -0.8100)
 
 [node name="hatch_shaft_aft_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, -0.7500, 0.2100)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, -0.9800, 0.2600)
 
 [node name="hatch_shaft_aft_upper" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, 0.9000, 0.2100)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, 0.9200, 0.2600)
 
 [editable path="Model"]

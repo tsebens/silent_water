@@ -49,6 +49,7 @@ HATCH = {"left": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hat
          "right": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn"}
 HATCH_CLEAR = (0.60, 1.20)          # capsule_wall_hatch: the clear opening (m)
 HATCH_COLLAR = (0.89, 1.36)         # its collar's footprint on the bulkhead (m)
+HEADROOM = 1.80                     # what --sections sizes a deck for: the player (1.75 m) and a little air (m)
 HATCH_SILL = 0.25                   # the opening's lower edge above the deck (m)
 PITCH = 0.025                       # grid spacing for the distance field (m)
 EMBED = 0.03                        # how far a bulkhead's edge runs into the hull wall (m)
@@ -60,6 +61,7 @@ SEAL_CLEAR = 0.012                  # the seal ring over that joint stands this 
 SEAL_OUT, SEAL_IN = 0.02, 0.05      # and reaches this far outside and inside the joint (m)
 INNER_SUBDIVISIONS = 3              # icosphere subdivisions for the glass's inner face
 WINDOW_SIDES = 64
+STAND_WIDTH = 0.8                   # the narrowest aisle (the programs' aisle_min_m), for the --sections standing-room table (m)
 CAPSULE_ARC = 12                    # segments in each end of a capsule opening
 
 COMP = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
@@ -126,6 +128,24 @@ def prune(doc: dict, blob: bytearray) -> bytearray:
             p["attributes"] = {k: to[i] for k, i in p["attributes"].items()}; p["indices"] = to[p["indices"]]
     doc["accessors"], doc["bufferViews"] = accs, views
     return out
+
+
+def scale_model(doc: dict, blob: bytearray, factor: float) -> None:
+    """Scale every mesh in place, about the origin."""
+    done: set[int] = set()
+    for i in (p["attributes"]["POSITION"] for m in doc["meshes"] for p in m["primitives"]):
+        if i in done:
+            continue
+        done.add(i)
+        a = doc["accessors"][i]; start = doc["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+        pos = (np.frombuffer(blob, np.float32, a["count"] * 3, start) * np.float32(factor)).astype(np.float32)
+        blob[start:start + pos.nbytes] = pos.tobytes()
+        a["min"], a["max"] = pos.reshape(-1, 3).min(0).tolist(), pos.reshape(-1, 3).max(0).tolist()
+    for n in doc["nodes"]:
+        if "matrix" in n or "scale" in n:
+            raise SystemExit(f"{n.get('name')} carries a matrix or a scale; cannot scale the model")
+        if "translation" in n:
+            n["translation"] = [x * factor for x in n["translation"]]
 
 
 def node_mesh(doc: dict, blob: bytearray, name: str) -> tuple[dict, dict]:
@@ -261,10 +281,14 @@ def main() -> None:
     asset = Path(sys.argv[1]).resolve(); name = asset.name
     spec = json.loads((asset / "interior.json").read_text())
     wall, thick = spec["wall_m"], spec["bulkhead_m"]
-    dome = spec["dome"]; centre = np.array([0.0, dome["centre_y"], dome["centre_z"]]); radius = dome["radius"]
+    scale = spec.get("scale", 1.0)
+    dome = {k: x * scale for k, x in spec["dome"].items()}       # the dome's numbers are the solid model's
+    centre = np.array([0.0, dome["centre_y"], dome["centre_z"]]); radius = dome["radius"]
     doc, blob = read_glb(asset / "source" / f"{name}_solid.glb")
+    scale_model(doc, blob, scale)
     hull_prim, hull = node_mesh(doc, blob, "hull__Hull")
     glass_prim, glass = node_mesh(doc, blob, "dome__Glass")
+    extras = {n: node_mesh(doc, blob, n) for n in spec.get("shell_parts", [])}
 
     # One solid from the hull and the dome lump. The lump is grown a hair first, so its faces sit inside the hull
     # where the two touch and the join leaves no film between them.
@@ -272,15 +296,20 @@ def main() -> None:
     gp[:, :2] = centre[:2] + (gp[:, :2] - centre[:2]) * (1 + DOME_GROW / radius)
     gp[gp[:, 2] > centre[2] - 1e-4, 2] += 2 * DOME_GROW
     h, g = solid(*weld(hull["pos"], hull["faces"]), "the hull"), solid(gp, gf, "the dome glass")
-    both = (h + g).to_mesh()
+    extra_solids = {n: solid(*weld(m["pos"], m["faces"]), n) for n, (_, m) in extras.items()}
+    joined = h + g
+    for e in extra_solids.values():
+        joined = joined + e
+    both = joined.to_mesh()
     v = np.asarray(both.vert_properties, np.float64)[:, :3]; f = np.asarray(both.tri_verts, np.int64)
-    is_glass = origins(both) == g.original_id()
-    new_hull = carry(hull, v[f[~is_glass]])
+    came_from = origins(both); is_glass = came_from == g.original_id()
+    new_hull = carry(hull, v[f[came_from == h.original_id()]])
     glass_outer = carry(glass, v[f[is_glass]])
+    replaced = [(prim, carry(m, v[f[came_from == extra_solids[n].original_id()]])) for n, (prim, m) in extras.items()]
     print(f"hull: {len(hull['faces'])} -> {len(new_hull['faces'])} triangles; glass outer face: {len(glass_outer['faces'])}")
 
     # The cabin: everything deeper than the wall inside that solid.
-    rest = [node_mesh(doc, blob, n["name"])[1] for n in doc["nodes"] if "mesh" in n and n["name"] not in ("hull__Hull", "dome__Glass", *spec.get("ignore_parts", []))]
+    rest = [node_mesh(doc, blob, n["name"])[1] for n in doc["nodes"] if "mesh" in n and n["name"] not in ("hull__Hull", "dome__Glass", *extras, *spec.get("ignore_parts", []))]
     others = (np.vstack([m["pos"] for m in rest]), np.vstack([m["faces"] + sum(len(q["pos"]) for q in rest[:k]) for k, m in enumerate(rest)]))
     field, origin = distance_field(v, f, others, wall)
     cv, cf, _, _ = measure.marching_cubes(field, level=-wall, spacing=(PITCH,) * 3)
@@ -317,6 +346,14 @@ def main() -> None:
                 line = field[:, int(round((y - origin[1]) / PITCH)), int(round((z - origin[2]) / PITCH))] < -wall
                 row.append(line.sum() * PITCH)
             print(f"{y:5.1f}  " + " ".join(f"{w:5.2f}" for w in row))
+        print("standing room on the centreline (a band STAND_WIDTH wide): floor, ceiling and height by station z")
+        i0 = int(np.floor((-STAND_WIDTH / 2 - origin[0]) / PITCH)); i1 = int(np.ceil((STAND_WIDTH / 2 - origin[0]) / PITCH))
+        for z in np.arange(-2.6, 2.7, 0.2):
+            clear = (field[i0:i1 + 1, :, int(round((z - origin[2]) / PITCH))] < -wall).all(axis=0)
+            runs = np.flatnonzero(np.diff(np.r_[0, clear.astype(int), 0]))
+            spans = sorted(((b - a) * PITCH, origin[1] + a * PITCH, origin[1] + (b - 1) * PITCH) for a, b in zip(runs[::2], runs[1::2]))
+            if spans:
+                print(f"  z {z:5.1f}: floor {spans[-1][1]:6.2f}  ceiling {spans[-1][2]:6.2f}  height {spans[-1][0]:5.2f}")
 
     # The bulkheads, each cut to the cabin's outline where it stands, and their hatches.
     levels = spec["levels_m"]; slabs: dict[str, dict] = {}; hatches: list[dict] = []
@@ -336,8 +373,8 @@ def main() -> None:
         lo, hi = outline.bounds[:2], outline.bounds[2:]
         print(f"bulkhead {b['name']} at z {b['z']}: {hi[0] - lo[0]:.2f} m wide, y {lo[1]:.2f} to {hi[1]:.2f}, {len(slab.faces)} triangles")
 
-    # The model, with the two meshes replaced.
-    for prim, mesh in ((hull_prim, new_hull), (glass_prim, new_glass)):
+    # The model, with the shell's meshes replaced.
+    for prim, mesh in [(hull_prim, new_hull), (glass_prim, new_glass), *replaced]:
         new = primitive(doc, blob, mesh)
         prim["attributes"], prim["indices"] = new["attributes"], new["indices"]
     write_glb(asset / f"{name}.glb", doc, prune(doc, blob))
