@@ -8,7 +8,8 @@ extends RefCounted
 ## - Materials come from the macro grids (rock, scree, soft flats), bilinear to the 2 m cell.
 ## - Noise is sampled at world coordinates. Slump is three 8-neighbour passes, so a 4-cell margin settles it.
 ## - A station pad's level is the median of the unslumped ground inside its footprint, sampled on its own, so
-##   every tile that touches the pad levels it to the same height.
+##   every tile that touches the pad levels it to the same height. A loose site (a generated compound) gets no such
+##   pad: its small pads are [TerrainStamp]s made from its station program after siting, applied last.
 ##
 ## Static and thread-safe: the [class Context] is read-only after [method prepare], and each tile makes its own noise.
 
@@ -41,6 +42,8 @@ class Context:
 	var ground: PackedFloat32Array = PackedFloat32Array()
 	## The seabed cut back to the rock formations (M36.3), applied to every sample at the detail spacing.
 	var cut: RockCut.Field = null
+	## Late pads ([TerrainStamp]), applied in order after the station pads.
+	var stamps: Array[TerrainStamp] = []
 
 
 ## What one pad did in one tile.
@@ -109,8 +112,9 @@ static func tile_origin(preset: MapPreset, tx: int, tz: int) -> Vector2:
 
 ## The macro fields every tile reads. Build once, hand to every [method build].
 ## [param tints] maps biome id to its ground tint colour, resolved from the palette by scene code (#2333).
+## [param stamps] are the late pads of the generated stations, from their station programs (M32.4).
 static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset, rules: TerrainRules,
-		bias: TerrainLayerWeights.Bias = null, tints: Dictionary = {}) -> Context:
+		bias: TerrainLayerWeights.Bias = null, tints: Dictionary = {}, stamps: Array[TerrainStamp] = []) -> Context:
 	var t0: int = Time.get_ticks_msec()
 	var d: DetailRules = rules.detail
 	var c: Context = Context.new()
@@ -178,7 +182,7 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 		c.stations[s.id] = s
 	# In station-list order, so overlapping pads are applied in the same order everywhere.
 	for s: StationEntry in stations.stations:
-		if out.placements.has(s.id):
+		if out.placements.has(s.id) and s.levels_footprint:
 			c.placements.append(out.placements[s.id])
 	# A power plant stands on a levelled pad like a station's (#2363), after the stations', in junction order.
 	if out.network != null:
@@ -186,6 +190,7 @@ static func prepare(out: TerrainOutput, stations: StationList, preset: MapPreset
 			if j.size == NetworkJunction.Size.PLANT:
 				c.placements.append(plant_pad(j))
 	c.cut = RockCut.Field.make(out.formations)
+	c.stamps = stamps.duplicate()
 	c.prepare_ms = Time.get_ticks_msec() - t0
 	return c
 
@@ -260,8 +265,9 @@ static func build(out: TerrainOutput, stations: StationList, preset: MapPreset, 
 		touching.append(rep)
 		pad_centres.append(Vector3(p.x, p.z, r))
 	tile.pads = touching
+	var stamped: Array[TerrainStamp] = _stamp(c, tile)
 
-	_scatter_boulders(d, tile, win, margin, w, seed_value, preset, pad_centres)
+	_scatter_boulders(d, tile, win, margin, w, seed_value, preset, pad_centres, stamped)
 	tile.elapsed_us = Time.get_ticks_usec() - t0
 	return tile
 
@@ -567,9 +573,41 @@ static func _level_pad(c: Context, d: DetailRules, noises: Array[FastNoiseLite],
 	return rep
 
 
-## Boulders on and below rock, inside this tile only (half-open, so none is counted by two tiles).
+## Applies the late pads that reach this tile, in order, and returns them. Each vertex depends only on its own
+## height and position, so tiles agree on their shared edges. A filled pad is firm sand, like a station pad.
+static func _stamp(c: Context, tile: Tile) -> Array[TerrainStamp]:
+	var out: Array[TerrainStamp] = []
+	var span: float = (tile.n - 1) * tile.cell_m
+	var bounds: Rect2 = Rect2(tile.origin, Vector2(span, span))
+	for st: TerrainStamp in c.stamps:
+		if not st.reach().intersects(bounds, true):
+			continue
+		out.append(st)
+		for j: int in range(tile.n):
+			var z: float = tile.origin.y + j * tile.cell_m
+			for i: int in range(tile.n):
+				var x: float = tile.origin.x + i * tile.cell_m
+				var wt: float = st.weight(x, z)
+				if wt <= 0.0:
+					continue
+				var idx: int = j * tile.n + i
+				var h: float = tile.height[idx]
+				var nh: float = st.apply(x, z, h)
+				tile.height[idx] = nh
+				if not st.fill:
+					continue
+				tile.rock[idx] *= 1.0 - wt
+				var lb: int = idx * TerrainLayerWeights.COUNT
+				for q: int in range(TerrainLayerWeights.COUNT):
+					tile.layers[lb + q] *= 1.0 - wt
+				tile.layers[lb + TerrainLayerWeights.SAND] += wt
+	return out
+
+
+## Boulders on and below rock, inside this tile only (half-open, so none is counted by two tiles). None on a pad, nor
+## inside a late pad's rectangle.
 static func _scatter_boulders(d: DetailRules, tile: Tile, win: Field, margin: int, w: int,
-		seed_value: int, preset: MapPreset, pads: Array[Vector3]) -> void:
+		seed_value: int, preset: MapPreset, pads: Array[Vector3], stamps: Array[TerrainStamp] = []) -> void:
 	var span: float = preset.tile_cells * tile.cell_m
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = hash([seed_value, tile.tx, tile.tz, 911])
@@ -594,6 +632,10 @@ static func _scatter_boulders(d: DetailRules, tile: Tile, win: Field, margin: in
 		var on_pad: bool = false
 		for pd: Vector3 in pads:
 			if Vector2(x - pd.x, z - pd.y).length() <= pd.z:
+				on_pad = true
+				break
+		for st: TerrainStamp in stamps:
+			if st.rect.has_point(Vector2(x, z)):
 				on_pad = true
 				break
 		if on_pad:

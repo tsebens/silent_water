@@ -13,8 +13,12 @@ extends Resource
 @export var spread: float = 4.0
 ## Smallest site footprint radius (m).
 @export var min_footprint_m: float = 40.0
-## Relief allowed across the whole site (m). Loose: stilts, plinths and late pads take up the ground's unevenness.
-@export var site_max_relief_m: float = 30.0
+## The site is loose (M32.4): the terrain does not level it, and asks for flat-enough ground only over a core at its
+## centre, where the fallback ladder's last structure stands. Stilts, plinths and late pads take up the rest.
+## Radius of that core (m): at least the half-diagonal of [member SitingRules.fallback_structure].
+@export var site_core_m: float = 15.0
+## Relief allowed over the core (m): at most the fallback structure's tallest stilts.
+@export var site_max_relief_m: float = 12.0
 
 
 ## The requirement for [param kind], or null.
@@ -62,4 +66,25 @@ func problems() -> PackedStringArray:
 			out.append("link %s-%s has no length" % [l.a, l.b])
 	if spread < 1.0:
 		out.append("spread below 1")
+	if site_core_m <= 0.0 or site_max_relief_m <= 0.0:
+		out.append("site core and relief must be positive")
+	if site_core_m > min_footprint_m:
+		out.append("site core %.0f m is wider than the smallest site (%.0f m)" % [site_core_m, min_footprint_m])
+	return out
+
+
+## Problems with the site's core against [param library] and [param siting]: the fallback structure must fit inside
+## the core at any quarter turn and stand on its relief, so a site the terrain gives always holds the ladder's last
+## rung. Empty when fine.
+func core_problems(library: StructureLibrary, siting: SitingRules) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var def: StructureDef = library.structure(siting.fallback_structure)
+	if def == null:
+		out.append("no fallback structure %s in the library" % siting.fallback_structure)
+		return out
+	var half_diagonal: float = def.size_m().length() * 0.5
+	if half_diagonal > site_core_m:
+		out.append("fallback %s (half-diagonal %.1f m) does not fit the %.1f m core" % [def.id, half_diagonal, site_core_m])
+	if site_max_relief_m > maxf(def.stilt_max_m, siting.slab_max_gap_m):
+		out.append("core relief %.1f m is past fallback %s's %.1f m stilts" % [site_max_relief_m, def.id, def.stilt_max_m])
 	return out

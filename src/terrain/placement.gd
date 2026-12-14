@@ -54,7 +54,7 @@ static func candidate_masks(height: TerrainGrid, preset: MapPreset, rules: Terra
 	var out: Dictionary = {}
 	var by_need: Dictionary = {}
 	for s: StationEntry in stations.stations:
-		var key: Array = [s.depth_band, s.footprint_m, s.max_relief_m, _limits(s)]
+		var key: Array = [s.depth_band, s.footprint_m, s.max_relief_m, s.core_m, _limits(s)]
 		if not by_need.has(key):
 			var m: PackedByteArray = TerrainEarlyGate.candidate_mask(height, preset, s, rules.gate.candidate_edge_margin_m)
 			for a: FeatureAttractor in s.attractors:
@@ -94,8 +94,8 @@ static func run(height: TerrainGrid, preset: MapPreset, rules: TerrainRules, sta
 			for a: FeatureAttractor in s.attractors:
 				if a.has_limit():
 					near += ", within %.0f m of a %s" % [a.max_m, a.feature]
-			res.reasons.append("%s: no ground in (%.0f, %.0f) within %.0f m relief over a %.0f m footprint%s"
-					% [s.id, s.depth_band.x, s.depth_band.y, s.max_relief_m, s.footprint_m, near])
+			res.reasons.append("%s: no ground in (%.0f, %.0f) within %s%s"
+					% [s.id, s.depth_band.x, s.depth_band.y, s.relief_text(), near])
 	if not res.reasons.is_empty():
 		res.elapsed_ms = Time.get_ticks_msec() - t0
 		res.log.append("placement: no candidates, %d ms" % res.elapsed_ms)

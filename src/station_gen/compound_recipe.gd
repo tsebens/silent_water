@@ -137,7 +137,8 @@ func _footprint(library: StructureLibrary) -> float:
 
 
 ## The terrain's view of this station: one wide, loose footprint, with an attractor for each feature a slot needs or
-## prefers. A preferred feature's attractor only pulls (no limit).
+## prefers. A preferred feature's attractor only pulls (no limit). Loose (M32.4): the relief limit holds over the
+## rules' core only, and the terrain levels nothing; the late pads come from the station program ([StationPads]).
 ## A slot must sit within [member StructureRequirement.needs_within_m] of its feature with its whole footprint inside
 ## the site's, so its centre is at most the site radius less its largest shell's half-diagonal from the site's
 ## centre; the attractor reaches that much further, rounded down to a whole metre.
@@ -147,6 +148,8 @@ func site_entry() -> StationEntry:
 	entry.depth_band = brief.depth_band
 	entry.footprint_m = footprint_m
 	entry.max_relief_m = rules.site_max_relief_m
+	entry.core_m = rules.site_core_m
+	entry.levels_footprint = false
 	var seen: Dictionary = {}
 	for s: Slot in slots:
 		var req: StructureRequirement = s.requirement
