@@ -53,11 +53,13 @@ extends Resource
 
 
 @export_group("Rim")
-## The rim cap of a chasm wall: very large horizontal slabs behind its top, each about this share of the wall's median
-## height across (the prototype's `RIM`); 0 for none.
+## The rim cap of a chasm wall (and of every cliff, with [member rim_cliffs]): a few very large plates over its top,
+## each about this share of the wall's median height across (the prototype's `RIM`); 0 for none.
 @export_range(0.0, 1.5, 0.05) var rim_share: float = 0.5
 ## The bedding planes the cap's slab tops step by, metres.
 @export_range(0.5, 12.0, 0.1) var rim_bed_m: float = 4.2
+## Every cliff takes the rim cap, not only chasm walls (#2470).
+@export var rim_cliffs: bool = true
 
 
 @export_group("Cut")

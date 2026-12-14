@@ -1,5 +1,6 @@
 extends TestCase
-## RockRim (M36.7, #2415): the rim cap of very large slabs behind the top of a chasm wall, and the silt cleared to it.
+## RockRim (M36.7, #2415; #2470): the rim cap of a few very large overlapping plates behind the top of a wall, and the
+## silt cleared to it.
 
 const CELL_M: float = 10.0
 static var _got: Array = []
@@ -187,3 +188,60 @@ func test_a_stretch_carries_the_slabs_of_its_rim() -> void:
 	s.free()
 	_got = []
 	expect(with_cap > without, "the stretches carry the slabs: %d triangles against %d" % [with_cap / 3, without / 3])
+
+
+func test_the_plates_stack_set_back_as_they_rise() -> void:
+	# The cap is a stack of overlapping plates, not a tiling (#2470): level by level over the lowest beside it, a plate's
+	# front lies further back from the face (on average: cracks break plates into pieces whose fronts lie further back),
+	# and plates overlap.
+	var bed: float = RockFormationRules.new().rim_bed_m
+	var front_sum: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+	var count: PackedInt32Array = PackedInt32Array([0, 0, 0])
+	var overlaps: int = 0
+	for p: RockCut.Profile in _caps(_cut()[0] as Array[RockFormations.Formation]):
+		var slabs: Array[RockRim.Slab] = p.cap.slabs
+		for a: RockRim.Slab in slabs:
+			var ba: Vector4 = ConvexSolid.box(a.uw)
+			var low: float = a.top
+			for b: RockRim.Slab in slabs:
+				var bb: Vector4 = ConvexSolid.box(b.uw)
+				if b == a or bb.x >= ba.y or ba.x >= bb.y:  # not side by side along the wall
+					continue
+				low = minf(low, b.top)
+				if bb.z < ba.w and ba.z < bb.w and b.top > a.top + 0.5 * bed:
+					overlaps += 1
+			var lv: int = clampi(roundi((a.top - low) / bed), 0, 2)
+			front_sum[lv] += ba.z
+			count[lv] += 1
+	var mean: PackedFloat32Array = PackedFloat32Array()
+	for lv: int in 3:
+		mean.append(front_sum[lv] / maxf(count[lv], 1.0))
+	print("  plates by level: %s; fronts on average %s m back; %d overlapping pairs" % [count, mean, overlaps])
+	expect(count[1] > 0, "some plates lie a bed over others")
+	expect(mean[1] > mean[0] + 1.0, "a level up, plates are set further back: %.1f m against %.1f m" % [mean[1], mean[0]])
+	if count[2] > 0:
+		expect(mean[2] > mean[1], "and further again a level higher: %.1f m against %.1f m" % [mean[2], mean[1]])
+	expect(overlaps > 0, "plates overlap the ones under them")
+
+
+func test_every_cliff_takes_a_cap_unless_asked_not_to() -> void:
+	# An ordinary cliff (no chasm) takes the cap too (#2470), unless the rules keep it to chasm walls.
+	var g: TerrainGrid = TerrainGrid.create(56, 48, CELL_M)
+	for j: int in g.nz:
+		for i: int in g.nx:
+			var q: Vector2 = g.cell_to_world(i, j)
+			g.data[g.index(i, j)] = -160.0 + 70.0 * smoothstep(40.0, -40.0, q.y + 15.0 * sin(q.x / 110.0))
+	for on: bool in [true, false]:
+		var rules: RockFormationRules = RockFormationRules.new()
+		rules.rim_cliffs = on
+		var found: RockFormations.Result = RockFormations.find(g, [], {}, {}, rules, 11)
+		var res: RockCut.Result = RockCut.run(found.formations, g, rules)
+		var caps: int = 0
+		for k: int in found.formations.size():
+			expect_eq(found.formations[k].kind, &"cliff", "an ordinary cliff")
+			caps += 1 if res.profiles[k] != null and res.profiles[k].cap != null else 0
+		expect(not found.formations.is_empty(), "a cliff is found")
+		if on:
+			expect(caps > 0, "the cliff takes a cap")
+		else:
+			expect_eq(caps, 0, "no cap with rim_cliffs off")

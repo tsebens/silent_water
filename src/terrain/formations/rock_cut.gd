@@ -170,7 +170,7 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 		var coarse: RockFormations.Formation = fm.decimated(maxi(1, roundi(STEP_M / fm.step_m)))
 		var plan: RockCarvePlan = RockCarvePlan.build(coarse, height, style, true)
 		var p: Profile = profile(plan)
-		if fm.kind == &"chasm" and rules.rim_share > 0.0:
+		if (fm.kind == &"chasm" or rules.rim_cliffs) and rules.rim_share > 0.0:
 			var tc: int = Time.get_ticks_usec()
 			p.cap = RockRim.layout(plan, p, height, rules.rim_share, rules.rim_bed_m)
 			cap_us += Time.get_ticks_usec() - tc

@@ -1,10 +1,12 @@
 class_name RockRim
 extends RefCounted
-## The rim cap of a chasm wall (M36.7, #2415): behind the top of the wall the same rock runs back as a cap of very
-## large horizontal slabs, seen from above. It is the face laid flat: the tops are bedding planes, level, stepping by
-## whole beds; joints run on back from the face and along it; edges are bevelled, corners chipped, cracks cross the
-## slabs. It stands a little proud at the rim and goes under the silt further back. Ported from the prototype's `RIM`
-## (`tools/cliff_spike/cliff4.py`, #2302).
+## The rim cap of a chasm wall (M36.7, #2415), and of every cliff with the rules' rim_cliffs (#2470): behind the top
+## of the wall the same rock runs back as a cap of a few very large plates, seen from above. They stack like the bedded
+## tops of the Aran cliffs: the lowest lies on the face's top, each one above is set back further from the face, reaches
+## further back and stands a bed higher, and along the wall the joints between plates are staggered from one level to
+## the next; the stack dips gently. Edges are bevelled, corners chipped, cracks cross the plates. It stands a little
+## proud at the rim and goes under the silt further back. First ported from the prototype's `RIM`
+## (`tools/cliff_spike/cliff4.py`, #2302), which tiled the cap in rows.
 ##
 ## The layout is made at the cut stage, from the formation's cut profile and the ground as it was, because the seabed
 ## cut needs it: the silt is cleared down to the tops of the slabs near the rim and banks back up round them
@@ -28,12 +30,18 @@ const BANK_KEEP_OVER_M: float = 30.0
 ## A slab stands no further than this clear of the lowest ground round it; its sides run this far down.
 const STAND_M: float = 10.5
 const SIDE_M: float = 21.0
-## Slab tops: how far over the face's top at the rim, and how they lift over the ground further back.
+## The lowest plate's top: how far over the face's top.
 const RIM_OVER_M: float = 0.9
-const LIFT_M: float = 4.2
-const LIFT_NOISE_M: float = 1.8
-## Over this far back from the rim the cap goes from the top of the wall to the ground.
-const ONTO_GROUND_M: float = 18.0
+## The plates (#2470), in slab sizes (the rules' share of the wall's height): how many levels the stack has at most,
+## how long a plate is along the wall, how deep back, how much further back each level's front is set, and the share
+## of plates kept above the lowest level (the rest leave gaps where the one below shows).
+const PLATE_LEVELS: int = 3
+const PLATE_LONG: float = 1.6
+const PLATE_DEEP: float = 1.1
+const PLATE_STEP: float = 0.25
+const PLATE_KEEP: float = 0.7
+## The stack's gentle dip, height per metre (a deviation).
+const DIP: float = 0.025
 ## Slabs of less area are left out; long edges get a point every this many metres, so a slab follows a bend.
 const MIN_AREA_M2: float = 27.0
 const DENSE_M: float = 6.0
@@ -287,70 +295,84 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		wcap[i] = minf(wcap[i], 0.8 * wsq[i])
 		wmax = maxf(wmax, wcap[i])
 	wmax += 6.0
-	# The slabs: rows along the face, joints running back, each row its own, then cracks.
-	var rows: PackedFloat32Array = PackedFloat32Array([1.2])
-	while rows[-1] < wmax:
-		rows.append(rows[-1] + rr.randf_range(0.6, 1.0) * rim_w)
+	# The slabs: a stack of a few large plates over the top, overlapping (#2470). The lowest lies at the face's top; each
+	# one above is set back further from the face, reaches further back and stands a bed higher, and along the wall the
+	# joints between plates are staggered from one level to the next. Cracks then cross them.
 	var u_lo: float = plan.u_lo
 	var u_hi: float = plan.u_hi
+	var plates: Array[RockCarve.Cell] = []
+	var level_of: PackedInt32Array = PackedInt32Array()
+	for k: int in PLATE_LEVELS:
+		var u: float = u_lo - rr.randf_range(0.2, 0.8) * PLATE_LONG * rim_w
+		while u < u_hi:
+			var long: float = rr.randf_range(0.7, 1.3) * PLATE_LONG * rim_w
+			if k == 0 or rr.randf() < PLATE_KEEP:
+				var w0: float = 1.2 + k * rr.randf_range(0.6, 1.0) * PLATE_STEP * rim_w
+				var w1: float = w0 + rr.randf_range(0.8, 1.2) * PLATE_DEEP * rim_w
+				var c: RockCarve.Cell = RockCarve.Cell.make(_plate(rr, u, u + long, w0, w1), rr.randf_range(0.0, 0.5),
+						0.0)
+				c.tag = plates.size()
+				plates.append(c)
+				level_of.append(k)
+			u += long + rr.randf_range(-0.12, 0.05) * rim_w
 	var work: RockCarve._Work = RockCarve._Work.new()
-	work.setup(plan, [RockCarve.Cell.make(PackedVector2Array([Vector2(u_lo, rows[0]), Vector2(u_hi, rows[0]),
-			Vector2(u_hi, rows[-1]), Vector2(u_lo, rows[-1])]), 0.0, 0.0)] as Array[RockCarve.Cell])
-	var any: Callable = func(_c: RockCarve.Cell) -> bool: return true
-	for k: int in range(1, rows.size() - 1):
-		var sl: float = rr.randfn(0.0, 0.02)
-		work.cut(work.all(), Vector2(-sl, 1.0), rows[k] - sl * 0.5 * (u_lo + u_hi), any)
-	for k: int in rows.size() - 1:
-		var u: float = u_lo + rr.randf_range(0.2, 1.0) * rim_w
-		var wm: float = 0.5 * (rows[k] + rows[k + 1])
-		var lo: float = rows[k]
-		var hi: float = rows[k + 1]
-		var in_row: Callable = func(c: RockCarve.Cell) -> bool: return c.m.y > lo and c.m.y < hi
-		while u < u_hi - 0.3 * rim_w:
-			var sl: float = rr.randfn(0.0, 0.1)
-			work.cut(work.all(), Vector2(1.0, -sl), u - sl * wm, in_row)
-			u += rr.randf_range(0.7, 1.4) * rim_w
-	var big: Array[RockCarve.Cell] = work.all()
-	work.widest = 0.0  # (it still held the first cell's, the whole length: the cracks would look through every slab)
-	for t: int in big.size():
-		big[t].d = rr.randf_range(0.0, 0.75)
-		big[t].tag = t
-		var bx: Vector4 = ConvexSolid.box(big[t].p)
+	work.setup(plan, plates)
+	work.widest = 0.0
+	for c: RockCarve.Cell in plates:
+		var bx: Vector4 = ConvexSolid.box(c.p)
 		work.widest = maxf(work.widest, bx.y - bx.x)
-	for _k: int in 3 * big.size():
+	for _k: int in plates.size():
 		if rr.randf() < 0.5:
 			var u0: float = rr.randf_range(u_lo, u_hi)
-			var w0: float = rr.randf_range(rows[0], rows[-1] * 0.7)
+			var w0: float = rr.randf_range(1.2, wmax * 0.7)
 			work.wander(rr, 1, w0, w0 + rr.randf_range(0.5, 1.6) * rim_w, u0, rr.randfn(0.0, 0.25), 0.2,
 					Vector2(12.0, 30.0), u0 - 24.0, u0 + 24.0, Callable(), rr, CRACK_JIT_M, CRACK_BEV_M)
 		else:
 			var u0: float = rr.randf_range(u_lo, u_hi)
-			var w0: float = rr.randf_range(rows[0], rows[-1] * 0.8)
+			var w0: float = rr.randf_range(1.2, wmax * 0.8)
 			work.wander(rr, 0, u0, u0 + rr.randf_range(0.5, 1.8) * rim_w, w0, rr.randfn(0.0, 0.08), 0.1,
 					Vector2(15.0, 36.0), w0 - 18.0, w0 + 18.0, Callable(), rr, CRACK_JIT_M, CRACK_BEV_M)
-	cap.dip = Vector2(rr.randfn(0.0, 0.012), rr.randfn(0.0, 0.012))
-	var noise: Array[Vector4] = []
-	for _k: int in 5:
-		noise.append(Vector4(rr.randf_range(0.0, TAU), rr.randf_range(0.0, TAU), rr.randf_range(0.05, 0.16) / 3.0,
-				rr.randf_range(0.05, 0.16) / 3.0))
+	cap.dip = Vector2(rr.randfn(0.0, DIP), rr.randfn(0.0, DIP))
 	var guide: _Guide = _Guide.make(p)
 	var cells: Array[RockCarve.Cell] = work.all()
 	cells.sort_custom(func(a: RockCarve.Cell, b: RockCarve.Cell) -> bool:
 		return ConvexSolid.area(a.p) > ConvexSolid.area(b.p))
+	# A plate that does not fit (sheared round a bend, pinched, folded, fanned) is halved along the wall and tried again.
+	var halve: Callable = func(c: RockCarve.Cell) -> bool:
+		var bx: Vector4 = ConvexSolid.box(c.p)
+		if bx.y - bx.x < 1.2 * rim_w:
+			return false
+		var um: float = 0.5 * (bx.x + bx.y)
+		for part: PackedVector2Array in ConvexSolid.split(c.p, Vector2(1.0, 0.0), um):
+			if part.size() >= 3:
+				var h: RockCarve.Cell = RockCarve.Cell.make(part, c.d, c.bev)
+				h.tag = c.tag
+				cells.append(h)
+		return true
 	var big_top: Dictionary = {}
 	var why: Dictionary = {}
 	var gx0: float = -height.width_m() * 0.5 + EDGE_M
 	var gz0: float = -height.length_m() * 0.5 + EDGE_M
 	var length: float = u_hi - u_lo
-	for c: RockCarve.Cell in cells:
+	var ci: int = 0
+	while ci < cells.size():
+		var c: RockCarve.Cell = cells[ci]
+		ci += 1
 		var q0: PackedVector2Array = ConvexSolid.ccw(c.p)
-		var um: float = c.m.x
-		var wm: float = c.m.y
-		var cw: float = ip(p, um, wcap)
-		var ar: float = ConvexSolid.area(q0)
-		if wm > cw or ar < MIN_AREA_M2:
+		# No further back than the cap may reach anywhere along it.
+		var bx0: Vector4 = ConvexSolid.box(q0)
+		var cw: float = INF
+		var us: float = bx0.x
+		while us <= bx0.y + 0.01:
+			cw = minf(cw, ip(p, clampf(us, u_lo, u_hi), wcap))
+			us += 3.0
+		q0 = ConvexSolid.split(q0, Vector2(0.0, 1.0), cw)[0]
+		var ar: float = ConvexSolid.area(q0) if q0.size() >= 3 else 0.0
+		if ar < MIN_AREA_M2:
 			why["small"] = int(why.get("small", 0)) + 1
 			continue
+		var um: float = ConvexSolid.centroid(q0).x
+		var wm: float = ConvexSolid.centroid(q0).y
 		var ext: float = 0.0
 		for a: int in q0.size():
 			for b: int in a:
@@ -391,23 +413,28 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 			why["edge"] = int(why.get("edge", 0)) + 1
 			continue
 		if fr_hi - fr_lo > 0.35 * (u_max - u_min) + 6.0:
-			why["sheared"] = int(why.get("sheared", 0)) + 1
+			if not halve.call(c):
+				why["sheared"] = int(why.get("sheared", 0)) + 1
 			continue
 		if squeezed:
-			why["pinched"] = int(why.get("pinched", 0)) + 1
+			if not halve.call(c):
+				why["pinched"] = int(why.get("pinched", 0)) + 1
 			continue
 		var folded: int = 0
 		for t: int in q.size():
 			if _du(guide.nearest_u(xz[t]) - q[t].x, length, p.closed) > 15.0:
 				folded += 1
 		if folded > 0.4 * q.size():
-			why["fold"] = int(why.get("fold", 0)) + 1
+			if not halve.call(c):
+				why["fold"] = int(why.get("fold", 0)) + 1
 			continue
 		if _du(guide.nearest_u(cx) - um, length, p.closed) > 18.0:
-			why["other"] = int(why.get("other", 0)) + 1
+			if not halve.call(c):
+				why["other"] = int(why.get("other", 0)) + 1
 			continue
 		if ConvexSolid.area(ConvexSolid.ccw(xz)) > STRETCH * ar:  # fanned out behind a nose: a wedge, not a slab
-			why["fanned"] = int(why.get("fanned", 0)) + 1
+			if not halve.call(c):
+				why["fanned"] = int(why.get("fanned", 0)) + 1
 			continue
 		var g: PackedFloat32Array = PackedFloat32Array()
 		for x: Vector2 in q:
@@ -416,19 +443,16 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		var g_min: float = RockCarvePlan._min(g)
 		var g_max: float = RockCarvePlan._max(g)
 		var g_med: float = _median(g)
-		var f_: float = clampf(wm / ONTO_GROUND_M, 0.0, 1.0)
-		var nz: float = 0.0
-		for v4: Vector4 in noise:
-			nz += sin(um * v4.z + v4.x) * sin(wm * v4.w + v4.y)
-		var lift: float = LIFT_M * (1.0 - 1.3 * wm / maxf(cw, 1.0e-6)) + LIFT_NOISE_M * nz / 2.2
-		var want: float = (1.0 - f_) * (ip(p, um, top_abs) + RIM_OVER_M) + f_ * (g_med + lift)
-		var top: float = floorf(want / bed_m + 0.5) * bed_m - c.d
+		# On the face's top (a bed over it), each level a bed higher.
+		var want: float = ip(p, um, top_abs) + RIM_OVER_M
+		var top: float = floorf(want / bed_m + 0.5) * bed_m + level_of[c.tag] * bed_m - c.d
 		top = minf(top, g_min + STAND_M)
 		if sliver and big_top.has(c.tag):
 			top = big_top[c.tag] as float
 		if not big_top.has(c.tag):
 			big_top[c.tag] = top
 		var t_rim: float = ip(p, um, top_abs)
+		var lift: float = top - g_med
 		if top < g_max - 24.0 or top < g_med - 9.0 or g_min < t_rim - 18.0 or lift < -3.0:
 			why["sunk"] = int(why.get("sunk", 0)) + 1
 			continue
@@ -698,3 +722,20 @@ static func _append(f: RockCarve.RockFace, p: RockCut.Profile, cap: Cap, s: Slab
 		if (f.world[k] - f.world[0]).cross(f.world[k + 1] - f.world[0]).length() < 2.0 * RockMesh.SLIVER_M2:
 			continue
 		out.index.append_array(PackedInt32Array([base_idx, base_idx + k + 1, base_idx + k]))
+
+
+## A plate's outline: a squarish round over (u0, w0)..(u1, w1), its edge a little uneven; convex, counter-clockwise.
+static func _plate(rr: RandomNumberGenerator, u0: float, u1: float, w0: float, w1: float) -> PackedVector2Array:
+	var cu: float = 0.5 * (u0 + u1)
+	var cw: float = 0.5 * (w0 + w1)
+	var pts: PackedVector2Array = PackedVector2Array()
+	var n: int = 16
+	for t: int in n:
+		var a: float = TAU * (t + rr.randf_range(-0.3, 0.3)) / n
+		var x: float = signf(cos(a)) * pow(absf(cos(a)), 0.3)
+		var y: float = signf(sin(a)) * pow(absf(sin(a)), 0.3)
+		var j: float = rr.randf_range(0.9, 1.0)
+		pts.append(Vector2(cu + 0.5 * (u1 - u0) * x * j, cw + 0.5 * (w1 - w0) * y * j))
+	var h: PackedVector2Array = Geometry2D.convex_hull(pts)
+	h.resize(h.size() - 1)
+	return ConvexSolid.ccw(h)
