@@ -10,7 +10,8 @@
 #              size      the maps' side in pixels
 #              cage_m, ray_m, weld_m, smooth_deg   the baker's cage, ray reach, vertex weld and smoothing angle
 #   materials  per palette role in the model: `look: <name>` binds a look from assets/palette/looks to this asset's
-#              maps (optionally `name:` for the file); `copy: <path>` copies another asset's wear material and binds
+#              maps (optionally `name:` for the file, and `repeat_m:` for a look that tiles per UV unit: the size
+#              of one repeat of its surface textures on this structure, in metres); `copy: <path>` copies another asset's wear material and binds
 #              it to this asset's maps. A role not listed takes its role material from assets/palette/roles.
 
 kiln: 1.10.1
@@ -41,8 +42,8 @@ structures:
     detail: lean
     asset: assets/models/facilities/dry_cube/shell
     materials: &worn_steel
-      infra_metal: {look: painted_steel, name: steel_worn}
-      infra_metal_light: {look: painted_steel, name: steel_worn}
+      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
 
   access_cube_slab:
     program: tools/kiln_kit/structures/access_cube_slab.kiln.js
@@ -72,8 +73,8 @@ structures:
     asset: assets/models/facilities/sensor_array/node
     bake: {bevel_m: 0.04, edge_m: 0.18}
     materials:
-      infra_metal: {look: painted_steel, name: steel_worn}
-      infra_metal_light: {look: painted_steel, name: steel_worn}
+      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
 
   drone_bay_hangar:
     program: tools/structure_kit/structures/drone_bay_hangar.kiln.js
@@ -86,9 +87,9 @@ structures:
     asset: assets/models/facilities/air_depot/works
     bake: {bevel_m: 0.05, edge_m: 0.25, size: 4096, cage_m: 0.03, ray_m: 0.12}
     materials:
-      infra_metal: {look: painted_steel, name: steel_worn}
-      infra_metal_light: {look: painted_steel, name: steel_worn}
-      pipe_metal: {look: painted_steel, name: steel_worn}
+      infra_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      infra_metal_light: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
+      pipe_metal: {look: painted_steel, name: steel_worn, repeat_m: 0.4}
 
   # The deterrent pylon: plinth, column, fins, collar, emitter and mast (#2428).
   deterrent_pylon_tower:

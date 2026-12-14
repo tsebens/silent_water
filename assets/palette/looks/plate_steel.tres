@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=3 format=3]
+
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="1_p"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="2_s"]
+
+[resource]
+resource_name = "plate_steel"
+script = ExtResource("2_s")
+parent = ExtResource("1_p")
+overrides = {
+&"ao_protects": 0.0,
+&"base_color": Color(0.43529412, 0.43529412, 0.47058824, 1),
+&"base_roughness": 0.85,
+&"base_wear": 0.04,
+&"breakup_strength": 0.9,
+&"edge_hi": 0.7,
+&"edge_lo": 0.08,
+&"worn_color": Color(0.4, 0.2, 0.12, 1),
+&"worn_metallic": 0.1,
+&"worn_roughness": 1.7
+}

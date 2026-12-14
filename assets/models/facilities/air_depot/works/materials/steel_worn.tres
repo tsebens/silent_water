@@ -13,5 +13,6 @@ parent = ExtResource("4")
 overrides = {
 &"ao_map": ExtResource("2"),
 &"baked_normal": ExtResource("1"),
-&"edge_map": ExtResource("3")
+&"edge_map": ExtResource("3"),
+&"tile": 141.8
 }

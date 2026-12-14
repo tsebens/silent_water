@@ -128,6 +128,9 @@ The sub's paint finishes are looks too: `coat_grey`, `coat_ochre` and `coat_dark
 writes them for the sub). A cadkit part takes one by naming it for a role in its build script (`blender_bake.set_looks`,
 `docs/asset_process.md` 8.4; the docking collar's flange uses `coat_grey`). Any asset group may use any look.
 
+`plate_steel` is a **draft** for steel on seabed structures (heavy grey paint wearing to rust, not to bright metal): a
+`MaterialInstance` of `painted_steel`, used by nothing yet and Tristan's to accept or replace.
+
 Concrete has looks as well, on `assets/materials/shaders/concrete_wear.gdshader` (`tools/kiln_spike/README.md`, "The power
 plant"): `concrete_cast` (board-marked, cast in place), `concrete_panel` (steel-panel formed, the plant hall's walls) and
 `concrete_cast_dark` (a `MaterialInstance` of `concrete_cast` with a darker `base_tint`, for the `concrete_dark` role). Every
