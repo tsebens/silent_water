@@ -11,7 +11,8 @@ The scene's `Exterior` holds it as `Building`, beside `Site` (the mast, the hatc
 
 Cables (#2464): this script builds none. A cable is a pair of glands, `Gland_<cable>_a` on the node plinth's gland
 socket and `Gland_<cable>_b` on its post's shaft, and is laid between them when the site is placed
-(`src/network/site_cables.gd`, the logic that lays the network's lines). `Gland_power_in` has no partner yet (#2465).
+(`src/network/site_cables.gd`, the logic that lays the network's lines). `power_in` is a lead from `Gland_power_in` off the
+site, toward the network (#2465).
 The program's cable `path`s are not used; `cable_2`'s `break_at` is kept as the `cable_2_break` anchor.
 
 Frame (site, `facilities`): the program's, metres, ground at Y=0, front toward -z. Posts and hatches are
@@ -24,7 +25,7 @@ import math
 
 import build123d as bd
 
-from cadkit import library, site as site_mod
+from cadkit import library, site as site_mod, site_cables
 from cadkit.facility_checks import expect_grounded
 from cadkit.library import entry, note, out_dir, res, write_entry
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
@@ -375,6 +376,13 @@ def build() -> dict:
     s.node("Site", parent="Exterior", instance=glb_ext["glb"])
     for name, (origin, yaw) in placed.items():
         s.node(name, instance=gland["scene"], props={"transform": Xform(rot_y(yaw), origin)})
+    # A cable with no post (power_in) is a lead off the site: from its gland toward the program's next point.
+    for c in L.p["cables"]:
+        if f"Gland_{c['id']}" in placed:
+            (gx, _, gz), yaw = placed[f"Gland_{c['id']}"]
+            ax = (math.sin(math.radians(yaw)), math.cos(math.radians(yaw)))
+            reach = gland["cable_exit_mm"][2] / 1000.0
+            site_cables.lead(s, c["id"], f"Gland_{c['id']}", (gx + ax[0] * reach, gz + ax[1] * reach), ax, tuple(c["path"][1]))
     for i, x, z in L.posts():
         s.node(i.replace("post_", "Post"), instance=post["scene"],
                props={"transform": Xform(rot_y(180.0), (x / 1000.0, 0.0, z / 1000.0))})

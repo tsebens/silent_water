@@ -119,3 +119,91 @@ func test_a_terrain_not_yet_generated_leaves_the_cable_flat() -> void:
 	expect(absf(mid.y - cables.cable_radius("link")) < 0.05, "and lies on flat ground: y %.3f" % mid.y)
 	site.free()
 	ground.free()
+
+
+## A site with a lead off it: one gland, and a marker 10 m out where the cable goes to ground.
+func _lead_site() -> Node3D:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_power_in", Vector3(0.0, 0.0, 0.0), 0.0)
+	var tail: Marker3D = Marker3D.new()
+	tail.name = "Lead_power_in"
+	tail.position = Vector3(2.0, 0.0, 10.0)
+	site.add_child(tail)
+	var link: Node3D = Node3D.new()
+	link.name = "Cable_power_in"
+	link.set_meta(&"from", "Gland_power_in")
+	link.set_meta(&"to", "Lead_power_in")
+	site.add_child(link)
+	return site
+
+
+func test_a_lead_off_the_site_runs_from_its_gland_into_the_seabed() -> void:
+	var site: Node3D = _lead_site()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null and cables.cable_names().size() == 1, "a gland and a point make a cable")
+	var pts: PackedVector3Array = cables.cable_points("power_in")
+	var r: float = cables.cable_radius("power_in")
+	var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_power_in") as Node3D).tip
+	expect(pts[0].distance_to(plug) < 0.01, "it starts at the plug")
+	var last: Vector3 = pts[pts.size() - 1]
+	expect(Vector2(last.x, last.z).distance_to(Vector2(2.0, 10.0)) < 0.01, "it ends at the marker: %s" % last)
+	expect(last.y < -r, "the end is under the seabed: y %.3f" % last.y)
+	var mid: Vector3 = pts[pts.size() / 2]
+	expect(mid.y > 0.0, "the middle lies on the seabed: y %.3f" % mid.y)
+	site.free()
+
+
+func test_a_deck_carries_the_cable_to_its_edge() -> void:
+	var site: Node3D = _lead_site()
+	var deck: Node3D = Node3D.new()
+	deck.name = "Deck_plinth"
+	deck.position = Vector3(0.0, 0.5, 1.0)
+	deck.set_meta(&"size", Vector2(6.0, 6.0))
+	site.add_child(deck)
+	(site.get_node("Gland_power_in") as Node3D).position.y = 0.5
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var r: float = cables.cable_radius("power_in")
+	for p: Vector3 in cables.cable_points("power_in"):
+		if p.z < 3.9:
+			expect(p.y >= 0.5 + r - 0.01, "on the deck the cable stays on top: y %.3f at z %.2f" % [p.y, p.z])
+		elif p.z > 5.5 and p.z < 7.0:
+			expect(p.y < 0.45, "past the edge it comes down: y %.3f at z %.2f" % [p.y, p.z])
+	site.free()
+
+
+func test_glands_facing_each_other_closely_get_a_straight_cable() -> void:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_link_a", Vector3(0.0, 0.0, 0.0), 0.0)
+	_gland(site, "Gland_link_b", Vector3(0.0, 0.0, 5.0), PI)
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	expect(pts.size() > 3, "the short cable is laid")
+	var length: float = 0.0
+	for k: int in range(1, pts.size()):
+		expect(absf(pts[k].x) < 0.01, "it runs straight between the plugs (x %.3f)" % pts[k].x)
+		length += pts[k].distance_to(pts[k - 1])
+	expect(length < 5.0, "with no loop: %.2f m between plugs 4.3 m apart" % length)
+	site.free()
+
+
+## Only glands in line get the straight cable: one at right angles still leaves along its axis and bends within its limit.
+func test_a_gland_at_right_angles_leaves_along_its_axis() -> void:
+	var site: Node3D = Node3D.new()
+	_gland(site, "Gland_link_a", Vector3(0.0, 0.0, 0.0), -PI / 2.0)
+	_gland(site, "Gland_link_b", Vector3(1.5, 0.0, 8.0), PI)
+	var cables: SiteCables = SiteCables.lay_for(site)
+	var pts: PackedVector3Array = cables.cable_points("link")
+	var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_link_a") as Node3D).tip
+	var bend: float = CableGauges.bend_radius_for(1)
+	var plan: PackedVector2Array = PackedVector2Array()
+	for p: Vector3 in pts:
+		plan.append(Vector2(p.x, p.z))
+		if p.distance_to(plug) < 0.35:
+			expect(absf(p.z - plug.z) < 0.02, "it leaves straight out of the gland (z %.3f at %.2f m)" % [p.z, p.distance_to(plug)])
+	for k: int in range(2, plan.size() - 2):
+		var before: Vector2 = plan[k] - plan[k - 2]
+		var after: Vector2 = plan[k + 2] - plan[k]
+		var turn: float = absf(before.angle_to(after))
+		var run: float = (before.length() + after.length()) * 0.5
+		expect(turn <= run / bend * 1.3 + 0.02, "it turns no tighter than its bend radius (%.2f rad over %.2f m at %s)" % [turn, run, plan[k]])
+	site.free()

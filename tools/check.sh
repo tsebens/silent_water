@@ -36,7 +36,8 @@ if [ -z "$GODOT_PATH" ] || ! GODOT_VERSION="$("$GODOT_PATH" --version 2>&1 | hea
 fi
 echo "Godot $GODOT_VERSION at $GODOT_PATH"
 
-if part import; then run import 120 --import --quit; step import $?; fi
+# The import takes 85 to 110 s on a CI runner (2026-12); 120 s cut it off on a slow one (#2486).
+if part import; then run import 300 --import --quit; step import $?; fi
 
 if part unit; then
   ONLY_ARGS=()
