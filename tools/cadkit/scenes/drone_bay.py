@@ -2,13 +2,15 @@
 
 A ribbed concrete hangar on a plinth, open at the front (toward -Z), with side walls, external ribs, a deep roof slab
 carried by the side walls, a charging spine along the back wall, three cradles (the west one holds the racked survey
-drone), a beacon mast, a homing pinger, two work lights and the `power_in` cable stub. The shared dry maintenance cube
+drone), a beacon mast, a homing pinger and two work lights. No cable is built (#2465): `cube_link` is a pair of glands (one
+on the hangar's back wall, the cube's `Gland_south`) and `power_in` a lead from the cube's `Gland_north` off the site;
+the game lays both (`cadkit.site_cables`, `src/network/site_cables.gd`). The shared dry maintenance cube
 (`dry_cube`) is instanced at the program's `cube_chamber`/`cube_lock` (the included access cube); a lost drone lies on the seabed off the pad.
 The hangar itself (plinth, walls, fins, back wall, spine plinth, roof and soffit beams) is the baked model
 `hangar/drone_bay_hangar.tscn` (#2426): a kiln program built and baked by `tools/structure_kit/structure.py`
 (`drone_bay_hangar` in its manifest). Its solids here are the massing the checks measure; the baked hangar must stay
 within `HANGAR_FIT` of them. `Exterior` holds it as `Building`, beside `Site` (the cube's plinth, mast, pinger, work
-lights and cables). The interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
+lights). The interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
 the program. Frame: the program's site frame (metres in the scene, millimetres in CAD): y up from the seabed (0), the
 front toward -Z. The layout is `cadkit.site.load(program.yaml)`: every element is read from it, none is retyped here.
 """
@@ -17,7 +19,7 @@ import math
 
 import build123d as bd
 
-from cadkit import library, site as cadsite
+from cadkit import library, site as cadsite, site_cables
 from cadkit.facility_checks import (_envelope, _hits, _march, expect_clear_approach, expect_grounded, expect_interior_inside, expect_opening,
                                     expect_overhang_supported)
 from cadkit.library import note, out_dir, res, scene_path, write_entry
@@ -25,7 +27,7 @@ from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb, read_glb
 from cadkit.tscn import Scene, Xform
 
 SLUG, GROUP = "drone_bay", "facilities"
-USES: list[str] = ["dry_cube"]
+USES: list[str] = ["dry_cube", "cable_gland"]
 
 PROGRAM = library.REPO / "assets" / "models" / "facilities" / SLUG / "program.yaml"
 HANGAR_SCENE = "res://assets/models/facilities/drone_bay/hangar/drone_bay_hangar.tscn"
@@ -36,8 +38,6 @@ M = 1000.0                                  # the program is in metres, CAD in m
 RIB_BACK_T = 600.0                          # header wall over the spine, to the roof
 BEAM_D, BEAM_W = 300.0, 400.0               # soffit beams under the roof slab
 CRADLE_RAIL_W, CRADLE_RAIL_H = 200.0, 500.0
-LINK = 150.0                                # the cube_link conduit
-CABLE = 300.0                               # the power_in stub's section
 
 
 def bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> bd.Shape:
@@ -116,21 +116,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape], bd.Shape]:
         x, z, top = e.at[0] * M, e.at[1] * M, e.top * M
         lights.append(cyl(x, z, e.r * M, 0.0, top - 300.0))
         heads.append(bx(x - 300.0, x + 300.0, top - 300.0, top, z - 250.0, z + 250.0))
-    # power_in: out of the cube's back wall, over the plinth edge, down and along the seabed (a stub; the run is the world's)
-    ce = s.els["cube_chamber"]
-    cx = (ce.bounds()[0] + ce.bounds()[1]) / 2 * M
     cube_plinth = prog_box(s, "cube_plinth")
-    pz1 = element_box(s.els["cube_plinth"])[5]
-    z_back = element_box(s.els["cube_chamber"])[5]
-    y_run = element_box(s.els["cube_chamber"])[2] + 400.0
-    drop_z = pz1 + 300.0
-    # cube_link: a low conduit on the seabed between the hangar plinth's back edge and the cube plinth's front edge
-    link_z0 = element_box(s.els["plinth"])[5] - 100.0
-    link_z1 = element_box(s.els["cube_plinth"])[4] + 100.0
-    link = bx(-LINK / 2, LINK / 2, 0.0, LINK, link_z0, link_z1)
-    cable = [bx(cx - CABLE / 2, cx + CABLE / 2, y_run, y_run + CABLE, z_back, drop_z + CABLE),
-             bx(cx - CABLE / 2, cx + CABLE / 2, 0.0, y_run + CABLE, drop_z, drop_z + CABLE),
-             bx(cx - CABLE / 2, cx + CABLE / 2, 0.0, CABLE, drop_z, drop_z + 3500.0)]
 
     # ---- checks ----
     expect_grounded(plinth, "plinth")
@@ -145,15 +131,12 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape], bd.Shape]:
     expect_grounded(union(lights), "work light poles")
     expect_grounded(mast, "mast", ground_y=ry1)
     expect_grounded(pinger, "pinger", ground_y=ry1)
-    expect_grounded(union(cable[1:]), "power_in stub")
-    expect_grounded(link, "cube_link conduit")
-    expect(link_z1 > link_z0, "cube_link has no run between the plinths")
     expect_overhang_supported(roof, "roof slab over the open front", walls, ground_y=base)
     # the roof really is on both walls, one each side
     for name, w in walls.items():
         wlo, whi = bbox_mm(w)
         expect(rx0 < wlo[0] and whi[0] < rx1, f"roof slab does not span {name}")
-    exterior_shape = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams, mast, beacon, pinger, band, *lights, *heads, *cable, link])
+    exterior_shape = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams, mast, beacon, pinger, band, *lights, *heads])
     # the open front: clear for the drones to launch (a 3 m survey drone: 6 m wide, 3.5 m high), measured in the built shape
     fz = element_box(s.els["roof"])[4] + 300.0
     floor = element_box(s.els["plinth"])[3]
@@ -161,8 +144,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape], bd.Shape]:
     hangar = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams])
     solids = [Solid(cube_plinth, "concrete"),
               Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
-              Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work"),
-              Solid(union([*cable, link]), "trim_black")]
+              Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work")]
     obstacles = {"plinth": plinth, "wall_w": walls["wall_w"], "wall_e": walls["wall_e"], "roof": roof, "spine": spine,
                  **{f"rib {i}": r for i, r in enumerate(ribs)}, "work_light_w": union([lights[0], heads[0]]),
                  "work_light_e": union([lights[1], heads[1]]), "mast": mast}
@@ -319,7 +301,8 @@ def build() -> dict:
     ext = export_solids_glb(ext_solids, d / f"{SLUG}_site.glb", "DroneBaySite")
     inn = export_solids_glb(int_solids, d / f"{SLUG}_interior.glb", "DroneBayInterior")
     lst = export_solids_glb(lost, d / f"{SLUG}_lost_drone.glb", "DroneBayLostDrone")
-    triangles = sum(built["surfaces"].values()) + ext["triangles"] + inn["triangles"] + lst["triangles"]
+    gland = library.entry("cable_gland")["sizes"]["field"]
+    triangles = sum(built["surfaces"].values()) + ext["triangles"] + inn["triangles"] + lst["triangles"] + gland["triangles"]
     expect(triangles <= 60000, f"{triangles} triangles; the facilities budget is 60000")
 
     sc = Scene("DroneBay")
@@ -330,6 +313,17 @@ def build() -> dict:
     sc.node("LostDrone", instance=lst["glb"], props={"metadata/offpad": True})
     floor = cube_y / M
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, floor, cz))})
+    # The cables are laid by the game between glands (src/network/site_cables.gd): cube_link from the hangar's back wall
+    # to the cube's south gland, power_in from the cube's north gland off the site. Both cross the plinths on top.
+    back_z = element_box(s.els["spine"])[5] / M
+    hangar_floor = element_box(s.els["plinth"])[3] / M
+    sc.node("Gland_cube_link", instance=gland["scene"], props={"transform": Xform(origin=(cx, hangar_floor, back_z))})
+    site_cables.link(sc, "cube_link", "Gland_cube_link", "DryCube/Gland_south")
+    power = next(c for c in s.p["cables"] if c["id"] == "power_in")
+    site_cables.lead(sc, "power_in", "DryCube/Gland_north", (cx, cz + site_cables.CUBE_GLAND_TIP_M), (0.0, 1.0), tuple(power["path"][1]))
+    for id_ in ("plinth", "cube_plinth"):
+        x0, x1, _, top, z0, z1 = (v / M for v in element_box(s.els[id_]))
+        site_cables.deck(sc, id_, x0, x1, z0, z1, top)
     for name, pos in anchors.items():
         sc.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     sc.write(d / f"{SLUG}.tscn")
@@ -343,8 +337,8 @@ def build() -> dict:
     write_entry(GROUP, SLUG, {
         "kind": "facility",
         "summary": "Drone bay site: a ribbed concrete hangar on a plinth, open at the front under a deep roof slab, three cradles on a "
-                   "charging spine (a survey drone racked in the west one), beacon mast, pinger, work lights, power_in stub, the shared "
-                   "dry cube behind it and a lost drone on the seabed. Static; anchors only.",
+                   "charging spine (a survey drone racked in the west one), beacon mast, pinger, work lights, the shared "
+                   "dry cube behind it, the glands of its two cables (laid by the game) and a lost drone on the seabed. Static; anchors only.",
         "tags": ["facility", "drone bay", "unmanned", "hangar", "drone", "cradle", "dry cube", "site"],
         "scene": res(d / f"{SLUG}.tscn"),
         "behaviour": {"script": None},

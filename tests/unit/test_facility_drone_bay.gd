@@ -102,3 +102,26 @@ func test_sub_dock_is_the_cube_saddle_top() -> void:
 	expect(dock.position.distance_to(cube.position + saddle.position) <= TOL, "sub_dock is the cube's saddle top (%s vs %s)" % [dock.position, cube.position + saddle.position])
 	expect(absf(dock.position.x) <= TOL and absf(dock.position.z - 14.6) <= TOL, "the cube stands at (0, 14.6) behind the hangar (%s)" % dock.position)
 	bay.queue_free()
+
+
+## No cable is modelled (#2465): cube_link runs gland to gland over the plinths, power_in from the cube's north gland off the site.
+func test_cables_are_laid_between_glands() -> void:
+	var site: Node3D = _load()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null, "the site's cables are laid")
+	if cables != null:
+		var pts: PackedVector3Array = cables.cable_points("power_in")
+		var r: float = cables.cable_radius("power_in")
+		expect(pts.size() > 10, "power_in is laid (%d samples)" % pts.size())
+		if pts.size() > 1:
+			var plug: Vector3 = SiteCables.end_of(site, site.get_node("DryCube/Gland_north") as Node3D).tip
+			var tail: Vector3 = (site.get_node("Lead_power_in") as Node3D).position
+			var last: Vector3 = pts[pts.size() - 1]
+			expect(pts[0].distance_to(plug) < 0.02, "power_in starts in its gland (%s)" % pts[0])
+			expect(Vector2(last.x - tail.x, last.z - tail.z).length() < 0.05 and last.y < -r, "power_in ends under the seabed at its lead point (%s)" % last)
+		var link: PackedVector3Array = cables.cable_points("cube_link")
+		expect(link.size() > 4, "cube_link is laid (%d samples)" % link.size())
+		for p: Vector3 in link:
+			if p.z < 11.9:
+				expect(p.y >= 1.0 + cables.cable_radius("cube_link") - 0.02, "cube_link crosses the hangar's plinth on top (y %.3f at %s)" % [p.y, p])
+	site.queue_free()

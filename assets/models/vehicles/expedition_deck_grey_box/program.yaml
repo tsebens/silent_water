@@ -1,0 +1,142 @@
+# Expedition ship operational deck: grey-box program (M38.1, #2476; concept #2467, look #2453).
+# Every dimension of the hall is here; tools/cadkit/scenes/expedition_deck_grey_box.py reads it and checks it.
+# Units: metres. Frame like the sub grey boxes: bow toward -Z, +X starboard, Y up. Origin on the hall floor, on the centreline,
+# at the middle of the hall's length. The moon pool is sunk at the bow end.
+
+hall:
+  width_m: 22.0              # inside, wall to wall (x -11 to 11)
+  length_m: 38.0             # inside, bow wall to stern wall (z -19 to 19)
+  wall_height_m: 7.0         # side walls, floor to where the roof panels start
+  ridge_height_m: 11.0       # the roof's ridge over the centreline
+  wall_m: 0.4                # side, bow and stern walls
+  roof_m: 0.3                # roof panel thickness (vertical)
+  floor_m: 0.5               # the floor slab, below y 0
+
+# The moon pool: one size parameter, [width across the hall (x), length along the hall (z)]. It is the open water the
+# subs are lowered through; the iris door closes it flush with the deck. Sized to clear the heavy's body (11 x 13 m).
+moon_pool:
+  moon_pool_size_m: [11.6, 13.6]
+  bow_gap_m: 1.4             # from the bow wall's inside face to the pool's edge
+  depth_m: 6.0               # the shaft walls go this far below the deck
+  shaft_wall_m: 0.4
+  iris_thickness_m: 0.3      # the closed iris, its top flush with the deck
+  iris_gap_m: 0.04           # between leaves
+  iris_leaves: 4             # triangular leaves fanned from the centre
+
+# The overhead gantry: two rails along the hall over the pool, hung from the roof; a trolley bridge, the hook block and
+# the module arm ride the rails over the pool.
+gantry:
+  rail_x_m: 1.0              # each rail's centre, either side of the centreline
+  rail_width_m: 0.3
+  rail_underside_y_m: 9.0
+  rail_depth_m: 0.4
+  rail_from_z_m: -18.2
+  rail_to_z_m: 2.0
+  hanger_pitch_m: 4.0
+  trolley_length_m: 3.2      # along z, over the pool's centre
+  trolley_depth_m: 0.4
+  hook_stack_m: 1.5          # from the rail's underside down to the hook's lowest point, slings included
+  hook_size_m: 0.5
+  lift_margin_m: 0.5         # clearance wanted between a lifted vehicle and the hook
+  hang_height_m: 1.0         # a vehicle hung over the closed pool: its keel this far above the deck
+  arm_reach_m: 7.0           # the module arm's reach from its mount on the trolley
+  arm_mount_dz_m: 1.2        # the arm's mount, toward the stern from the pool centre, under the trolley
+  arm_mount_drop_m: 0.7      # below the rail's underside
+  arm_width_m: 0.3
+  arm_drop_m: 2.0            # the stowed forearm hangs this far down
+
+skylights:
+  x_from_m: 3.0              # inner edge from the centreline: well clear of the gantry (rails at +-1.0)
+  x_to_m: 7.0
+  z_spans_m: [[-16.0, -9.0], [-6.0, 1.0], [4.0, 11.0], [13.0, 17.0]]
+  gantry_margin_m: 1.5       # least gap between a skylight and a gantry part
+
+# Vehicles that use the pool. Sizes come from each vehicle's own program file; the mount points are the arm's targets,
+# in the vehicle's frame (x starboard, y up from its keel, z toward the stern, origin under its middle).
+vehicles:
+  workhorse:
+    program: assets/models/vehicles/sub_interior/program.yaml
+    must_fit: true
+    mount_points_m: [[0.0, 3.0, -2.0], [0.0, 3.0, 2.0]]
+  scout:
+    program: assets/models/vehicles/scout/program.yaml
+    must_fit: true
+    mount_points_m: [[0.0, 4.6, -1.5], [0.0, 4.6, 1.5]]
+  heavy:
+    program: assets/models/vehicles/heavy/program.yaml
+    must_fit: false           # #2472 decides; the build reports how close it comes
+    mount_points_m: [[0.0, 5.7, -2.0], [0.0, 5.7, 2.0]]
+
+walkway_min_m: 1.2           # around the pool, between its edge and a wall
+
+# ---- M38.2 (#2477): the far end. Terraces climb toward the stern; the layout is deliberately asymmetric
+# (concept layout_terraces.jpg): lower terrace starboard, map terrace port, science lab over the lower terrace.
+# Every level is a rectangle [x0, x1, z0, z1] (metres) with its walking surface at y.
+terraces:
+  riser_max_m: 0.2           # stair risers are the least equal rise at or under this
+  tread_m: 0.3
+  stair_width_m: 1.4
+  head_clearance_m: 2.0      # wherever players walk, and under galleries
+  lower:                     # L1: dive-suit lockers, gear wall, workbench
+    rect_m: [1.0, 11.0, 5.0, 19.0]
+    y_m: 1.2
+  mid:                       # L2: the map table and its display, railing toward the hall
+    rect_m: [-11.0, 1.0, 8.0, 19.0]
+    y_m: 3.0
+  top:                       # L3: the science lab, over the lower terrace; its x start follows the stairs that reach it
+    rect_m: [0.0, 11.0, 9.0, 19.0]      # x0 is replaced by the stair's top edge (see stairs.mid_to_top)
+    y_m: 4.8
+    slab_m: 0.2              # the lab floor's thickness
+    glass_height_m: 2.4
+    glass_m: 0.06
+    post_m: 0.3
+  rail_height_m: 1.0
+  rail_post_m: 0.06
+  rail_post_pitch_m: 1.5
+
+# Stairs: `from` and `to` are level names (deck is L0). `edge` is the coordinate along `dir` where the run meets the upper level
+# (`meets: top`, the run ends there) or leaves the lower one (`meets: bottom`, the run starts there). `across` is the run's low
+# coordinate on the other axis (its width is stairs width). `base` is the level the solid under the run stands on.
+stairs:
+  deck_to_lower: {from: deck, to: lower, dir: "+z", edge: 5.0, across: 5.0,  meets: top,    base: deck}
+  deck_to_mid:   {from: deck, to: mid,   dir: "+z", edge: 8.0, across: -4.2, meets: top,    base: deck}
+  mid_to_top:    {from: mid,  to: top,   dir: "+x", edge: 1.0, across: 9.0,  meets: bottom, base: lower}
+
+# Stations: a placeholder block each: [x0, x1, z0, z1, height]; y is the level's surface. `facing` is where the user looks.
+stations:
+  dive_suit_lockers:   {level: lower, box_m: [9.9, 10.9, 10.5, 16.0, 2.0],  role: interior_dark,    facing: "-x"}
+  gear_wall:           {level: lower, box_m: [7.4, 10.4, 18.7, 19.0, 2.2],  role: interior_panel,   facing: "-z"}
+  workbench:           {level: lower, box_m: [7.6, 10.2, 17.6, 18.6, 0.9],  role: control_interface, facing: "+z"}
+  contract_terminal:   {level: deck,  box_m: [9.8, 10.8, 1.6, 2.8, 1.2],    role: control_grey,     facing: "-x"}
+  map_table:           {level: mid,   box_m: [-8.2, -3.6, 12.4, 14.8, 0.9], role: control_interface, facing: "-z"}
+  map_display:         {level: mid,   box_m: [-8.0, -3.8, 18.7, 18.85, 3.4], raise_m: 1.4, role: readout_face, facing: "-z"}
+  science_lab_bench:   {level: top,   box_m: [6.0, 10.4, 17.9, 18.8, 0.9],  role: control_interface, facing: "-z"}
+  maintenance_terminal: {level: deck, box_m: [-4.0, -3.0, -2.4, -1.6, 1.1], role: control_grey,     facing: "-z"}
+map_table_form: flat         # flat, or dish: recessed into its terrace with a rim bench
+map_dish:
+  recess_m: 0.45             # how far the dish sinks below the terrace's surface
+  rim_m: 0.4                 # the bench's width round the dish, and its height above the surface
+  margin_m: [0.9, 1.0]       # dish size beyond the table: [x, z] each side
+
+# The sub maintenance terminal's operator stands behind it and must see the arm and the hung sub.
+maintenance_eye_m: [-3.5, 1.6, -1.0]
+
+# The launch gathering point: an open ring (a gap toward the pool) painted on the deck.
+gathering_point:
+  centre_m: [8.2, -9.0]
+  radius_m: 2.0
+  bar_m: 0.25
+  gap_deg: 70                # the opening, facing the pool (toward -x)
+
+# Doorways are openings only: cut through a wall, no door. `wall` is port, starboard or stern; `at_m` the opening's centre along
+# the wall (z for side walls, x for the stern); the floor is the level's surface.
+doorways:
+  galley:        {wall: port,      level: deck,  at_m: 5.8,  width_m: 1.6, height_m: 2.2}
+  berths:        {wall: starboard, level: lower, at_m: 6.8,  width_m: 1.6, height_m: 2.2}
+  toilets:       {wall: port,      level: mid,   at_m: 16.5, width_m: 1.2, height_m: 2.2}
+  bridge_stairs: {wall: stern,     level: lower, at_m: 5.4,  width_m: 1.4, height_m: 2.2}
+level_anchor_m:              # a standable spot per level for the path test
+  deck: [1.8, 2.0]
+  lower: [8.0, 7.0]
+  mid: [-2.0, 11.0]
+  top: [6.5, 13.0]

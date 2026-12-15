@@ -11,14 +11,18 @@ extends RefCounted
 ## rules met; every required tunnel within length and within the climb its ramp and shaft can make; able to stand
 ## there (the ground's relief within the shell's tallest stilts, and a cantilever's overhang over a drop).
 ## The score rewards preferred site tags, a preferred feature within reach, a dock's approach over a drop, short
-## tunnels, facing sockets and staying central, plus seeded noise.
+## tunnels, facing sockets and staying central, plus seeded noise; a structure that a slot still to place must keep
+## apart from goes out toward the edge instead ([member SitingRules.apart_edge_weight]). The best-scoring spots are
+## then tried with the tunnel router, best first, at most [member SitingRules.route_checks]: the first whose required
+## tunnels to the structures already placed can be laid, clear of those laid before, takes the slot, and its tunnels
+## are kept (#2474).
 ##
 ## Each structure's underside sits level with the highest ground under its supported part: on a stamped pad and a
 ## slab when the largest gap is small ([member SitingRules.slab_max_gap_m]), else on stilts.
 ##
-## Once every slot is placed, each link both ends of which stand is routed, required links first, then nearest
-## first. An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed; an optional
-## tunnel that cannot be routed is dropped and noted in [member Result.dropped].
+## Once every slot is placed, each link both ends of which stand and that is not yet laid (the optional ones) is
+## routed, nearest first. An attempt whose required tunnel cannot be routed fails like one whose slot cannot be
+## placed; an optional tunnel that cannot be routed is dropped and noted in [member Result.dropped].
 ##
 ## When a slot cannot be placed the attempt fails and the ladder steps down, never back: more tries, then without
 ## optional structures and links, then a compact compound (each kind's smallest shell, half the gap), then the
@@ -68,10 +72,17 @@ var recipe: CompoundRecipe
 var library: StructureLibrary
 var rules: SitingRules
 var height: TerrainGrid
+## Sediment thickness (m), for how far tunnels may sink; null reads as bare rock.
+var sediment: TerrainGrid
 var features: Dictionary
 var centre: Vector2
 var radius: float
 var result: Result
+## The attempt's tunnels laid so far, as each structure was placed ([method _routes]), and the sockets they took.
+var _laid: Array[TunnelRouter.Route] = []
+## The slots of the attempt under way.
+var _slots: Array[CompoundRecipe.Slot] = []
+var _used: Dictionary = {}
 
 
 ## Site [param station_recipe] around [param site_centre] (world x, z) on [param terrain]'s macro height and features.
@@ -82,6 +93,7 @@ static func run(station_recipe: CompoundRecipe, structure_library: StructureLibr
 	s.library = structure_library
 	s.rules = siting_rules
 	s.height = terrain.height
+	s.sediment = terrain.sediment
 	s.features = terrain.features
 	s.centre = site_centre
 	s.radius = station_recipe.footprint_m
@@ -111,6 +123,14 @@ func _ladder(seed_value: int) -> void:
 	_finish([_fallback_spot()], RUNG_FALLBACK, seed_value)
 
 
+## The layout template for [param def] in [param slot]: one of the pairs the fit table proved (step 3), chosen by the
+## seed and the slot, never from the siting stream, so the choice cannot move a structure. Empty when none fits.
+static func pick_layout(def: StructureDef, slot: StringName, seed_value: int) -> StringName:
+	if def.layouts.is_empty():
+		return &""
+	return def.layouts[absi(hash([seed_value, slot])) % def.layouts.size()]
+
+
 func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRouter = null) -> void:
 	var p: StationProgram = StationProgram.new()
 	p.station_id = recipe.brief.id
@@ -120,7 +140,7 @@ func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRoute
 		var placed: StationProgram.Placed = StationProgram.Placed.new()
 		placed.slot = s.slot
 		placed.structure = s.def.id
-		placed.layout = s.def.layouts[0] if not s.def.layouts.is_empty() else &""
+		placed.layout = pick_layout(s.def, s.slot, seed_value)
 		placed.cell = Vector2i(roundi(s.centre.x / GRID_M), roundi(s.centre.y / GRID_M))
 		placed.base_cm = roundi(s.base_y * 100.0)
 		placed.turns = s.turns
@@ -134,10 +154,7 @@ func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRoute
 			t.a_socket = r.a_socket
 			t.b_slot = r.b_slot
 			t.b_socket = r.b_socket
-			for k: int in range(r.cells.size()):
-				t.path.append(r.cells[k].x)
-				t.path.append(r.cells[k].y)
-				t.floors_cm.append(roundi(r.floors[k] * 100.0))
+			t.set_geometry(r.vertices, r.radius, r.knots)
 			p.tunnels.append(t)
 	result.program = p
 	result.rung = rung
@@ -153,10 +170,14 @@ func _attempt(rung: int, attempt_seed: int) -> Array[Spot]:
 		if rung < RUNG_REQUIRED_ONLY or s.requirement.required:
 			slots.append(s)
 	var placed: Array[Spot] = []
+	_slots = slots
+	_laid = []
+	_used = {}
 	for slot: CompoundRecipe.Slot in _order(slots, rung >= RUNG_RETRY, rng):
+		var before: Dictionary = result.rejections.duplicate()
 		var spot: Spot = _place(slot, placed, rung, rng)
 		if spot == null:
-			result.log.append("rung %d: could not place %s" % [rung, slot.id])
+			result.log.append("rung %d: could not place %s (%s)" % [rung, slot.id, _why(before)])
 			return []
 		placed.append(spot)
 	return placed
@@ -165,10 +186,14 @@ func _attempt(rung: int, attempt_seed: int) -> Array[Spot]:
 ## Step 5: route the tunnels between [param spots]. The router holding them, or null when a required one cannot be
 ## routed. Optional links are left out from [constant RUNG_REQUIRED_ONLY] on, as siting leaves them.
 func _route(spots: Array[Spot], rung: int) -> TunnelRouter:
-	var router: TunnelRouter = TunnelRouter.make(rules.kit(), height, centre, radius, spots, rules)
+	var router: TunnelRouter = TunnelRouter.make(rules.kit(), height, centre, radius, spots, rules, sediment)
+	router.routes = _laid.duplicate()
+	router.used = _used.duplicate(true)
 	var links: Array = []
 	for l: CompoundRecipe.Link in recipe.links:
 		if (not l.required and rung >= RUNG_REQUIRED_ONLY) or _spot(spots, l.a) == null or _spot(spots, l.b) == null:
+			continue
+		if _is_laid(l):
 			continue
 		var d: float = _spot(spots, l.a).centre.distance_to(_spot(spots, l.b).centre)
 		links.append([0 if l.required else 1, d, String(l.a), String(l.b), l])
@@ -239,8 +264,7 @@ func _place(slot: CompoundRecipe.Slot, placed: Array[Spot], rung: int, rng: Rand
 				smallest = d
 		defs = [smallest]
 	var gap: float = rules.gap_m * (0.5 if rung == RUNG_COMPACT else 1.0)
-	var best: Spot = null
-	var best_score: float = -INF
+	var found: Array = []
 	var steps: int = int(floor(radius / rules.search_step_m))
 	for di: int in range(-steps, steps + 1):
 		for dj: int in range(-steps, steps + 1):
@@ -253,10 +277,54 @@ func _place(slot: CompoundRecipe.Slot, placed: Array[Spot], rung: int, rng: Rand
 					if spot == null:
 						continue
 					var score: float = _score(slot, spot, placed, rung) + rng.randf() * rules.noise
-					if score > best_score:
-						best = spot
-						best_score = score
-	return best
+					found.append([-score, found.size(), spot])
+	# Best first; the first whose required tunnels the router can lay now ([method _routes]) takes the slot.
+	found.sort_custom(func(x: Array, y: Array) -> bool: return _less(x.slice(0, 2), y.slice(0, 2)))
+	for k: int in range(mini(found.size(), rules.route_checks)):
+		var spot: Spot = found[k][2]
+		if _routes(spot, placed, rung):
+			return spot
+		_reject("its tunnels would not route")
+	return null
+
+
+## True when every required tunnel between [param spot] and a structure already [param placed] can be routed now,
+## clear of the tunnels laid before it ([TunnelRouter]); they are then laid too. The siter's quick checks pass spots
+## the router cannot serve (#2474).
+func _routes(spot: Spot, placed: Array[Spot], rung: int) -> bool:
+	var router: TunnelRouter = null
+	for l: CompoundRecipe.Link in recipe.links:
+		if not l.required or (l.a != spot.slot and l.b != spot.slot):
+			continue
+		if _spot(placed, l.b if l.a == spot.slot else l.a) == null:
+			continue
+		if router == null:
+			var all: Array[Spot] = placed.duplicate()
+			all.append(spot)
+			router = TunnelRouter.make(rules.kit(), height, centre, radius, all, rules, sediment)
+			router.routes = _laid.duplicate()
+			router.used = _used.duplicate(true)
+			router.expansion_cap = rules.route_check_expansions
+		if router.link(l.a, l.b, l.max_length_m) == null:
+			return false
+	if router != null:
+		_laid = router.routes
+		_used = router.used
+	return true
+
+
+## The reasons counted since [param before] (a copy of the rejections), most first: why a slot found no spot.
+func _why(before: Dictionary) -> String:
+	var counts: Array = []
+	for reason: String in result.rejections:
+		var n: int = int(result.rejections[reason]) - int(before.get(reason, 0))
+		if n > 0:
+			counts.append([-n, reason])
+	counts.sort()
+	var parts: PackedStringArray = PackedStringArray()
+	for c: Array in counts.slice(0, 3):
+		parts.append("%s %d" % [c[1], -int(c[0])])
+	return ", ".join(parts)
 
 
 func _reject(reason: String) -> Spot:
@@ -310,9 +378,10 @@ func _try(slot: CompoundRecipe.Slot, def: StructureDef, c: Vector2, turns: int, 
 		var p: Spot = _spot(placed, other)
 		if p == null or not l.required:
 			continue
-		var run: float = maxf(0.0, float(_link(def, c, turns, p)[0]) - kit.port_run_m * 2.0)
-		if absf(spot.base_y - p.base_y) > run * kit.max_slope + kit.shaft_max_m:
+		if not kit.climbable(float(_link(def, c, turns, p)[0]), spot.base_y - p.base_y):
 			return _reject("tunnel too steep")
+		if not _turnable(spot, p, placed, l.max_length_m * kit.detour_max):
+			return _reject("no room for the tunnel to turn")
 	if def.kind == &"dock":
 		for p: Spot in placed:
 			if _approach(spot).intersects(p.rect):
@@ -421,8 +490,24 @@ func _score(slot: CompoundRecipe.Slot, spot: Spot, placed: Array[Spot], rung: in
 		score += rules.drop_weight
 		tags.append(&"approach over a drop")
 	score -= spot.centre.distance_to(centre) * rules.centre_weight
+	if _apart_pending(slot, placed):
+		score += spot.centre.distance_to(centre) * rules.apart_edge_weight
+		tags.append(&"apart pending")
 	spot.note += ", " + ",".join(PackedStringArray(tags))
 	return score
+
+
+## True when a slot of the attempt not yet in [param placed] has an apart rule with [param slot]'s kind, either way.
+func _apart_pending(slot: CompoundRecipe.Slot, placed: Array[Spot]) -> bool:
+	var kind: StringName = slot.requirement.kind
+	for s: CompoundRecipe.Slot in _slots:
+		if s == slot or _spot(placed, s.id) != null:
+			continue
+		var theirs: bool = s.requirement.apart_from == kind
+		var ours: bool = slot.requirement.apart_from != &"" and slot.requirement.apart_from == s.requirement.kind
+		if theirs or ours:
+			return true
+	return false
 
 
 func _fallback_spot() -> Spot:
@@ -558,6 +643,41 @@ static func _link(def: StructureDef, c: Vector2, turns: int, p: Spot) -> Array:
 				var dir: Vector2 = (pb - pa).normalized() if d > 0.0 else fa
 				facing = (fa.dot(dir) - fb.dot(dir)) * 0.5
 	return [best, facing]
+
+
+## True when a tunnel from [param a] to [param b] could turn at the kit's radius between them, clear of the others
+## [param placed], and no longer than [param limit] m ([method TunnelRouter.turnable]).
+func _turnable(a: Spot, b: Spot, placed: Array[Spot], limit: float) -> bool:
+	var pa: PackedVector2Array = PackedVector2Array()
+	var fa: PackedVector2Array = PackedVector2Array()
+	for so: StructureSocket in a.def.sockets_of(&"tunnel"):
+		pa.append(a.centre + rotate(_socket_local(a.def, so), a.turns))
+		fa.append(rotate(_facing(so), a.turns))
+	var pb: PackedVector2Array = PackedVector2Array()
+	var fb: PackedVector2Array = PackedVector2Array()
+	for so: StructureSocket in b.def.sockets_of(&"tunnel"):
+		pb.append(b.centre + rotate(_socket_local(b.def, so), b.turns))
+		fb.append(rotate(_facing(so), b.turns))
+	var others: Array[Rect2] = []
+	for o: Spot in placed:
+		if o != a and o != b:
+			others.append(o.rect)
+	var kit: TunnelKit = rules.kit()
+	var pads: Array[TerrainStamp] = StationPads.structure_stamps(a.def, a.centre, a.turns, a.base_y, a.pad, rules)
+	pads.append_array(StationPads.structure_stamps(b.def, b.centre, b.turns, b.base_y, b.pad, rules))
+	var lo: float = minf(a.base_y, b.base_y)
+	var hi: float = maxf(a.base_y, b.base_y)
+	var reach: Callable = func(q: Vector2, from_port: float) -> bool:
+		return TunnelRouter.within_reach(kit, TunnelRouter.ground_with(height, sediment, pads, kit, q), from_port, lo, hi)
+	return TunnelRouter.turnable(kit, pa, fa, a.rect, pb, fb, b.rect, others, reach, limit)
+
+
+## True when the tunnel of [param l] was laid as its structures were placed.
+func _is_laid(l: CompoundRecipe.Link) -> bool:
+	for r: TunnelRouter.Route in _laid:
+		if (r.a_slot == l.a and r.b_slot == l.b) or (r.a_slot == l.b and r.b_slot == l.a):
+			return true
+	return false
 
 
 func _spot(placed: Array[Spot], slot_id: StringName) -> Spot:

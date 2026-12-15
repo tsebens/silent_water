@@ -105,7 +105,7 @@ static func of(trial: StationTrial, library: StructureLibrary, siting: SitingRul
 		k.max_length_m = l.max_length_m
 		for t: StationProgram.Tunnel in trial.result.program.tunnels:
 			if (t.a_slot == l.a and t.b_slot == l.b) or (t.a_slot == l.b and t.b_slot == l.a):
-				k.points = t.points()
+				k.points = t.path().sampled(1.0)
 				k.shafts = t.shafts()
 				k.length_m = t.length_m()
 				k.routed = true

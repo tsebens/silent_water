@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dsx63xn2yt0xh"
-path="res://.godot/imported/automated_lab_cables.glb-4476746b811b68e6c08d08d77726ad61.scn"
+uid="uid://b4a1qy7lgpc4y"
+path="res://.godot/imported/tunnel_kit_shaft_door.glb-ce83e530c062c41aba8dd31310720902.scn"
 
 [deps]
 
-source_file="res://assets/models/facilities/automated_lab/automated_lab_cables.glb"
-dest_files=["res://.godot/imported/automated_lab_cables.glb-4476746b811b68e6c08d08d77726ad61.scn"]
+source_file="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door.glb"
+dest_files=["res://.godot/imported/tunnel_kit_shaft_door.glb-ce83e530c062c41aba8dd31310720902.scn"]
 
 [params]
 

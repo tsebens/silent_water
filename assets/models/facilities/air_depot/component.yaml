@@ -3,8 +3,9 @@ group: facilities
 kind: facility
 summary: 'Air depot site (unmanned), its yard and gantry one baked structure: two tall domed bottles in cradles
   on a plinth, a valve house with a bolted station (two big hand valves under three small gauges, hooded lamp) facing
-  the gantry, a charger with its cable stub, the gas main overhead on its post, and the docking gantry (four legs,
-  arm, lit collar in the underside, transfer chamber above). Anchors only for dock, fill, reserves, power and charge.'
+  the gantry, a charger with the gland of its power cable (laid by the game), the gas main overhead on its post,
+  and the docking gantry (four legs, arm, lit collar in the underside, transfer chamber above). Anchors only for
+  dock, fill, reserves, power and charge.'
 tags:
 - facility
 - air
@@ -37,10 +38,10 @@ bounds_m:
   - -0.4
   - -10.75
   max:
-  - 15.773
+  - 12.0
   - 13.0
   - 14.0
-triangles: 4398
+triangles: 4582
 built_by: tools/cadkit/scenes/air_depot.py
 files:
 - air_depot.tscn

@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_collar.glb" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_collar_lamp.glb" id="2"]
+
+[node name="TunnelCollar" type="Node3D"]
+
+[node name="Body" parent="." instance=ExtResource("1")]
+
+[node name="Lamp" parent="." instance=ExtResource("2")]

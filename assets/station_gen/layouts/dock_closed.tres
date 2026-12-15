@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_an6ry"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_kdhrf"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_wqbkc"]
+
+[sub_resource type="Resource" id="Resource_atx8p"]
+script = ExtResource("1_an6ry")
+a = &"airlock"
+b = &"corridor"
+kind = &"watertight"
+width_m = 1.4
+
+[sub_resource type="Resource" id="Resource_rjkef"]
+script = ExtResource("2_kdhrf")
+id = &"airlock"
+role = &"airlock"
+min_cells = Vector2i(12, 8)
+max_cells = Vector2i(16, 12)
+zone = &"dock_airlock"
+
+[sub_resource type="Resource" id="Resource_rsd61"]
+script = ExtResource("2_kdhrf")
+id = &"corridor"
+role = &"hall"
+min_cells = Vector2i(12, 8)
+max_cells = Vector2i(16, 16)
+passage = true
+
+[resource]
+script = ExtResource("3_wqbkc")
+id = &"dock_closed"
+kind = &"dock"
+rooms = Array[ExtResource("2_kdhrf")]([SubResource("Resource_rjkef"), SubResource("Resource_rsd61")])
+doors = Array[ExtResource("1_an6ry")]([SubResource("Resource_atx8p")])
+port_rooms = Array[StringName]([&"airlock", &"corridor"])
+levels = PackedStringArray("z(airlock corridor)")
