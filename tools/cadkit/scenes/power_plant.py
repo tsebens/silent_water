@@ -14,8 +14,8 @@ script; anchors only.
 
 Frame (site, `facilities`): the program's, metres in the scene (millimetres in CAD), ground at Y=0, front toward -z, the
 cables leaving toward +z. The exterior is the baked building (`hall/power_plant_hall.tscn`: hall, dome, stack, intake,
-outfall, annex and both hatches, in concrete_wear materials) and one generated GLB beside it (the cube plinth, its work
-light and the cube_link conduit). The massing solids below are not exported: they are the program's checks and the
+outfall, annex and both hatches, in concrete_wear materials) the access cube's baked plinth (`CubePlinth`, `cadkit.access_cube`, #2452)
+and one generated GLB beside them (the cube's work light and the cube_link conduit). The massing solids below are not exported: they are the program's checks and the
 collision boxes, and the building must stay within them (`HALL_FIT`).
 Anchors: every service point by id (`plant_hatch`, `breaker_bay`, `readout`), `hall` (the roof's centre), `vault` (the
 annex roof, where the network's hum sits, as on a junction), `sub_hover` (the docked keel), `sub_dock` (the cube's saddle
@@ -26,7 +26,7 @@ import math
 
 import build123d as bd
 
-from cadkit import library, site as cadsite
+from cadkit import access_cube, library, site as cadsite
 from cadkit.facility_checks import _hits, expect_clear_approach, expect_dock_envelope, expect_grounded, wall_heading_deg
 from cadkit.library import entry, note, out_dir, res, scene_path, write_entry
 from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb, prism, read_glb
@@ -392,19 +392,20 @@ def build() -> dict:
     hall_tris = sum(built["surfaces"].values())
 
     # ---- files ----
-    site_solids = [Solid(plinth, "concrete_dark"), Solid(conduit, "trim_black"),
+    site_solids = [Solid(conduit, "trim_black"),
                    Solid(pole, "concrete_dark"), Solid(head, "infra_metal"), Solid(face, "lamp_work")]
     site_glb = export_solids_glb(site_solids, d / f"{SLUG}_site.glb", "PowerPlantSite")
     # The stack's lamp band is its own mesh, so the dive can darken it when the plant has no power (JunctionLamp).
     lamp = export_solids_glb([Solid(band, "infra_lamp_amber")], d / f"{SLUG}_lamp.glb", "PowerPlantLamp")
     parts = len(glands) * gland["triangles"] + mast_e["triangles"] + readout["triangles"]
     triangles = hall_tris + site_glb["triangles"] + lamp["triangles"] + parts
-    expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
 
     sc = Scene("PowerPlant", script=None)
     sc.node("Exterior")
     sc.node("Building", parent="Exterior", instance=HALL_SCENE)
     sc.node("Site", parent="Exterior", instance=site_glb["glb"])
+    triangles += access_cube.plinth(sc, prog_box(s, "cube_plinth"), cx, cz)
+    expect(triangles <= BUDGET, f"{triangles} triangles including the parts; the facilities budget is {BUDGET} (the cube is its own scene)")
     sc.node("Lamp", instance=lamp["glb"])
     sc.node("DryCube", instance=scene_path("dry_cube"), props={"transform": Xform(origin=(cx, cube_y, cz))})
     for e in glands:
