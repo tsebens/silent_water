@@ -143,10 +143,10 @@ static func build(cs: RockCarve.Cells, blocks: Array[RockCarve.Block], ground: C
 	var plan: RockCarvePlan = cs.plan
 	var memo: Dictionary = {}
 	for b: RockCarve.Block in kept:
-		var c: RockCarve.Cell = cs.list[b.cell]
+		var plate: bool = b.cell < 0  # a cap plate on the draped box (RockPlates, #2484): no cell of the face
 		var seed_f: float = float(posmod(hash([plan.seed_value, &"rock_seed", b.cell]), 1000)) / 999.0
-		var crack: float = clampf(sqrt(ConvexSolid.area(c.p)) / CRACK_SCALE_M, 0.0, 1.0)
-		var sk: float = sink(cs, b.cell, memo)
+		var crack: float = 1.0 if plate else clampf(sqrt(ConvexSolid.area(cs.list[b.cell].p)) / CRACK_SCALE_M, 0.0, 1.0)
+		var sk: float = 0.0 if plate else sink(cs, b.cell, memo)
 		var r: RandomNumberGenerator = RandomNumberGenerator.new()
 		r.seed = hash([plan.seed_value, &"rock_wear", b.cell])
 		for f: RockCarve.RockFace in b.faces:
@@ -168,7 +168,7 @@ static func build(cs: RockCarve.Cells, blocks: Array[RockCarve.Block], ground: C
 			var base: int = out.vertex.size()
 			for k: int in n:
 				var fr: Vector3 = f.frame[k]
-				var s: Vector4 = surface(cs, b.cell, fr, f.normal, hs[k], sk, memo)
+				var s: Vector4 = Vector4.ZERO if plate else surface(cs, b.cell, fr, f.normal, hs[k], sk, memo)
 				out.vertex.append(f.world[k] - origin)
 				out.normal.append(f.normal)
 				out.uv.append(Vector2(fr.x, fr.y))

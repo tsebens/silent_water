@@ -104,6 +104,8 @@ class Cells:
 	## style does not drape.
 	var brow_v: PackedFloat32Array = PackedFloat32Array()
 	var back_v: PackedFloat32Array = PackedFloat32Array()
+	## The cap plates on the draped box ([RockPlates]); empty when the style does not drape.
+	var plates: Array = []
 
 	## Weathering strength of `kind` at (u, y), 0..1.
 	func w(kind: StringName, u: float, y: float) -> float:
@@ -427,6 +429,7 @@ static func cells(plan: RockCarvePlan) -> Cells:
 	out.index()
 	if q.drape:
 		drape(out)
+		out.plates = RockPlates.layout(out)
 	runs(out)
 	return out
 
@@ -798,6 +801,12 @@ static func blocks(cs: Cells, u0: float = -INF, u1: float = INF) -> Array[Block]
 		var b: Block = block(cs, ci)
 		if b != null:
 			out.append(b)
+	for pl: RockPlates.Plate in cs.plates:  # the draped box's cap (#2484)
+		if pl.u < u0 or pl.u >= u1:
+			continue
+		var pb: Block = RockPlates.block(cs.plan, pl)
+		if pb != null:
+			out.append(pb)
 	return out
 
 

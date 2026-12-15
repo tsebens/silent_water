@@ -231,7 +231,9 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		top_abs[i] = p.base[i] + p.top[i]
 		vt[i] = p.wall[i] - p.tanb * (p.top[i] - p.foot_min)
 	cap.front = plan._smooth(vt, 3.0 * ds)
-	var draped: bool = plan.style.drape  # the spike's route (#2484): the cap lies on the box, the drape fits it
+	var draped: bool = plan.style.drape  # the spike's route (#2484): the plates are the carve's own (RockPlates)
+	if draped:
+		return null
 	if draped:
 		RockCarve.drape_profile(plan)
 		cap.front = plan.brow_v
