@@ -75,6 +75,8 @@ var top_max: float = 0.0
 var w_ground: PackedFloat32Array = PackedFloat32Array()
 ## The drape's brow per sample, set by [method RockCarve.drape] (#2484); empty when the style does not drape.
 var brow_v: PackedFloat32Array = PackedFloat32Array()
+## And the back of its box, per sample.
+var back_v: PackedFloat32Array = PackedFloat32Array()
 
 
 ## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).

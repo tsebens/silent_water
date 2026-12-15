@@ -439,41 +439,29 @@ static func drop(plan: RockCarvePlan, u: float, v: float) -> float:
 	return tan(deg_to_rad(plan.style.run_slope_deg)) * maxf(plan.ip(u, plan.brow_v) - v, 0.0)
 
 
-## The drape's profiles (#2484): the brow at each sample (the rearmost face point of any cell there, smoothed), and the
-## box's back, a little past where the top, fallen at the run slope behind the brow, has gone under the ground (looked
-## for out to [constant HILL_REACH_M]; where it never does, as on a fin, the box stops [constant DRAPE_FIN_M] behind
-## the brow). The back takes the deepest within a few metres either side, so neighbouring blocks never stop short of
-## each other.
-static func drape(cs: Cells) -> void:
-	var plan: RockCarvePlan = cs.plan
+## The drape's profiles (#2484), from the plan alone so the rim cap shares them ([method RockRim.layout]): the brow at
+## each sample (where the face stands at the top's height, smoothed, as the cap's front), and the box's back, a little
+## past where the top, fallen at the run slope behind the brow, has gone under the ground (looked for out to
+## [constant HILL_REACH_M]). Where the ground falls away under the box's own bottom first (a fin) the box stops there,
+## and where neither happens [constant DRAPE_FIN_M] behind the brow. The back takes the deepest within a few metres
+## either side, so neighbouring blocks never stop short of each other. Kept on the plan.
+static func drape_profile(plan: RockCarvePlan) -> void:
+	if not plan.brow_v.is_empty():
+		return
 	var n: int = plan.n_l
-	var brow: PackedFloat32Array = PackedFloat32Array()
-	brow.resize(n)
-	brow.fill(INF)
-	for c: Cell in cs.list:
-		for x: Vector2 in c.p:
-			var xb: Vector2 = cs.bend(x)
-			var i: int = plan.iu(xb.x)
-			brow[i] = minf(brow[i], plan.wall(xb.x) + zfront(plan, c, x))
-	var last: float = 0.0
-	for i: int in n:  # fill samples no cell reached from the last that one did
-		if is_finite(brow[i]):
-			last = brow[i]
-		else:
-			brow[i] = last
-	brow = plan._smooth(brow, 4.0)
+	var vt: PackedFloat32Array = PackedFloat32Array()
+	vt.resize(n)
 	for i: int in n:
-		brow[i] -= 0.5
-	cs.brow_v = brow
-	plan.brow_v = brow
+		vt[i] = plan.wall_u[i] - plan.tanb * (plan.top_slab[i] - plan.foot)
+	var brow: PackedFloat32Array = plan._smooth(vt, 3.0 * plan.ds)
 	var tn: float = tan(deg_to_rad(plan.style.run_slope_deg))
 	var back: PackedFloat32Array = PackedFloat32Array()
 	back.resize(n)
 	for i: int in n:
 		var u: float = plan.us[i]
 		var top: float = plan.top_slab[i]
-		var b: float = brow[i] - DRAPE_FIN_M
 		var bot: float = plan.bot_slab[i]
+		var b: float = brow[i] - DRAPE_FIN_M
 		var v: float = brow[i] - 1.0
 		while v > brow[i] - HILL_REACH_M:
 			var g: float = plan.nat(u, v)
@@ -486,13 +474,21 @@ static func drape(cs: Cells) -> void:
 			v -= 1.0
 		back[i] = b
 	var k_reach: int = maxi(1, roundi(4.0 / plan.ds))
-	cs.back_v.resize(n)
+	plan.back_v.resize(n)
 	for i: int in n:
 		var m: float = INF
 		for k: int in range(-k_reach, k_reach + 1):
 			var j: int = posmod(i + k, n) if plan.closed else clampi(i + k, 0, n - 1)
 			m = minf(m, back[j])
-		cs.back_v[i] = m
+		plan.back_v[i] = m
+	plan.brow_v = brow
+
+
+## The drape on a formation's cells: its profiles ([method drape_profile]).
+static func drape(cs: Cells) -> void:
+	drape_profile(cs.plan)
+	cs.brow_v = cs.plan.brow_v
+	cs.back_v = cs.plan.back_v
 
 
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].

@@ -231,6 +231,10 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		top_abs[i] = p.base[i] + p.top[i]
 		vt[i] = p.wall[i] - p.tanb * (p.top[i] - p.foot_min)
 	cap.front = plan._smooth(vt, 3.0 * ds)
+	var draped: bool = plan.style.drape  # the spike's route (#2484): the cap lies on the box, the drape fits it
+	if draped:
+		RockCarve.drape_profile(plan)
+		cap.front = plan.brow_v
 	var front: PackedFloat32Array = cap.front
 	# The ground the cap lies on: the carved rock's own top behind the face, as far back as the carve reaches, then the
 	# ground as it was (the guide runs along the middle of the wall, so the old slope lies under the rock's top). The
@@ -293,6 +297,9 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 			wcap[i] = minf(wcap[i], maxf(0.8 * (front[i] - stop[i]) - 6.0, 0.0))
 			wback[i] = front[i] - stop[i] - 3.0
 		wcap[i] = minf(wcap[i], 0.8 * wsq[i])
+		if draped:  # back to the box's back, wherever the ground lies
+			wback[i] = INF
+			wcap[i] = minf(maxf(1.7 * rim_w, 12.0) * p.w[i], maxf(front[i] - plan.back_v[i], 0.0))
 		wmax = maxf(wmax, wcap[i])
 	wmax += 6.0
 	# The slabs: a stack of a few large plates over the top, overlapping (#2470). The lowest lies at the face's top; each
@@ -436,6 +443,17 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		if ConvexSolid.area(ConvexSolid.ccw(xz)) > STRETCH * ar:  # fanned out behind a nose: a wedge, not a slab
 			if not halve.call(c):
 				why["fanned"] = int(why.get("fanned", 0)) + 1
+			continue
+		if draped:  # on the box's flat top, each level a bed higher
+			var s_d: Slab = Slab.new()
+			s_d.uw = q
+			s_d.top = floorf((ip(p, um, top_abs) + RIM_OVER_M) / bed_m + 0.5) * bed_m + level_of[c.tag] * bed_m - c.d
+			s_d.shows = true
+			s_d.u = um
+			s_d.bev = c.bev
+			s_d.id = cap.slabs.size()
+			cap.slabs.append(s_d)
+			cap.back = maxf(cap.back, ConvexSolid.box(q).w)
 			continue
 		var g: PackedFloat32Array = PackedFloat32Array()
 		for x: Vector2 in q:
@@ -597,6 +615,7 @@ static func slab_faces(p: RockCut.Profile, cap: Cap, style: RockCarveStyle, s: S
 	var top_pts: PackedVector2Array = PackedVector2Array()  # the top's outline, inset
 	var ring: PackedVector2Array = PackedVector2Array()  # the edge below it
 	var ring_chip: Array[bool] = []
+	var ring_w: PackedFloat32Array = PackedFloat32Array()  # how far back each lies
 	for a: int in n:
 		var pt: Vector2 = xz[a]
 		var inw: Vector2 = (cen - pt).normalized()
@@ -613,18 +632,24 @@ static func slab_faces(p: RockCut.Profile, cap: Cap, style: RockCarveStyle, s: S
 			ring.append(a1)
 			ring_chip.append(true)
 			ring_chip.append(false)
+			ring_w.append(s.uw[a].y)
+			ring_w.append(s.uw[a].y)
 		else:
 			top_pts.append(pt + inw * bw)
 			ring.append(pt)
 			ring_chip.append(false)
+			ring_w.append(s.uw[a].y)
 	var hy: Callable = func(q: Vector2) -> float: return s.top + (q - cen).dot(cap.dip)
+	# Draped (#2484): each corner falls at the run slope with how far back it lies (its own outline's w).
+	var tn: float = tan(deg_to_rad(style.run_slope_deg)) if style.drape else 0.0
 	var m: int = top_pts.size()
 	var tp: PackedVector3Array = PackedVector3Array()
 	var md: PackedVector3Array = PackedVector3Array()
 	var lo: PackedVector3Array = PackedVector3Array()
 	for k: int in m:
-		tp.append(Vector3(top_pts[k].x, hy.call(top_pts[k]) as float, top_pts[k].y))
-		md.append(Vector3(ring[k].x, (hy.call(ring[k]) as float) - bw, ring[k].y))
+		var dk: float = tn * ring_w[k]
+		tp.append(Vector3(top_pts[k].x, (hy.call(top_pts[k]) as float) - dk, top_pts[k].y))
+		md.append(Vector3(ring[k].x, (hy.call(ring[k]) as float) - bw - dk, ring[k].y))
 		lo.append(md[k] - Vector3(0.0, SIDE_M, 0.0))
 	var centre: Vector3 = Vector3(cen.x, s.top - 0.5 * SIDE_M, cen.y)
 	var faces: Array[RockCarve.RockFace] = []

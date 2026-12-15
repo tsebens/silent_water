@@ -295,6 +295,10 @@ static func place_top(cs: RockCarve.Cells, prof: RockCut.Profile) -> Array[Rock]
 			top = maxf(top, sl.top + (at - cen[t]).dot(cap.dip))
 		if not is_finite(top):
 			continue
+		if cs.plan.style.drape:  # the plates fall with the drape (#2484)
+			top -= tan(deg_to_rad(cs.plan.style.run_slope_deg)) * q.y
+		if not is_finite(top):
+			continue
 		var at: Vector2 = cap.xz(prof, q.x, q.y)
 		var r: Rock = Rock.new()
 		r.u = q.x
