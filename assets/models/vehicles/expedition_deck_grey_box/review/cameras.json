@@ -110,5 +110,117 @@
   "fov": 45.0,
   "light": "white",
   "reach": 80
+ },
+ {
+  "name": "layout_terraces",
+  "pos": [
+   -10.6,
+   5.5,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   3.5,
+   0.0
+  ],
+  "fov": 75.0,
+  "light": "white",
+  "reach": 80
+ },
+ {
+  "name": "eye_level",
+  "pos": [
+   -9.5,
+   1.7,
+   -2.0
+  ],
+  "look_at": [
+   0.0,
+   3.0,
+   4.0
+  ],
+  "fov": 85.0,
+  "light": "white",
+  "reach": 60
+ },
+ {
+  "name": "map_table_to_sub",
+  "pos": [
+   -5.9,
+   4.6,
+   11.6
+  ],
+  "look_at": [
+   0.0,
+   2.5,
+   -10.8
+  ],
+  "fov": 75.0,
+  "light": "white",
+  "reach": 60
+ },
+ {
+  "name": "plan_deck",
+  "pos": [
+   0.0,
+   2.0,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 40.0,
+  "light": "white",
+  "reach": 80
+ },
+ {
+  "name": "plan_lower",
+  "pos": [
+   0.0,
+   4.0,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 40.0,
+  "light": "white",
+  "reach": 80
+ },
+ {
+  "name": "plan_mid",
+  "pos": [
+   0.0,
+   5.8,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 40.0,
+  "light": "white",
+  "reach": 80
+ },
+ {
+  "name": "plan_top",
+  "pos": [
+   0.0,
+   6.9,
+   0.0
+  ],
+  "look_at": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "ortho": 40.0,
+  "light": "white",
+  "reach": 80
  }
 ]
