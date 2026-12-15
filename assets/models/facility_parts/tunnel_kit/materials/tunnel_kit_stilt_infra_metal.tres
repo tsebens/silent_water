@@ -1,0 +1,21 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://ddxmefsxvdgng"]
+
+[ext_resource type="Texture2D" uid="uid://cdrjvaxqa4n6v" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_stilt_normal.png" id="1_fn67s"]
+[ext_resource type="Texture2D" uid="uid://t1wx2v13hgru" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_stilt_ao.png" id="2_k4t27"]
+[ext_resource type="Texture2D" uid="uid://b0281cfhffagu" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_stilt_edges.png" id="3_mooxg"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="4_j0dk1"]
+[ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_rqv15"]
+
+[resource]
+script = ExtResource("5_rqv15")
+parent = ExtResource("4_j0dk1")
+overrides = {
+&"ao_map": ExtResource("2_k4t27"),
+&"baked_normal": ExtResource("1_fn67s"),
+&"edge_map": ExtResource("3_mooxg"),
+&"tile": 25.1
+}
+shader_parameter/baked_normal = ExtResource("1_fn67s")
+shader_parameter/ao_map = ExtResource("2_k4t27")
+shader_parameter/edge_map = ExtResource("3_mooxg")
+shader_parameter/tile = 25.1

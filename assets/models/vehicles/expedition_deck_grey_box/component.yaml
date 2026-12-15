@@ -1,0 +1,128 @@
+slug: expedition_deck_grey_box
+group: vehicles
+kind: hull
+summary: 'Expedition ship operational deck grey box: a 22 x 38 m hall with a sloped roof (skylight openings either
+  side of the gantry, none over it), the moon pool sunk at the bow end (one size parameter) closed by a four-leaf
+  iris, the overhead gantry rail with its trolley, hook and module arm, and at the stern end three terraces (lower
+  with lockers, gear wall, workbench; mid with the map table, display and railing; a glass-walled science lab over
+  the lower one) linked by stairs, a maintenance terminal facing the sub, the launch gathering point, and opening-only
+  doorways (galley, berths, toilets, bridge stairs). Plain blocks; anchors for the pool, the iris, the rail ends,
+  the arm mount, the arm''s targets, each station, each doorway, each level and the gathering point.'
+tags:
+- expedition ship
+- deck
+- hall
+- moon pool
+- iris
+- gantry
+- arm
+- skylight
+- terrace
+- stairs
+- lab
+- map table
+- doorway
+- grey box
+uses: []
+scene: res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box.tscn
+behaviour:
+  script: null
+anchors:
+- arm_mount
+- arm_target_heavy_0
+- arm_target_heavy_1
+- arm_target_scout_0
+- arm_target_scout_1
+- arm_target_workhorse_0
+- arm_target_workhorse_1
+- doorway_berths
+- doorway_bridge_stairs
+- doorway_galley
+- doorway_toilets
+- gantry_rail_end
+- gantry_rail_start
+- gathering_point
+- iris
+- level_deck
+- level_lower
+- level_mid
+- level_top
+- pool
+- station_contract_terminal
+- station_dive_suit_lockers
+- station_gear_wall
+- station_maintenance_terminal
+- station_map_display
+- station_map_table
+- station_science_lab_bench
+- station_workbench
+program: assets/models/vehicles/expedition_deck_grey_box/program.yaml
+mount: 'hall frame: bow toward -Z, +X starboard, Y up; origin on the floor at the hall''s centre; metres'
+size_m:
+- 22.8
+- 11.3
+- 38.8
+triangles: 1744
+triangle_budget: 10000000
+fit_report:
+  pool_m:
+  - 11.6
+  - 13.6
+  workhorse:
+    size_m:
+    - 3.8
+    - 10.0
+    - 3.0
+    side_gap_m: 3.9
+    end_gap_m: 1.7999999999999998
+    lift_clear_m: 3.5
+    arm_dist_m:
+    - 5.36
+    - 4.37
+  scout:
+    size_m:
+    - 3.0
+    - 8.0
+    - 4.6
+    side_gap_m: 4.3
+    end_gap_m: 2.8
+    lift_clear_m: 1.9000000000000004
+    arm_dist_m:
+    - 3.82
+    - 2.72
+  heavy:
+    size_m:
+    - 11.0
+    - 13.0
+    - 5.7
+    side_gap_m: 0.2999999999999998
+    end_gap_m: 0.2999999999999998
+    lift_clear_m: 0.7999999999999998
+    arm_dist_m:
+    - 3.58
+    - 1.79
+  far_end:
+    top_x_from_m: 3.7
+    stairs:
+      deck_to_lower:
+        steps: 6
+        riser_m: 0.2
+        run_m: 1.8
+      deck_to_mid:
+        steps: 15
+        riser_m: 0.2
+        run_m: 4.5
+      mid_to_top:
+        steps: 9
+        riser_m: 0.2
+        run_m: 2.7
+    least_head_clearance_m: 2.27
+built_by: tools/cadkit/scenes/expedition_deck_grey_box.py
+files:
+- component.yaml
+- expedition_deck_grey_box.glb
+- expedition_deck_grey_box.tscn
+- expedition_deck_grey_box_fittings.glb
+- expedition_deck_grey_box_terraces.glb
+- review/.gdignore
+- review/cameras.json

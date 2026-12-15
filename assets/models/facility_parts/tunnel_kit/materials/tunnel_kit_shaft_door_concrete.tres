@@ -1,0 +1,19 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" format=3 uid="uid://dbl5hvu3m6g4t"]
+
+[ext_resource type="Texture2D" uid="uid://cnrf5ohr7t6md" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door_normal.png" id="1_vuslu"]
+[ext_resource type="Texture2D" uid="uid://behjd5116rptx" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door_ao.png" id="2_gykxa"]
+[ext_resource type="Texture2D" uid="uid://b7tsg26p7qb6f" path="res://assets/models/facility_parts/tunnel_kit/tunnel_kit_shaft_door_edges.png" id="3_4qqgc"]
+[ext_resource type="Material" path="res://assets/palette/looks/concrete_cast.tres" id="4_higsm"]
+[ext_resource type="Script" uid="uid://spoq3di31eft" path="res://src/palette/material_instance.gd" id="5_6s445"]
+
+[resource]
+script = ExtResource("5_6s445")
+parent = ExtResource("4_higsm")
+overrides = {
+&"ao_map": ExtResource("2_gykxa"),
+&"baked_normal": ExtResource("1_vuslu"),
+&"edge_map": ExtResource("3_4qqgc")
+}
+shader_parameter/baked_normal = ExtResource("1_vuslu")
+shader_parameter/ao_map = ExtResource("2_gykxa")
+shader_parameter/edge_map = ExtResource("3_4qqgc")

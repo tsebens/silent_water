@@ -89,6 +89,20 @@ Interior surfaces (hull shell, deck, hatch and fittings) share one procedural ma
 | `metallic_amount`, `roughness_amount` | per part | Surface response |
 | `walkway_height` | 0.35 | Local height (m) below which floor wear builds up |
 
+## The expedition ship
+
+The operational deck's concept is locked in `assets/models/concepts/expedition_ship/deck/concept/` (Tristan,
+2026-12-14, #2453). The deck is **home base**: bright, calm, pleasant and appealing, deliberately distinct from the
+dark, oppressive dives, while still a competent working ship.
+
+- **Light:** daylight through skylights in the sloped ceiling panels, mixed with warm-white interior light. Light
+  wear only; never dingy or cave-like.
+- **Colour adds texture.** Cream and off-white panels between forest-green structural ribs; signal-yellow railings,
+  green-teal lockers, oxide-red safety points, a slate-blue gantry, colour-banded conduit, a few plants. Use
+  **several distinct hues, not only orange** (Tristan, 2026-12-14); orange stays on the sub and safety details.
+  Cyan stays reserved for information.
+- **Layout:** open plan, asymmetric, with varied levels; the sub and the map table are the two focal points.
+
 ## Props and equipment
 
 Props inside the sub follow the sub. They're compact and purposeful, matching its satin finish and lighting, with heavy-duty modular parts and a clear function at a glance.
