@@ -244,8 +244,11 @@ static func _strip(section: Dictionary, edge: Vector2, ao: Vector2) -> Array[Ima
 		for y: int in range(h):
 			edge_img.set_pixel(x, y, Color(e, e, e))
 			ao_img.set_pixel(x, y, Color(o, o, o))
-	var normal_img: Image = Image.create(4, 4, false, Image.FORMAT_RGB8)
-	normal_img.fill(Color(0.5, 0.5, 1.0))
+	# A flat tangent-space normal, (0, 0, 1) packed: data, not a colour.
+	var flat: PackedByteArray = PackedByteArray()
+	for k: int in range(16):
+		flat.append_array(PackedByteArray([128, 128, 255]))
+	var normal_img: Image = Image.create_from_data(4, 4, false, Image.FORMAT_RGB8, flat)
 	var out: Array[ImageTexture] = []
 	for img: Image in [edge_img, ao_img, normal_img]:
 		img.generate_mipmaps()
