@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_v7ho3"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_wki74"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_bksa8"]
+
+[sub_resource type="Resource" id="Resource_hf0rs"]
+script = ExtResource("1_v7ho3")
+a = &"airlock"
+b = &"corridor"
+kind = &"watertight"
+width_m = 1.4
+
+[sub_resource type="Resource" id="Resource_0fh0a"]
+script = ExtResource("1_v7ho3")
+a = &"corridor"
+b = &"suit_store"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_1bjxt"]
+script = ExtResource("1_v7ho3")
+a = &"airlock"
+b = &"suit_store"
+kind = &"watertight"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_y60gb"]
+script = ExtResource("2_wki74")
+id = &"airlock"
+role = &"airlock"
+min_cells = Vector2i(12, 8)
+max_cells = Vector2i(16, 12)
+zone = &"dock_airlock"
+
+[sub_resource type="Resource" id="Resource_47emn"]
+script = ExtResource("2_wki74")
+id = &"corridor"
+role = &"hall"
+min_cells = Vector2i(12, 8)
+max_cells = Vector2i(14, 16)
+passage = true
+
+[sub_resource type="Resource" id="Resource_64h1j"]
+script = ExtResource("2_wki74")
+id = &"suit_store"
+role = &"dive_locker"
+min_cells = Vector2i(4, 8)
+max_cells = Vector2i(6, 16)
+
+[resource]
+script = ExtResource("3_bksa8")
+id = &"dock_suit_store"
+kind = &"dock"
+rooms = Array[ExtResource("2_wki74")]([SubResource("Resource_y60gb"), SubResource("Resource_47emn"), SubResource("Resource_64h1j")])
+doors = Array[ExtResource("1_v7ho3")]([SubResource("Resource_hf0rs"), SubResource("Resource_0fh0a"), SubResource("Resource_1bjxt")])
+port_rooms = Array[StringName]([&"airlock", &"corridor"])
+levels = PackedStringArray("z(airlock x(corridor suit_store))")
