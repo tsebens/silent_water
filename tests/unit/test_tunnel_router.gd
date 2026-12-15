@@ -3,7 +3,7 @@ extends TestCase
 ## the kit's physical rules. Facing sockets in line join straight; offset ones curve, never tighter than the turn
 ## radius, straight out of each port; a structure in the way is gone round; a rise is ramped, then shafted (never less
 ## than the shortest shaft), and refused past the tallest; a tunnel sinks into sediment but not into rock. The routes go
-## into the program, which checks them, and into the late pads as cuts.
+## into the program, which checks them, and into the late pads as cuts. A cliff at a port takes a shaft at the port.
 
 const LIBRARY: StructureLibrary = preload("res://assets/station_gen/library.tres")
 const SITING: SitingRules = preload("res://assets/station_gen/siting.tres")
@@ -209,3 +209,29 @@ func test_tunnels_are_cut_into_the_ground() -> void:
 		for st: TerrainStamp in cuts:
 			covered = covered or st.rect.has_point(q)
 		expect(covered, "the centre line at %s is cut" % q)
+
+
+## Rock rising 5 m just past a port, too steep to ramp out of, with the far port round a corner: the shaft has to stand
+## at the near port, so the plan is made again with a longer straight out of it (#2474).
+func test_a_cliff_at_a_port_takes_a_shaft_at_the_port() -> void:
+	var spots: Array[StationSiter.Spot] = _pair(16.0, 9.0, FLOOR_Y + 5.0)
+	var ground: TerrainGrid = TerrainGrid.create(200, 200, 1.0, GROUND_Y)
+	for j: int in range(200):
+		for i: int in range(200):
+			if ground.cell_to_world(i, j).x >= 18.0:
+				ground.set_cell(i, j, GROUND_Y + 5.0)
+	var router: TunnelRouter = TunnelRouter.make(_kit(), ground, Vector2(30.0, 0.0), 80.0, spots, SITING)
+	var r: TunnelRouter.Route = router.link(&"habitat_1", &"lab_1", 60.0)
+	expect(r != null, "routed: %s" % router.reason)
+	if r == null:
+		return
+	var path: TunnelPath = r.path()
+	_expect_physical(path, "the cliff route")
+	expect(r.shaft_m >= _kit().shaft_min_m - 0.01, "a shaft takes the cliff: %.2f m" % r.shaft_m)
+	var shafts: Array = path.shafts()
+	expect_eq(shafts.size(), 1, "one shaft")
+	if shafts.size() == 1:
+		expect(float(shafts[0][0]) < _kit().shaft_run_m(), "at the port: %.1f m out" % float(shafts[0][0]))
+	var run: float = path.pieces[0].length
+	expect(run >= _kit().shaft_run_m() - 0.01, "the port's run is long enough for it: %.1f" % run)
+	expect_eq(_program(spots, router.routes).problems(LIBRARY), PackedStringArray(), "program problems")

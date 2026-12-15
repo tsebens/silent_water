@@ -23,7 +23,10 @@ extends RefCounted
 ## floors, bending only where the ground makes it (as a cable lies taut and touches down only where it must). Where no
 ## such floor exists, one shaft takes the rise: at least [member TunnelKit.shaft_min_m] and at most
 ## [member TunnelKit.shaft_max_m], on a straight, level for [member TunnelKit.shaft_length_m] round it; the shortest
-## shaft that works is chosen. The route holds when it is no longer than the link allows, with
+## shaft that works is chosen. Where the ground rises too steeply out of a port for any ramp (a dock at a cliff's
+## foot), the shaft has to stand at the port itself, so when the floor cannot be settled the plan is made again with
+## a port's straight run long enough for one ([method TunnelKit.shaft_run_m]): the far port's, the near port's, then
+## both (#2474). The route holds when it is no longer than the link allows, with
 ## [member TunnelKit.detour_max] for going round what is in the way. Socket pairs are tried nearest first. Same inputs
 ## give the same routes.
 
@@ -34,6 +37,9 @@ const HEADINGS: int = 16
 const SAMPLE_M: float = 0.5
 ## Slack (m) in the search's test that the ground is within reach of a floor: the floor's own fit is exact.
 const GROUND_SLACK_M: float = 0.5
+
+## [member reason] when no floor, ramp or shaft, fits the plan.
+const SHAFT_FAILS: String = "too steep for a shaft"
 
 const FREE: int = 1
 const CLOSED: int = 2
@@ -101,8 +107,12 @@ var routes: Array[Route] = []
 var used: Dictionary = {}
 ## Why the last [method link] failed.
 var reason: String = ""
+## When above 0, the search's budget instead of [member TunnelKit.max_expansions]: the siter's checks while placing
+## give up sooner than the final routing (#2474).
+var expansion_cap: int = 0
 
 # Per-route search state.
+var _run: Vector2
 var _origin: Vector2i
 var _size: Vector2i
 var _cells: PackedByteArray
@@ -159,15 +169,22 @@ func link(a_slot: StringName, b_slot: StringName, max_length_m: float) -> Route:
 		return null
 	pairs.sort_custom(func(x: Array, y: Array) -> bool: return StationSiter._less(x.slice(0, 3), y.slice(0, 3)))
 	var reasons: PackedStringArray = PackedStringArray()
+	var long_run: float = kit.shaft_run_m()
+	var runs: Array[Vector2] = [Vector2(kit.port_run_m, kit.port_run_m), Vector2(kit.port_run_m, long_run),
+		Vector2(long_run, kit.port_run_m), Vector2(long_run, long_run)]
 	for i: int in range(mini(kit.pair_tries, pairs.size())):
-		var r: Route = _route(a, pairs[i][3] as StructureSocket, b, pairs[i][4] as StructureSocket, max_length_m)
-		if r != null:
-			routes.append(r)
-			_use(a.slot, r.a_socket)
-			_use(b.slot, r.b_socket)
-			return r
-		if not reasons.has(reason):
-			reasons.append(reason)
+		for run: Vector2 in runs:
+			var r: Route = _route(a, pairs[i][3] as StructureSocket, b, pairs[i][4] as StructureSocket, max_length_m, run)
+			if r != null:
+				routes.append(r)
+				_use(a.slot, r.a_socket)
+				_use(b.slot, r.b_socket)
+				return r
+			if not reasons.has(reason):
+				reasons.append(reason)
+			# Only a floor that could not be settled asks for a shaft at a port.
+			if run == runs[0] and reason != SHAFT_FAILS:
+				break
 	reason = ", ".join(reasons)
 	return null
 
@@ -192,13 +209,16 @@ func _socket(e: End, so: StructureSocket) -> Vector2:
 	return (StationSiter.socket_world(e.def, e.centre, e.turns, so) * 100.0).round() * 0.01
 
 
-func _route(a: End, sa: StructureSocket, b: End, sb: StructureSocket, max_length_m: float) -> Route:
+## The tunnel from socket [param sa] of [param a] to [param sb] of [param b], leaving each port straight for
+## [param run] (m: a's, b's), or null with [member reason] set.
+func _route(a: End, sa: StructureSocket, b: End, sb: StructureSocket, max_length_m: float, run: Vector2) -> Route:
 	var pa: Vector2 = _socket(a, sa)
 	var pb: Vector2 = _socket(b, sb)
 	var ua: Vector2 = StationSiter.socket_facing(sa, a.turns).normalized()
 	var fb: Vector2 = StationSiter.socket_facing(sb, b.turns).normalized()
-	var start: Vector2 = pa + ua * kit.port_run_m
-	var goal: Vector2 = pb + fb * kit.port_run_m
+	var start: Vector2 = pa + ua * run.x
+	var goal: Vector2 = pb + fb * run.y
+	_run = run
 	_a = a
 	_b = b
 	_start = start
@@ -215,7 +235,7 @@ func _route(a: End, sa: StructureSocket, b: End, sb: StructureSocket, max_length
 	if not _stub_clear(pa, start, a) or not _stub_clear(pb, goal, b):
 		reason = "a port is blocked"
 		return null
-	var limit: float = max_length_m * kit.detour_max - 2.0 * kit.port_run_m
+	var limit: float = max_length_m * kit.detour_max - run.x - run.y
 	var pieces: Array[TunnelPath.Piece] = []
 	# Facing ports twice the port run apart: the two runs meet, and the tunnel is one straight.
 	var met: bool = start.distance_to(goal) < 0.01 and ua.dot(-fb) > 0.999
@@ -294,7 +314,7 @@ func _search(start: Vector2, u_start: Vector2, goal: Vector2, u_goal: Vector2, l
 		var h: int = s % HEADINGS
 		var u: Vector2 = _heading(h)
 		expanded += 1
-		if expanded > kit.max_expansions:
+		if expanded > (expansion_cap if expansion_cap > 0 else kit.max_expansions):
 			reason = "route search gave up"
 			return []
 		# Try to finish: the shortest clear Dubins curve onto the far port.
@@ -573,7 +593,7 @@ func _free_at(p: Vector2) -> bool:
 			# Ground the floor could never meet: higher than a ramp could climb from the nearer socket (level through
 			# its collar), or deeper than the stilts reach below the lower floor. The floor's own fit decides the
 			# rest; this only keeps the search off ground no floor could follow.
-			var from_port: float = minf(c.distance_to(_start), c.distance_to(_goal)) + kit.port_run_m
+			var from_port: float = minf(c.distance_to(_start) + _run.x, c.distance_to(_goal) + _run.y)
 			closed = not within_reach(kit, _ground_at(c), from_port, _lo, _hi)
 		_cells[i] = CLOSED if closed else FREE
 	return _cells[i] == FREE
@@ -695,7 +715,7 @@ func settle(path: TunnelPath, fa: float, fb: float) -> PackedVector2Array:
 			if best.is_empty() or key[0] < best[0][0] - 1e-6 or (absf(key[0] - best[0][0]) <= 1e-6 and key[1] < best[0][1]):
 				best = [key, c, jump, lb, rb, kl, kr]
 	if best.is_empty():
-		reason = "too steep for a shaft"
+		reason = SHAFT_FAILS
 		return PackedVector2Array()
 	var c2: int = best[1]
 	var jump2: float = best[2]
@@ -716,7 +736,7 @@ func settle(path: TunnelPath, fa: float, fb: float) -> PackedVector2Array:
 	var left: PackedFloat64Array = _fit(s.slice(0, kl2 + 1), l_lo, l_hi, _grade(s, 0, kl2, kit.port_level_m, s[kl2], fa, below), m)
 	var right: PackedFloat64Array = _fit(s.slice(kr2), r_lo, r_hi, _grade(s, kr2, n - 1, s[kr2], length - kit.port_level_m, below + jump2, fb), m)
 	if left.is_empty() or right.is_empty():
-		reason = "too steep for a shaft"
+		reason = SHAFT_FAILS
 		return PackedVector2Array()
 	var f: PackedFloat64Array = left
 	for i: int in range(kl2 + 1, kr2):

@@ -79,6 +79,12 @@ func floor_low(ground_y: float, sediment_m: float) -> float:
 	return ground_y + slab_m - sink(sediment_m)
 
 
+## A port's straight run long enough for a shaft to stand at the port: past the collar's level floor, a shaft's
+## length (#2474).
+func shaft_run_m() -> float:
+	return maxf(port_run_m, port_level_m + shaft_length_m + 0.5)
+
+
 ## True when a tunnel [param length_m] long (socket to socket on plan) can make a rise of [param rise_m] (either
 ## way): by ramps alone, or by one shaft between [member shaft_min_m] and [member shaft_max_m] with ramps taking the
 ## rest. Between those, a rise too steep to ramp but too short for a shaft, it cannot.

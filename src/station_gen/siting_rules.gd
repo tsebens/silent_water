@@ -12,6 +12,13 @@ extends Resource
 @export var gap_m: float = 4.0
 ## Attempts on each ladder rung, each with a fresh random stream.
 @export var tries_per_rung: int = 6
+## How many of a slot's best-scoring spots may be tried with the tunnel router before the slot fails: the first
+## whose required tunnels route takes it (#2474).
+@export var route_checks: int = 8
+## The tunnel search's budget (states expanded) in those checks: a route that takes more is not worth waiting for
+## there: a route the siter can use is nearly always a clear curve onto the far port, found at once, and a search
+## that fails would run to the final routing's whole budget (#2474).
+@export var route_check_expansions: int = 2500
 ## Weight of the seeded randomness against the score, so a site is not always laid out the same way.
 @export var noise: float = 1.5
 @export_group("Ground")
@@ -56,6 +63,9 @@ extends Resource
 @export var feature_falloff: float = 0.1
 ## Penalty per metre from the site's centre.
 @export var centre_weight: float = 0.02
+## Per metre from the site's centre, for a structure that a slot still to place must keep apart from (or that must
+## keep apart from one still to place): it goes out toward the edge and leaves the far side for the other (#2474).
+@export var apart_edge_weight: float = 0.15
 @export_group("Fallback")
 ## The structure placed alone on the ladder's last rung: a self-contained small station that fits any site the
 ## terrain gives.

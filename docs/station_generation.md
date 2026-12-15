@@ -105,7 +105,7 @@ Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32
   | --- | --- |
   | Width | 3.1 m over the ribs; 2.4 m clear, 2.6 m headroom |
   | Keep-out from other structures and tunnels | 1 m |
-  | Straight out of a port | 2 m, the floor level for the first 1 m (the collar) |
+  | Straight out of a port | 2 m, the floor level for the first 1 m (the collar); 4.5 m where a shaft must stand at the port |
   | Tightest curve | 6 m radius on the centre line |
   | Steepest ramp | 0.15 |
   | Shaft | 3 to 10 m tall (no shorter: a short ladder well looks wrong), on 3 m of level straight |
@@ -115,17 +115,20 @@ Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32
   | Routed length | up to 1.5 × the link's limit |
 
 - **The router** (`TunnelRouter`, `src/station_gen/tunnel_router.gd`) runs after every slot of an attempt is placed. It finds the plan first, then the floor along it.
-  - **Order.** Required links first, then nearest first. A link may use any free tunnel socket pair, nearest first; a socket joins one tunnel.
+  - **Order.** Required links as their structures are placed (see "In siting"), the optional ones after, nearest first. A link may use any free tunnel socket pair, nearest first; a socket joins one tunnel.
   - **Plan.** Each tunnel leaves its port straight for 2 m. Between the two ports' ends a hybrid A* searches positions (kept on the 0.5 m grid) and 16 headings: from each state it steps 1 m straight or curves a sixteenth of a turn either way at the turn radius, costing metres plus 4 m per quarter turn. It tries to finish with the shortest clear Dubins path (curve, straight, curve) onto the far port. The plan is kept as a polyline whose corners are rounded at the turn radius (`TunnelPath`); a bend past 90° is split into corners of no more than 90°.
   - **What closes a position.**
     - Coming within the keep-out of another structure, a dock's approach or a tunnel already routed.
     - Touching either structure being joined. Siting keeps only 4 m between structures, so a tunnel may run along the wall of a structure it joins. Structures are tested at the exact point, not the cell.
     - Leaving the site (its radius plus 12 m).
     - Ground no floor could follow: higher than a ramp could climb from the nearer socket, or deeper than the stilts reach.
+  - **A shaft at the port** (#2474). Where the ground rises too steeply out of a port for any ramp (a dock at a cliff's foot, with rock that can't be sunk into), the floor can only be settled with a shaft right at the port, and a shaft needs a straight. When the floor cannot be settled, the plan is made again with a longer straight out of a port (`TunnelKit.shaft_run_m`: the collar plus a shaft, 4.5 m): the far port, the near port, then both.
   - **Ground.** The router reads the 10 m macro height and the sediment grid, with each structure's late pad applied (`StationPads.structure_stamps`), so a tunnel meets the ground the pads leave by a structure.
   - **Floor.** Every 0.5 m along the plan the floor must stand no lower than the ground across the tunnel's width less what it may sink, and no higher than the tallest stilts. It is level through each collar and never steeper than the steepest ramp. Within those bounds it keeps to the straight grade between the two floors and bends only where the ground makes it, as a cable lies taut and touches down only where it must. Where no such floor exists, one shaft takes the rise: the shortest one that works (at least 3 m), on a straight, nearest the middle, with the floor level for half its 3 m either side. Past the tallest shaft the link fails ("too steep for a shaft").
 - **On the ladder.** An attempt whose required tunnel cannot be routed fails like one whose slot cannot be placed: it counts as the rejection "tunnel not routed", and the next try or rung follows. An optional tunnel that cannot be routed is dropped and noted in `StationSiter.Result.dropped`.
-- **In siting.** Before a structure is kept, each required link to a structure already placed must be climbable over the straight distance between their sockets (`TunnelKit.climbable`: a ramp alone, or a shaft of 3 to 10 m with ramps taking the rest; a rise too steep to ramp but too short for a shaft is not), and the shortest Dubins tunnel between some socket pair must clear both structures, the others placed and ground no floor could follow (`TunnelRouter.turnable`; rejection "no room for the tunnel to turn").
+- **In siting.** Before a structure is kept, each required link to a structure already placed must be climbable over the straight distance between their sockets (`TunnelKit.climbable`: a ramp alone, or a shaft of 3 to 10 m with ramps taking the rest; a rise too steep to ramp but too short for a shaft is not), and the shortest Dubins tunnel between some socket pair must clear both structures, the others placed and ground no floor could follow (`TunnelRouter.turnable`; rejection "no room for the tunnel to turn"). Those are quick filters. The candidates that pass are then tried with the router itself, best-scoring first and at most `route_checks` (8) of them: the first whose required tunnels to the structures already placed can be laid, clear of the tunnels laid before, takes the slot, and its tunnels are kept for the attempt (rejection "its tunnels would not route"; #2474). The router's final pass then lays only the optional links.
+- **Apart rules look ahead** (#2474). While a slot that must keep apart from a structure is still to place (the reactor from the habitat, 50 m, on a 45 m site), the structure it avoids scores `apart_edge_weight` (0.15) per metre from the centre, so it goes out toward the edge and leaves room across the site.
+- **Why a slot failed.** The siting log names the top three rejection reasons for a slot that found no spot, e.g. `could not place reactor_1 (too close to another structure 1316, outside the site 1224, apart rule 666)`.
 - **In the program** (`StationProgram` version 3), a tunnel holds its plan and its floor in whole centimetres: `path_cm` (the plan's vertices: the sockets and every corner), `radius_cm` (the turn radius its corners are rounded at) and `profile_cm` (knots of distance along the centre line and floor height; the floor is straight between knots, and a shaft is two knots at one distance). `Tunnel.path()` gives the `TunnelPath` the pads, the builder and the Station Lab all read. `problems()` checks:
   - the plan starts and ends on its sockets;
   - every corner can be rounded at the radius (the legs hold the curves, none turns past 171°);
@@ -182,6 +185,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.15 (#2457) | Tunnel segment kit: the 3D pieces and the builder (built) |
 | M32.18 (#2466) | Physical tunnel routing: turn radius, slope, sinking, shafts; the swept builder (built) |
 | M32.20 (#2471) | Tunnel run: UVs and wear masks from its section's edges (built) |
+| M32.21 (#2474) | Siting with the physical routing: the router tries the best spots, apart rules look ahead, shafts at ports (built) |
 
 ## Order of work
 
