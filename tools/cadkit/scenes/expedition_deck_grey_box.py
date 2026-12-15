@@ -1,10 +1,15 @@
-"""expedition_deck_grey_box: the expedition ship's operational deck as plain blocks (M38.1, #2476; concept #2467, look #2453),
+"""expedition_deck_grey_box: the expedition ship's operational deck as plain blocks (M38.1, #2476 and M38.2, #2477; concept #2467, look #2453),
 built from `assets/models/vehicles/expedition_deck_grey_box/program.yaml`.
 
 The hall (floor, side walls, bow and stern walls, sloped roof panels with skylight openings either side of the gantry and
 none over it), the moon pool sunk at the bow end with its shaft walls and the iris door closing it (four triangular leaves,
 flush with the deck), the overhead gantry (two rails hung from the roof, a trolley, the hook block) and the module arm.
 Plain blocks; palette roles are for legibility only. No behaviour.
+
+M38.2 adds the far end: three terraces climbing toward the stern (lower, mid, and the science lab over the lower one), three
+stair runs, a placeholder block per station, the maintenance terminal facing the sub, the launch gathering point (an open
+ring), and opening-only doorways cut through the walls. Each has an anchor. The checks: head clearance sampled over every
+walkable surface, stairs connect every level, no level cut off, the maintenance terminal sees the arm and the hung sub.
 
 Frame (the sub grey boxes'): bow toward -Z, +X starboard, Y up; origin on the hall floor, on the centreline, at the middle of
 the hall's length. Built in millimetres; the scene is in metres. The moon pool's size is one program parameter,
@@ -91,7 +96,8 @@ def derived(p: dict) -> dict:
     pool = (-pw / 2, pw / 2, z0, z0 + pl)
     return {"pool": pool, "pool_c": (0.0, (pool[2] + pool[3]) / 2),
             "slope": (h["ridge_height_m"] - h["wall_height_m"]) / (h["width_m"] / 2),
-            "arm_pivot": (0.0, g["rail_underside_y_m"] - g["arm_mount_drop_m"], (pool[2] + pool[3]) / 2 + g["arm_mount_dz_m"])}
+            "arm_pivot": (0.0, g["rail_underside_y_m"] - g["arm_mount_drop_m"], (pool[2] + pool[3]) / 2 + g["arm_mount_dz_m"]),
+            "lay": layout(p)}
 
 
 def roof_y(p: dict, x: float) -> float:
@@ -114,6 +120,8 @@ def hall_shell(p: dict, d: dict) -> bd.Shape:
         xa, xb = sorted((side * sk["x_from_m"], side * sk["x_to_m"]))
         for za, zb in sk["z_spans_m"]:
             shell = shell - bx(xa, xb, wh - 1.0, rh + 2.0, za, zb)
+    for name, dw in p["doorways"].items():
+        shell = shell - door_cut(p, dw)
     return shell
 
 
@@ -190,6 +198,318 @@ def mount_world(p: dict, d: dict, spec: dict) -> list[tuple[float, float, float]
     return [(cx + x, hang + y, cz + z) for x, y, z in spec["mount_points_m"]]
 
 
+def level_y(p: dict, name: str) -> float:
+    return 0.0 if name == "deck" else p["terraces"][name]["y_m"]
+
+
+def door_cut(p: dict, dw: dict) -> bd.Shape:
+    """The opening through a wall: the wall's thickness plus a little either side."""
+    h = p["hall"]
+    hw, L, t = h["width_m"] / 2, h["length_m"], h["wall_m"]
+    y0 = level_y(p, dw["level"])
+    y1, a0, a1 = y0 + dw["height_m"], dw["at_m"] - dw["width_m"] / 2, dw["at_m"] + dw["width_m"] / 2
+    if dw["wall"] == "port":
+        return bx(-hw - t - 0.1, -hw + 0.1, y0, y1, a0, a1)
+    if dw["wall"] == "starboard":
+        return bx(hw - 0.1, hw + t + 0.1, y0, y1, a0, a1)
+    return bx(a0, a1, y0, y1, L / 2 - 0.1, L / 2 + t + 0.1)
+
+
+def door_anchor(p: dict, dw: dict) -> tuple[float, float, float]:
+    h = p["hall"]
+    hw, L = h["width_m"] / 2, h["length_m"]
+    y, off = level_y(p, dw["level"]), 0.6
+    return {"port": (-hw + off, y, dw["at_m"]), "starboard": (hw - off, y, dw["at_m"]), "stern": (dw["at_m"], y, L / 2 - off)}[dw["wall"]]
+
+
+def stair(p: dict, st: dict) -> dict:
+    """A stair run: its footprint [x0, x1, z0, z1], the equal rise, and each step as (x0, x1, z0, z1, top y), solid down to `base`."""
+    tr = p["terraces"]
+    y0, y1 = level_y(p, st["from"]), level_y(p, st["to"])
+    n = math.ceil((y1 - y0) / tr["riser_max_m"] - 1e-9)
+    riser, run, w = (y1 - y0) / n, n * tr["tread_m"], tr["stair_width_m"]
+    sgn = 1 if st["dir"][0] == "+" else -1
+    start = st["edge"] - run if st["meets"] == "top" else st["edge"]
+    steps = []
+    for i in range(n):
+        a, b = start + i * tr["tread_m"], start + (i + 1) * tr["tread_m"]
+        top = y0 + (i + 1) * riser
+        steps.append((st["across"], st["across"] + w, a, b, top) if st["dir"][1] == "z" else (a, b, st["across"], st["across"] + w, top))
+    foot = (steps[0][0], steps[-1][1], steps[0][2], steps[-1][3]) if st["dir"][1] == "x" else (st["across"], st["across"] + w, start, start + run)
+    assert sgn == 1, "stairs climb toward +x or +z"
+    return {"n": n, "riser": riser, "run": run, "start": start, "end": start + run, "steps": steps, "foot": foot,
+            "y0": y0, "y1": y1, "base": level_y(p, st["base"]), "dir": st["dir"], "across": (st["across"], st["across"] + w)}
+
+
+def layout(p: dict) -> dict:
+    """Level rectangles (with the top one's x start following the stairs that reach it) and the stair runs."""
+    tr = p["terraces"]
+    rects = {n: list(tr[n]["rect_m"]) for n in ("lower", "mid", "top")}
+    stairs = {n: stair(p, st) for n, st in p["stairs"].items()}
+    rects["top"][0] = stairs["mid_to_top"]["end"]
+    return {"rects": rects, "stairs": stairs}
+
+
+def inside(r: list, x: float, z: float, m: float = 0.0) -> bool:
+    return r[0] + m <= x <= r[1] - m and r[2] + m <= z <= r[3] - m
+
+
+def station_box(p: dict, name: str) -> tuple[float, float, float, float, float, float]:
+    """(x0, x1, y0, y1, z0, z1) of a station's block."""
+    s = p["stations"][name]
+    x0, x1, z0, z1, h = s["box_m"]
+    y0 = level_y(p, s["level"]) + s.get("raise_m", 0.0)
+    if name == "map_table" and p["map_table_form"] == "dish":
+        y0 -= p["map_dish"]["recess_m"]
+    return (x0, x1, y0, y0 + h, z0, z1)
+
+
+def dish_rects(p: dict) -> tuple[list, list]:
+    """(the dish's rectangle, the bench ring's outer rectangle) when the map table is a dish."""
+    x0, x1, z0, z1, _ = p["stations"]["map_table"]["box_m"]
+    mx, mz = p["map_dish"]["margin_m"]
+    r = p["map_dish"]["rim_m"]
+    dish = [x0 - mx, x1 + mx, z0 - mz, z1 + mz]
+    return dish, [dish[0] - r, dish[1] + r, dish[2] - r, dish[3] + r]
+
+
+def rail_solids(p: dict, lay: dict) -> list[bd.Shape]:
+    """The mid terrace's railing toward the hall, round its east edge, with gaps where the stairs reach it."""
+    tr = p["terraces"]
+    x0, x1, z0, z1 = lay["rects"]["mid"]
+    y = tr["mid"]["y_m"]
+    pw, hgt, pitch = tr["rail_post_m"], tr["rail_height_m"], tr["rail_post_pitch_m"]
+    a, b = lay["stairs"]["deck_to_mid"]["across"]
+    c, e = lay["stairs"]["mid_to_top"]["across"]
+    segs = [("x", z0 + pw / 2, x0 + pw, a), ("x", z0 + pw / 2, b, x1 - pw), ("z", x1 - pw / 2, z0 + pw, c), ("z", x1 - pw / 2, e, z1 - pw)]
+    out: list[bd.Shape] = []
+    for axis, fixed, lo, hi in segs:
+        n = max(1, math.ceil((hi - lo) / pitch))
+        for i in range(n + 1):
+            t = lo + (hi - lo) * i / n
+            out.append(bx(t - pw / 2, t + pw / 2, y, y + hgt, fixed - pw / 2, fixed + pw / 2) if axis == "x"
+                       else bx(fixed - pw / 2, fixed + pw / 2, y, y + hgt, t - pw / 2, t + pw / 2))
+        for frac in (1.0, 0.5):
+            yb = y + hgt * frac
+            out.append(bx(lo, hi, yb - pw, yb, fixed - pw / 2, fixed + pw / 2) if axis == "x" else bx(fixed - pw / 2, fixed + pw / 2, yb - pw, yb, lo, hi))
+    return out
+
+
+def terrace_solids(p: dict, lay: dict) -> dict[str, list[bd.Shape]]:
+    """Terraces, stairs, lab (slab, posts, glass), railing, stations and the gathering ring, by palette role."""
+    tr = p["terraces"]
+    by: dict[str, list[bd.Shape]] = {}
+    def add(role: str, shape: bd.Shape) -> None:
+        by.setdefault(role, []).append(shape)
+    r = lay["rects"]
+    add("concrete", bx(r["lower"][0], r["lower"][1], 0.0, tr["lower"]["y_m"], r["lower"][2], r["lower"][3]))
+    mid = bx(r["mid"][0], r["mid"][1], 0.0, tr["mid"]["y_m"], r["mid"][2], r["mid"][3])
+    if p["map_table_form"] == "dish":
+        dish, outer = dish_rects(p)
+        ym, rc, rim = tr["mid"]["y_m"], p["map_dish"]["recess_m"], p["map_dish"]["rim_m"]
+        mid = mid - bx(dish[0], dish[1], ym - rc, ym + 1.0, dish[2], dish[3])
+        add("upholstery", bx(outer[0], outer[1], ym, ym + rim, outer[2], outer[3]) - bx(dish[0], dish[1], ym - 1.0, ym + 1.0, dish[2], dish[3]))
+    add("concrete", mid)
+    for name, sd in lay["stairs"].items():
+        for x0, x1, z0, z1, top in sd["steps"]:
+            add("deck", bx(x0, x1, sd["base"], top, z0, z1))
+    tp = r["top"]
+    y3, sl = tr["top"]["y_m"], tr["top"]["slab_m"]
+    add("deck", bx(tp[0], tp[1], y3 - sl, y3, tp[2], tp[3]))
+    pm = tr["top"]["post_m"]
+    for px, pz in ((tp[0] + pm / 2, tp[2] + pm / 2), (tp[0] + pm / 2, tp[3] - pm / 2), (tp[1] - pm / 2, tp[2] + pm / 2)):
+        add("interior_dark", bx(px - pm / 2, px + pm / 2, tr["lower"]["y_m"], y3 - sl, pz - pm / 2, pz + pm / 2))
+    gh, gm = tr["top"]["glass_height_m"], tr["top"]["glass_m"]
+    st = lay["stairs"]["mid_to_top"]
+    add("glass", bx(tp[0], tp[1], y3, y3 + gh, tp[2], tp[2] + gm))                          # toward the hall (bow side)
+    add("glass", bx(tp[0], tp[0] + gm, y3, y3 + gh, st["across"][1], tp[3]))               # toward the mid terrace, open at the stairs
+    for shape in rail_solids(p, lay):
+        add("hazard_stripe", shape)
+    for name, s in p["stations"].items():
+        x0, x1, y0, y1, z0, z1 = station_box(p, name)
+        add(s["role"], bx(x0, x1, y0, y1, z0, z1))
+    gp = p["gathering_point"]
+    cx, cz = gp["centre_m"]
+    ro, ri = gp["radius_m"] + gp["bar_m"] / 2, gp["radius_m"] - gp["bar_m"] / 2
+    step = 15
+    for a in range(0, 360, step):
+        mid_a = a + step / 2
+        if abs((mid_a - 180 + 180) % 360 - 180) < gp["gap_deg"] / 2:                          # the opening faces -x, toward the pool
+            continue
+        a0, a1 = math.radians(a), math.radians(a + step)
+        pts = [(cx + ri * math.cos(a0), cz + ri * math.sin(a0)), (cx + ro * math.cos(a0), cz + ro * math.sin(a0)),
+               (cx + ro * math.cos(a1), cz + ro * math.sin(a1)), (cx + ri * math.cos(a1), cz + ri * math.sin(a1))]
+        add("indicator_warn", prism_y(pts, 0.0, 0.03))
+    return by
+
+
+def solid_boxes(p: dict, lay: dict) -> list[tuple[str, tuple[float, float, float, float, float, float]]]:
+    """Axis-aligned bounds of the things a sight line must not pass through: (name, (x0, x1, y0, y1, z0, z1))."""
+    tr = p["terraces"]
+    r = lay["rects"]
+    out = [("lower", (r["lower"][0], r["lower"][1], 0.0, tr["lower"]["y_m"], r["lower"][2], r["lower"][3])),
+           ("mid", (r["mid"][0], r["mid"][1], 0.0, tr["mid"]["y_m"], r["mid"][2], r["mid"][3])),
+           ("lab_slab", (r["top"][0], r["top"][1], tr["top"]["y_m"] - tr["top"]["slab_m"], tr["top"]["y_m"], r["top"][2], r["top"][3]))]
+    for n, sd in lay["stairs"].items():
+        out.append((n, (sd["foot"][0], sd["foot"][1], sd["base"], sd["y1"], sd["foot"][2], sd["foot"][3])))
+    for name in p["stations"]:
+        out.append((name, station_box(p, name)))
+    return out
+
+
+def segment_clear(a: tuple, b: tuple, boxes: list, skip: str = "") -> str:
+    """The name of the first box the segment a-b passes through, or '' if it is clear (sampled every 5 cm)."""
+    n = max(2, int(math.dist(a, b) / 0.05))
+    for i in range(1, n):
+        t = i / n
+        x, y, z = (a[k] + (b[k] - a[k]) * t for k in range(3))
+        for name, (x0, x1, y0, y1, z0, z1) in boxes:
+            if name != skip and x0 < x < x1 and y0 < y < y1 and z0 < z < z1:
+                return name
+    return ""
+
+
+def walkable_samples(p: dict, d: dict, lay: dict, step: float = 0.25):
+    """Yield (x, z, surface y, where) over every surface a player walks on, kept a capsule radius off edges and walls."""
+    h, tr = p["hall"], p["terraces"]
+    hw, L = h["width_m"] / 2, h["length_m"]
+    rad = PLAYER_RADIUS_M
+    r = lay["rects"]
+    def frange(a: float, b: float):
+        v = a
+        while v <= b + 1e-9:
+            yield v
+            v += step
+    foots = [sd["foot"] for sd in lay["stairs"].values()]
+    for x in frange(-hw + rad, hw - rad):
+        for z in frange(-L / 2 + rad, L / 2 - rad):
+            if any(inside(r[n], x, z) for n in ("lower", "mid")) or any(inside(list(f), x, z) for f in foots):
+                continue
+            yield x, z, 0.0, "deck"
+    for n in ("lower", "mid", "top"):
+        x0, x1, z0, z1 = r[n]
+        for x in frange(x0 + rad, x1 - rad):
+            for z in frange(z0 + rad, z1 - rad):
+                yield x, z, tr[n]["y_m"], n
+    for name, sd in lay["stairs"].items():
+        for x0, x1, z0, z1, top in sd["steps"]:
+            yield (x0 + x1) / 2, (z0 + z1) / 2, top, name
+
+
+def overheads(p: dict, d: dict, lay: dict) -> list[tuple[str, list, float]]:
+    """Things above a walker: (name, [x0, x1, z0, z1], underside y). The roof is separate (it slopes)."""
+    tr, g = p["terraces"], p["gantry"]
+    cx, cz = d["pool_c"]
+    px, py, pz = d["arm_pivot"]
+    ru = g["rail_underside_y_m"]
+    hs = g["hook_size_m"]
+    r = lay["rects"]["top"]
+    return [("lab_slab", r, tr["top"]["y_m"] - tr["top"]["slab_m"]),
+            ("hook", [-hs / 2, hs / 2, cz - hs / 2, cz + hs / 2], ru - g["hook_stack_m"]),
+            ("arm_forearm", [px - 0.15, px + 0.15, pz + g["arm_reach_m"] * 0.4 - 0.3, pz + g["arm_reach_m"] * 0.4], py - g["arm_drop_m"]),
+            ("trolley", [-g["rail_x_m"], g["rail_x_m"], cz - g["trolley_length_m"] / 2, cz + g["trolley_length_m"] / 2], ru - g["trolley_depth_m"])]
+
+
+def check_far_end(p: dict, d: dict, lay: dict) -> dict:
+    tr, h = p["terraces"], p["hall"]
+    hw, L = h["width_m"] / 2, h["length_m"]
+    need = tr["head_clearance_m"]
+    r, stairs = lay["rects"], lay["stairs"]
+    levels = {"deck": 0.0, **{n: tr[n]["y_m"] for n in ("lower", "mid", "top")}}
+    report: dict = {"top_x_from_m": round(r["top"][0], 3), "stairs": {n: {"steps": s["n"], "riser_m": round(s["riser"], 3), "run_m": round(s["run"], 2)} for n, s in stairs.items()}}
+    # the levels sit inside the hall and clear of the pool
+    x0, x1, z0, z1 = d["pool"]
+    for n in ("lower", "mid", "top"):
+        a = r[n]
+        expect(a[0] >= -hw - 1e-6 and a[1] <= hw + 1e-6 and a[2] >= -L / 2 and a[3] <= L / 2 + 1e-6, f"the {n} terrace is not inside the hall")
+        expect(a[2] > z1 + p["walkway_min_m"], f"the {n} terrace is less than {p['walkway_min_m']} m from the pool")
+    expect(tr["top"]["y_m"] - tr["top"]["slab_m"] - tr["lower"]["y_m"] >= need, "under the lab the lower terrace has less head clearance than wanted")
+    # stairs: every run meets its upper level and leaves its lower one, and every level is reached from the deck
+    reach = {"deck"}
+    for n, st in p["stairs"].items():
+        sd = stairs[n]
+        up = r[st["to"]]
+        lo = r.get(st["from"])
+        lo_rise = sd["riser"]
+        expect(lo_rise <= tr["riser_max_m"] + 1e-9, f"stairs {n}: riser {lo_rise:.3f} m is over {tr['riser_max_m']} m")
+        a, b = sd["across"]
+        if st["dir"] == "+z":
+            expect(abs(up[2] - sd["end"]) < 1e-6 and up[0] - 1e-6 <= a and b <= up[1] + 1e-6, f"stairs {n} do not meet the {st['to']} level's edge")
+        else:
+            expect(abs(up[0] - sd["end"]) < 1e-6 and up[2] - 1e-6 <= a and b <= up[3] + 1e-6, f"stairs {n} do not meet the {st['to']} level's edge")
+        if lo is None:                                              # from the deck: the run's foot is on clear deck
+            f = sd["foot"]
+            for other in ("lower", "mid"):
+                o = r[other]
+                if other == st["to"]:
+                    continue
+                expect(f[1] <= o[0] or f[0] >= o[1] or f[3] <= o[2] or f[2] >= o[3], f"stairs {n} stand in the {other} terrace")
+            expect(f[2] >= z1 + p["walkway_min_m"], f"stairs {n} start too close to the pool")
+        else:
+            expect(abs(lo[1] - sd["start"]) < 1e-6 and lo[2] - 1e-6 <= a and b <= lo[3] + 1e-6, f"stairs {n} do not leave the {st['from']} level's edge")
+    changed = True
+    while changed:
+        changed = False
+        for n, st in p["stairs"].items():
+            if st["from"] in reach and st["to"] not in reach:
+                reach.add(st["to"]); changed = True
+    expect(reach == set(levels), f"stairs do not connect every level; cut off: {sorted(set(levels) - reach)}")
+    # the stations stand on their levels; the doorways open onto theirs
+    for name, s in p["stations"].items():
+        x0_, x1_, _, _, z0_, z1_ = station_box(p, name)
+        if s["level"] == "deck":
+            for o in ("lower", "mid"):
+                expect(not (x0_ < r[o][1] and x1_ > r[o][0] and z0_ < r[o][3] and z1_ > r[o][2]), f"station {name} is inside the {o} terrace")
+        else:
+            expect(inside(r[s["level"]], x0_, z0_) and inside(r[s["level"]], x1_, z1_), f"station {name} is not on the {s['level']} level")
+    for name, dw in p["doorways"].items():
+        expect(dw["height_m"] >= need, f"doorway {name} is {dw['height_m']} m high; {need} m is wanted")
+        a0, a1 = dw["at_m"] - dw["width_m"] / 2, dw["at_m"] + dw["width_m"] / 2
+        if dw["level"] != "deck":
+            lv = r[dw["level"]]
+            ok = {"port": abs(lv[0] + hw) < 1e-6 and lv[2] <= a0 and a1 <= lv[3], "starboard": abs(lv[1] - hw) < 1e-6 and lv[2] <= a0 and a1 <= lv[3],
+                  "stern": abs(lv[3] - L / 2) < 1e-6 and lv[0] <= a0 and a1 <= lv[1]}[dw["wall"]]
+            expect(ok, f"doorway {name} is not on the wall of the {dw['level']} level")
+        else:
+            for o in ("lower", "mid"):
+                lv = r[o]
+                touches = {"port": lv[0] <= -hw + 0.7 and a1 > lv[2] and a0 < lv[3], "starboard": lv[1] >= hw - 0.7 and a1 > lv[2] and a0 < lv[3],
+                           "stern": lv[3] >= L / 2 - 0.7 and a1 > lv[0] and a0 < lv[1]}[dw["wall"]]
+                expect(not touches, f"doorway {name} opens onto the {o} terrace, not the deck")
+    # head clearance wherever players walk: sampled over every walkable surface
+    clear_min, where = 1e9, ""
+    for x, z, y, level in walkable_samples(p, d, lay):
+        roof = min(roof_y(p, x - PLAYER_RADIUS_M), roof_y(p, x + PLAYER_RADIUS_M), roof_y(p, x))
+        best, who = roof - y, "roof"
+        for oname, ov, uy in overheads(p, d, lay):
+            if ov[0] - PLAYER_RADIUS_M < x < ov[1] + PLAYER_RADIUS_M and ov[2] - PLAYER_RADIUS_M < z < ov[3] + PLAYER_RADIUS_M and uy > y - 0.01:
+                if uy - y < best:
+                    best, who = uy - y, oname
+        if best < clear_min:
+            clear_min, where = best, f"{level} at x {x:.2f}, z {z:.2f} under {who}"
+    expect(clear_min >= need, f"head clearance is {clear_min:.2f} m at {where}; {need} m is wanted")
+    report["least_head_clearance_m"] = round(clear_min, 2)
+    # the maintenance terminal faces the sub: its operator sees the arm and the hung sub
+    boxes = solid_boxes(p, lay)
+    eye = tuple(p["maintenance_eye_m"])
+    expect(station_box(p, "maintenance_terminal")[4] > eye[2] - 3 and eye[2] > station_box(p, "maintenance_terminal")[5],
+           "the maintenance operator does not stand behind the terminal, facing the pool")
+    cx, cz = d["pool_c"]
+    vh = vehicle_dims(p["vehicles"]["workhorse"])["height"]
+    for what, target in (("arm", d["arm_pivot"]), ("hung sub", (cx, p["gantry"]["hang_height_m"] + vh / 2, cz))):
+        hit = segment_clear(eye, target, boxes, skip="maintenance_terminal")
+        expect(not hit, f"the maintenance terminal has no line of sight to the {what}: {hit} is in the way")
+    if p["map_table_form"] == "dish":
+        dish, outer = dish_rects(p)
+        expect(outer[0] >= r["mid"][0] + 0.9 and outer[1] <= r["mid"][1] - 0.9 and outer[2] >= r["mid"][2] + 0.9 and outer[3] <= r["mid"][3] - 0.9,
+               "the dish's rim bench leaves no walkway round it on the mid terrace")
+    gp = p["gathering_point"]
+    ext = gp["radius_m"] + gp["bar_m"] / 2
+    gx, gz = gp["centre_m"]
+    expect(gx - ext >= x1 and gx + ext <= hw and z0 <= gz - ext and gz + ext <= z1, "the gathering point is not on the deck beside the pool")
+    return report
+
+
 def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, rails: bd.Shape) -> dict:
     h, mp, g, sk = p["hall"], p["moon_pool"], p["gantry"], p["skylights"]
     x0, x1, z0, z1 = d["pool"]
@@ -244,6 +564,7 @@ def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, 
     expect(vol(leaves, floor) < 1.0, "the iris leaves overlap the floor")
     hl, hh = bbox_mm(shell)
     expect(abs((hh[0] - hl[0]) - mm(h["width_m"] + 2 * h["wall_m"])) < 1.0, "the hall's width is not the program's")
+    report["far_end"] = check_far_end(p, d, d["lay"])
     return report
 
 
@@ -258,6 +579,15 @@ def anchors(p: dict, d: dict) -> dict[str, tuple[float, float, float]]:
     for name, spec in p["vehicles"].items():
         for i, pt in enumerate(mount_world(p, d, spec)):
             out[f"arm_target_{name}_{i}"] = pt
+    for name in p["stations"]:
+        x0_, x1_, y0_, _, z0_, z1_ = station_box(p, name)
+        out[f"station_{name}"] = ((x0_ + x1_) / 2, level_y(p, p["stations"][name]["level"]), (z0_ + z1_) / 2)
+    gx, gz = p["gathering_point"]["centre_m"]
+    out["gathering_point"] = (gx, 0.0, gz)
+    for name, dw in p["doorways"].items():
+        out[f"doorway_{name}"] = door_anchor(p, dw)
+    for name, (lx, lz) in p["level_anchor_m"].items():
+        out[f"level_{name}"] = (lx, level_y(p, name), lz)
     return out
 
 
@@ -267,7 +597,21 @@ def cameras(p: dict, d: dict) -> list[dict]:
         {"name": "hall_from_stern", "pos": [5.0, 3.0, 17.0], "look_at": [0.0, 2.0, cz], "fov": 70.0, "light": "white", "reach": 60},
         {"name": "eye_level_pool_edge", "pos": [7.5, 1.7, cz + 9.0], "look_at": [0.0, 1.5, cz - 2.0], "fov": 75.0, "light": "white", "reach": 60},
         {"name": "gantry_close", "pos": [3.5, 5.0, cz + 8.0], "look_at": [0.0, 8.0, cz], "fov": 60.0, "light": "white", "reach": 60},
+        {"name": "terraces_from_pool", "pos": [-6.0, 2.2, -3.0], "look_at": [3.0, 3.0, 14.0], "fov": 80.0, "light": "white", "reach": 60},
+        {"name": "map_terrace_eye", "pos": [-2.0, 4.6, 10.0], "look_at": [-1.0, 3.0, -9.0], "fov": 75.0, "light": "white", "reach": 60},
+        {"name": "lower_terrace_eye", "pos": [4.0, 2.9, 7.0], "look_at": [9.0, 2.0, 17.0], "fov": 75.0, "light": "white", "reach": 60},
         {"name": "top", "pos": [0.0, 40.0, 0.5], "look_at": [0.0, 0.0, 0.0], "fov": 45.0, "light": "white", "reach": 80},
+        # M38.3 paint-over views (#2478), framed like the guides: layout_terraces.jpg (a section from inside the port wall, bow to the left)
+        # and eye_level.jpg (a standing view from the pool's port side).
+        {"name": "layout_terraces", "pos": [-10.6, 5.5, 0.0], "look_at": [0.0, 3.5, 0.0], "fov": 75.0, "light": "white", "reach": 80},
+        {"name": "eye_level", "pos": [-9.5, 1.7, -2.0], "look_at": [0.0, 3.0, 4.0], "fov": 85.0, "light": "white", "reach": 60},
+        {"name": "map_table_to_sub", "pos": [-5.9, level_y(p, "mid") + 1.6, 11.6], "look_at": [0.0, 2.5, cz], "fov": 75.0, "light": "white", "reach": 60},
+        # One plan view per level: an orthographic camera just under the roof's lowest point over that level, so what is above
+        # the level is behind the camera and out of the picture.
+        {"name": "plan_deck", "pos": [0.0, 2.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_lower", "pos": [0.0, 4.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_mid", "pos": [0.0, 5.8, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "plan_top", "pos": [0.0, 6.9, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
     ]
 
 
@@ -282,8 +626,11 @@ def build() -> dict:
     hall = export_solids_glb([Solid(shell, "interior_panel"), Solid(floor, "deck")], out / f"{SLUG}.glb", "ExpeditionDeckGreyBox")
     fit = export_solids_glb([Solid(leaves, "hull_metal"), Solid(rails, "interior_dark"), Solid(trolley, "trim_black"), Solid(hook, "control_interface"),
                              Solid(arm["base"] + arm["boom"] + arm["fore"], "control_interface")], out / f"{SLUG}_fittings.glb", "Fittings")
+    ter_solids = [Solid(sh, role) for role, v in terrace_solids(p, d["lay"]).items() for sh in v]
+    ter = export_solids_glb(ter_solids, out / f"{SLUG}_terraces.glb", "Terraces")
     s = Scene("ExpeditionDeckGreyBox")
     s.node("Hall", instance=hall["glb"])
+    s.node("Terraces", instance=ter["glb"])
     s.node("Fittings", instance=fit["glb"])
     for name, pos in anchors(p, d).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
@@ -294,14 +641,17 @@ def build() -> dict:
     (review / "cameras.json").write_text(json.dumps(cameras(p, d), indent=1) + "\n")
     note(review / ".gdignore")
     note(review / "cameras.json")
-    tris = hall["triangles"] + fit["triangles"]
+    tris = hall["triangles"] + fit["triangles"] + ter["triangles"]
     h = p["hall"]
     write_entry(GROUP, SLUG, {
         "kind": "hull",
         "summary": "Expedition ship operational deck grey box: a 22 x 38 m hall with a sloped roof (skylight openings either side of the gantry, none over it), "
-                   "the moon pool sunk at the bow end (one size parameter) closed by a four-leaf iris, and the overhead gantry rail with its trolley, hook "
-                   "and module arm. Plain blocks; anchors for the pool, the iris, the rail ends, the arm mount and the arm's target points on each vehicle.",
-        "tags": ["expedition ship", "deck", "hall", "moon pool", "iris", "gantry", "arm", "skylight", "grey box"],
+                   "the moon pool sunk at the bow end (one size parameter) closed by a four-leaf iris, the overhead gantry rail with its trolley, hook "
+                   "and module arm, and at the stern end three terraces (lower with lockers, gear wall, workbench; mid with the map table, display and railing; "
+                   "a glass-walled science lab over the lower one) linked by stairs, a maintenance terminal facing the sub, the launch gathering point, "
+                   "and opening-only doorways (galley, berths, toilets, bridge stairs). Plain blocks; anchors for the pool, the iris, the rail ends, the arm mount, "
+                   "the arm's targets, each station, each doorway, each level and the gathering point.",
+        "tags": ["expedition ship", "deck", "hall", "moon pool", "iris", "gantry", "arm", "skylight", "terrace", "stairs", "lab", "map table", "doorway", "grey box"],
         "uses": USES,
         "scene": res(out / f"{SLUG}.tscn"),
         "behaviour": {"script": None},
