@@ -2,10 +2,11 @@
 
 [ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/hangar/drone_bay_hangar.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/drone_bay_site.glb" id="2"]
-[ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/drone_bay_interior.glb" id="3"]
-[ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/drone_bay_lost_drone.glb" id="4"]
-[ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/dry_cube.tscn" id="5"]
-[ext_resource type="PackedScene" path="res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/plinth/access_cube_plinth.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/drone_bay_interior.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/drone_bay/drone_bay_lost_drone.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/facilities/dry_cube/dry_cube.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://assets/models/facility_parts/cable_gland/cable_gland_field.tscn" id="7"]
 
 [node name="DroneBay" type="Node3D"]
 
@@ -15,15 +16,18 @@
 
 [node name="Site" parent="Exterior" instance=ExtResource("2")]
 
-[node name="Interior" parent="." instance=ExtResource("3")]
+[node name="CubePlinth" parent="Exterior" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 14.6)
 
-[node name="LostDrone" parent="." instance=ExtResource("4")]
+[node name="Interior" parent="." instance=ExtResource("4")]
+
+[node name="LostDrone" parent="." instance=ExtResource("5")]
 metadata/offpad = true
 
-[node name="DryCube" parent="." instance=ExtResource("5")]
+[node name="DryCube" parent="." instance=ExtResource("6")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 14.6)
 
-[node name="Gland_cube_link" parent="." instance=ExtResource("6")]
+[node name="Gland_cube_link" parent="." instance=ExtResource("7")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 8)
 
 [node name="Cable_cube_link" type="Node3D" parent="."]
