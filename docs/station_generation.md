@@ -40,7 +40,8 @@ The definitions are in `src/station_gen/` (M32.1): `StationBrief`, `StationRecip
 
 Content is in `assets/station_gen/`:
 
-- `library.tres`: the structure library and layout templates. Ten footprint-only shells for the research station (two or more per kind, grounded and cantilevered), the `compact_station` fallback, and one draft layout per kind, with rooms and doors taken from the design doc's research station. Each shell lists its kind's draft layout as fitting; the real fit table comes with M32.6.
+- `library.tres`: the structure library. Ten footprint-only shells for the research station (two or more per kind, grounded and cantilevered) and the `compact_station` fallback. Each shell lists the layout templates proven to fit it (the fit table, M32.6).
+- `layouts/`: the layout templates, one file each (M32.6). One per kind, with rooms and doors taken from the design doc's research station, plus a mirrored habitat and a dock with a suit store.
 - `rules/research.tres`: the research station's needs. Habitat (one per 12 crew), lab, maintenance, dock (prefers to be within 25 m of a chasm), and reactor at least 50 m from the habitat. Tunnels: habitat to lab and to maintenance, dock to maintenance (required), reactor to maintenance (optional, up to 80 m).
 
 **How a recipe is built.** Each requirement gives slots (`habitat_1`, ...). A link rule joins every slot of its first kind to the first slot of its second; extra slots of one kind chain to the one before. The site footprint is the largest shell of each slot's kind, times the rules' spread, as a circle's area, widened until every apart rule fits, and rounded up to a whole metre. The site entry carries one attractor per feature a structure needs or prefers. A preferred feature (`feature_required` false) only pulls the site toward it, with no limit, so a station can still be placed where the terrain has none. A required feature sets a hard limit: a structure's whole footprint must lie inside the site, so its centre is at most the site radius less its largest shell's half-diagonal from the site's centre, and the attractor reaches that much past the structure's own limit, rounded down to a whole metre. The research station at a crew of ten asks for a 45 m footprint, and its dock only prefers a chasm (Tristan, #2317): stations can sit on flat ground too. The site is loose (M32.4, below): the relief limit holds only over the rules' core.
@@ -150,11 +151,47 @@ Routing is built in M32.5 (#2320); the 3D segment pieces and the builder are M32
 
 Assembled at load from the wall, floor and door panels in `facility_parts`, on the 0.5 m grid, so room size can vary inside the template's range. The order of rooms does not vary: it is the template's graph. Furnishing follows the terrain decorators' pattern: each room role lists what it places and how densely.
 
+**Templates are slicing trees** (M32.6, #2321; Tristan chose this over a free graph packed offline and over authored rectangles). Each level of a template is a tree, written as text on the template (`LayoutSlice`, `src/station_gen/layout_slice.gd`): `x(a b c)` lays its parts side by side across the width, `z(a b c)` from the front (toward the drop) to the back, and a room id is a leaf. For example the habitat's ground floor is `z(x(commons galley) hall x(medical stair lobby refuge washroom))`. So every room is a rectangle, the rooms tile the level with no gaps or overlaps, and neighbours share walls.
+
+- **Room ranges.** A room's `min_cells` and `max_cells` bound its width (x) and depth (z). A split's range is its parts' sizes summed along its axis and the overlap of their ranges across it, so whether a tree can fill an interior is interval arithmetic.
+- **Other levels.** Each level has its own tree in the same envelope. A door between rooms on adjacent levels is a stair (kind `open`) or a ladder (`hatch`), and stands where the two rooms overlap in plan: a stair needs its width by 3 m, a hatch 1 m square.
+- **Arranging the rooms** (`LayoutFit`, `src/station_gen/layout_fit.gd`) is a depth-first search over the trees' splits. Each split's length is shared among its parts, nearest a target first; a seed draws other targets. A room is turned away when:
+  - a tunnel port or docking collar of the shell meets it and it is not a port room, or meets it within 1.8 m of a corner (the 3.1 m tunnel with a jamb each side);
+  - it needs a window and does not touch the outer wall;
+  - one of its doors does not fit a wall it shares with the room beyond, with 0.25 m of wall either side.
+  The search tries 20,000 room placements at most. The templates so far take about 1 ms.
+- **At load,** `LayoutFit.for_load` arranges the template with the station's seed. If that finds nothing, it takes the unseeded arrangement, which the fit table proved. Storing the final room sizes in the station program comes with assembly (M32.8).
+
 ## Offline work
 
 - **Shell library.** One parametric cadkit script per structure kind, run over a range of numbers (wall thickness, plinth, tier, struts, fins, window rows: the vocabulary of the research station's `program.yaml`). Each result is rendered to a contact sheet; Tristan keeps the good ones ([`asset_process.md`](asset_process.md), 6.8). Rejected shells never ship.
 - **Layout templates.** Authored, a few per structure kind. The play gates run on the graph: a door on every room, a loop on every level, watertight doors between zones, a dark-start route with no powered door, the rescue carry route (the checks of `cadkit plan`, 10.3).
+  - **Where they run** (M32.6). The gates are ported to GDScript (`LayoutGates`, `src/station_gen/layout_gates.gd`) and run in `LayoutTemplate.problems()`. `cadkit plan` stays for the hand-authored research station program. The gates:
+    - every door takes a suited diver (1.0 m);
+    - each room has a door;
+    - a level of four rooms or more has a loop;
+    - a door between watertight zones (`RoomSpec.zone`), or into a sealed room, is watertight;
+    - a door between levels is a stair or a hatch;
+    - passages (`RoomSpec.passage`) are at least 1.6 m wide in both directions;
+    - a dorm gives each bunk 5 m².
+  - **Proved by composition** (Tristan's choice over checking the assembled station at siting). Each template proves its own half of the station-wide routes:
+    - its port rooms join each other with no powered door;
+    - every room with a mission anchor (`RoomSpec.anchors`: survivors, power restart, data coil, comms test, bilges, life support) is reached from a port with no powered door;
+    - its port rooms and its refuge (the survivors anchor) join through doors a survivor can be carried through (1.2 m, no ladder).
+
+    Tunnels have no powered doors and are wider than the carry width, so any station built from proven parts can be walked from the dock to the reactor in the dark, and survivors carried from the refuge to the sub. Nothing runs at load.
+  - The headroom and room-geometry gates need a shell, so they run in the fit table.
 - **Fit table.** Every structure is tested against every template of its kind; the pairs that fit ship with the libraries, so that gate never runs at load.
+  - `godot --headless --path . --script tools/station_fit.gd` prints the table and fails if the library's is stale. `-- --write` saves it, and `--plans=<dir> --seeds=<n>` draws each pair's arrangements.
+  - A shell fits a template when:
+    - it has the template's levels;
+    - it has at least 2.4 m of headroom;
+    - every level's tree can fill its interior envelope (`StructureDef.interior_cells()`, the footprint less `wall_cells`);
+    - `LayoutFit` finds an arrangement.
+  - `test_layout_templates.gd` fails when the table is stale.
+  - Of the 15 pairs so far, 14 fit. The dock with a suit store is too wide for the 6 m arm.
+  - The siter takes one of a shell's fitting templates, chosen by the seed and the slot (`StationSiter.pick_layout`). It never draws from the siting stream, so the choice cannot move a structure.
+  - Windows are checked against the outer wall, not against window sockets: the shells of M32.7 put their sockets where the fitting templates' rooms need them.
 - **Seed runs.** The whole process is run headless over thousands of seeds; failures and ladder rungs are counted per step.
 
 ## Station Lab
@@ -177,7 +214,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.3 (#2318) | Station Lab: 2D view and seed runs (built) |
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads (built) |
 | M32.5 (#2320) | Tunnel routing, with the segment kit's sizes and limits (built) |
-| M32.6 (#2321) | Layout templates, play gates and the fit table |
+| M32.6 (#2321) | Layout templates as slicing trees, play gates proved by composition, the fit table (built) |
 | M32.7 (#2324) | Structure shell library |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
@@ -195,6 +232,6 @@ The research station is first. The first buildable piece is in two dimensions on
 
 - How many structures and templates each library needs before repetition stops showing.
 - Rotation steps for structures, and whether a structure may be mirrored when its sockets are not symmetric.
-- Multi-level structures: how a template spans levels.
+- Multi-level structures: each level is its own tree, joined by stairs and hatches where rooms overlap in plan (M32.6). Whether a room may span two levels (a double-height hall) is open.
 - How the cable network's glands and the comms mast join the compound.
 - Outposts and hubs: whether they are the same process with other recipes.

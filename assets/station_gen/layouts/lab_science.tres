@@ -1,0 +1,99 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_w7w4t"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_0l1n8"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_gmbyl"]
+
+[sub_resource type="Resource" id="Resource_ieq73"]
+script = ExtResource("1_w7w4t")
+a = &"gallery_w"
+b = &"science_lab"
+
+[sub_resource type="Resource" id="Resource_g0enk"]
+script = ExtResource("1_w7w4t")
+a = &"gallery_e"
+b = &"science_lab"
+
+[sub_resource type="Resource" id="Resource_v2cb2"]
+script = ExtResource("1_w7w4t")
+a = &"science_lab"
+b = &"hall"
+kind = &"powered"
+width_m = 1.6
+
+[sub_resource type="Resource" id="Resource_2hwan"]
+script = ExtResource("1_w7w4t")
+a = &"hall"
+b = &"comms_admin"
+
+[sub_resource type="Resource" id="Resource_ohgi7"]
+script = ExtResource("1_w7w4t")
+a = &"comms_admin"
+b = &"science_lab"
+kind = &"open"
+
+[sub_resource type="Resource" id="Resource_mtptd"]
+script = ExtResource("1_w7w4t")
+a = &"sample_store"
+b = &"hall"
+kind = &"watertight"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_43a7m"]
+script = ExtResource("2_0l1n8")
+id = &"gallery_w"
+role = &"hall"
+min_cells = Vector2i(4, 16)
+max_cells = Vector2i(6, 30)
+passage = true
+
+[sub_resource type="Resource" id="Resource_o2bsn"]
+script = ExtResource("2_0l1n8")
+id = &"science_lab"
+role = &"science_lab"
+min_cells = Vector2i(20, 10)
+max_cells = Vector2i(32, 14)
+needs = Array[StringName]([&"window"])
+anchors = Array[StringName]([&"data_coil"])
+
+[sub_resource type="Resource" id="Resource_qgnol"]
+script = ExtResource("2_0l1n8")
+id = &"sample_store"
+role = &"stores"
+min_cells = Vector2i(4, 6)
+max_cells = Vector2i(8, 10)
+needs = Array[StringName]([&"sealed"])
+
+[sub_resource type="Resource" id="Resource_rmiir"]
+script = ExtResource("2_0l1n8")
+id = &"hall"
+role = &"hall"
+min_cells = Vector2i(8, 6)
+max_cells = Vector2i(12, 10)
+passage = true
+
+[sub_resource type="Resource" id="Resource_pbaqk"]
+script = ExtResource("2_0l1n8")
+id = &"comms_admin"
+role = &"comms"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(14, 10)
+needs = Array[StringName]([&"window"])
+anchors = Array[StringName]([&"data_coil", &"comms_test"])
+
+[sub_resource type="Resource" id="Resource_h0xbx"]
+script = ExtResource("2_0l1n8")
+id = &"gallery_e"
+role = &"hall"
+min_cells = Vector2i(4, 16)
+max_cells = Vector2i(6, 30)
+passage = true
+
+[resource]
+script = ExtResource("3_gmbyl")
+id = &"lab_science"
+kind = &"lab"
+rooms = Array[ExtResource("2_0l1n8")]([SubResource("Resource_43a7m"), SubResource("Resource_o2bsn"), SubResource("Resource_qgnol"), SubResource("Resource_rmiir"), SubResource("Resource_pbaqk"), SubResource("Resource_h0xbx")])
+doors = Array[ExtResource("1_w7w4t")]([SubResource("Resource_ieq73"), SubResource("Resource_g0enk"), SubResource("Resource_v2cb2"), SubResource("Resource_2hwan"), SubResource("Resource_ohgi7"), SubResource("Resource_mtptd")])
+port_rooms = Array[StringName]([&"gallery_w", &"gallery_e", &"hall"])
+levels = PackedStringArray("x(gallery_w z(science_lab x(sample_store hall comms_admin)) gallery_e)")

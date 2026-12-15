@@ -1,0 +1,254 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_alhc6"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_voosy"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_oejou"]
+
+[sub_resource type="Resource" id="Resource_5t6df"]
+script = ExtResource("1_alhc6")
+a = &"commons"
+b = &"hall"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_o5v6f"]
+script = ExtResource("1_alhc6")
+a = &"galley"
+b = &"hall"
+
+[sub_resource type="Resource" id="Resource_q3aki"]
+script = ExtResource("1_alhc6")
+a = &"commons"
+b = &"galley"
+kind = &"open"
+width_m = 1.6
+
+[sub_resource type="Resource" id="Resource_tx1vd"]
+script = ExtResource("1_alhc6")
+a = &"medical"
+b = &"hall"
+width_m = 1.4
+
+[sub_resource type="Resource" id="Resource_xm7cb"]
+script = ExtResource("1_alhc6")
+a = &"stair"
+b = &"hall"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_jfjb1"]
+script = ExtResource("1_alhc6")
+a = &"lobby"
+b = &"hall"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_l1qlf"]
+script = ExtResource("1_alhc6")
+a = &"refuge"
+b = &"hall"
+kind = &"watertight"
+
+[sub_resource type="Resource" id="Resource_gaqbk"]
+script = ExtResource("1_alhc6")
+a = &"washroom"
+b = &"hall"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_c7vdx"]
+script = ExtResource("1_alhc6")
+a = &"stair"
+b = &"stair_head"
+kind = &"open"
+width_m = 1.6
+
+[sub_resource type="Resource" id="Resource_f78na"]
+script = ExtResource("1_alhc6")
+a = &"dorm_a"
+b = &"corridor"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_nu4oc"]
+script = ExtResource("1_alhc6")
+a = &"dorm_b"
+b = &"corridor"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_xhmsu"]
+script = ExtResource("1_alhc6")
+a = &"lounge"
+b = &"corridor"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_d2lwa"]
+script = ExtResource("1_alhc6")
+a = &"washroom_2"
+b = &"corridor"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_pbjiq"]
+script = ExtResource("1_alhc6")
+a = &"stair_head"
+b = &"corridor"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_qtmyd"]
+script = ExtResource("1_alhc6")
+a = &"gym"
+b = &"corridor"
+
+[sub_resource type="Resource" id="Resource_dh4r1"]
+script = ExtResource("1_alhc6")
+a = &"gym"
+b = &"stair_head"
+kind = &"open"
+
+[sub_resource type="Resource" id="Resource_fvr72"]
+script = ExtResource("1_alhc6")
+a = &"cabin"
+b = &"corridor"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_kobhg"]
+script = ExtResource("2_voosy")
+id = &"commons"
+role = &"commons"
+min_cells = Vector2i(20, 10)
+max_cells = Vector2i(32, 16)
+needs = Array[StringName]([&"window"])
+
+[sub_resource type="Resource" id="Resource_wwmut"]
+script = ExtResource("2_voosy")
+id = &"galley"
+role = &"galley"
+min_cells = Vector2i(10, 10)
+max_cells = Vector2i(20, 16)
+
+[sub_resource type="Resource" id="Resource_b066n"]
+script = ExtResource("2_voosy")
+id = &"hall"
+role = &"hall"
+min_cells = Vector2i(20, 8)
+max_cells = Vector2i(60, 10)
+passage = true
+
+[sub_resource type="Resource" id="Resource_1evfx"]
+script = ExtResource("2_voosy")
+id = &"medical"
+role = &"medical"
+min_cells = Vector2i(8, 10)
+max_cells = Vector2i(14, 18)
+
+[sub_resource type="Resource" id="Resource_rrlfg"]
+script = ExtResource("2_voosy")
+id = &"stair"
+role = &"stair"
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(8, 18)
+passage = true
+
+[sub_resource type="Resource" id="Resource_1qrer"]
+script = ExtResource("2_voosy")
+id = &"lobby"
+role = &"hall"
+min_cells = Vector2i(8, 10)
+max_cells = Vector2i(12, 18)
+passage = true
+
+[sub_resource type="Resource" id="Resource_v3wjc"]
+script = ExtResource("2_voosy")
+id = &"refuge"
+role = &"refuge"
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(10, 18)
+zone = &"refuge"
+anchors = Array[StringName]([&"survivors"])
+
+[sub_resource type="Resource" id="Resource_e3mw8"]
+script = ExtResource("2_voosy")
+id = &"washroom"
+role = &"washroom"
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(10, 18)
+
+[sub_resource type="Resource" id="Resource_2g1lc"]
+script = ExtResource("2_voosy")
+id = &"dorm_a"
+role = &"dorm"
+level = 1
+min_cells = Vector2i(12, 10)
+max_cells = Vector2i(16, 16)
+needs = Array[StringName]([&"window"])
+bunks = 5
+
+[sub_resource type="Resource" id="Resource_4rhlu"]
+script = ExtResource("2_voosy")
+id = &"lounge"
+role = &"lounge"
+level = 1
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(20, 16)
+needs = Array[StringName]([&"window"])
+
+[sub_resource type="Resource" id="Resource_c47cs"]
+script = ExtResource("2_voosy")
+id = &"dorm_b"
+role = &"dorm"
+level = 1
+min_cells = Vector2i(12, 10)
+max_cells = Vector2i(16, 16)
+needs = Array[StringName]([&"window"])
+bunks = 5
+
+[sub_resource type="Resource" id="Resource_atovl"]
+script = ExtResource("2_voosy")
+id = &"corridor"
+role = &"hall"
+level = 1
+min_cells = Vector2i(20, 8)
+max_cells = Vector2i(60, 10)
+passage = true
+
+[sub_resource type="Resource" id="Resource_84bcc"]
+script = ExtResource("2_voosy")
+id = &"washroom_2"
+role = &"washroom"
+level = 1
+min_cells = Vector2i(8, 10)
+max_cells = Vector2i(14, 18)
+
+[sub_resource type="Resource" id="Resource_a6oow"]
+script = ExtResource("2_voosy")
+id = &"stair_head"
+role = &"stair"
+level = 1
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(8, 18)
+passage = true
+
+[sub_resource type="Resource" id="Resource_2n4v5"]
+script = ExtResource("2_voosy")
+id = &"gym"
+role = &"gym"
+level = 1
+min_cells = Vector2i(8, 10)
+max_cells = Vector2i(18, 18)
+
+[sub_resource type="Resource" id="Resource_j8wrs"]
+script = ExtResource("2_voosy")
+id = &"cabin"
+role = &"cabin"
+level = 1
+min_cells = Vector2i(6, 10)
+max_cells = Vector2i(12, 18)
+bunks = 1
+
+[resource]
+script = ExtResource("3_oejou")
+id = &"habitat_two_shift"
+rooms = Array[ExtResource("2_voosy")]([SubResource("Resource_kobhg"), SubResource("Resource_wwmut"), SubResource("Resource_b066n"), SubResource("Resource_1evfx"), SubResource("Resource_rrlfg"), SubResource("Resource_1qrer"), SubResource("Resource_v3wjc"), SubResource("Resource_e3mw8"), SubResource("Resource_2g1lc"), SubResource("Resource_4rhlu"), SubResource("Resource_c47cs"), SubResource("Resource_atovl"), SubResource("Resource_84bcc"), SubResource("Resource_a6oow"), SubResource("Resource_2n4v5"), SubResource("Resource_j8wrs")])
+doors = Array[ExtResource("1_alhc6")]([SubResource("Resource_5t6df"), SubResource("Resource_o5v6f"), SubResource("Resource_q3aki"), SubResource("Resource_tx1vd"), SubResource("Resource_xm7cb"), SubResource("Resource_jfjb1"), SubResource("Resource_l1qlf"), SubResource("Resource_gaqbk"), SubResource("Resource_c7vdx"), SubResource("Resource_f78na"), SubResource("Resource_nu4oc"), SubResource("Resource_xhmsu"), SubResource("Resource_d2lwa"), SubResource("Resource_pbjiq"), SubResource("Resource_qtmyd"), SubResource("Resource_dh4r1"), SubResource("Resource_fvr72")])
+port_rooms = Array[StringName]([&"hall", &"lobby"])
+levels = PackedStringArray("z(x(commons galley) hall x(medical stair lobby refuge washroom))", "z(x(dorm_a lounge dorm_b) corridor x(washroom_2 stair_head gym cabin))")
