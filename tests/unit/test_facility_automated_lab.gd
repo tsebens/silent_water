@@ -121,7 +121,7 @@ func test_site_bounds() -> void:
 
 func test_no_node_has_a_script_of_its_own() -> void:
 	var lab: Node3D = _load()
-	for n: String in ["Exterior", "Pod", "Masts", "Cables", "DryCube"]:
+	for n: String in ["Exterior", "Pod", "Masts", "DryCube"]:
 		# The baked pod's root carries SurfaceMaterialMap, which only puts materials on its surfaces.
 		var node: Node = lab.get_node(n)
 		expect(node.get_script() == null or node is SurfaceMaterialMap, "%s has no script" % n)
@@ -129,7 +129,7 @@ func test_no_node_has_a_script_of_its_own() -> void:
 	lab.queue_free()
 
 
-## The link to the access cube is laid gland to gland (#2465): the pod's gland to the cube's south one.
+## The link to the access cube is laid gland to gland (#2465): the pod's gland, on a gable end clear of the module faces, to the cube's south one.
 func test_lab_link_is_laid_between_the_pod_and_the_cube() -> void:
 	var lab: Node3D = _load()
 	expect(lab.get_node_or_null("DryCube/Gland_south") != null and lab.get_node_or_null("DryCube/Gland_north") != null,
@@ -142,6 +142,28 @@ func test_lab_link_is_laid_between_the_pod_and_the_cube() -> void:
 	if pts.size() > 1:
 		var a: Vector3 = pts[0]
 		var b: Vector3 = pts[pts.size() - 1]
-		expect(absf(a.x) < 0.05 and absf(a.z - 1.25) < 0.05, "it leaves the pod's north wall (%s)" % a)
+		expect(absf(a.x + 1.553) < 0.05 and absf(a.z - 0.65) < 0.05, "it leaves the pod's west gable end, clear of the module faces (%s)" % a)
 		expect(absf(b.x) < 0.05 and absf(b.z - 8.21) < 0.1 and b.y > 0.6, "it ends in the cube's south gland, above its plinth (%s)" % b)
 	lab.queue_free()
+
+
+## The line to the network is a lead from the cube's north gland off the site (#2465); nothing is modelled.
+func test_network_in_is_a_lead_from_the_cube_off_the_site() -> void:
+	var site: Node3D = _load()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null, "the site's cables are laid")
+	if cables != null:
+		expect(site.get_node_or_null("Cables") == null, "the scene carries no built cables")
+		var pts: PackedVector3Array = cables.cable_points("network_in")
+		var r: float = cables.cable_radius("network_in")
+		expect(pts.size() > 10, "network_in is laid (%d samples)" % pts.size())
+		if pts.size() > 1:
+			var plug: Vector3 = SiteCables.end_of(site, site.get_node("DryCube/Gland_north") as Node3D).tip
+			var tail: Vector3 = (site.get_node("Lead_network_in") as Node3D).position
+			var last: Vector3 = pts[pts.size() - 1]
+			expect(pts[0].distance_to(plug) < 0.02, "network_in starts in its gland (%s)" % pts[0])
+			expect(Vector2(last.x - tail.x, last.z - tail.z).length() < 0.05 and last.y < -r, "network_in ends under the seabed at its lead point (%s)" % last)
+			for p: Vector3 in pts:
+				if p.z < 12.0:
+					expect(p.y >= 0.5 + r - 0.02, "network_in crosses the cube's plinth on top (y %.3f at %s)" % [p.y, p])
+	site.queue_free()

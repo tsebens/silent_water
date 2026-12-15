@@ -116,3 +116,24 @@ func test_triangles_within_budget() -> void:
 			var idx: Variant = arr[Mesh.ARRAY_INDEX]
 			tris += (idx as PackedInt32Array).size() / 3 if idx != null else (arr[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() / 3
 	expect(tris > 0 and tris <= TRIANGLE_BUDGET, "%d triangles inside the %d budget (kit instances included)" % [tris, TRIANGLE_BUDGET])
+
+
+## No cable is modelled (#2465): the charger's power cable is a lead from a gland on its east face off the site.
+func test_power_in_is_a_lead_from_the_charger_off_the_site() -> void:
+	var site: Node3D = _make()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null, "the site's cables are laid")
+	if cables != null:
+		var pts: PackedVector3Array = cables.cable_points("power_in")
+		var r: float = cables.cable_radius("power_in")
+		expect(pts.size() > 10, "power_in is laid (%d samples)" % pts.size())
+		if pts.size() > 1:
+			var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_power_in") as Node3D).tip
+			var tail: Vector3 = (site.get_node("Lead_power_in") as Node3D).position
+			var last: Vector3 = pts[pts.size() - 1]
+			expect(pts[0].distance_to(plug) < 0.02, "power_in starts in its gland (%s)" % pts[0])
+			expect(Vector2(last.x - tail.x, last.z - tail.z).length() < 0.05 and last.y < -r, "power_in ends under the seabed at its lead point (%s)" % last)
+			for p: Vector3 in pts:
+				if p.x < 11.9:
+					expect(p.y >= 1.0 + r - 0.02, "power_in crosses the yard plinth on top (y %.3f at %s)" % [p.y, p])
+	site.queue_free()

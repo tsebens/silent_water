@@ -96,7 +96,7 @@ func test_cables_are_gland_pairs_laid_clear_of_the_building() -> void:
 	var site: Node3D = _load()
 	expect(site.get_node_or_null("Cables") == null, "the scene carries no built cables")
 	var found: Dictionary = SiteCables.pairs(site)
-	expect(found.size() == 6, "six cables, one per post (%d)" % found.size())
+	expect(found.size() == 7, "seven cables: one per post and the network feed (%d)" % found.size())
 	expect(site.get_node_or_null("Gland_power_in") != null, "the network feed's gland is on the plinth")
 	var cables: SiteCables = SiteCables.lay_for(site)
 	# The node's plinth, in plan: nothing but a cable's first step out of its gland is over it.
@@ -118,3 +118,21 @@ func test_cables_are_gland_pairs_laid_clear_of_the_building() -> void:
 				inside += 1
 		expect(inside == 0, "%s does not pass through the building (%d samples inside the plinth)" % [cable, inside])
 	site.free()
+
+
+## The network feed is a lead from its gland on the plinth off the site (#2465).
+func test_power_in_is_a_lead_off_the_site() -> void:
+	var site: Node3D = _load()
+	var cables: SiteCables = SiteCables.lay_for(site)
+	expect(cables != null, "the site's cables are laid")
+	if cables != null:
+		var pts: PackedVector3Array = cables.cable_points("power_in")
+		var r: float = cables.cable_radius("power_in")
+		expect(pts.size() > 10, "power_in is laid (%d samples)" % pts.size())
+		if pts.size() > 1:
+			var plug: Vector3 = SiteCables.end_of(site, site.get_node("Gland_power_in") as Node3D).tip
+			var tail: Vector3 = (site.get_node("Lead_power_in") as Node3D).position
+			var last: Vector3 = pts[pts.size() - 1]
+			expect(pts[0].distance_to(plug) < 0.02, "power_in starts in its gland (%s)" % pts[0])
+			expect(Vector2(last.x - tail.x, last.z - tail.z).length() < 0.05 and last.y < -r, "power_in ends under the seabed at its lead point (%s)" % last)
+	site.queue_free()

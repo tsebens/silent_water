@@ -34,17 +34,40 @@ static func exit_point(e: End, tuning: NetworkTuning, radius: float) -> Vector2:
 
 
 ## A cable straight from gland to gland: the two leads joined by a straight run between their exit points. For ends
-## near enough that no routing over terrain is wanted (a site's own cables). Heights are the tips'; the cable is
+## near enough that no routing over terrain is wanted (a site's own cables). Glands square on to each other, in line and too
+## close for two leads, get a straight cable, plug to plug. Heights are the tips'; the cable is
 ## seated on the ground when it is laid ([CableRun]).
 static func between(a: End, b: End, tuning: NetworkTuning, radius: float, step: float = LEAD_STEP_M) -> PackedVector3Array:
 	var from: Vector2 = exit_point(a, tuning, radius)
 	var to: Vector2 = exit_point(b, tuning, radius)
-	var n: int = maxi(int(ceil(from.distance_to(to) / maxf(step, 0.01))), 1)
 	var route: PackedVector3Array = PackedVector3Array()
+	var span: Vector2 = Vector2(b.tip.x - a.tip.x, b.tip.z - a.tip.z)
+	var facing: bool = a.axis.dot(b.axis) < -0.95 and absf(span.cross(a.axis)) < 0.25 * radius and span.dot(a.axis) > 0.0
+	if facing and (to - from).dot(a.axis) < 2.0 * radius:
+		# Two glands square on to each other, in line, too near for two leads (their exit points are within a bend
+		# of meeting, or pass): the cable runs plug to plug, which is along both axes.
+		var gap: float = Vector2(a.tip.x, a.tip.z).distance_to(Vector2(b.tip.x, b.tip.z))
+		var m: int = maxi(int(ceil(gap / maxf(step, 0.01))), 1)
+		for k: int in m + 1:
+			route.append(a.tip.lerp(b.tip, float(k) / m))
+		return route
+	var n: int = maxi(int(ceil(from.distance_to(to) / maxf(step, 0.01))), 1)
 	for k: int in n + 1:
 		var p: Vector2 = from.lerp(to, float(k) / n)
 		route.append(Vector3(p.x, lerpf(a.tip.y, b.tip.y, float(k) / n), p.y))
 	return assemble(route, a, b, null, tuning, radius, step)
+
+
+## A cable from a gland to a point with no gland (a lead off a site): the lead out of [param a], then straight to
+## [param point] (plan x, z).
+static func to_point(a: End, point: Vector2, tuning: NetworkTuning, radius: float, step: float = LEAD_STEP_M) -> PackedVector3Array:
+	var from: Vector2 = exit_point(a, tuning, radius)
+	var n: int = maxi(int(ceil(from.distance_to(point) / maxf(step, 0.01))), 1)
+	var route: PackedVector3Array = PackedVector3Array()
+	for k: int in n + 1:
+		var p: Vector2 = from.lerp(point, float(k) / n)
+		route.append(Vector3(p.x, a.tip.y, p.y))
+	return assemble(route, a, null, null, tuning, radius, step)
 
 
 ## A cable's whole polyline, from plug end to plug end: the lead out of [param a], [param route] (which runs between
