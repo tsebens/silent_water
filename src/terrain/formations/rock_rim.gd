@@ -299,7 +299,7 @@ static func layout(plan: RockCarvePlan, p: RockCut.Profile, height: TerrainGrid,
 		wcap[i] = minf(wcap[i], 0.8 * wsq[i])
 		if draped:  # back to the box's back, wherever the ground lies
 			wback[i] = INF
-			wcap[i] = minf(maxf(1.7 * rim_w, 12.0) * p.w[i], maxf(front[i] - plan.back_v[i], 0.0))
+			wcap[i] = minf(maxf(1.7 * rim_w, 12.0), maxf(front[i] - plan.back_v[i], 0.0)) if p.w[i] >= 0.25 else 0.0
 		wmax = maxf(wmax, wcap[i])
 	wmax += 6.0
 	# The slabs: a stack of a few large plates over the top, overlapping (#2470). The lowest lies at the face's top; each
@@ -642,6 +642,10 @@ static func slab_faces(p: RockCut.Profile, cap: Cap, style: RockCarveStyle, s: S
 	var hy: Callable = func(q: Vector2) -> float: return s.top + (q - cen).dot(cap.dip)
 	# Draped (#2484): each corner falls at the run slope with how far back it lies (its own outline's w).
 	var tn: float = tan(deg_to_rad(style.run_slope_deg)) if style.drape else 0.0
+	# On the box a plate's sides need only reach under the box's top (they would show on the face below the brow).
+	var side: float = SIDE_M
+	if style.drape:
+		side = clampf(s.top - ip(p, s.u, p.base) - ip(p, s.u, p.top) + 1.5, 1.5, SIDE_M)
 	var m: int = top_pts.size()
 	var tp: PackedVector3Array = PackedVector3Array()
 	var md: PackedVector3Array = PackedVector3Array()
@@ -650,8 +654,8 @@ static func slab_faces(p: RockCut.Profile, cap: Cap, style: RockCarveStyle, s: S
 		var dk: float = tn * ring_w[k]
 		tp.append(Vector3(top_pts[k].x, (hy.call(top_pts[k]) as float) - dk, top_pts[k].y))
 		md.append(Vector3(ring[k].x, (hy.call(ring[k]) as float) - bw - dk, ring[k].y))
-		lo.append(md[k] - Vector3(0.0, SIDE_M, 0.0))
-	var centre: Vector3 = Vector3(cen.x, s.top - 0.5 * SIDE_M, cen.y)
+		lo.append(md[k] - Vector3(0.0, side, 0.0))
+	var centre: Vector3 = Vector3(cen.x, s.top - 0.5 * side, cen.y)
 	var faces: Array[RockCarve.RockFace] = []
 	faces.append(_face(tp, centre, false))
 	for a: int in m:

@@ -36,6 +36,8 @@ const REACH_M: float = 90.0
 const STEP_M: float = 2.0
 ## Where several formations reach a point, a farther one's cut counts e^(-extra distance / this).
 const BLEND_M: float = 4.0
+## How far under a draped box's top the ground may be cut, so the box's top edge stays in the silt (#2484).
+const BOX_BURY_M: float = 0.3
 
 
 ## What the cut needs along one formation's guide, one entry per sample (every [member step_m] along the guide; heights
@@ -64,10 +66,29 @@ class Profile:
 	var tanb: float = 0.0
 	## The rim cap of a chasm wall (M36.7), or null.
 	var cap: RockRim.Cap = null
+	## The drape (#2484), per sample: the brow and the box's back (empty when the carve does not drape), and the run
+	## slope's tangent. Between them the rock's top falls from the slab's top at that slope, and no cut goes below it.
+	var brow: PackedFloat32Array = PackedFloat32Array()
+	var back: PackedFloat32Array = PackedFloat32Array()
+	var drape_tan: float = 0.0
+
+	## The world height of the draped box's top at (u, v) from sample i (a towards the next), or -INF outside the box.
+	func box_top(i: int, a: float, v: float) -> float:
+		if brow.is_empty():
+			return -INF
+		var n: int = line.size()
+		var i1: int = (i + 1) % n if closed else mini(i + 1, n - 1)
+		if lerpf(w[i], w[i1], a) < 0.25:
+			return -INF
+		var br: float = lerpf(brow[i], brow[i1], a)
+		if v > br or v < lerpf(back[i], back[i1], a):
+			return -INF
+		return lerpf(base[i], base[i1], a) + lerpf(top[i], top[i1], a) - drape_tan * (br - v)
 
 	## How far from the guide the cut reaches: further behind a capped rim.
 	func reach_m() -> float:
-		return maxf(REACH_M, -RockCarvePlan._min(cap.front) + cap.back + 10.0) if cap != null else REACH_M
+		var r: float = maxf(REACH_M, -RockCarvePlan._min(cap.front) + cap.back + 10.0) if cap != null else REACH_M
+		return maxf(r, -RockCarvePlan._min(back) + 2.0) if not back.is_empty() else r
 
 	func size() -> int:
 		return line.size()
@@ -137,6 +158,11 @@ static func profile(plan: RockCarvePlan) -> Profile:
 		p.w[i] = plan.w_end(plan.us[i])
 	p.foot_min = plan.foot
 	p.tanb = plan.tanb
+	if plan.style.drape:
+		RockCarve.drape_profile(plan)
+		p.brow = plan.brow_v
+		p.back = plan.back_v
+		p.drape_tan = tan(deg_to_rad(plan.style.run_slope_deg))
 	return p
 
 
@@ -249,23 +275,28 @@ class Field:
 		var cuts: PackedFloat32Array = PackedFloat32Array()
 		var dists: PackedFloat32Array = PackedFloat32Array()
 		var nearest: float = INF
+		var floor_y: float = -INF  # the top of a draped box the point lies in: no cut goes below it (#2484)
 		for k: int in count:
 			var pi: int = only[k] if not only.is_empty() else k
 			if reach[pi].has_point(q):
-				var c: Vector2 = _cut(pi, q, natural)
+				var c: Vector3 = _cut(pi, q, natural)
+				floor_y = maxf(floor_y, c.z)
 				if is_finite(c.y):
 					cuts.append(c.x)
 					dists.append(c.y)
 					nearest = minf(nearest, c.y)
+		var out: float = natural
 		if cuts.size() == 1:
-			return natural - cuts[0]
-		var num: float = 0.0
-		var den: float = 0.0
-		for k: int in cuts.size():
-			var wk: float = exp(-(dists[k] - nearest) / BLEND_M)
-			num += wk * cuts[k]
-			den += wk
-		return natural - (num / den if den > 0.0 else 0.0)
+			out = natural - cuts[0]
+		elif cuts.size() > 1:
+			var num: float = 0.0
+			var den: float = 0.0
+			for k: int in cuts.size():
+				var wk: float = exp(-(dists[k] - nearest) / BLEND_M)
+				num += wk * cuts[k]
+				den += wk
+			out = natural - (num / den if den > 0.0 else 0.0)
+		return maxf(out, minf(natural, floor_y - BOX_BURY_M))
 
 	## One formation's cut at q, from its nearest sample within reach.
 	func _lowered(pi: int, q: Vector2, natural: float) -> float:
@@ -273,7 +304,7 @@ class Field:
 
 	## How deep one formation cuts at q (x, from its nearest sample within reach), and how far q is from its guide
 	## (y: |v|; INF where the guide does not reach, past an open end or beyond [method Profile.reach_m]).
-	func _cut(pi: int, q: Vector2, natural: float) -> Vector2:
+	func _cut(pi: int, q: Vector2, natural: float) -> Vector3:
 		var p: Profile = profiles[pi]
 		var b: Dictionary = bins[pi]
 		var reach_m: float = p.reach_m()
@@ -292,7 +323,7 @@ class Field:
 						best_d = d2
 						i = j
 		if i < 0:
-			return Vector2(0.0, INF)
+			return Vector3(0.0, INF, -INF)
 		var n: int = p.size()
 		var along: float = (q - p.line[i]).dot(p.tangent[i]) / p.step_m
 		# Between this sample and its neighbour on the side the point lies.
@@ -300,17 +331,17 @@ class Field:
 		var a: float = along
 		if along < 0.0:
 			if not p.closed and i == 0:
-				return Vector2(0.0, INF)  # past the open start: no rock there
+				return Vector3(0.0, INF, -INF)  # past the open start: no rock there
 			i0 = posmod(i - 1, n)
 			a = 1.0 + along
 		elif not p.closed and i == n - 1:
-			return Vector2(0.0, INF)  # past the open end
+			return Vector3(0.0, INF, -INF)  # past the open end
 		a = clampf(a, 0.0, 1.0)
 		var i1: int = (i0 + 1) % n
 		var org: Vector2 = p.line[i0].lerp(p.line[i1], a)
 		var nrm: Vector2 = p.normal[i0].lerp(p.normal[i1], a).normalized()
 		var v: float = (q - org).dot(nrm)
-		return Vector2(natural - p.lowered(i0, a, v, natural), absf(v))
+		return Vector3(natural - p.lowered(i0, a, v, natural), absf(v), p.box_top(i0, a, v))
 
 
 ## The macro height grid after the cut: a new grid, `height` itself is left as it was.
