@@ -75,6 +75,8 @@ swatches. `cadkit palette --sheets` renders the swatch sheets below.
 
 **Jelly roles (M28.17, #1773).** The six jellies have their own roles on the gelatinous family (the glowing crystal jelly's lights on spotted glow, keeping `light_ok`): `atolla_bell` (`atolla_red`, maroon radial streaks), `atolla_band`, `atolla_ring`; `nettle_bell`, `nettle_arm` (`nettle_maroon`); `cauliflower_bell` (`life_violet`, milk spots), `_arm`, `_tip`, `_filament`; `crystal_bell` (`jelly_milk`, opacity 0.12 as before), `crystal_fine`, `light_crystal`; `lions_mane_bell` (`mane_crimson`), `lions_mane_frill`; `moon_bell` (`jelly_milk`, teal streaks), `moon_ring`, `moon_arm`. `organic_jelly_bell` stays for the vase sponge.
 
+**Handrail roles (M38.7, #2496).** The reusable handrail has a role per named part, all world roles: `handrail_top`, `handrail_post`, `handrail_mid` (swatch `signal_yellow`, new) and `handrail_kick` (`infra_metal`). The look `signal_yellow` (signal-yellow paint wearing to bare steel) is for the yellow roles once the parts are baked. All are starting values for Tristan to tune.
+
 **Infrastructure** is concrete and metal, lighter than real so it reads against the dark. Its lights are neon
   **amber, yellow and red**; blue and green would vanish against the water.
 - **The sub's interior** is brighter on average than the world outside, so the two never blur together. Its light is
