@@ -20,8 +20,9 @@ Writes:
   an inner face one wall thickness in.
 - `<name>_interior.glb`: `Lining`, the inside face of the hull (one wall thickness in from the outside, facing inward),
   `DomeSeal`, a ring over the joint between the lining and the glass, one `Deck_<level>` per deck, cut to
-  the hull's plan under it, the ladder shaft's two round `ShaftWall_<side>` ends, and one `Bulkhead_<name>` slab per bulkhead, cut to the hull's section there, with a capsule opening per hatch.
-- `<name>_interior.tscn`: that mesh on the `interior_panel` role, a `capsule_wall_hatch` in every opening, and the
+  the hull's plan under it, the ladder shaft's `ShaftWall_<side>` walls, and one `Bulkhead_<name>` slab per bulkhead, cut to the hull's section there, with a capsule opening per hatch.
+- `<name>_interior.tscn`: that mesh on the worn look (`materials/interior_<group>__worn.tres`, a MaterialInstance of
+  `painted_steel` with the wear maps Blender bakes into `maps/`), a `capsule_wall_hatch` in every opening, and the
   shaft's `ladder`, from the lowest deck to the roof.
 - `<name>.tscn`: the glass moves to the palette's `glass` role, and the interior scene is instanced as `Interior`.
 
@@ -31,8 +32,11 @@ same grid gives each bulkhead its outline, so a bulkhead always fits the wall it
 starboard, Y up, metres.
 """
 import json
+import os
 import struct
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import fast_simplification
@@ -46,7 +50,10 @@ from skimage import measure
 
 REPO = Path(__file__).resolve().parents[2]
 GLASS_ROLE = "res://assets/palette/roles/glass.tres"
-PANEL_ROLE = "res://assets/palette/roles/interior_panel.tres"
+WORN_LOOK = "res://assets/palette/looks/painted_steel.tres"       # the wear_blend look the interior's materials inherit from
+MATERIAL_INSTANCE = "res://src/palette/material_instance.gd"
+BAKE_DENSITY = 192.0                # wear maps: pixels per metre asked of bake_parts_bpy.py (it caps a map at 2048)
+SURFACE_REPEATS_PER_M = 3.0         # the look's surface textures repeat this often, whatever a part's UV scale
 HATCH = {"left": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn",
          "right": "res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn"}
 LADDER = "res://assets/models/facility_parts/ladder/ladder.tscn"
@@ -118,10 +125,13 @@ def add(doc: dict, blob: bytearray, arr: np.ndarray, kind: str, target: int, bou
 
 def primitive(doc: dict, blob: bytearray, m: dict) -> dict:
     """A primitive from {"pos", "nrm", "uv", "faces"}."""
-    return {"attributes": {"POSITION": add(doc, blob, m["pos"].astype(np.float32), "VEC3", 34962, True),
+    out = {"attributes": {"POSITION": add(doc, blob, m["pos"].astype(np.float32), "VEC3", 34962, True),
                            "NORMAL": add(doc, blob, m["nrm"].astype(np.float32), "VEC3", 34962),
                            "TEXCOORD_0": add(doc, blob, m["uv"].astype(np.float32), "VEC2", 34962)},
-            "indices": add(doc, blob, m["faces"].astype(np.uint32).reshape(-1, 1), "SCALAR", 34963), "mode": 4}
+           "indices": add(doc, blob, m["faces"].astype(np.uint32).reshape(-1, 1), "SCALAR", 34963), "mode": 4}
+    if "tan" in m:
+        out["attributes"]["TANGENT"] = add(doc, blob, m["tan"].astype(np.float32), "VEC4", 34962)
+    return out
 
 
 def prune(doc: dict, blob: bytearray) -> bytearray:
@@ -311,6 +321,53 @@ def slab(shape, axis: int, at: float, thick: float) -> dict:
 
 # ---- the build ------------------------------------------------------------------------------------------------------
 
+def bake(groups: dict[str, dict[str, dict]], maps: Path) -> tuple[dict[str, dict], dict[str, dict]]:
+    """Unwrap the interior's meshes and bake their wear maps, with bake_parts_bpy.py in Blender.
+
+    `groups` is {group: {node: mesh}}: a group shares one UV layout and one pair of maps (<group>_ao.png and
+    <group>_edges.png, written to `maps`). Returns the meshes again, by node, now with UVs and tangents, and the bake's
+    report by group. The ambient occlusion sees every group in place, and nothing else: not the hatches or the ladder.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        work = Path(tmp); (work / "parts").mkdir(); out = work / "out"
+        for group, nodes in groups.items():
+            doc: dict = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": []}], "nodes": [], "meshes": [], "accessors": [], "bufferViews": []}
+            blob = bytearray()
+            for node, mesh in nodes.items():
+                doc["meshes"].append({"name": node, "primitives": [primitive(doc, blob, mesh)]})
+                doc["nodes"].append({"name": node, "mesh": len(doc["meshes"]) - 1}); doc["scenes"][0]["nodes"].append(len(doc["nodes"]) - 1)
+            write_glb(work / "parts" / f"{group}.glb", doc, blob)
+        (work / "model.json").write_text(json.dumps({"parts": [{"part": g, "mirror": False} for g in groups]}))
+        cmd = [os.environ.get("BLENDER_BIN", "blender"), "-b", "--factory-startup", "-P", str(Path(__file__).parent / "bake_parts_bpy.py"), "--",
+               str(work), str(out), "--density", str(BAKE_DENSITY)]
+        done = subprocess.run(cmd, capture_output=True, text=True)
+        if done.returncode or not (out / "bake.json").exists():
+            raise SystemExit("Blender failed to bake the interior:\n" + (done.stdout + done.stderr)[-3000:])
+        report = {r["part"]: r for r in json.loads((out / "bake.json").read_text())}
+        maps.mkdir(exist_ok=True)
+        baked: dict[str, dict] = {}
+        for group, nodes in groups.items():
+            for kind in ("ao", "edges"):
+                (maps / f"{group}_{kind}.png").write_bytes((out / f"{group}_{kind}.png").read_bytes())
+            doc, blob = read_glb(out / f"{group}.glb")
+            for n in doc["nodes"]:
+                if "mesh" not in n:
+                    continue
+                if any(k in n for k in ("translation", "rotation", "scale", "matrix")):
+                    raise SystemExit(f"the baked {n['name']} came back with a transform")
+                node = n["name"].split("/")[-1]; parts = []
+                for prim in doc["meshes"][n["mesh"]]["primitives"]:
+                    at = prim["attributes"]
+                    parts.append({"pos": accessor(doc, blob, at["POSITION"]), "nrm": accessor(doc, blob, at["NORMAL"]), "uv": accessor(doc, blob, at["TEXCOORD_0"]),
+                                  "tan": accessor(doc, blob, at["TANGENT"]), "faces": accessor(doc, blob, prim["indices"]).reshape(-1, 3).astype(np.int64)})
+                if len(parts) != 1 or node not in nodes:
+                    raise SystemExit(f"the baked {n['name']} is not one mesh of {group}")
+                baked[node] = parts[0]
+            if set(nodes) - set(baked):
+                raise SystemExit(f"the bake lost {sorted(set(nodes) - set(baked))}")
+    return baked, report
+
+
 def main() -> None:
     asset = Path(sys.argv[1]).resolve(); name = asset.name
     spec = json.loads((asset / "interior.json").read_text())
@@ -393,21 +450,37 @@ def main() -> None:
     levels = spec["levels_m"]; slabs: dict[str, dict] = {}; hatches: list[dict] = []; ladders: list[dict] = []
     shaft = spec.get("shaft"); tube = None
     if shaft:
-        # The ladder shaft is a capsule in plan: its flat sides are the two bulkheads, its round ends face port and
-        # starboard, and the ladder stands on one round end. The climber's line is where the hatches go.
+        # The ladder shaft runs between two bulkheads, which are its flat fore and aft sides, and the hatches are worked
+        # from the ladder. Two shapes in plan:
+        #   capsule    round ends to port and starboard, the ladder on one round end. The climber's line is the round
+        #              end's width from the wall, so the hatches sit to one side of it.
+        #   flat_wall  a rectangle with small round corners, the ladder on a flat wall. The climber's line is centre_x
+        #              and the hatches are on it.
         station = {b["name"]: b["z"] for b in spec["bulkheads"]}
         z0, z1 = station[shaft["fore"]] + thick / 2, station[shaft["aft"]] - thick / 2
         mid, r, sign = (z0 + z1) / 2, (z1 - z0) / 2, (-1 if shaft["ladder_side"] == "port" else 1)
-        cx, half_flat = shaft.get("centre_x", 0.0), shaft["flat_m"] / 2
-        tube = shapely.LineString([(mid, cx - half_flat), (mid, cx + half_flat)]).buffer(r, quad_segs=SHAFT_ARC)     # in (z, x)
-        sag = r - np.sqrt(r * r - (LADDER_WIDTH / 2) ** 2)          # the round wall falls away this much at the ladder's rails
-        ladder_x = cx + sign * (half_flat + r - sag)                # the ladder's wall plane: its rails' brackets reach the wall
+        cx, shape = shaft.get("centre_x", 0.0), shaft.get("shape", "capsule")
+        need = FRAME_NARROW + FRAME_WIDE + 2 * FRAME_GAP             # a hatch's frame, narrow side toward the ladder
+        if shape == "flat_wall":
+            corner = shaft.get("corner_m", 0.10)
+            ladder_x = cx + sign * LADDER_CLIMB_LINE                # the ladder's wall plane
+            far_x = cx - sign * (FRAME_WIDE + FRAME_GAP + corner)   # the wide side of the frame (the lamp plate) points away from the ladder
+            lo, hi = min(ladder_x, far_x), max(ladder_x, far_x)
+            tube = shapely.box(z0 + corner, lo + corner, z1 - corner, hi - corner).buffer(corner, quad_segs=SHAFT_ARC)     # in (z, x)
+            flat_lo, flat_hi = lo + corner, hi - corner
+            hatch_x = cx
+        elif shape == "capsule":
+            half_flat = shaft["flat_m"] / 2
+            tube = shapely.LineString([(mid, cx - half_flat), (mid, cx + half_flat)]).buffer(r, quad_segs=SHAFT_ARC)
+            sag = r - np.sqrt(r * r - (LADDER_WIDTH / 2) ** 2)      # the round wall falls away this much at the ladder's rails
+            ladder_x = cx + sign * (half_flat + r - sag)            # so the rails' brackets reach the wall
+            flat_lo, flat_hi = cx - half_flat, cx + half_flat
+            hatch_x = cx + sign * (half_flat - FRAME_NARROW - FRAME_GAP)
+        else:
+            raise SystemExit(f"shaft shape {shape!r}: use capsule or flat_wall")
         climb_x = ladder_x - sign * LADDER_CLIMB_LINE
-        # A hatch's frame has to sit on the flat: its narrow side starts at the flat's end by the ladder, and its wide
-        # side (the lamp plate) points away from the ladder.
-        hatch_x = cx + sign * (half_flat - FRAME_NARROW - FRAME_GAP)
-        if FRAME_NARROW + FRAME_WIDE + 2 * FRAME_GAP > 2 * half_flat + 1e-6:
-            print(f"  WARNING the shaft's flat sides are {2 * half_flat:.2f} m; a hatch frame needs {FRAME_NARROW + FRAME_WIDE + 2 * FRAME_GAP:.2f} m")
+        if need > flat_hi - flat_lo + 1e-6:
+            print(f"  WARNING the shaft's flat sides are {flat_hi - flat_lo:.2f} m; a hatch frame needs {need:.2f} m")
     for b in spec["bulkheads"]:
         outline = max(pieces(section(field, origin, 2, b["z"], thick, -(wall - EMBED))), key=lambda g: g.area); plate = outline
         for hk in b.get("hatches", []):
@@ -426,13 +499,14 @@ def main() -> None:
         lo, hi = outline.bounds[:2], outline.bounds[2:]
         print(f"bulkhead {b['name']} at z {b['z']}: {hi[0] - lo[0]:.2f} m wide, y {lo[1]:.2f} to {hi[1]:.2f}, {len(slabs['Bulkhead_' + b['name']]['faces'])} triangles")
 
-    # The shaft's two round end walls, from the cabin's floor to its roof, and one ladder the whole way up.
+    # The shaft's port and starboard walls, from the cabin's floor to its roof, and one ladder the whole way up.
     if shaft:
         wt = shaft["wall_m"]
         ring = tube.buffer(wt, quad_segs=SHAFT_ARC).difference(tube).intersection(shapely.box(z0, -1e3, z1, 1e3))
         lo_y, hi_y = cabin_solid.bounding_box()[1] - 1.0, cabin_solid.bounding_box()[4] + 1.0
         for side, k in (("port", -1), ("starboard", 1)):
-            end = ring.intersection(shapely.box(-1e3, min(cx + k * half_flat, k * 1e3), 1e3, max(cx + k * half_flat, k * 1e3)))
+            edge = flat_lo if k < 0 else flat_hi
+            end = ring.intersection(shapely.box(-1e3, min(edge, k * 1e3), 1e3, max(edge, k * 1e3)))
             raw = slab(end, 1, (lo_y + hi_y) / 2, hi_y - lo_y)
             whole = solid(*weld(raw["pos"], raw["faces"]), f"the shaft's {side} end")
             cut = (whole ^ cabin_solid).to_mesh()
@@ -442,7 +516,8 @@ def main() -> None:
         roof = origin[1] + np.flatnonzero(column).max() * PITCH
         rungs = int((roof - foot) / LADDER_PITCH)
         ladders.append({"name": "ladder_shaft", "at": (ladder_x, foot, mid), "sign": sign, "rungs": rungs})
-        print(f"shaft: {2 * r:.2f} m fore to aft, {2 * (half_flat + r):.2f} m across; ladder of {rungs} rungs from y {foot} to {foot + rungs * LADDER_PITCH:.2f} (roof {roof:.2f}); "
+        across = tube.bounds[3] - tube.bounds[1]
+        print(f"shaft ({shape}): {2 * r:.2f} m fore to aft, {across:.2f} m across; ladder of {rungs} rungs from y {foot} to {foot + rungs * LADDER_PITCH:.2f} (roof {roof:.2f}); "
               f"climber's line x {climb_x:.3f}, hatches at x {hatch_x:.3f} ({abs(hatch_x - climb_x):.2f} m to the side of it)")
 
     # The decks: the cabin's outline in plan at each level. The shaft has a floor (the lowest deck) and no other.
@@ -468,7 +543,12 @@ def main() -> None:
     idoc: dict = {"asset": {"version": "2.0", "generator": "template_fit/interior.py"}, "scene": 0, "scenes": [{"nodes": []}],
                   "nodes": [], "meshes": [], "accessors": [], "bufferViews": []}
     iblob = bytearray()
-    for node, mesh in [("Lining", lining), ("DomeSeal", seal)] + list(slabs.items()):
+    groups = {"interior_lining": {"Lining": lining, "DomeSeal": seal}, "interior_structure": dict(slabs)}
+    look_of = {node: group for group, nodes in groups.items() for node in nodes}
+    meshes, report = bake(groups, asset / "maps")
+    for group, r in report.items():
+        print(f"baked {group}: {r['size_px']} px, {r['px_per_m']} px/m over {r['area_m2']} m2")
+    for node, mesh in meshes.items():
         idoc["meshes"].append({"name": node, "primitives": [primitive(idoc, iblob, mesh)]})
         idoc["nodes"].append({"name": node, "mesh": len(idoc["meshes"]) - 1}); idoc["scenes"][0]["nodes"].append(len(idoc["nodes"]) - 1)
     write_glb(asset / f"{name}_interior.glb", idoc, iblob)
@@ -478,12 +558,12 @@ def main() -> None:
         return "res://" + path.relative_to(REPO).as_posix()
     sides = sorted({hk["side"] for hk in hatches})
     lines = ["[gd_scene format=3]", "", f'[ext_resource type="PackedScene" path="{res(asset / (name + "_interior.glb"))}" id="model"]',
-             f'[ext_resource type="Material" path="{PANEL_ROLE}" id="panel"]']
+             *[f'[ext_resource type="Material" path="{res(asset / "materials" / (g + "__worn.tres"))}" id="{g}"]' for g in groups]]
     lines += [f'[ext_resource type="PackedScene" path="{HATCH[s]}" id="hatch_{s}"]' for s in sides]
     lines += [f'[ext_resource type="PackedScene" path="{LADDER}" id="ladder"]'] if ladders else []
     lines += ["", f'[node name="{name}_interior" type="Node3D"]', "", '[node name="Model" parent="." instance=ExtResource("model")]', ""]
     for node in idoc["nodes"]:
-        lines += [f'[node name="{node["name"]}" parent="Model"]', 'surface_material_override/0 = ExtResource("panel")', ""]
+        lines += [f'[node name="{node["name"]}" parent="Model"]', f'surface_material_override/0 = ExtResource("{look_of[node["name"]]}")', ""]
     for hk in hatches:
         s = -1 if hk["turn"] else 1
         lines += [f'[node name="{hk["name"]}" parent="." instance=ExtResource("hatch_{hk["side"]}")]',
@@ -496,6 +576,18 @@ def main() -> None:
                   f'rungs = {ld["rungs"]}', "climbable = false", ""]
     lines += ['[editable path="Model"]', ""]
     (asset / f"{name}_interior.tscn").write_text("\n".join(lines))
+
+    # The interior's materials: the worn look, with each group's baked maps and its surface textures at one real size.
+    for group, r in report.items():
+        tile = SURFACE_REPEATS_PER_M * r["size_px"] / r["px_per_m"]
+        (asset / "materials" / f"{group}__worn.tres").write_text("\n".join([
+            '[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=5 format=3]', "",
+            f'[ext_resource type="Texture2D" path="{res(asset / "maps" / (group + "_ao.png"))}" id="1"]',
+            f'[ext_resource type="Texture2D" path="{res(asset / "maps" / (group + "_edges.png"))}" id="2"]',
+            f'[ext_resource type="Material" path="{WORN_LOOK}" id="3"]',
+            f'[ext_resource type="Script" path="{MATERIAL_INSTANCE}" id="4"]', "",
+            "[resource]", f'resource_name = "{group}__worn"', 'script = ExtResource("4")', 'parent = ExtResource("3")',
+            "overrides = {", '&"ao_map": ExtResource("1"),', '&"edge_map": ExtResource("2"),', f'&"tile": {tile:.2f}', "}", ""]))
 
     # The model's scene: glass on the palette role, and the interior instanced.
     scene = asset / f"{name}.tscn"; text = scene.read_text()

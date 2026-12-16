@@ -1,7 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/scout_template/scout_template_interior.glb" id="model"]
-[ext_resource type="Material" path="res://assets/palette/roles/interior_panel.tres" id="panel"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/interior_lining__worn.tres" id="interior_lining"]
+[ext_resource type="Material" path="res://assets/models/vehicles/scout_template/materials/interior_structure__worn.tres" id="interior_structure"]
 [ext_resource type="PackedScene" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_left.tscn" id="hatch_left"]
 [ext_resource type="PackedScene" path="res://assets/models/panels/capsule_wall_hatch/capsule_wall_hatch_right.tscn" id="hatch_right"]
 [ext_resource type="PackedScene" path="res://assets/models/facility_parts/ladder/ladder.tscn" id="ladder"]
@@ -11,52 +12,52 @@
 [node name="Model" parent="." instance=ExtResource("model")]
 
 [node name="Lining" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_lining")
 
 [node name="DomeSeal" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_lining")
 
 [node name="Bulkhead_cockpit" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="Bulkhead_shaft_fore" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="Bulkhead_shaft_aft" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="Bulkhead_machinery" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="ShaftWall_port" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="ShaftWall_starboard" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="Deck_lower" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="Deck_upper" parent="Model"]
-surface_material_override/0 = ExtResource("panel")
+surface_material_override/0 = ExtResource("interior_structure")
 
 [node name="hatch_cockpit_lower" parent="." instance=ExtResource("hatch_left")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.9800, -2.1600)
 
 [node name="hatch_shaft_fore_lower" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0650, -0.9800, -0.8100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, -0.9800, -0.8100)
 
 [node name="hatch_shaft_fore_upper" parent="." instance=ExtResource("hatch_left")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.0650, 0.9200, -0.8100)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.0000, 0.9200, -0.8100)
 
 [node name="hatch_shaft_aft_lower" parent="." instance=ExtResource("hatch_right")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.0650, -0.9800, 0.2600)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, -0.9800, 0.2600)
 
 [node name="hatch_shaft_aft_upper" parent="." instance=ExtResource("hatch_right")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.0650, 0.9200, 0.2600)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0.0000, 0.9200, 0.2600)
 
 [node name="ladder_shaft" parent="." instance=ExtResource("ladder")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.9612, -1.8300, -0.2750)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -0.5000, -1.8300, -0.2750)
 rungs = 12
 climbable = false
 

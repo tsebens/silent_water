@@ -1,0 +1,16 @@
+[gd_resource type="ShaderMaterial" script_class="MaterialInstance" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/interior_structure_ao.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/models/vehicles/scout_template/maps/interior_structure_edges.png" id="2"]
+[ext_resource type="Material" path="res://assets/palette/looks/painted_steel.tres" id="3"]
+[ext_resource type="Script" path="res://src/palette/material_instance.gd" id="4"]
+
+[resource]
+resource_name = "interior_structure__worn"
+script = ExtResource("4")
+parent = ExtResource("3")
+overrides = {
+&"ao_map": ExtResource("1"),
+&"edge_map": ExtResource("2"),
+&"tile": 48.38
+}

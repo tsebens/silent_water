@@ -117,15 +117,22 @@ when the folder has an `interior.json`) and the folder's `interior.json`, and wr
 
 - `<name>.glb` again, with two meshes replaced: the hull loses the wall behind the dome, and the dome's glass
   becomes a shell with an outer and an inner face.
-- `<name>_interior.glb` and `<name>_interior.tscn`: the lining (the hull's inside face, one wall thickness in, on
-  the `interior_panel` role), one slab per bulkhead cut to the hull's section where it stands, one per deck cut to
-  the hull's plan, the ladder shaft's two round ends, a `capsule_wall_hatch` from the asset library in every hatch
-  opening, and the library's `ladder` in the shaft, from the lowest deck to the roof. `<name>.tscn` instances it as `Interior`.
+- `<name>_interior.glb` and `<name>_interior.tscn`: the lining (the hull's inside face, one wall thickness in),
+  one slab per bulkhead cut to the hull's section where it stands, one per deck cut to the hull's plan, the ladder
+  shaft's port and starboard walls, a `capsule_wall_hatch` from the asset library in every hatch opening, and the
+  library's `ladder` in the shaft, from the lowest deck to the roof. `<name>.tscn` instances it as `Interior`.
+- `maps/interior_<group>_ao.png` and `_edges.png`, and `materials/interior_<group>__worn.tres`: the interior's
+  wear maps and materials. The meshes are unwrapped and baked in Blender by `bake_parts_bpy.py` (the same baker as
+  step 6, so `blender` must be on `PATH`; it takes about seven minutes), in two groups that each share a layout:
+  `interior_lining` (lining and dome seal) and `interior_structure` (bulkheads, decks, shaft walls). Each material is
+  a `MaterialInstance` of the `painted_steel` look ([`palette.md`](palette.md)) with the group's two maps and a `tile`
+  that puts the look's surface textures at three repeats a metre.
 
 `interior.json` holds what a person tunes: a uniform scale for the whole model (the scout is at 1.15, so two decks
 with standing headroom fit), the solids that count as hull, the wall thickness, the deck levels, each
-bulkhead's station and hatches, the decks, and the ladder shaft (a capsule in plan between two bulkheads, with no deck but
-the lowest: its hatches are worked from the ladder). Its `about` explains every field. `--sections` prints the cabin's width at each height and station, and the standing
+bulkhead's station and hatches, the decks, and the ladder shaft (between two bulkheads, with no deck but
+the lowest: its hatches are worked from the ladder; `shape` is `flat_wall`, a rectangle with the ladder on a flat
+wall and the hatches on the climber's line, or `capsule`, with round ends and the hatches beside that line). Its `about` explains every field. `--sections` prints the cabin's width at each height and station, and the standing
 room along the centreline: the tables to read before moving a deck or a bulkhead, or changing the scale.
 
 The cabin is found from a distance field, not from the part scripts: the hull and the dome are joined into one
