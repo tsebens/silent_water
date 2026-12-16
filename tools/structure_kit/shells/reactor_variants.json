@@ -1,0 +1,12 @@
+{
+  "camera": {"eye": [-22, 12, -26], "target": [0, 4, 0], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "reactor_a", "params": {}},
+    {"name": "reactor_b_drum", "params": {"top": "drum", "width": 16, "depth": 16}},
+    {"name": "reactor_c_both", "params": {"top": "both", "width": 16, "depth": 19, "height": 8}},
+    {"name": "reactor_d_tower", "params": {"width": 13, "depth": 20, "height": 9, "fin_pitch": 2.8}},
+    {"name": "reactor_e_squat", "params": {"width": 15, "depth": 14, "height": 6, "fin_depth": 2.6}},
+    {"name": "reactor_f_light_fins", "params": {"fin_depth": 1.0, "fin_pitch": 4.4, "top": "drum", "width": 15, "depth": 17}}
+  ]
+}

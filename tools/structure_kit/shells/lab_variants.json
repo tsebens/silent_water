@@ -1,0 +1,14 @@
+{
+  "camera": {"eye": [-24, 11, -28], "target": [0, 2.5, 0], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "lab_a_edge", "params": {}},
+    {"name": "lab_b_edge_wide", "params": {"width": 23, "depth": 12, "over": 5, "height": 6}},
+    {"name": "lab_c_edge_deep_reach", "params": {"width": 17, "depth": 13, "over": 6, "slots": "bays"}},
+    {"name": "lab_d_block", "params": {"over": 0, "width": 18, "depth": 10, "slots": "bays", "soffit": "ribs"}},
+    {"name": "lab_e_block_long", "params": {"over": 0, "width": 23, "depth": 11, "rib_pitch": 4.6, "mast": false}},
+    {"name": "lab_f_edge_low", "params": {"height": 4.5, "over": 3, "width": 21, "overhang": 2.2}},
+    {"name": "lab_g_edge_tall", "params": {"height": 7, "over": 4.5, "width": 16, "depth": 11, "rib_pitch": 2.6}},
+    {"name": "lab_h_block_small", "params": {"over": 0, "width": 15, "depth": 9, "height": 5}}
+  ]
+}

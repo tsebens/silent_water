@@ -1,7 +1,8 @@
 class_name StructureDef
 extends Resource
 ## One shell in the structure library (docs/station_generation.md, "The four definitions"). Made offline; at load
-## the generator picks and places it. Footprint-only to start: the shell's mesh and interior envelope come with M32.7.
+## the generator picks and places it. A shell from the shell library (M32.7, `tools/structure_kit/shells.py`) also names
+## its model and carries the interior envelope measured from it.
 ##
 ## Frame: the footprint is [member size_cells] on the 0.5 m grid, x across the width, y from front to back; the
 ## front faces -Z, toward a drop for an edge structure.
@@ -27,8 +28,15 @@ const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
 @export var overhang_cells: int = 0
 @export var site_tags: Array[StringName] = []
 @export var sockets: Array[StructureSocket] = []
-## Outer wall, in cells: the interior envelope is the footprint inset by this on every side.
+## Outer wall, in cells: without an [member interior], the interior envelope is the footprint inset by this on every
+## side.
 @export var wall_cells: int = 2
+## The interior envelope in cells, in the footprint's frame (x across the width, y from front to back), as measured
+## from the shell's model. Empty for a footprint-only definition: then [member wall_cells] gives it.
+@export var interior: Rect2i = Rect2i()
+## The shell's model (a GLB built by `tools/structure_kit/shells.py`), centred on the footprint, front toward -Z, its
+## floor at y 0. Empty for a footprint-only definition.
+@export_file("*.glb") var model: String = ""
 ## Floor to ceiling on every level (m).
 @export var level_height_m: float = 3.0
 ## Layout templates proven to fit this shell: the fit table (M32.6), written by `tools/station_fit.gd`.
@@ -37,7 +45,14 @@ const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
 
 ## The interior envelope of every level, in cells: the box rooms tile.
 func interior_cells() -> Vector2i:
-	return size_cells - Vector2i(wall_cells, wall_cells) * 2
+	return interior_rect().size
+
+
+## The interior envelope of every level as a rectangle of cells in the footprint's frame.
+func interior_rect() -> Rect2i:
+	if interior.has_area():
+		return interior
+	return Rect2i(Vector2i(wall_cells, wall_cells), size_cells - Vector2i(wall_cells, wall_cells) * 2)
 
 
 func size_m() -> Vector2:
@@ -77,8 +92,13 @@ func problems() -> PackedStringArray:
 		out.append("%s: empty footprint" % tag)
 	if levels < 1:
 		out.append("%s: needs at least one level" % tag)
-	if wall_cells < 1 or interior_cells().x < 1 or interior_cells().y < 1:
+	var inner: Rect2i = interior_rect()
+	if inner.size.x < 1 or inner.size.y < 1 or (not interior.has_area() and wall_cells < 1):
 		out.append("%s: wall leaves no interior" % tag)
+	elif not Rect2i(Vector2i.ZERO, size_cells).encloses(inner):
+		out.append("%s: interior runs outside the footprint" % tag)
+	if model != "" and not ResourceLoader.exists(model):
+		out.append("%s: model %s is missing" % [tag, model])
 	if stilt_max_m < 0.0:
 		out.append("%s: negative stilt height" % tag)
 	if support == &"cantilever":

@@ -1,0 +1,10 @@
+{
+  "camera": {"eye": [-26, 11, -30], "target": [0, 2.5, -2], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "compact_a", "params": {}},
+    {"name": "compact_b_long_stub", "params": {"stub": 6, "width": 24, "depth": 16}},
+    {"name": "compact_c_small", "params": {"width": 19, "depth": 13, "mast": false}},
+    {"name": "compact_d_tall", "params": {"height": 6.5, "rib_pitch": 2.8, "stub": 3.5}}
+  ]
+}

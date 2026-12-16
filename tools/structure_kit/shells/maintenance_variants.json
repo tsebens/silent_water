@@ -1,0 +1,14 @@
+{
+  "camera": {"eye": [-24, 12, -27], "target": [0, 3, 0], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "maintenance_a", "params": {}},
+    {"name": "maintenance_b_hall", "params": {"width": 20, "depth": 20, "height": 7, "rib_pitch": 4.6}},
+    {"name": "maintenance_c_shed", "params": {"width": 17, "depth": 14, "back_port": false, "rib": "pilasters"}},
+    {"name": "maintenance_d_door", "params": {"front_port": false, "width": 19, "depth": 17, "gantry": false}},
+    {"name": "maintenance_e_low", "params": {"height": 5, "width": 21, "depth": 15, "overhang": 1.8}},
+    {"name": "maintenance_f_tall_fins", "params": {"height": 7.5, "rib_pitch": 3.2, "width": 16, "depth": 18}},
+    {"name": "maintenance_g_small", "params": {"width": 14, "depth": 12, "front_port": false, "back_port": false}},
+    {"name": "maintenance_h_deep", "params": {"width": 18, "depth": 21, "rib": "pilasters", "gantry": false}}
+  ]
+}

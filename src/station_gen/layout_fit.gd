@@ -145,9 +145,10 @@ class _Search:
 		for s: StructureSocket in def.sockets:
 			if s.kind != &"tunnel" and s.kind != &"collar":
 				continue
-			var along: int = s.cell.x if s.facing == StructureSocket.FRONT or s.facing == StructureSocket.BACK \
-				else s.cell.y
-			ports.get_or_add(s.level, []).append([s.facing, along - def.wall_cells, s.id])
+			var origin: Vector2i = def.interior_rect().position
+			var along: int = s.cell.x - origin.x if s.facing == StructureSocket.FRONT or s.facing == StructureSocket.BACK \
+				else s.cell.y - origin.y
+			ports.get_or_add(s.level, []).append([s.facing, along, s.id])
 		if seed_value >= 0:
 			rng = RandomNumberGenerator.new()
 			rng.seed = seed_value

@@ -1,0 +1,13 @@
+{
+  "camera": {"eye": [-20, 6, -24], "target": [0, 0, -2], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "dock_a_arm", "params": {}},
+    {"name": "dock_b_arm_long", "params": {"depth": 15, "over": 10, "keel": 2.5}},
+    {"name": "dock_c_arm_short", "params": {"depth": 11, "over": 6, "hood": false}},
+    {"name": "dock_d_arm_wide", "params": {"width": 9, "depth": 13, "height": 4.5, "keel": 3}},
+    {"name": "dock_e_pier", "params": {"over": 0, "width": 9, "depth": 11}},
+    {"name": "dock_f_pier_long", "params": {"over": 0, "width": 8, "depth": 14, "hood": false}},
+    {"name": "dock_g_arm_low", "params": {"height": 3.5, "width": 7, "depth": 12, "over": 7, "keel": 1.5}}
+  ]
+}

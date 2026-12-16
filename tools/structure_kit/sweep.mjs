@@ -2,10 +2,10 @@
 //   node tools/structure_kit/sweep.mjs <program.kiln.js> <variants.json> <kiln workspace> <out dir>
 // variants.json: { "camera": { "eye", "target", "fov" }, "variants": [{ "name", "params": { ... } }] }, the camera in
 // the site frame. Each variant is built with kiln (`--param k=v`), rendered once in Blender, and listed with its
-// triangles and sockets. Writes <out dir>/<name>.glb, <name>.jpg, sheet.jpg and sweep.json. Needs node, blender and
+// triangles and sockets. The workspace is the pinned kiln (`structure.py setup`: .asset_work/kiln) or a spike one. Writes <out dir>/<name>.glb, <name>.jpg, sheet.jpg and sweep.json. Needs node, blender and
 // python3 with Pillow.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,11 +24,14 @@ execFileSync('node', [join(here, 'assemble.mjs'), program, assembled], { stdio: 
 const rows = [];
 for (const v of spec.variants) {
   const glb = join(out, `${v.name}.glb`);
-  const args = ['kiln.mjs', 'render', assembled, '--out', glb, '--json'];
+  // A spike workspace has kiln.mjs at its root; the pinned one (`structure.py setup`) has the kiln binary.
+  const legacy = existsSync(join(resolve(workspace), 'kiln.mjs'));
+  const exe = legacy ? 'node' : join(resolve(workspace), 'node_modules', '.bin', 'kiln');
+  const args = [...(legacy ? ['kiln.mjs'] : []), 'render', assembled, '--out', glb, '--json'];
   for (const [k, val] of Object.entries(v.params ?? {})) args.push('--param', `${k}=${val}`);
   let receipt;
   try {
-    receipt = JSON.parse(execFileSync('node', args, { cwd: resolve(workspace), encoding: 'utf8', maxBuffer: 64 << 20 }));
+    receipt = JSON.parse(execFileSync(exe, args, { cwd: resolve(workspace), encoding: 'utf8', maxBuffer: 64 << 20 }));
   } catch (err) {
     rows.push({ name: v.name, params: v.params ?? {}, built: false, error: String(err.stdout || err.message).slice(0, 400) });
     console.log(`${v.name}: did not build`);

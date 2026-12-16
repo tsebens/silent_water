@@ -1,0 +1,14 @@
+{
+  "camera": {"eye": [-28, 13, -32], "target": [0, 3.5, 0], "fov": 50},
+  "resolution": "800x450",
+  "variants": [
+    {"name": "habitat_a", "params": {}},
+    {"name": "habitat_b_wide", "params": {"width": 26, "depth": 17, "band": 2.5, "rib_pitch": 4.2}},
+    {"name": "habitat_c_compact", "params": {"width": 18, "depth": 16, "band": 1.0, "slots": "bays", "mast": false}},
+    {"name": "habitat_d_flush", "params": {"band": 0, "slots": "bays", "overhang": 2.0, "soffit": "ribs"}},
+    {"name": "habitat_e_deep", "params": {"width": 20, "depth": 22, "level_h": 3.6, "band": 2.0, "rib": "pilasters"}},
+    {"name": "habitat_f_sparse", "params": {"width": 24, "slots": "sparse", "band": 2.0, "rib_pitch": 3.0}},
+    {"name": "habitat_g_tall", "params": {"level_h": 4.0, "band": 1.5, "rib": "pilasters", "rib_pitch": 2.6}},
+    {"name": "habitat_h_long", "params": {"width": 27, "depth": 15, "band": 1.5, "slots": "sparse", "soffit": "ribs"}}
+  ]
+}
