@@ -62,7 +62,7 @@ size_m:
 - 22.8
 - 11.3
 - 38.8
-triangles: 1744
+triangles: 2676
 triangle_budget: 10000000
 fit_report:
   pool_m:
@@ -116,13 +116,25 @@ fit_report:
         steps: 9
         riser_m: 0.2
         run_m: 2.7
-    least_head_clearance_m: 2.27
+    least_head_clearance_m: 2.01
+  ribs:
+    count: 13
+    pitch_m: 3.0
+    drop_m: 0.266
+roles:
+  walls_and_roof: hull_metal (grey coat, coat_grey, once baked)
+  deck: interior_panel (worn paint, painted_steel)
+  ribs: coat_green (green coat, look coat_green)
+  skylight_panes: glass
+  lab_glass: glass
 built_by: tools/cadkit/scenes/expedition_deck_grey_box.py
 files:
 - component.yaml
 - expedition_deck_grey_box.glb
 - expedition_deck_grey_box.tscn
 - expedition_deck_grey_box_fittings.glb
+- expedition_deck_grey_box_panes.glb
+- expedition_deck_grey_box_ribs.glb
 - expedition_deck_grey_box_terraces.glb
 - review/.gdignore
 - review/cameras.json

@@ -286,3 +286,73 @@ func test_the_stairs_rise_in_equal_steps_and_the_stations_have_blocks() -> void:
 		var hit: Dictionary = tm.intersect_ray(p + Vector3(0, 6.0, 0), Vector3.DOWN)
 		expect(not hit.is_empty() and (hit["position"] as Vector3).y > p.y + 0.5, "%s has a block" % n)
 	root.queue_free()
+
+
+## The role names of every surface under a node of the scene (the imported role materials are named after their role).
+func _roles(root: Node3D, node_name: String) -> Array[String]:
+	var out: Array[String] = []
+	var stack: Array[Node] = [root.get_node(node_name)]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var mesh: Mesh = (n as MeshInstance3D).mesh
+			for s: int in mesh.get_surface_count():
+				var m: Material = mesh.surface_get_material(s)
+				var r: String = m.resource_name if m != null else ""
+				if not out.has(r):
+					out.append(r)
+		stack.append_array(n.get_children())
+	return out
+
+
+func test_the_skylight_panes_and_the_lab_glass_are_glass() -> void:
+	var root: Node3D = _load()
+	expect(_roles(root, "Panes") == ["glass"], "every skylight pane is the glass role (%s)" % str(_roles(root, "Panes")))
+	expect(_roles(root, "Terraces").has("glass"), "the lab's glass is the glass role")
+	var panes: PackedVector3Array = _faces(root, "Panes")
+	var open_z: Array[float] = [-12.5, -2.5, 7.5, 15.0]
+	var found: int = 0
+	var tm: TriangleMesh = _mesh(root, "Panes")
+	for x: float in [-5.0, 5.0]:
+		for z: float in open_z:
+			if not tm.intersect_ray(Vector3(x, 6.0, z), Vector3.UP).is_empty():
+				found += 1
+	expect(not panes.is_empty() and found == 8, "each of the eight skylights has a pane (%d)" % found)
+	root.queue_free()
+
+
+func test_the_walls_deck_and_ribs_take_their_roles() -> void:
+	var root: Node3D = _load()
+	var hall: Array[String] = _roles(root, "Hall")
+	expect(hall.has("hull_metal") and hall.has("interior_panel"), "the shell takes the grey-coat role and the deck the worn-paint role (%s)" % str(hall))
+	expect(_roles(root, "Ribs") == ["coat_green"], "the ribs take the green-coat role (%s)" % str(_roles(root, "Ribs")))
+	root.queue_free()
+
+
+func test_the_rib_count_follows_the_pitch() -> void:
+	var text: String = _program_text()
+	var vals: Dictionary = {}
+	var in_ribs: bool = false
+	for line: String in text.split("\n"):
+		if not line.begins_with(" ") and not line.is_empty() and not line.begins_with("#"):
+			in_ribs = line.begins_with("ribs:")
+		elif in_ribs and line.strip_edges().contains(":"):
+			var body: String = line.strip_edges().get_slice("#", 0)
+			vals[body.get_slice(":", 0).strip_edges()] = body.get_slice(":", 1).strip_edges().to_float()
+	expect(vals.has("pitch_m") and vals.has("width_m") and vals.has("depth_m"), "the program holds the rib pitch and size")
+	var want: int = int(floorf((float(vals["z_to_m"]) - float(vals["z_from_m"])) / float(vals["pitch_m"]) + 0.000001)) + 1
+	var root: Node3D = _load()
+	var zs: Dictionary = {}
+	for v: Vector3 in _faces(root, "Ribs"):
+		zs[roundi(v.z * 100.0)] = true
+	# a rib is a pair of z planes a width apart, centred on its position; cuts add other planes, so count the pairs
+	var width: float = float(vals["width_m"])
+	var found: int = 0
+	for i: int in want:
+		var c: float = float(vals["z_from_m"]) + i * float(vals["pitch_m"])
+		if zs.has(roundi((c - width / 2.0) * 100.0)) and zs.has(roundi((c + width / 2.0) * 100.0)):
+			found += 1
+	expect(found == want, "the ribs match the pitch: %d ribs wanted, %d found" % [want, found])
+	var extra: bool = zs.has(roundi((float(vals["z_from_m"]) - float(vals["pitch_m"]) - width / 2.0) * 100.0)) or zs.has(roundi((float(vals["z_to_m"]) + float(vals["pitch_m"]) + width / 2.0) * 100.0))
+	expect(not extra, "there is no rib beyond the first and last positions")
+	root.queue_free()

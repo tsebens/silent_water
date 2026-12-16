@@ -51,6 +51,20 @@ skylights:
   z_spans_m: [[-16.0, -9.0], [-6.0, 1.0], [4.0, 11.0], [13.0, 17.0]]
   gantry_margin_m: 1.5       # least gap between a skylight and a gantry part
 
+# M38.4 (#2492): bulkhead ribs on the hall's inside face, up each wall and over the roof (green coat), and a glass pane in
+# every skylight. A rib is cut where it would meet a skylight, a doorway, a terrace part or the roof's ridge strip.
+ribs:
+  pitch_m: 3.0               # centre to centre along the hall
+  width_m: 0.3               # along z
+  depth_m: 0.25              # off the wall, normal to it
+  z_from_m: -18.0            # first and last rib centres
+  z_to_m: 18.0
+  ridge_gap_m: 1.35          # no rib within this of the centreline: the gantry's hangers pass here
+  skylight_margin_m: 0.1     # a rib stops this far short of a skylight opening
+panes:
+  thickness_m: 0.04
+  inset_m: 0.02              # a pane stops this far short of its opening's edge
+
 # Vehicles that use the pool. Sizes come from each vehicle's own program file; the mount points are the arm's targets,
 # in the vehicle's frame (x starboard, y up from its keel, z toward the stern, origin under its middle).
 vehicles:
