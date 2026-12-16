@@ -204,3 +204,22 @@ func test_formation_camera_stands_in_front_of_the_face() -> void:
 	expect(pos.y > g.sample(pos.x, pos.z), "over the ground")
 	expect(look.y < -110.0 and look.y > -150.0, "looking at the middle of the face: y %.0f" % look.y)
 	expect(absf(look.z) < 20.0, "at the face: z %.0f" % look.z)
+
+
+func test_chasm_camera_stands_on_the_rim_and_looks_at_a_slab() -> void:
+	expect(bool(WorldShot.camera_spec(WorldShot.CHASM_CAMERA).get("chasm", false)), "the chasm camera is known")
+	var T: GDScript = load("res://tests/unit/test_rock_rim.gd")
+	var got: Array = T.call(&"_cut")
+	var out: TerrainOutput = TerrainOutput.new()
+	out.height = (got[1] as RockCut.Result).height
+	expect(not bool(WorldShot.chasm_view(out)["found"]), "no chasm wall, no view")
+	out.formations = got[0] as Array[RockFormations.Formation]
+	var v: Dictionary = WorldShot.chasm_view(out)
+	expect(bool(v["found"]), "a view of a chasm wall")
+	var pos: Vector3 = v["pos"]
+	var look: Vector3 = v["look"]
+	# The test chasm: plateau at -100 beyond |z| = 60, the walls dropping 80 m into it.
+	expect(absf(pos.z) > absf(look.z), "behind the slab, on the plateau side: z %.0f vs %.0f" % [pos.z, look.z])
+	expect(absf(pos.y - (out.height.sample(pos.x, pos.z) + WorldShot.CHASM_UP_M)) < 0.01, "standing over the ground")
+	expect(absf(look.y + 100.0) < 8.0, "looking at a slab on the rim's level: y %.0f" % look.y)
+	expect(absf(look.z) > 50.0, "the slab lies behind the wall's top: z %.0f" % look.z)

@@ -12,7 +12,9 @@ extends RefCounted
 ## - **Behind the top's front** the silt banks steeply back up to the ground as it was.
 ## - Where the rock fades (an open end's taper, or no ground to hold it up) the cut fades with it.
 ##
-## The cut only lowers the ground. Several formations: the lowest cut wins.
+## The cut only lowers the ground. Several formations (both walls of a chasm, say): each point takes the cut of the
+## guide it is nearest to, blended over a few metres ([constant BLEND_M]), so a wall's cut in front of its foot never
+## runs on up the far wall.
 
 ## How far behind the prototype's limit the cut stays, for the weathering that comes after the limit (weak beds,
 ## flutes, joint jitter) and the bend of the cut lines.
@@ -32,6 +34,10 @@ const EASE_PAST_FOOT_M: float = 14.0
 const REACH_M: float = 90.0
 ## Spacing of the profile samples along the guide.
 const STEP_M: float = 2.0
+## Where several formations reach a point, a farther one's cut counts e^(-extra distance / this).
+const BLEND_M: float = 4.0
+## How far under a draped box's top the ground may be cut, so the box's top edge stays in the silt (#2484).
+const BOX_BURY_M: float = 0.3
 
 
 ## What the cut needs along one formation's guide, one entry per sample (every [member step_m] along the guide; heights
@@ -58,6 +64,31 @@ class Profile:
 	## The lowest foot (the batter's origin) and the batter's tangent.
 	var foot_min: float = 0.0
 	var tanb: float = 0.0
+	## The rim cap of a chasm wall (M36.7), or null.
+	var cap: RockRim.Cap = null
+	## The drape (#2484), per sample: the brow and the box's back (empty when the carve does not drape), and the run
+	## slope's tangent. Between them the rock's top falls from the slab's top at that slope, and no cut goes below it.
+	var brow: PackedFloat32Array = PackedFloat32Array()
+	var back: PackedFloat32Array = PackedFloat32Array()
+	var drape_tan: float = 0.0
+
+	## The world height of the draped box's top at (u, v) from sample i (a towards the next), or -INF outside the box.
+	func box_top(i: int, a: float, v: float) -> float:
+		if brow.is_empty():
+			return -INF
+		var n: int = line.size()
+		var i1: int = (i + 1) % n if closed else mini(i + 1, n - 1)
+		if lerpf(w[i], w[i1], a) < 0.25:
+			return -INF
+		var br: float = lerpf(brow[i], brow[i1], a)
+		if v > br or v < lerpf(back[i], back[i1], a):
+			return -INF
+		return lerpf(base[i], base[i1], a) + lerpf(top[i], top[i1], a) - drape_tan * (br - v)
+
+	## How far from the guide the cut reaches: further behind a capped rim.
+	func reach_m() -> float:
+		var r: float = maxf(REACH_M, -RockCarvePlan._min(cap.front) + cap.back + 10.0) if cap != null else REACH_M
+		return maxf(r, -RockCarvePlan._min(back) + 2.0) if not back.is_empty() else r
 
 	func size() -> int:
 		return line.size()
@@ -89,14 +120,22 @@ class Profile:
 		if y > q:
 			y = (room + tanb * foot_min + SETBACK_SLOPE * q) / (tanb + SETBACK_SLOPE)
 		lid = maxf(lid, y)
-		# Behind the top's front, the silt banks back up.
+		# Behind the top's front, the silt banks back up: behind a rim cap more gently, back to the ground as it was
+		# well behind it.
 		var vt: float = wl - tanb * (tp - foot_min)
 		if v < vt:
-			lid = maxf(lid, tp + 0.35 + BANK * (vt - v))
+			if cap == null:
+				lid = maxf(lid, tp + 0.35 + BANK * (vt - v))
+			else:
+				lid = maxf(lid, tp + 0.35 + lerpf(cap.bank[i], cap.bank[i1], a) * (vt - v))
+				var kb: float = clampf((vt - v - RockRim.BANK_KEEP_M) / RockRim.BANK_KEEP_OVER_M, 0.0, 1.0)
+				lid += kb * kb * (3.0 - 2.0 * kb) * (maxf(h, lid) - lid)
 		# Out in front, the cut eases out past where the foot lay.
 		var k: float = clampf((fv + EASE_PAST_FOOT_M + EASE_M - v) / EASE_M, 0.0, 1.0)
 		k = k * k * (3.0 - 2.0 * k)
-		return natural + wt * k * minf(lid - h, 0.0)
+		var out: float = natural + wt * k * minf(lid - h, 0.0)
+		# The silt lies no higher than the tops of the rim's slabs near the rim.
+		return cap.limit(i, a, v, out) if cap != null else out
 
 
 ## The profile of a formation, from its plan (heights relative to the plan's base).
@@ -119,6 +158,11 @@ static func profile(plan: RockCarvePlan) -> Profile:
 		p.w[i] = plan.w_end(plan.us[i])
 	p.foot_min = plan.foot
 	p.tanb = plan.tanb
+	if plan.style.drape:
+		RockCarve.drape_profile(plan)
+		p.brow = plan.brow_v
+		p.back = plan.back_v
+		p.drape_tan = tan(deg_to_rad(plan.style.run_slope_deg))
 	return p
 
 
@@ -145,9 +189,21 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 		res.log.append("rock cut: none")
 		return res
 	var style: RockCarveStyle = rules.carve_style()
+	var n_caps: int = 0
+	var n_slabs: int = 0
+	var cap_us: int = 0
 	for fm: RockFormations.Formation in formations:
 		var coarse: RockFormations.Formation = fm.decimated(maxi(1, roundi(STEP_M / fm.step_m)))
-		res.profiles.append(profile(RockCarvePlan.build(coarse, height, style, true)))
+		var plan: RockCarvePlan = RockCarvePlan.build(coarse, height, style, true)
+		var p: Profile = profile(plan)
+		if (fm.kind == &"chasm" or rules.rim_cliffs) and rules.rim_share > 0.0:
+			var tc: int = Time.get_ticks_usec()
+			p.cap = RockRim.layout(plan, p, height, rules.rim_share, rules.rim_bed_m)
+			cap_us += Time.get_ticks_usec() - tc
+			if p.cap != null:
+				n_caps += 1
+				n_slabs += p.cap.slabs.size()
+		res.profiles.append(p)
 	res.height = cut_grid(height, Field.from_profiles(res.profiles))
 	var lowered: int = 0
 	var most: float = 0.0
@@ -159,7 +215,8 @@ static func run(formations: Array[RockFormations.Formation], height: TerrainGrid
 		if d > 0.05:
 			lowered += 1
 		most = maxf(most, d)
-	res.log.append("rock cut: %d formations, %d cells lowered, deepest %.1f m" % [formations.size(), lowered, most])
+	res.log.append("rock cut: %d formations, %d cells lowered, deepest %.1f m; %d rim caps of %d slabs (%d ms)" % [
+			formations.size(), lowered, most, n_caps, n_slabs, cap_us / 1000])
 	return res
 
 
@@ -195,7 +252,7 @@ class Field:
 				var l: PackedInt32Array = b[key] as PackedInt32Array
 				l.append(i)
 				b[key] = l
-			f.reach.append(r.grow(REACH_M))
+			f.reach.append(r.grow(p.reach_m()))
 			f.bins.append(b)
 		return f
 
@@ -210,24 +267,50 @@ class Field:
 				out.append(pi)
 		return out
 
-	## The ground at world (x, z), natural height `natural`, after the cut of every formation (or of those in `only`).
+	## The ground at world (x, z), natural height `natural`, after the cut of every formation (or of those in `only`):
+	## the cuts of the formations whose guides reach the point, weighted by how near each guide is.
 	func height_at(x: float, z: float, natural: float, only: PackedInt32Array = PackedInt32Array()) -> float:
 		var q: Vector2 = Vector2(x, z)
-		var out: float = natural
 		var count: int = only.size() if not only.is_empty() else profiles.size()
+		var cuts: PackedFloat32Array = PackedFloat32Array()
+		var dists: PackedFloat32Array = PackedFloat32Array()
+		var nearest: float = INF
+		var floor_y: float = -INF  # the top of a draped box the point lies in: no cut goes below it (#2484)
 		for k: int in count:
 			var pi: int = only[k] if not only.is_empty() else k
 			if reach[pi].has_point(q):
-				out = minf(out, _lowered(pi, q, natural))
-		return out
+				var c: Vector3 = _cut(pi, q, natural)
+				floor_y = maxf(floor_y, c.z)
+				if is_finite(c.y):
+					cuts.append(c.x)
+					dists.append(c.y)
+					nearest = minf(nearest, c.y)
+		var out: float = natural
+		if cuts.size() == 1:
+			out = natural - cuts[0]
+		elif cuts.size() > 1:
+			var num: float = 0.0
+			var den: float = 0.0
+			for k: int in cuts.size():
+				var wk: float = exp(-(dists[k] - nearest) / BLEND_M)
+				num += wk * cuts[k]
+				den += wk
+			out = natural - (num / den if den > 0.0 else 0.0)
+		return maxf(out, minf(natural, floor_y - BOX_BURY_M))
 
 	## One formation's cut at q, from its nearest sample within reach.
 	func _lowered(pi: int, q: Vector2, natural: float) -> float:
+		return natural - _cut(pi, q, natural).x
+
+	## How deep one formation cuts at q (x, from its nearest sample within reach), and how far q is from its guide
+	## (y: |v|; INF where the guide does not reach, past an open end or beyond [method Profile.reach_m]).
+	func _cut(pi: int, q: Vector2, natural: float) -> Vector3:
 		var p: Profile = profiles[pi]
 		var b: Dictionary = bins[pi]
-		var r: int = ceili(REACH_M / BIN_M)
+		var reach_m: float = p.reach_m()
+		var r: int = ceili(reach_m / BIN_M)
 		var c: Vector2i = Vector2i(floori(q.x / BIN_M), floori(q.y / BIN_M))
-		var best_d: float = REACH_M * REACH_M
+		var best_d: float = reach_m * reach_m
 		var i: int = -1
 		for bz: int in range(c.y - r, c.y + r + 1):
 			for bx: int in range(c.x - r, c.x + r + 1):
@@ -240,7 +323,7 @@ class Field:
 						best_d = d2
 						i = j
 		if i < 0:
-			return natural
+			return Vector3(0.0, INF, -INF)
 		var n: int = p.size()
 		var along: float = (q - p.line[i]).dot(p.tangent[i]) / p.step_m
 		# Between this sample and its neighbour on the side the point lies.
@@ -248,16 +331,17 @@ class Field:
 		var a: float = along
 		if along < 0.0:
 			if not p.closed and i == 0:
-				return natural  # past the open start: no rock there
+				return Vector3(0.0, INF, -INF)  # past the open start: no rock there
 			i0 = posmod(i - 1, n)
 			a = 1.0 + along
 		elif not p.closed and i == n - 1:
-			return natural  # past the open end
+			return Vector3(0.0, INF, -INF)  # past the open end
 		a = clampf(a, 0.0, 1.0)
 		var i1: int = (i0 + 1) % n
 		var org: Vector2 = p.line[i0].lerp(p.line[i1], a)
 		var nrm: Vector2 = p.normal[i0].lerp(p.normal[i1], a).normalized()
-		return p.lowered(i0, a, (q - org).dot(nrm), natural)
+		var v: float = (q - org).dot(nrm)
+		return Vector3(natural - p.lowered(i0, a, v, natural), absf(v), p.box_top(i0, a, v))
 
 
 ## The macro height grid after the cut: a new grid, `height` itself is left as it was.
@@ -267,6 +351,12 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 	var mark: PackedInt32Array = PackedInt32Array()
 	mark.resize(height.nx * height.nz)
 	mark.fill(-1)
+	# Per cell, the formations that can cut it: one, or (cell -> PackedInt32Array) where several can.
+	var first: PackedInt32Array = PackedInt32Array()
+	first.resize(height.nx * height.nz)
+	first.fill(-1)
+	var more: Dictionary = {}
+	var touched: PackedInt32Array = PackedInt32Array()
 	var cells: PackedInt32Array = PackedInt32Array()
 	for pi: int in field.profiles.size():
 		var p: Profile = field.profiles[pi]
@@ -276,7 +366,7 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 		var along: int = maxi(1, floori(height.cell_m * 0.2 / p.step_m))
 		var i: int = 0
 		while i < p.size():
-			var v: float = -REACH_M
+			var v: float = -p.reach_m()
 			var v_end: float = minf(p.foot_v[i] + EASE_PAST_FOOT_M + EASE_M, REACH_M) + height.cell_m
 			while v <= v_end:
 				var x: Vector2 = p.line[i] + p.normal[i] * v
@@ -288,6 +378,15 @@ static func cut_grid(height: TerrainGrid, field: Field) -> TerrainGrid:
 				v += height.cell_m * 0.5
 			i += along
 		for k: int in cells:
-			var w: Vector2 = height.cell_to_world(k % height.nx, k / height.nx)
-			g.data[k] = minf(g.data[k], field._lowered(pi, w, height.data[k]))
+			if first[k] < 0:
+				first[k] = pi
+				touched.append(k)
+			else:
+				var l: PackedInt32Array = more.get(k, PackedInt32Array([first[k]])) as PackedInt32Array
+				l.append(pi)
+				more[k] = l
+	for k: int in touched:
+		var w: Vector2 = height.cell_to_world(k % height.nx, k / height.nx)
+		var only: PackedInt32Array = more.get(k, PackedInt32Array([first[k]])) as PackedInt32Array
+		g.data[k] = minf(g.data[k], field.height_at(w.x, w.y, height.data[k], only))
 	return g

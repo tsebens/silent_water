@@ -190,18 +190,19 @@ func test_the_rock_stands_at_the_face_and_runs_back_into_the_hill() -> void:
 	var too_deep: int = 0
 	for blk: RockCarve.Block in out[2] as Array[RockCarve.Block]:
 		var c: RockCarve.Cell = cs.list[blk.cell]
-		# The block's own face, set back by the batter and its depth: its back is at most the style's depth behind that.
+		# The block's own face, set back by the batter and its depth: its back is at most the style's depth behind that,
+		# or as far as the hill lies (#2462).
 		var own: float = plan.wall(c.m.x) + RockCarve.zfront(plan, c, c.m)
 		for f: RockCarve.RockFace in blk.faces:
 			for q: Vector3 in f.frame:
 				front += 1
 				if q.z > plan.wall(q.x) + 3.0:
 					out_front += 1
-				if q.z < own - plan.style.deep - 3.0:
+				if q.z < own - maxf(plan.style.deep, RockCarve.HILL_REACH_M + RockCarve.HILL_PAST_M) - 3.0:
 					too_deep += 1
 	expect(front > 0, "points to check")
 	expect_eq(out_front, 0, "no point stands more than 3 m out in front of the wall's foot line")
-	expect_eq(too_deep, 0, "no block runs back further than the style's depth")
+	expect_eq(too_deep, 0, "no block runs back further than the style's depth or the hill's reach")
 
 
 func test_a_steep_slope_holds_the_wall_where_the_prototype_test_would_fade_it() -> void:

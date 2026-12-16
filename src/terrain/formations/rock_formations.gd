@@ -4,7 +4,8 @@ extends RefCounted
 ## and frames each one. Ported from step 0 of the offline prototype, `tools/cliff_spike/cliff4.py` (#2302).
 ##
 ## 1. **Steep ground.** Cells of the 10 m grid steeper than [member RockFormationRules.steep_deg], less the ground near a
-##    chasm (its walls come later, M36.7), a seamount's flank (later, once its look is settled) and a placed site's pad.
+##    chasm when [member RockFormationRules.chasm_walls] is off, a seamount's flank (later, once its look is settled)
+##    and a placed site's pad.
 ##    Patches of fewer than [member RockFormationRules.min_cells] cells are dropped.
 ## 2. **Guide.** The contour through the middle of the steep band, where the middle is the mean height of the steep
 ##    ground within [member RockFormationRules.level_radius_m], so a long wall whose height changes along it stays one
@@ -15,8 +16,8 @@ extends RefCounted
 ##    v: downslope).
 ## 4. **Band.** On lines out along the normal, every [member RockFormationRules.band_step_m], the steep band through
 ##    the guide: its top and foot heights and how far out the foot is, smoothed along the guide. A guide shorter than
-##    [member RockFormationRules.min_length_m] or with a median drop under [member RockFormationRules.min_drop_m] is
-##    not kept.
+##    [member RockFormationRules.min_length_m] (or a ring smaller than [member RockFormationRules.min_ring_radius_m])
+##    or with a median drop under [member RockFormationRules.min_drop_m] is not kept.
 ##
 ## Static and deterministic: the same inputs give the same formations in the same order, each with its own sub-seed.
 ## Nothing here changes the terrain; the seabed cut is M36.3.
@@ -38,7 +39,7 @@ class Formation:
 	var index: int = 0
 	## The formation's own seed, from the terrain seed and its index.
 	var seed_value: int = 0
-	## &"cliff" for now; &"chasm" comes with M36.7.
+	## &"cliff", or &"chasm" for a wall most of whose guide lies near a chasm or tributary (M36.7).
 	var kind: StringName = &"cliff"
 	## A ring with no ends (the last sample joins the first).
 	var closed: bool = false
@@ -158,22 +159,43 @@ static func find(height: TerrainGrid, forms: Array[TerrainLandforms.Form], field
 	var dropped_low: int = 0
 	for ch: Dictionary in chains:
 		var fm: Formation = _frame(height, ch["points"] as PackedVector2Array, ch["closed"] as bool, rules)
-		if fm == null or fm.length_m() < rules.min_length_m:
+		if fm == null or fm.length_m() < rules.min_length_m or (fm.closed and ring_radius(fm) < rules.min_ring_radius_m):
 			dropped_short += 1
 			continue
 		_measure_band(height, fm, rules)
 		if fm.median_drop() < rules.min_drop_m:
 			dropped_low += 1
 			continue
+		fm.kind = _kind(fm, fields.get(&"chasm") as TerrainGrid, rules)
 		fm.index = res.formations.size()
 		fm.seed_value = sub_seed(seed_value, fm.index)
 		res.formations.append(fm)
 	var total_m: float = 0.0
+	var n_chasm: int = 0
 	for fm: Formation in res.formations:
 		total_m += fm.length_m()
-	res.log.append("formations: %d cliffs, %.0f m of face (%d guides too short, %d too low), %d ms" % [
-			res.formations.size(), total_m, dropped_short, dropped_low, Time.get_ticks_msec() - t0])
+		n_chasm += 1 if fm.kind == &"chasm" else 0
+	res.log.append("formations: %d cliffs and %d chasm walls, %.0f m of face (%d guides too short, %d too low), %d ms" % [
+			res.formations.size() - n_chasm, n_chasm, total_m, dropped_short, dropped_low, Time.get_ticks_msec() - t0])
 	return res
+
+
+## A ring's size: twice its area over its length (a circle's radius).
+static func ring_radius(fm: Formation) -> float:
+	var a: float = absf(ConvexSolid.signed_area(fm.line))
+	return 2.0 * a / maxf(fm.length_m(), 1.0e-6)
+
+
+## &"chasm" where most of the guide lies within [member RockFormationRules.chasm_clear_m] of a chasm or tributary
+## footprint, else &"cliff".
+static func _kind(fm: Formation, chasm: TerrainGrid, rules: RockFormationRules) -> StringName:
+	if chasm == null or fm.size() == 0:
+		return &"cliff"
+	var near: int = 0
+	for p: Vector2 in fm.line:
+		if chasm.sample(p.x, p.y) < rules.chasm_clear_m:
+			near += 1
+	return &"chasm" if near * 2 > fm.size() else &"cliff"
 
 
 ## 1 on each cell that can carry a formation: steep, clear of chasms, seamounts and pads, in a large enough patch.
@@ -201,7 +223,7 @@ static func steep_mask(height: TerrainGrid, forms: Array[TerrainLandforms.Form],
 					/ (c * (mini(j + 1, nz - 1) - maxi(j - 1, 0)))
 			if Vector2(gx, gz).length() <= tan_steep:
 				continue
-			if chasm != null and chasm.get_cell(i, j) < rules.chasm_clear_m:
+			if chasm != null and not rules.chasm_walls and chasm.get_cell(i, j) < rules.chasm_clear_m:
 				continue
 			var w: Vector2 = height.cell_to_world(i, j)
 			var clear: bool = true

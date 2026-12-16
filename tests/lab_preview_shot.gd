@@ -3,10 +3,12 @@ extends Node
 ## Review sheet of the Terrain Lab preview's full dive build (#2389; needs a display, run under xvfb-run): the default
 ## configuration, its detail ground filled in and decoration placed, seen from the preview's default overview, from
 ## 30 m over the start looking out, from a diver's height (2 m) at the start, then the structures (#2391): a field
-## junction, the power plant and the objective's sensor array, each from in front and above. It uses the first seed from
+## junction, the power plant and the objective's sensor array, each from in front and above, and a chasm wall's rim
+## cap from the game's chasm camera (M36.7). It uses the first seed from
 ## the default configuration's whose map passes the generator's gates, since a failed map has no network.
-##   godot --path . res://tests/lab_preview_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--full-water]
-## `--full-water` draws the game's full fog and darkening instead of the Lab's light defaults.
+##   godot --path . res://tests/lab_preview_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--full-water] [--drape-boxes]
+## `--full-water` draws the game's full fog and darkening instead of the Lab's light defaults. `--drape-boxes` turns on
+## the Formation rules' drape boxes, so the formations show as their draped boxes (spike #2484).
 
 const HANDOFF: String = "user://lab_preview_shot.tres"
 ## Eye height (m) over the ground at the start, and how far ahead (m) it looks, per low view.
@@ -22,6 +24,7 @@ func _ready() -> void:
 	var out_path: String = "res://lab_preview_shot.png"
 	var cell: Vector2i = Vector2i(640, 360)
 	var full_water: bool = false
+	var drape_boxes: bool = false
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var i: int = 0
 	while i < args.size():
@@ -38,17 +41,21 @@ func _ready() -> void:
 				_frames = int(args[i])
 			"--full-water":
 				full_water = true
+			"--drape-boxes":  # the formations as their draped boxes (spike #2484)
+				drape_boxes = true
 		i += 1
 	get_window().size = cell
 	print("[shot] renderer: %s on %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
-	await _run(out_path, cell, full_water)
+	await _run(out_path, cell, full_water, drape_boxes)
 
 
-func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
+func _run(out_path: String, cell: Vector2i, full_water: bool, drape_boxes: bool = false) -> void:
 	var m: TerrainLabConfigModel = TerrainLabConfigModel.new("user://lab_preview_shot_dir")
 	m.load_placeholder_stations()
 	var c: TerrainConfiguration = m.snapshot()
 	c.decorations = true
+	if drape_boxes:
+		c.rules.formation.drape_boxes = true
 	# The first seed from the configuration's whose map passes the gates: one that fails stops before the network.
 	for k: int in range(20):
 		var probe: TerrainOutput = TerrainGenerator.generate(c.preset, c.stations, c.rules, c.seed_value + k, c.network, false)
@@ -114,6 +121,22 @@ func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
 		scene.site.finish_decoration()
 		scene.site.finish_formations()
 		shots.append(await _grab(scene, cell))
+	# A chasm wall's rim cap (M36.7), from the game's chasm camera.
+	var cv: Dictionary = WorldShot.chasm_view(scene.output)
+	if bool(cv["found"]):
+		var eye: Vector3 = cv["pos"]
+		var dir: Vector3 = ((cv["look"] as Vector3) - eye).normalized()
+		scene.camera_model.position = eye
+		scene.camera_model.yaw = atan2(-dir.x, -dir.z)
+		scene.camera_model.pitch = asin(dir.y)
+		scene._apply_camera()
+		scene.focus_site()
+		scene.site.finish_decoration()
+		scene.site.finish_formations()
+		print("[shot] chasm rim at x=%.0f z=%.0f" % [(cv["look"] as Vector3).x, (cv["look"] as Vector3).z])
+		shots.append(await _grab(scene, cell))
+	else:
+		print("[shot] chasm: no capped chasm wall on this map")
 	var columns: int = 3
 	var rows: int = ceili(shots.size() / float(columns))
 	var sheet: Image = Image.create(cell.x * columns, cell.y * rows, false, Image.FORMAT_RGB8)

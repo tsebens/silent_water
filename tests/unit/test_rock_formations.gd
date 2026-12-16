@@ -93,10 +93,22 @@ func test_a_pad_keeps_the_rock_away() -> void:
 				return
 
 
-func test_chasm_walls_and_seamount_flanks_are_left_for_later() -> void:
+func test_a_wall_on_a_chasm_is_a_chasm_wall() -> void:
 	var g: TerrainGrid = _scarp()
 	var chasm: TerrainGrid = TerrainGrid.create(g.nx, g.nz, CELL_M, 0.0)
-	expect(_find(g, null, {}, {&"chasm": chasm}).formations.is_empty(), "steep ground on a chasm is not dressed")
+	var res: RockFormations.Result = _find(g, null, {}, {&"chasm": chasm})
+	expect_eq(res.formations.size(), 1, "the wall is dressed: %s" % res.log)
+	if not res.formations.is_empty():
+		expect_eq(res.formations[0].kind, &"chasm", "and is a chasm wall")
+	var far: TerrainGrid = TerrainGrid.create(g.nx, g.nz, CELL_M, 500.0)
+	res = _find(g, null, {}, {&"chasm": far})
+	expect(not res.formations.is_empty() and res.formations[0].kind == &"cliff", "far from a chasm it is a cliff")
+	var rules: RockFormationRules = RockFormationRules.new()
+	rules.chasm_walls = false
+	expect(_find(g, rules, {}, {&"chasm": chasm}).formations.is_empty(), "with chasm walls off it is left bare")
+
+
+func test_seamount_flanks_are_left_for_later() -> void:
 	var mount: TerrainLandforms.Form = TerrainLandforms.Form.new()
 	mount.kind = &"seamount"
 	mount.pts = PackedVector2Array([Vector2.ZERO])

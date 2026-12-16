@@ -16,6 +16,17 @@ extends RefCounted
 
 ## The smallest rock (m).
 const UNIT_M: float = 0.35
+## Detritus on the cap's plates (#2470): the same law, keyed to the plates' size (the cap's slab size, rim_w) in place
+## of the face's height, with a much smaller spread: the smallest rock, the share of the slab size that stands for
+## height, and the largest as a share of it; how many rocks per metre of capped rim, the share of those in clumps, how
+## far back from the rim they lie (an exponential, as a share of the slab size), and the most per formation.
+const TOP_UNIT_M: float = 0.2
+const TOP_SCALE: float = 0.15
+const TOP_BIGGEST: float = 0.04
+const TOP_PER_M: float = 0.25
+const TOP_CLUMP: float = 0.5
+const TOP_BACK: float = 0.3
+const TOP_MOST: int = 600
 ## The negative binomial's shape: higher pushes the whole spread towards larger rocks.
 const R: float = 0.8
 ## p = H0 / (H0 + height ^ POWER): the mean of k is R * height ^ POWER / H0.
@@ -220,6 +231,84 @@ static func place(cs: RockCarve.Cells, ground: Callable) -> Array[Rock]:
 		var tz: float = rng.randfn(0.0, sd)
 		r.basis = Basis(Vector3.RIGHT, tx) * Basis(Vector3.BACK, tz) * Basis(Vector3.UP, yaw)
 		r.rest = Vector3(c.x * PILE_STEP_M, bottom - SINK * want, c.y * PILE_STEP_M)
+		out.append(r)
+	return out
+
+
+## Detritus on the plates of the rim cap of [param prof] (a profile with a cap), the cap of the formation carved as
+## [param cs] (#2470): a few small rocks over the plates that show, crowding towards the rim, each resting on the top of
+## the highest plate under it. Much sparser and smaller than the rock at the foot.
+static func place_top(cs: RockCarve.Cells, prof: RockCut.Profile) -> Array[Rock]:
+	var plan: RockCarvePlan = cs.plan
+	var out: Array[Rock] = []
+	var cap: RockRim.Cap = prof.cap
+	if cap == null or cap.slabs.is_empty():
+		return out
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([plan.seed_value, 101])
+	# The plates that show, and where along the rim they lie.
+	var shown: Array[RockRim.Slab] = []
+	var cen: Array[Vector2] = []
+	var length: float = 0.0
+	var spans: PackedVector2Array = PackedVector2Array()
+	for sl: RockRim.Slab in cap.slabs:
+		if not sl.shows:
+			continue
+		var b: Vector4 = ConvexSolid.box(sl.uw)
+		var c: Vector2 = Vector2.ZERO
+		for x: Vector2 in sl.uw:
+			c += cap.xz(prof, x.x, x.y) / float(sl.uw.size())
+		shown.append(sl)
+		cen.append(c)
+		spans.append(Vector2(b.x, b.y))
+	if shown.is_empty():
+		return out
+	var lo: float = INF
+	var hi: float = -INF
+	for sp: Vector2 in spans:
+		lo = minf(lo, sp.x)
+		hi = maxf(hi, sp.y)
+	length = hi - lo
+	var count: int = mini(TOP_MOST, roundi(TOP_PER_M * length))
+	var clumps: PackedVector2Array = PackedVector2Array()  # (u, w)
+	for _k: int in maxi(2, int(length / 60.0)):
+		clumps.append(Vector2(rng.randf_range(lo, hi), rng.randf_range(0.5, 1.0) * TOP_BACK * cap.rim_w))
+	var h: float = TOP_SCALE * cap.rim_w
+	var tries: int = 0
+	while out.size() < count and tries < 8 * count:
+		tries += 1
+		var q: Vector2
+		if rng.randf() < TOP_CLUMP:
+			var cl: Vector2 = clumps[rng.randi_range(0, clumps.size() - 1)]
+			q = cl + Vector2(rng.randfn(0.0, 6.0), rng.randfn(0.0, 3.0))
+		else:
+			q = Vector2(rng.randf_range(lo, hi), _exponential(rng, TOP_BACK * cap.rim_w))
+		var k: int = negative_binomial(rng, R, H0 / (H0 + pow(h, POWER)))
+		var size: float = minf(TOP_UNIT_M * (1 + k), TOP_BIGGEST * cap.rim_w) * (0.85 + 0.3 * rng.randf())
+		# The highest plate under it, with the rock clear of its bevelled edge.
+		var top: float = -INF
+		for t: int in shown.size():
+			var sl: RockRim.Slab = shown[t]
+			if q.x < spans[t].x or q.x > spans[t].y or not RockRim._inside(sl.uw, q, -size):
+				continue
+			var at: Vector2 = cap.xz(prof, q.x, q.y)
+			top = maxf(top, sl.top + (at - cen[t]).dot(cap.dip))
+		if not is_finite(top):
+			continue
+		if cs.plan.style.drape:  # the plates fall with the drape (#2484)
+			top -= tan(deg_to_rad(cs.plan.style.run_slope_deg)) * q.y
+		if not is_finite(top):
+			continue
+		var at: Vector2 = cap.xz(prof, q.x, q.y)
+		var r: Rock = Rock.new()
+		r.u = q.x
+		r.size = size
+		r.cobble = size < COBBLE_M
+		r.variant = rng.randi_range(0, 1 << 16)
+		var tx: float = rng.randfn(0.0, 0.12)
+		var tz: float = rng.randfn(0.0, 0.12)
+		r.basis = Basis(Vector3.RIGHT, tx) * Basis(Vector3.BACK, tz) * Basis(Vector3.UP, rng.randf_range(0.0, TAU))
+		r.rest = Vector3(at.x, top - SINK * size, at.y)
 		out.append(r)
 	return out
 
