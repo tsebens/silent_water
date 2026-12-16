@@ -127,7 +127,7 @@ func test_the_skylights_are_open_and_the_roof_over_the_gantry_is_not() -> void:
 
 func _all_faces(root: Node3D) -> TriangleMesh:
 	var faces: PackedVector3Array = PackedVector3Array()
-	for n: String in ["Hall", "Terraces", "Fittings"]:
+	for n: String in ["Hall", "Terraces", "Fittings", "Handrails"]:
 		faces.append_array(_faces(root, n))
 	var tm: TriangleMesh = TriangleMesh.new()
 	tm.create_from_faces(faces)
@@ -355,4 +355,66 @@ func test_the_rib_count_follows_the_pitch() -> void:
 	expect(found == want, "the ribs match the pitch: %d ribs wanted, %d found" % [want, found])
 	var extra: bool = zs.has(roundi((float(vals["z_from_m"]) - float(vals["pitch_m"]) - width / 2.0) * 100.0)) or zs.has(roundi((float(vals["z_to_m"]) + float(vals["pitch_m"]) + width / 2.0) * 100.0))
 	expect(not extra, "there is no rib beyond the first and last positions")
+	root.queue_free()
+
+
+## The handrail runs (M38.8, #2497): each run's posts are the scene's `posts_<run>` metadata and its collision boxes are named `<run>_<i>`.
+const RAIL_RUNS: Array[String] = ["mid_bow_west", "mid_bow_east", "mid_east_stern", "lower_bow_west", "lower_bow_east",
+		"stair_deck_to_lower_a", "stair_deck_to_lower_b", "stair_deck_to_mid_a", "stair_deck_to_mid_b",
+		"stair_mid_to_top_a", "stair_mid_to_top_b"]
+
+
+## A number from the program's `terraces` block.
+func _terrace_value(key: String) -> float:
+	var in_block: bool = false
+	for line: String in _program_text().split("\n"):
+		if not line.begins_with(" ") and not line.is_empty() and not line.begins_with("#"):
+			in_block = line.begins_with("terraces:")
+		elif in_block and line.strip_edges().begins_with(key + ":"):
+			return line.strip_edges().get_slice("#", 0).get_slice(":", 1).strip_edges().to_float()
+	return NAN
+
+
+func test_every_terrace_edge_and_stair_side_has_a_rail() -> void:
+	var root: Node3D = _load()
+	var body: Node = root.get_node_or_null("HandrailCollision")
+	expect(body is StaticBody3D, "the deck has handrail collision")
+	for run: String in RAIL_RUNS:
+		expect(root.has_meta("posts_" + run), "%s has posts" % run)
+		var boxes: int = 0
+		for c: Node in body.get_children():
+			if String(c.name).begins_with(run + "_"):
+				boxes += 1
+		expect(boxes >= 1, "%s has a collision box" % run)
+	var metas: int = 0
+	for m: StringName in root.get_meta_list():
+		if String(m).begins_with("posts_"):
+			metas += 1
+	expect(metas == RAIL_RUNS.size(), "no run is missing from the list: %d" % metas)
+	root.queue_free()
+
+
+func test_rail_height_and_post_pitch_match_the_program() -> void:
+	var root: Node3D = _load()
+	var height: float = _terrace_value("rail_height_m")
+	var pitch: float = _terrace_value("rail_post_pitch_m")
+	expect_near(float(root.get_meta("rail_height_m")), height, 0.0001, "the height is written on the scene")
+	expect_near(float(root.get_meta("rail_post_pitch_m")), pitch, 0.0001, "the pitch is written on the scene")
+	for run: String in RAIL_RUNS:
+		var posts: PackedVector3Array = root.get_meta("posts_" + run) as PackedVector3Array
+		expect(posts.size() >= 2, "%s has at least two posts" % run)
+		for i: int in range(posts.size() - 1):
+			expect(posts[i].distance_to(posts[i + 1]) <= pitch + 0.001, "%s: post gap %d is %.3f m, over the pitch %.2f m" % [run, i, posts[i].distance_to(posts[i + 1]), pitch])
+	for c: Node in root.get_node("HandrailCollision").get_children():
+		var shape: BoxShape3D = (c as CollisionShape3D).shape as BoxShape3D
+		expect_near(shape.size.y, height, 0.0001, "%s is as tall as the rail" % c.name)
+	# a terrace rail's posts stand on its level, the top rail's top a rail height over it
+	var mid_y: float = (root.get_node("level_mid") as Node3D).position.y
+	for p: Vector3 in root.get_meta("posts_mid_bow_east") as PackedVector3Array:
+		expect_near(p.y, mid_y, 0.001, "a mid terrace post stands on the terrace")
+	var top: float = -INF
+	for v: Vector3 in _faces(root, "Handrails"):
+		if v.x > -10.0 and v.x < -5.0 and v.z > 7.9 and v.z < 8.2:
+			top = maxf(top, v.y)
+	expect_near(top, mid_y + height, 0.03, "the mid terrace's top rail reaches the program height")
 	root.queue_free()

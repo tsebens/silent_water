@@ -5,8 +5,79 @@
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_panes.glb" id="3"]
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_terraces.glb" id="4"]
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_fittings.glb" id="5"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_handrails.glb" id="6"]
+
+[sub_resource type="BoxShape3D" id="mid_bow_west_0"]
+size = Vector3(6.8, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="mid_bow_east_0"]
+size = Vector3(3.8, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="mid_bow_east_1"]
+size = Vector3(1, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="mid_east_stern_0"]
+size = Vector3(8.6, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="lower_bow_west_0"]
+size = Vector3(2.94, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="lower_bow_west_1"]
+size = Vector3(4, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="lower_bow_east_0"]
+size = Vector3(4.6, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_lower_a_0"]
+size = Vector3(2.1595, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_lower_a_1"]
+size = Vector3(0.65672, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_lower_b_0"]
+size = Vector3(2.1595, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_lower_b_1"]
+size = Vector3(0.65672, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_mid_a_0"]
+size = Vector3(5.40449, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_mid_a_1"]
+size = Vector3(0.65672, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_mid_b_0"]
+size = Vector3(5.40449, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_deck_to_mid_b_1"]
+size = Vector3(0.65672, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_mid_to_top_a_0"]
+size = Vector3(3.24116, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_mid_to_top_a_1"]
+size = Vector3(0.65672, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_mid_to_top_b_0"]
+size = Vector3(3.24116, 1, 0.06)
+
+[sub_resource type="BoxShape3D" id="stair_mid_to_top_b_1"]
+size = Vector3(0.65672, 1, 0.06)
 
 [node name="ExpeditionDeckGreyBox" type="Node3D"]
+metadata/rail_height_m = 1
+metadata/rail_post_pitch_m = 1.5
+metadata/posts_mid_bow_west = PackedVector3Array(-10.94, 3, 8.06, -9.592, 3, 8.06, -8.244, 3, 8.06, -6.896, 3, 8.06, -5.548, 3, 8.06, -4.2, 3, 8.06)
+metadata/posts_mid_bow_east = PackedVector3Array(-2.8, 3, 8.06, -1.6033, 3, 8.06, -0.40667, 3, 8.06, 0.79, 3, 8.06, 0.94, 3, 8.21, 0.94, 3, 9)
+metadata/posts_mid_east_stern = PackedVector3Array(0.94, 3, 10.4, 0.94, 3, 11.823, 0.94, 3, 13.247, 0.94, 3, 14.67, 0.94, 3, 16.093, 0.94, 3, 17.517, 0.94, 3, 18.94)
+metadata/posts_lower_bow_west = PackedVector3Array(1.06, 1.2, 7.94, 1.06, 1.2, 6.575, 1.06, 1.2, 5.21, 1.21, 1.2, 5.06, 2.4733, 1.2, 5.06, 3.7367, 1.2, 5.06, 5, 1.2, 5.06)
+metadata/posts_lower_bow_east = PackedVector3Array(6.4, 1.2, 5.06, 7.535, 1.2, 5.06, 8.67, 1.2, 5.06, 9.805, 1.2, 5.06, 10.94, 1.2, 5.06)
+metadata/posts_stair_deck_to_lower_a = PackedVector3Array(5.1, 0.2, 3.2, 5.1, 0.7697, 4.0545, 5.1, 1.3394, 4.9091, 5.1, 1.2, 4.4487, 5.1, 1.2, 5)
+metadata/posts_stair_deck_to_lower_b = PackedVector3Array(6.3, 0.2, 3.2, 6.3, 0.7697, 4.0545, 6.3, 1.3394, 4.9091, 6.3, 1.2, 4.4487, 6.3, 1.2, 5)
+metadata/posts_stair_deck_to_mid_a = PackedVector3Array(-4.1, 0.2, 3.5, -4.1, 0.93485, 4.6023, -4.1, 1.6697, 5.7045, -4.1, 2.4045, 6.8068, -4.1, 3.1394, 7.9091, -4.1, 3, 7.4487, -4.1, 3, 8)
+metadata/posts_stair_deck_to_mid_b = PackedVector3Array(-2.9, 0.2, 3.5, -2.9, 0.93485, 4.6023, -2.9, 1.6697, 5.7045, -2.9, 2.4045, 6.8068, -2.9, 3.1394, 7.9091, -2.9, 3, 7.4487, -2.9, 3, 8)
+metadata/posts_stair_mid_to_top_a = PackedVector3Array(1, 3.2, 9.1, 1.8697, 3.7798, 9.1, 2.7394, 4.3596, 9.1, 3.6091, 4.9394, 9.1, 3.1487, 4.8, 9.1, 3.7, 4.8, 9.1)
+metadata/posts_stair_mid_to_top_b = PackedVector3Array(1, 3.2, 10.3, 1.8697, 3.7798, 10.3, 2.7394, 4.3596, 10.3, 3.6091, 4.9394, 10.3, 3.1487, 4.8, 10.3, 3.7, 4.8, 10.3)
 
 [node name="Hall" parent="." instance=ExtResource("1")]
 
@@ -17,6 +88,86 @@
 [node name="Terraces" parent="." instance=ExtResource("4")]
 
 [node name="Fittings" parent="." instance=ExtResource("5")]
+
+[node name="Handrails" parent="." instance=ExtResource("6")]
+
+[node name="HandrailCollision" type="StaticBody3D" parent="."]
+
+[node name="mid_bow_west_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("mid_bow_west_0")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.57, 3.5, 8.06)
+
+[node name="mid_bow_east_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("mid_bow_east_0")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.93, 3.5, 8.06)
+
+[node name="mid_bow_east_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("mid_bow_east_1")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.94, 3.5, 8.53)
+
+[node name="mid_east_stern_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("mid_east_stern_0")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0.94, 3.5, 14.67)
+
+[node name="lower_bow_west_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("lower_bow_west_0")
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.06, 1.7, 6.5)
+
+[node name="lower_bow_west_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("lower_bow_west_1")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.03, 1.7, 5.06)
+
+[node name="lower_bow_east_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("lower_bow_east_0")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.67, 1.7, 5.06)
+
+[node name="stair_deck_to_lower_a_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_lower_a_0")
+transform = Transform3D(0, 0, -1, 0.5547, 0.83205, 0, 0.83205, -0.5547, 0, 5.1, 1.19832, 3.79609)
+
+[node name="stair_deck_to_lower_a_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_lower_a_1")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 5.1, 1.7, 4.70164)
+
+[node name="stair_deck_to_lower_b_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_lower_b_0")
+transform = Transform3D(0, 0, -1, 0.5547, 0.83205, 0, 0.83205, -0.5547, 0, 6.3, 1.19832, 3.79609)
+
+[node name="stair_deck_to_lower_b_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_lower_b_1")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 6.3, 1.7, 4.70164)
+
+[node name="stair_deck_to_mid_a_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_mid_a_0")
+transform = Transform3D(0, 0, -1, 0.5547, 0.83205, 0, 0.83205, -0.5547, 0, -4.1, 2.09832, 5.44609)
+
+[node name="stair_deck_to_mid_a_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_mid_a_1")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -4.1, 3.5, 7.70164)
+
+[node name="stair_deck_to_mid_b_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_mid_b_0")
+transform = Transform3D(0, 0, -1, 0.5547, 0.83205, 0, 0.83205, -0.5547, 0, -2.9, 2.09832, 5.44609)
+
+[node name="stair_deck_to_mid_b_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_deck_to_mid_b_1")
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, -2.9, 3.5, 7.70164)
+
+[node name="stair_mid_to_top_a_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_mid_to_top_a_0")
+transform = Transform3D(0.83205, -0.5547, 0, 0.5547, 0.83205, 0, 0, 0, 1, 2.04609, 4.49832, 9.1)
+
+[node name="stair_mid_to_top_a_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_mid_to_top_a_1")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.40164, 5.3, 9.1)
+
+[node name="stair_mid_to_top_b_0" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_mid_to_top_b_0")
+transform = Transform3D(0.83205, -0.5547, 0, 0.5547, 0.83205, 0, 0, 0, 1, 2.04609, 4.49832, 10.3)
+
+[node name="stair_mid_to_top_b_1" type="CollisionShape3D" parent="HandrailCollision"]
+shape = SubResource("stair_mid_to_top_b_1")
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.40164, 5.3, 10.3)
 
 [node name="pool" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10.8)
