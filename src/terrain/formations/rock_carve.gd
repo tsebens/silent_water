@@ -485,6 +485,15 @@ static func drape_profile(plan: RockCarvePlan) -> void:
 			m = minf(m, back[j])
 		plan.back_v[i] = m
 	plan.brow_v = brow
+	for sid: int in plan.seg_lo.size():  # each piece's back one straight line, as deep as it anywhere needs (#2484)
+		var ia: int = plan.seg_i[sid]
+		var ib: int = plan.seg_i[sid + 1] if sid + 1 < plan.seg_i.size() else n - 1
+		var f: Vector3 = plan._fit(plan.back_v, ia, ib, RockCarvePlan.SEG_BACK_SLOPE)
+		var shift: float = 0.0
+		for i: int in range(ia, ib + 1):
+			shift = maxf(shift, f.x + f.y * (plan.us[i] - plan.us[ia]) - plan.back_v[i])
+		for i: int in range(ia, ib + 1):
+			plan.back_v[i] = f.x + f.y * (plan.us[i] - plan.us[ia]) - shift
 
 
 ## The drape on a formation's cells: its profiles ([method drape_profile]).
@@ -516,6 +525,25 @@ static func drape(cs: Cells) -> void:
 
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].
 static func _slab(plan: RockCarvePlan) -> Array[Cell]:
+	if not plan.seg_lo.is_empty():  # draped (#2484): each piece on its own, its top its straight line
+		var all: Array[Cell] = []
+		var every_m: float = maxf(KNOT_M, plan.ds)
+		for sid: int in plan.seg_lo.size():
+			var ua: float = plan.seg_lo[sid]
+			var ub: float = plan.seg_lo[sid + 1] if sid + 1 < plan.seg_lo.size() else plan.u_hi
+			var ku2: PackedFloat32Array = PackedFloat32Array()
+			var u: float = ua
+			while u < ub - 0.5 * every_m:
+				ku2.append(u)
+				u += every_m
+			ku2.append(ub)
+			var kt2: PackedFloat32Array = PackedFloat32Array()
+			var kb2: PackedFloat32Array = PackedFloat32Array()
+			for x: float in ku2:
+				kt2.append(maxf(plan.top_line(sid, x), plan.ip(x, plan.yq_u) + 1.0))
+				kb2.append(plan.ip(x, plan.bot_slab))
+			all.append_array(_pieces(ku2, kt2, kb2))
+		return all
 	var ku: PackedFloat32Array = PackedFloat32Array()
 	var kt: PackedFloat32Array = PackedFloat32Array()
 	var kb: PackedFloat32Array = PackedFloat32Array()
@@ -532,6 +560,11 @@ static func _slab(plan: RockCarvePlan) -> Array[Cell]:
 		ku.append(plan.u_hi)
 		kt.append(plan.top_slab[0])
 		kb.append(plan.bot_slab[0])
+	return _pieces(ku, kt, kb)
+
+
+## The slab between knots' bottoms and tops in convex pieces no wider than [constant PIECE_MAX_M].
+static func _pieces(ku: PackedFloat32Array, kt: PackedFloat32Array, kb: PackedFloat32Array) -> Array[Cell]:
 	var turn: Callable = func(x: PackedFloat32Array, y: PackedFloat32Array, b: int) -> float:
 		return (x[b] - x[b - 1]) * (y[b + 1] - y[b]) - (y[b] - y[b - 1]) * (x[b + 1] - x[b])
 	var out: Array[Cell] = []
@@ -838,6 +871,7 @@ static func block(cs: Cells, ci: int) -> Block:
 	var m: Vector2 = c.m
 	if plan.w_end(m.x) < 0.25:
 		return null
+	var sid: int = plan.seg_at(m.x)  # its piece's own base (#2484)
 	var r: RandomNumberGenerator = RandomNumberGenerator.new()
 	r.seed = hash([plan.seed_value, &"block", ci])
 	var p: PackedVector2Array = c.p
@@ -1052,12 +1086,12 @@ static func block(cs: Cells, ci: int) -> Block:
 				rf.bevel = face.bevel
 				for x: Vector3 in st:
 					rf.frame.append(_to_frame(plan, x, m, z0))
-					rf.world.append(_to_world(plan, x, m, z0))
+					rf.world.append(_to_world(plan, x, m, z0, sid))
 					if along != Vector3.ZERO:
 						var da: float = maxf(pa.w - Vector3(pa.x, pa.y, pa.z).dot(x), 0.0)
 						var db: float = maxf(pb.w - Vector3(pb.x, pb.y, pb.z).dot(x), 0.0)
 						rf.bevel_uv.append(Vector2((x + off).dot(along), clampf(da / maxf(da + db, 1.0e-6), 0.0, 1.0)))
-				_orient(plan, rf, st, face.n, m, z0)
+				_orient(plan, rf, st, face.n, m, z0, sid)
 				blk.faces.append(rf)
 	return blk
 
@@ -1074,14 +1108,15 @@ static func _to_frame(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) ->
 	return Vector3(u, x.y + m.y, plan.wall(u) + x.z + z0)
 
 
-static func _to_world(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float) -> Vector3:
+static func _to_world(plan: RockCarvePlan, x: Vector3, m: Vector2, z0: float, sid: int = -1) -> Vector3:
 	var f: Vector3 = _to_frame(plan, x, m, z0)
-	return plan.world(f.x, f.y - drop(plan, f.x, f.z), f.z)
+	return plan.world(f.x, f.y - drop(plan, f.x, f.z), f.z, sid)
 
 
 ## Gives a face its world normal (Newell's, turned to agree with `n`, the outward normal in the straight frame, carried
 ## to the world) and winds its corners counter-clockwise about it.
-static func _orient(plan: RockCarvePlan, rf: RockFace, st: PackedVector3Array, n: Vector3, m: Vector2, z0: float) -> void:
+static func _orient(plan: RockCarvePlan, rf: RockFace, st: PackedVector3Array, n: Vector3, m: Vector2, z0: float,
+		sid: int = -1) -> void:
 	var w: PackedVector3Array = rf.world
 	var k: int = w.size()
 	var nn: Vector3 = Vector3.ZERO
@@ -1093,7 +1128,7 @@ static func _orient(plan: RockCarvePlan, rf: RockFace, st: PackedVector3Array, n
 	for x: Vector3 in st:
 		c += x
 	c /= k
-	var out: Vector3 = _to_world(plan, c + n * 0.05, m, z0) - _to_world(plan, c, m, z0)
+	var out: Vector3 = _to_world(plan, c + n * 0.05, m, z0, sid) - _to_world(plan, c, m, z0, sid)
 	if nn.length_squared() < 1.0e-18:
 		rf.normal = out.normalized()
 		return

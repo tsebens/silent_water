@@ -19,6 +19,16 @@ const ROOM_FAR_M: float = 30.0
 const ROOM_SIDE_M: float = 4.0
 ## Look no further back than this for the far side.
 const ROOM_MAX_M: float = 200.0
+## The draped route's pieces (#2484): along the guide the face is fitted in straight pieces, each its own box. Within a
+## piece the top and the base lines slope no more than SEG_SLOPE_DEG and stay within SEG_TOL_M of the land, and the box's
+## back changes by no more than SEG_BACK_SLOPE per metre and stays within SEG_BACK_TOL_M; where a fit cannot hold, a new
+## piece starts. Pieces run SEG_MIN_M to SEG_MAX_M.
+const SEG_SLOPE_DEG: float = 9.0
+const SEG_TOL_M: float = 3.0
+const SEG_BACK_SLOPE: float = 0.5
+const SEG_BACK_TOL_M: float = 6.0
+const SEG_MIN_M: float = 20.0
+const SEG_MAX_M: float = 160.0
 
 var formation: RockFormations.Formation = null
 var height: TerrainGrid = null
@@ -79,6 +89,12 @@ var brow_v: PackedFloat32Array = PackedFloat32Array()
 var back_v: PackedFloat32Array = PackedFloat32Array()
 ## The face's real top edge per sample, set back with its cells (the cap plates' front, [method RockCarve.drape]).
 var edge_v: PackedFloat32Array = PackedFloat32Array()
+## The pieces (empty when the style does not drape): where each starts in u and its first sample, its base line and its
+## top line (world, above the base) as (height at its start, slope).
+var seg_lo: PackedFloat32Array = PackedFloat32Array()
+var seg_i: PackedInt32Array = PackedInt32Array()
+var seg_base: PackedVector2Array = PackedVector2Array()
+var seg_top: PackedVector2Array = PackedVector2Array()
 
 
 ## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).
@@ -101,6 +117,8 @@ static func build(fm: RockFormations.Formation, grid: TerrainGrid, carve_style: 
 	p._room_and_opposites(not lite)
 	p._sample_ground()
 	p._profiles()
+	if carve_style.drape:
+		p._segment()
 	return p
 
 
@@ -136,10 +154,103 @@ func xz(u: float, v: float) -> Vector2:
 	return p
 
 
-## World position of a point (u, y above the base, v).
-func world(u: float, y: float, v: float) -> Vector3:
+## World position of a point (u, y above the base, v); with a piece `sid` (#2484), above that piece's own base line, so
+## the step between pieces stays a step.
+func world(u: float, y: float, v: float, sid: int = -1) -> Vector3:
 	var q: Vector2 = xz(u, v)
-	return Vector3(q.x, y + ip(u, base_u), q.y)
+	return Vector3(q.x, y + (base_line(sid, u) if sid >= 0 else ip(u, base_u)), q.y)
+
+
+## The piece u lies in (-1 without pieces).
+func seg_at(u: float) -> int:
+	if seg_lo.is_empty():
+		return -1
+	var k: int = seg_lo.bsearch(u, true) - 1
+	return clampi(k, 0, seg_lo.size() - 1)
+
+
+## Piece `sid`'s base line at u (world height).
+func base_line(sid: int, u: float) -> float:
+	return seg_base[sid].x + seg_base[sid].y * (u - seg_lo[sid])
+
+
+## Piece `sid`'s top at u, above its base.
+func top_line(sid: int, u: float) -> float:
+	return seg_top[sid].x + seg_top[sid].y * (u - seg_lo[sid]) - base_line(sid, u)
+
+
+## A line fitted to arr over samples a..b: its slope capped at `most`, its height (at us[a]) the mean, and the worst miss.
+func _fit(arr: PackedFloat32Array, a: int, b: int, most: float) -> Vector3:
+	var span: float = us[b] - us[a]
+	var sl: float = clampf((arr[b] - arr[a]) / maxf(span, 1.0e-6), -most, most)
+	var c: float = 0.0
+	for k: int in range(a, b + 1):
+		c += arr[k] - sl * (us[k] - us[a])
+	c /= float(b - a + 1)
+	var err: float = 0.0
+	for k: int in range(a, b + 1):
+		err = maxf(err, absf(arr[k] - c - sl * (us[k] - us[a])))
+	return Vector3(c, sl, err)
+
+
+## Fits the pieces (#2484) and puts the profiles on them: within a piece the base and the top are its straight lines,
+## so its beds lie straight, and every height measured from the base keeps its world height (the foot still follows
+## the ground).
+func _segment() -> void:
+	var tw: PackedFloat32Array = PackedFloat32Array()
+	tw.resize(n_l)
+	for i: int in n_l:
+		tw[i] = base_u[i] + top_slab[i]
+	RockCarve.drape_profile(self)
+	var bk: PackedFloat32Array = back_v.duplicate()
+	brow_v = PackedFloat32Array()
+	back_v = PackedFloat32Array()
+	var smax: float = tan(deg_to_rad(SEG_SLOPE_DEG))
+	var a: int = 0
+	var starts: PackedInt32Array = PackedInt32Array()
+	while a < n_l - 1:
+		starts.append(a)
+		var last: int = -1
+		var b: int = a + 1
+		while b < n_l:
+			var span: float = us[b] - us[a]
+			if span > SEG_MAX_M:
+				break
+			var ok: bool = _fit(tw, a, b, smax).z <= SEG_TOL_M and _fit(base_u, a, b, smax).z <= SEG_TOL_M \
+					and _fit(bk, a, b, SEG_BACK_SLOPE).z <= SEG_BACK_TOL_M
+			if ok:
+				last = b
+			elif span >= SEG_MIN_M:
+				break
+			b += 1
+		if last < 0 or us[last] - us[a] < SEG_MIN_M:
+			last = mini(b, n_l - 1)
+		if n_l - 1 - last > 0 and us[n_l - 1] - us[last] < 0.5 * SEG_MIN_M:
+			last = n_l - 1  # no short piece left at the end
+		a = last
+	for s: int in starts.size():
+		var ia: int = starts[s]
+		var ib: int = starts[s + 1] if s + 1 < starts.size() else n_l - 1
+		var fb: Vector3 = _fit(base_u, ia, ib, smax)
+		var ft: Vector3 = _fit(tw, ia, ib, smax)
+		seg_lo.append(us[ia])
+		seg_i.append(ia)
+		seg_base.append(Vector2(fb.x, fb.y))
+		seg_top.append(Vector2(ft.x, ft.y))
+	for i: int in n_l:
+		var sid: int = seg_at(us[i])
+		var b_new: float = base_line(sid, us[i])
+		var d: float = base_u[i] - b_new
+		top_u[i] += d
+		bot_u[i] += d
+		ft_u[i] += d
+		yq_u[i] += d
+		bot_slab[i] += d
+		base_u[i] = b_new
+		top_slab[i] = maxf(top_line(sid, us[i]), yq_u[i] + 1.0)
+	foot = _min(ft_u)
+	y0 = foot - 4.0
+	top_max = _max(top_slab)
 
 
 ## The ground at (u, v), above the base.

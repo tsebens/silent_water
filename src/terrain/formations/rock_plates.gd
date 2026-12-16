@@ -91,6 +91,19 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 		ci += 1
 		var q0: PackedVector2Array = ConvexSolid.ccw(c.p)
 		var bx0: Vector4 = ConvexSolid.box(q0)
+		# No plate across two pieces of the face (#2484): split at the boundary and try each part.
+		var cross: float = NAN
+		for ub: float in plan.seg_lo:
+			if ub > bx0.x + 0.5 and ub < bx0.y - 0.5:
+				cross = ub
+				break
+		if not is_nan(cross):
+			for part: PackedVector2Array in ConvexSolid.split(q0, Vector2(1.0, 0.0), cross):
+				if part.size() >= 3:
+					var h: RockCarve.Cell = RockCarve.Cell.make(part, c.d, c.bev)
+					h.tag = c.tag
+					cells.append(h)
+			continue
 		var cw: float = INF
 		var us: float = bx0.x
 		while us <= bx0.y + 0.01:
@@ -118,7 +131,9 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 		pl.uw = q
 		pl.u = ConvexSolid.centroid(q0).x
 		pl.level = level_of[c.tag]
-		pl.top = plan.ip(pl.u, plan.top_slab) + RockRim.RIM_OVER_M + pl.level * BED_M - c.d
+		var sid: int = plan.seg_at(pl.u)
+		var t0: float = plan.top_line(sid, pl.u) if sid >= 0 else plan.ip(pl.u, plan.top_slab)
+		pl.top = t0 + RockRim.RIM_OVER_M + pl.level * BED_M - c.d
 		pl.bev = c.bev
 		pl.id = out.size()
 		out.append(pl)
@@ -140,6 +155,7 @@ static func block(plan: RockCarvePlan, pl: Plate) -> RockCarve.Block:
 		r_mean += x.distance_to(cen) / n
 	var bw: float = minf(maxf(pl.bev, r.randf_range(st.bevel.x, st.bevel.y)) * RockRim.BEVEL_SCALE, 0.08 * r_mean)
 	var m: Vector2 = Vector2(pl.u, pl.top)
+	var sid: int = plan.seg_at(pl.u)  # its piece's own base (#2484)
 	# A point (u, y above the base, w back from the face's top edge) in the plate's block frame (about m, the face at z0 = 0).
 	var loc: Callable = func(u: float, y: float, w: float) -> Vector3:
 		return Vector3(u - m.x, y - m.y, plan.ip(u, plan.edge_v) - w - plan.wall(u))
@@ -152,7 +168,8 @@ static func block(plan: RockCarvePlan, pl: Plate) -> RockCarve.Block:
 	for k: int in n:
 		tp.append(loc.call(top_pts[k].x, pl.top, top_pts[k].y) as Vector3)
 		md.append(loc.call(q[k].x, pl.top - bw, q[k].y) as Vector3)
-		var seat: float = minf(pl.top - bw - 0.5, plan.ip(q[k].x, plan.top_slab) - SEAT_M)
+		var tk: float = plan.top_line(sid, q[k].x) if sid >= 0 else plan.ip(q[k].x, plan.top_slab)
+		var seat: float = minf(pl.top - bw - 0.5, tk - SEAT_M)
 		lo.append(loc.call(q[k].x, seat, q[k].y) as Vector3)
 	var blk: RockCarve.Block = RockCarve.Block.new()
 	blk.cell = -1 - pl.id
@@ -180,12 +197,12 @@ static func block(plan: RockCarvePlan, pl: Plate) -> RockCarve.Block:
 			rf.bevel = bev
 			for x: Vector3 in strip:
 				rf.frame.append(RockCarve._to_frame(plan, x, m, 0.0))
-				rf.world.append(RockCarve._to_world(plan, x, m, 0.0))
+				rf.world.append(RockCarve._to_world(plan, x, m, 0.0, sid))
 				if bev:  # along the edge in metres, across from the top (0) to the side (1)
 					var t: float = clampf((pts[0].y - x.y) / maxf(bw, 1.0e-6), 0.0, 1.0)
 					var d: Vector3 = (pts[3] - pts[0]).normalized()
 					rf.bevel_uv.append(Vector2(along + (x - pts[0]).dot(d), t))
-			RockCarve._orient(plan, rf, strip, nrm, m, 0.0)
+			RockCarve._orient(plan, rf, strip, nrm, m, 0.0, sid)
 			blk.faces.append(rf)
 		along += l
 	return blk
