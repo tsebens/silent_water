@@ -52,12 +52,14 @@ static func mesh(cs: RockCarve.Cells, u0: float, u1: float, origin: Vector3,
 	return out
 
 
-## A lit material showing the boxes' vertex colours from both sides (the colours are palette swatches).
+## The boxes' material: their vertex colours unshaded and out of the fog, so the water's light (which takes the red
+## out within metres of depth) does not turn them blue; each face is shaded by its slope instead ([method _tri]).
 static func material() -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.disable_fog = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.roughness = 0.8
 	return m
 
 
@@ -111,8 +113,14 @@ static func _cap(out: RockMesh.Arrays, r: PackedVector3Array, col: Color) -> voi
 		_tri(out, c, r[j], r[(j + 1) % r.size()], n, col)
 
 
+## The light the faces are shaded by: tops brightest, faces turned from it darker, so the folds read unlit.
+const SHADE_FROM: Vector3 = Vector3(0.35, 1.0, 0.25)
+
+
 ## A triangle wound counter-clockwise about `n` as Godot draws front faces (clockwise seen from the front).
 static func _tri(out: RockMesh.Arrays, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	var lit: Color = col * (0.55 + 0.45 * maxf(n.dot(SHADE_FROM.normalized()), 0.0))
+	lit.a = col.a
 	if (b - a).cross(c - a).dot(n) > 0.0:
 		var t: Vector3 = b
 		b = c
@@ -122,7 +130,7 @@ static func _tri(out: RockMesh.Arrays, a: Vector3, b: Vector3, c: Vector3, n: Ve
 		out.normal.append(n)
 		out.uv.append(Vector2.ZERO)
 		out.uv2.append(Vector2.ZERO)
-		out.color.append(col)
+		out.color.append(lit)
 		out.custom0.append_array(PackedFloat32Array([0.0, 0.0, 0.0, 0.0]))
 		out.index.append(out.vertex.size() - 1)
 	out.faces += 1

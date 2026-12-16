@@ -274,9 +274,9 @@ func test_the_drape_box_view_draws_each_piece_as_a_coloured_box() -> void:
 	s.update_focus([f] as Array[Vector3])
 	s.finish()
 	var meshes: int = 0
-	var swatches: Dictionary = {}
-	for k: int in RockBoxes.SWATCHES.size():
-		swatches[Palette.main().color(RockBoxes.SWATCHES[k])] = k
+	var swatches: Array[Color] = []
+	for sw: StringName in RockBoxes.SWATCHES:
+		swatches.append(Palette.main().color(sw))
 	for stx: RockFormationStream.Stretch in s.stretches():
 		var mi: MeshInstance3D = s.node_of(stx)
 		if mi == null or mi.mesh == null:
@@ -285,8 +285,13 @@ func test_the_drape_box_view_draws_each_piece_as_a_coloured_box() -> void:
 		expect(not (mi.material_override is RockFormationMaterial), "on the box material")
 		var cols: PackedColorArray = (mi.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		for c: Color in cols:
-			expect(swatches.has(c), "every box is one of the three swatches")
-			if not swatches.has(c):
+			var one: bool = false
+			for sw: Color in swatches:  # a swatch, shaded by its face's slope
+				var k: float = (c.r + c.g + c.b) / (sw.r + sw.g + sw.b)
+				one = one or (k > 0.5 and k < 1.01 and absf(c.r - sw.r * k) < 0.01 and absf(c.g - sw.g * k) < 0.01
+						and absf(c.b - sw.b * k) < 0.01)
+			expect(one, "every box is one of the three swatches: %s" % c)
+			if not one:
 				break
 	expect(meshes > 0, "boxes are built: %d" % meshes)
 	s.clear()
