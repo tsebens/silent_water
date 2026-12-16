@@ -27,8 +27,17 @@ const SITE_TAGS: Array[StringName] = [&"flat", &"slope", &"edge", &"sheltered"]
 @export var overhang_cells: int = 0
 @export var site_tags: Array[StringName] = []
 @export var sockets: Array[StructureSocket] = []
-## Layout templates proven to fit this shell (the fit table, M32.6). Empty until then.
+## Outer wall, in cells: the interior envelope is the footprint inset by this on every side.
+@export var wall_cells: int = 2
+## Floor to ceiling on every level (m).
+@export var level_height_m: float = 3.0
+## Layout templates proven to fit this shell: the fit table (M32.6), written by `tools/station_fit.gd`.
 @export var layouts: Array[StringName] = []
+
+
+## The interior envelope of every level, in cells: the box rooms tile.
+func interior_cells() -> Vector2i:
+	return size_cells - Vector2i(wall_cells, wall_cells) * 2
 
 
 func size_m() -> Vector2:
@@ -68,6 +77,8 @@ func problems() -> PackedStringArray:
 		out.append("%s: empty footprint" % tag)
 	if levels < 1:
 		out.append("%s: needs at least one level" % tag)
+	if wall_cells < 1 or interior_cells().x < 1 or interior_cells().y < 1:
+		out.append("%s: wall leaves no interior" % tag)
 	if stilt_max_m < 0.0:
 		out.append("%s: negative stilt height" % tag)
 	if support == &"cantilever":

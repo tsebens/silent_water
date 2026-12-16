@@ -123,6 +123,14 @@ func _ladder(seed_value: int) -> void:
 	_finish([_fallback_spot()], RUNG_FALLBACK, seed_value)
 
 
+## The layout template for [param def] in [param slot]: one of the pairs the fit table proved (step 3), chosen by the
+## seed and the slot, never from the siting stream, so the choice cannot move a structure. Empty when none fits.
+static func pick_layout(def: StructureDef, slot: StringName, seed_value: int) -> StringName:
+	if def.layouts.is_empty():
+		return &""
+	return def.layouts[absi(hash([seed_value, slot])) % def.layouts.size()]
+
+
 func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRouter = null) -> void:
 	var p: StationProgram = StationProgram.new()
 	p.station_id = recipe.brief.id
@@ -132,7 +140,7 @@ func _finish(spots: Array[Spot], rung: int, seed_value: int, router: TunnelRoute
 		var placed: StationProgram.Placed = StationProgram.Placed.new()
 		placed.slot = s.slot
 		placed.structure = s.def.id
-		placed.layout = s.def.layouts[0] if not s.def.layouts.is_empty() else &""
+		placed.layout = pick_layout(s.def, s.slot, seed_value)
 		placed.cell = Vector2i(roundi(s.centre.x / GRID_M), roundi(s.centre.y / GRID_M))
 		placed.base_cm = roundi(s.base_y * 100.0)
 		placed.turns = s.turns

@@ -1,0 +1,122 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_xmwov"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_6s26x"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_cfalo"]
+
+[sub_resource type="Resource" id="Resource_51o4y"]
+script = ExtResource("1_xmwov")
+a = &"entry"
+b = &"workshop"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_tvi6h"]
+script = ExtResource("1_xmwov")
+a = &"dive_locker"
+b = &"workshop"
+
+[sub_resource type="Resource" id="Resource_3swbe"]
+script = ExtResource("1_xmwov")
+a = &"entry"
+b = &"dive_locker"
+
+[sub_resource type="Resource" id="Resource_a1odb"]
+script = ExtResource("1_xmwov")
+a = &"lock_out"
+b = &"dive_locker"
+kind = &"watertight"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_ngu7n"]
+script = ExtResource("1_xmwov")
+a = &"workshop"
+b = &"bilge"
+
+[sub_resource type="Resource" id="Resource_f0pej"]
+script = ExtResource("1_xmwov")
+a = &"workshop"
+b = &"life_support"
+kind = &"watertight"
+
+[sub_resource type="Resource" id="Resource_ud16e"]
+script = ExtResource("1_xmwov")
+a = &"workshop"
+b = &"back_hall"
+kind = &"open"
+width_m = 2.0
+
+[sub_resource type="Resource" id="Resource_20jbf"]
+script = ExtResource("1_xmwov")
+a = &"workshop"
+b = &"spares"
+
+[sub_resource type="Resource" id="Resource_r0rbh"]
+script = ExtResource("2_6s26x")
+id = &"lock_out"
+role = &"lock_out"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(8, 12)
+zone = &"lock_out"
+
+[sub_resource type="Resource" id="Resource_6yywk"]
+script = ExtResource("2_6s26x")
+id = &"dive_locker"
+role = &"dive_locker"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(10, 12)
+
+[sub_resource type="Resource" id="Resource_xrivi"]
+script = ExtResource("2_6s26x")
+id = &"entry"
+role = &"hall"
+min_cells = Vector2i(8, 6)
+passage = true
+
+[sub_resource type="Resource" id="Resource_j6u73"]
+script = ExtResource("2_6s26x")
+id = &"bilge"
+role = &"bilge"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(14, 12)
+anchors = Array[StringName]([&"bilges"])
+
+[sub_resource type="Resource" id="Resource_e8jqq"]
+script = ExtResource("2_6s26x")
+id = &"workshop"
+role = &"workshop"
+min_cells = Vector2i(20, 8)
+max_cells = Vector2i(60, 16)
+
+[sub_resource type="Resource" id="Resource_djku3"]
+script = ExtResource("2_6s26x")
+id = &"life_support"
+role = &"life_support"
+min_cells = Vector2i(10, 6)
+max_cells = Vector2i(14, 12)
+needs = Array[StringName]([&"sealed"])
+zone = &"life_support"
+anchors = Array[StringName]([&"life_support"])
+
+[sub_resource type="Resource" id="Resource_l1p30"]
+script = ExtResource("2_6s26x")
+id = &"back_hall"
+role = &"hall"
+min_cells = Vector2i(8, 6)
+passage = true
+
+[sub_resource type="Resource" id="Resource_uhing"]
+script = ExtResource("2_6s26x")
+id = &"spares"
+role = &"stores"
+min_cells = Vector2i(6, 6)
+max_cells = Vector2i(14, 12)
+
+[resource]
+script = ExtResource("3_cfalo")
+id = &"maintenance_workshop"
+kind = &"maintenance"
+rooms = Array[ExtResource("2_6s26x")]([SubResource("Resource_r0rbh"), SubResource("Resource_6yywk"), SubResource("Resource_xrivi"), SubResource("Resource_j6u73"), SubResource("Resource_e8jqq"), SubResource("Resource_djku3"), SubResource("Resource_l1p30"), SubResource("Resource_uhing")])
+doors = Array[ExtResource("1_xmwov")]([SubResource("Resource_51o4y"), SubResource("Resource_tvi6h"), SubResource("Resource_3swbe"), SubResource("Resource_a1odb"), SubResource("Resource_ngu7n"), SubResource("Resource_f0pej"), SubResource("Resource_ud16e"), SubResource("Resource_20jbf")])
+port_rooms = Array[StringName]([&"entry", &"workshop", &"back_hall"])
+levels = PackedStringArray("z(x(lock_out dive_locker entry bilge) workshop x(life_support back_hall spares))")

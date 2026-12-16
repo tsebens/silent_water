@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="LayoutTemplate" format=3]
+
+[ext_resource type="Script" path="res://src/station_gen/door_spec.gd" id="1_76rkr"]
+[ext_resource type="Script" path="res://src/station_gen/room_spec.gd" id="2_42nk3"]
+[ext_resource type="Script" path="res://src/station_gen/layout_template.gd" id="3_6cyuq"]
+
+[sub_resource type="Resource" id="Resource_rbubw"]
+script = ExtResource("1_76rkr")
+a = &"entry"
+b = &"control"
+
+[sub_resource type="Resource" id="Resource_su4wl"]
+script = ExtResource("1_76rkr")
+a = &"entry"
+b = &"switchgear"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_bqwdi"]
+script = ExtResource("1_76rkr")
+a = &"control"
+b = &"plant"
+kind = &"watertight"
+
+[sub_resource type="Resource" id="Resource_xd1af"]
+script = ExtResource("1_76rkr")
+a = &"switchgear"
+b = &"plant"
+kind = &"watertight"
+width_m = 1.0
+
+[sub_resource type="Resource" id="Resource_xx1vx"]
+script = ExtResource("2_42nk3")
+id = &"switchgear"
+role = &"switchgear"
+min_cells = Vector2i(6, 8)
+max_cells = Vector2i(8, 12)
+
+[sub_resource type="Resource" id="Resource_40gbq"]
+script = ExtResource("2_42nk3")
+id = &"entry"
+role = &"hall"
+max_cells = Vector2i(8, 12)
+passage = true
+
+[sub_resource type="Resource" id="Resource_2a4pq"]
+script = ExtResource("2_42nk3")
+id = &"control"
+role = &"control"
+min_cells = Vector2i(6, 8)
+max_cells = Vector2i(10, 12)
+anchors = Array[StringName]([&"power_restart"])
+
+[sub_resource type="Resource" id="Resource_u4uk0"]
+script = ExtResource("2_42nk3")
+id = &"plant"
+role = &"plant"
+min_cells = Vector2i(20, 12)
+max_cells = Vector2i(24, 24)
+zone = &"reactor"
+
+[resource]
+script = ExtResource("3_6cyuq")
+id = &"reactor_plant"
+kind = &"reactor"
+rooms = Array[ExtResource("2_42nk3")]([SubResource("Resource_xx1vx"), SubResource("Resource_40gbq"), SubResource("Resource_2a4pq"), SubResource("Resource_u4uk0")])
+doors = Array[ExtResource("1_76rkr")]([SubResource("Resource_rbubw"), SubResource("Resource_su4wl"), SubResource("Resource_bqwdi"), SubResource("Resource_xd1af")])
+port_rooms = Array[StringName]([&"entry"])
+levels = PackedStringArray("z(x(switchgear entry control) plant)")
