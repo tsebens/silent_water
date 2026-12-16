@@ -1,0 +1,38 @@
+slug: handrail
+group: facility_parts
+kind: element
+summary: 'Reference handrail: one run (wall return, straight, right-angle corner, landing, stair slope, landing,
+  capped end) of round tube rails, round posts with base flanges and a kick plate, 1.0 m high, posts every 1.2 m
+  or less. Four parts (TopRail, Posts, IntermediateRails, KickPlate), each with its own role (handrail_top, handrail_post,
+  handrail_mid, handrail_kick), so the look changes by role, never by the model. Signal yellow. For a real rail,
+  build the path with cadkit.handrail.build_handrail in the structure''s own build script.'
+tags:
+- handrail
+- railing
+- rail
+- deck
+- stairs
+- facility
+- safety
+- yellow
+- static
+scene: res://assets/models/facility_parts/handrail/handrail.tscn
+footprint_mm:
+- 2000.0
+- 4400.0
+stand_out_mm: 1000.0
+mount: the floor on Y=0; the rail runs along its path, the top rail's top at 1.0 m above the path
+collision: one solid box per straight run (floor to rail top, run length plus 60 mm), in StaticBody3D `Collision`;
+  no collision on the tubes, so nothing catches a capsule
+uses: []
+triangles: 1666
+built_by: tools/cadkit/scenes/handrail.py
+files:
+- component.yaml
+- handrail.tscn
+- handrail_intermediate_rails.glb
+- handrail_kick_plate.glb
+- handrail_posts.glb
+- handrail_top_rail.glb
+- review/.gdignore
+- review/cameras.json
