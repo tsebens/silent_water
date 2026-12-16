@@ -703,6 +703,11 @@ and `expect_collar_clear`, `expect_dock_envelope` and `expect_clear_approach` fo
 
 ### 10.4 Review under sea light
 
+Two more opt-in camera keys exist in `tests/scene_shot.gd` (a scene whose cameras use neither renders as before): `"light": "day"`
+draws the day preset (`src/world/presets/day.tres`: the sky swatch as background and ambient, its sun, no fog), for halls with skylights;
+`"cut_y": <m>` clips everything above that height by moving the camera's near plane to it (use an overhead camera looking down) and turns
+shadows off for that shot, for per-level plan views.
+
 The interior-lit review would tell nothing about an exterior. `tests/scene_shot.gd` has a `"light": "sea"` camera
 preset: dark teal ambient and fog with about 100 m reach (`"reach"` overrides it), a white work light from the sub's
 side, and glow so the infrastructure neon shows. A scene larger than 20 m across also gets a sea-lit automatic camera.

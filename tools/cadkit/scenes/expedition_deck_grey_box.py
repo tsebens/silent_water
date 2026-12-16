@@ -698,27 +698,30 @@ def anchors(p: dict, d: dict) -> dict[str, tuple[float, float, float]]:
     return out
 
 
+PLAN_CUT_M: float = 1.0   # a plan's section cut stands this far over its level's walking surface
+
+
 def cameras(p: dict, d: dict) -> list[dict]:
     cz = d["pool_c"][1]
     return [
-        {"name": "hall_from_stern", "pos": [5.0, 3.0, 17.0], "look_at": [0.0, 2.0, cz], "fov": 70.0, "light": "white", "reach": 60},
-        {"name": "eye_level_pool_edge", "pos": [7.5, 1.7, cz + 9.0], "look_at": [0.0, 1.5, cz - 2.0], "fov": 75.0, "light": "white", "reach": 60},
-        {"name": "gantry_close", "pos": [3.5, 5.0, cz + 8.0], "look_at": [0.0, 8.0, cz], "fov": 60.0, "light": "white", "reach": 60},
-        {"name": "terraces_from_pool", "pos": [-6.0, 2.2, -3.0], "look_at": [3.0, 3.0, 14.0], "fov": 80.0, "light": "white", "reach": 60},
-        {"name": "map_terrace_eye", "pos": [-2.0, 4.6, 10.0], "look_at": [-1.0, 3.0, -9.0], "fov": 75.0, "light": "white", "reach": 60},
-        {"name": "lower_terrace_eye", "pos": [4.0, 2.9, 7.0], "look_at": [9.0, 2.0, 17.0], "fov": 75.0, "light": "white", "reach": 60},
-        {"name": "top", "pos": [0.0, 40.0, 0.5], "look_at": [0.0, 0.0, 0.0], "fov": 45.0, "light": "white", "reach": 80},
+        {"name": "hall_from_stern", "pos": [5.0, 3.0, 17.0], "look_at": [0.0, 2.0, cz], "fov": 70.0, "light": "day", "reach": 60},
+        {"name": "eye_level_pool_edge", "pos": [7.5, 1.7, cz + 9.0], "look_at": [0.0, 1.5, cz - 2.0], "fov": 75.0, "light": "day", "reach": 60},
+        {"name": "gantry_close", "pos": [3.5, 5.0, cz + 8.0], "look_at": [0.0, 8.0, cz], "fov": 60.0, "light": "day", "reach": 60},
+        {"name": "terraces_from_pool", "pos": [-6.0, 2.2, -3.0], "look_at": [3.0, 3.0, 14.0], "fov": 80.0, "light": "day", "reach": 60},
+        {"name": "map_terrace_eye", "pos": [-2.0, 4.6, 10.0], "look_at": [-1.0, 3.0, -9.0], "fov": 75.0, "light": "day", "reach": 60},
+        {"name": "lower_terrace_eye", "pos": [4.0, 2.9, 7.0], "look_at": [9.0, 2.0, 17.0], "fov": 75.0, "light": "day", "reach": 60},
+        {"name": "top", "pos": [0.0, 40.0, 0.5], "look_at": [0.0, 0.0, 0.0], "fov": 45.0, "light": "day", "reach": 80},
         # M38.3 paint-over views (#2478), framed like the guides: layout_terraces.jpg (a section from inside the port wall, bow to the left)
         # and eye_level.jpg (a standing view from the pool's port side).
-        {"name": "layout_terraces", "pos": [-10.6, 5.5, 0.0], "look_at": [0.0, 3.5, 0.0], "fov": 75.0, "light": "white", "reach": 80},
-        {"name": "eye_level", "pos": [-9.5, 1.7, -2.0], "look_at": [0.0, 3.0, 4.0], "fov": 85.0, "light": "white", "reach": 60},
-        {"name": "map_table_to_sub", "pos": [-5.9, level_y(p, "mid") + 1.6, 11.6], "look_at": [0.0, 2.5, cz], "fov": 75.0, "light": "white", "reach": 60},
-        # One plan view per level: an orthographic camera just under the roof's lowest point over that level, so what is above
-        # the level is behind the camera and out of the picture.
-        {"name": "plan_deck", "pos": [0.0, 2.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
-        {"name": "plan_lower", "pos": [0.0, 4.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
-        {"name": "plan_mid", "pos": [0.0, 5.8, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
-        {"name": "plan_top", "pos": [0.0, 6.9, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "white", "reach": 80},
+        {"name": "layout_terraces", "pos": [-10.6, 5.5, 0.0], "look_at": [0.0, 3.5, 0.0], "fov": 75.0, "light": "day", "reach": 80},
+        {"name": "eye_level", "pos": [-9.5, 1.7, -2.0], "look_at": [0.0, 3.0, 4.0], "fov": 85.0, "light": "day", "reach": 60},
+        {"name": "map_table_to_sub", "pos": [-5.9, level_y(p, "mid") + 1.6, 11.6], "look_at": [0.0, 2.5, cz], "fov": 75.0, "light": "day", "reach": 60},
+        # One plan view per level: an orthographic camera far overhead, with a section cut (cut_y, tests/scene_shot.gd) a little
+        # over the level's walking surface (head height, so the stations on it show), so only that level and what is under it is drawn.
+        {"name": "plan_deck", "pos": [0.0, 40.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "day", "reach": 80, "cut_y": level_y(p, "deck") + PLAN_CUT_M},
+        {"name": "plan_lower", "pos": [0.0, 40.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "day", "reach": 80, "cut_y": level_y(p, "lower") + PLAN_CUT_M},
+        {"name": "plan_mid", "pos": [0.0, 40.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "day", "reach": 80, "cut_y": level_y(p, "mid") + PLAN_CUT_M},
+        {"name": "plan_top", "pos": [0.0, 40.0, 0.0], "look_at": [0.0, 0.0, 0.0], "ortho": 40.0, "light": "day", "reach": 80, "cut_y": level_y(p, "top") + PLAN_CUT_M},
     ]
 
 
