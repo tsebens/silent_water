@@ -77,6 +77,8 @@ var w_ground: PackedFloat32Array = PackedFloat32Array()
 var brow_v: PackedFloat32Array = PackedFloat32Array()
 ## And the back of its box, per sample.
 var back_v: PackedFloat32Array = PackedFloat32Array()
+## The face's real top edge per sample, set back with its cells (the cap plates' front, [method RockCarve.drape]).
+var edge_v: PackedFloat32Array = PackedFloat32Array()
 
 
 ## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).

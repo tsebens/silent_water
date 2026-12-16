@@ -489,9 +489,29 @@ static func drape_profile(plan: RockCarvePlan) -> void:
 
 ## The drape on a formation's cells: its profiles ([method drape_profile]).
 static func drape(cs: Cells) -> void:
-	drape_profile(cs.plan)
-	cs.brow_v = cs.plan.brow_v
-	cs.back_v = cs.plan.back_v
+	var plan: RockCarvePlan = cs.plan
+	drape_profile(plan)
+	cs.brow_v = plan.brow_v
+	cs.back_v = plan.back_v
+	# The face's real top edge: the cells stand set back from the brow (by their own depth and tilt, often 10 m or
+	# more), so the cap plates are measured from where the top cell's face actually is, the rearmost of it within a few
+	# metres either side, so no plate starts out in front of the face.
+	var n: int = plan.n_l
+	var edge: PackedFloat32Array = PackedFloat32Array()
+	edge.resize(n)
+	for i: int in n:
+		var u: float = plan.us[i]
+		var y: float = plan.top_slab[i] - 0.3
+		var ci: int = cell_at(cs, Vector2(u, y))
+		edge[i] = plan.wall(u) + zfront(plan, cs.list[ci], Vector2(u, y)) if ci >= 0 else plan.brow_v[i]
+	var k_reach: int = maxi(1, roundi(4.0 / plan.ds))
+	plan.edge_v.resize(n)
+	for i: int in n:
+		var m: float = INF
+		for k: int in range(-k_reach, k_reach + 1):
+			var j: int = posmod(i + k, n) if plan.closed else clampi(i + k, 0, n - 1)
+			m = minf(m, edge[j])
+		plan.edge_v[i] = minf(m, plan.brow_v[i])
 
 
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].

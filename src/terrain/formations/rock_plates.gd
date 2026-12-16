@@ -3,10 +3,12 @@ extends RefCounted
 ## The cap plates on the draped route (spike #2484): a stack of a few large, thin plates on the box's flat top, built in
 ## the carve's own frame and carried to the world by the same map as the face ([method RockCarve._to_world]), so they
 ## drape with it behind the brow and bend with the guide. Laid out as the rim cap's plates were ([RockRim], #2470): the
-## lowest level just behind the brow, each level above set further back, reaching further back and a bed higher, the
+## lowest level just behind the face's top edge, each level above set further back, reaching further back and a bed higher, the
 ## joints staggered from level to level, cracks across. No ground is asked: a plate lies only where the face has rock
 ## (the carve's share of at least 0.8, so not down a tapering end) and reaches back no further than the box does.
 
+## w is measured back from the face's real top edge ([member RockCarvePlan.edge_v]), not the brow: the top cells stand
+## set back from it, and plates measured from the brow overhung the face.
 ## The plates' size, as a share of the wall's median height (the rules' rim share), and one bed's height.
 const SHARE: float = 0.5
 const BED_M: float = 4.2
@@ -17,7 +19,7 @@ const DENSE_M: float = 6.0
 const SEAT_M: float = 1.5
 
 
-## One plate: its outline in (u along the guide, w back from the brow), counter-clockwise, its top (above the base, in
+## One plate: its outline in (u along the guide, w back from the face's top edge), counter-clockwise, its top (above the base, in
 ## the carve's frame), its level and a bevel.
 class Plate:
 	extends RefCounted
@@ -35,7 +37,7 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 	var plan: RockCarvePlan = cs.plan
 	var n: int = plan.n_l
 	var drop_med: float = RockRim._median(plan.drop_u)
-	if n < 4 or drop_med < RockRim.MIN_DROP_M or plan.brow_v.is_empty():
+	if n < 4 or drop_med < RockRim.MIN_DROP_M or plan.edge_v.is_empty():
 		return out
 	var rim_w: float = SHARE * drop_med
 	var rr: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -46,7 +48,7 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 	var wmax: float = 0.0
 	for i: int in n:
 		var ok: bool = plan.w_end(plan.us[i]) >= 0.8  # not down a tapering end
-		wcap[i] = minf(maxf(1.7 * rim_w, 12.0), maxf(plan.brow_v[i] - plan.back_v[i], 0.0)) if ok else 0.0
+		wcap[i] = minf(maxf(1.7 * rim_w, 12.0), maxf(plan.edge_v[i] - plan.back_v[i], 0.0)) if ok else 0.0
 		wmax = maxf(wmax, wcap[i])
 	var plates: Array[RockCarve.Cell] = []
 	var level_of: PackedInt32Array = PackedInt32Array()
@@ -138,9 +140,9 @@ static func block(plan: RockCarvePlan, pl: Plate) -> RockCarve.Block:
 		r_mean += x.distance_to(cen) / n
 	var bw: float = minf(maxf(pl.bev, r.randf_range(st.bevel.x, st.bevel.y)) * RockRim.BEVEL_SCALE, 0.08 * r_mean)
 	var m: Vector2 = Vector2(pl.u, pl.top)
-	# A point (u, y above the base, w back from the brow) in the plate's block frame (about m, the face at z0 = 0).
+	# A point (u, y above the base, w back from the face's top edge) in the plate's block frame (about m, the face at z0 = 0).
 	var loc: Callable = func(u: float, y: float, w: float) -> Vector3:
-		return Vector3(u - m.x, y - m.y, plan.ip(u, plan.brow_v) - w - plan.wall(u))
+		return Vector3(u - m.x, y - m.y, plan.ip(u, plan.edge_v) - w - plan.wall(u))
 	var top_pts: PackedVector2Array = PackedVector2Array()
 	for x: Vector2 in q:
 		top_pts.append(x + (cen - x).normalized() * bw)
