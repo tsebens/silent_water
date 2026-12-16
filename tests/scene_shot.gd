@@ -3,7 +3,10 @@ extends Node3D
 ##   xvfb-run -a godot --path . --rendering-driver vulkan res://tests/scene_shot.tscn -- <scene.tscn> <out_dir> [cameras.json | --top]
 ## (--top, instead of cameras.json, adds a top-down orthographic view to the automatic ones.)
 ## Without cameras.json the scene is framed automatically: a three-quarter view, front, right side and top.
-## cameras.json is a list of {name, pos: [x,y,z], look_at: [x,y,z], fov (deg) or ortho (m), light: "white"|"red"|"sea", reach (m, sea only)},
+## cameras.json is a list of {name, pos: [x,y,z], look_at: [x,y,z], fov (deg) or ortho (m), light: "white"|"red"|"sea"|"day", reach (m, sea only), cut_y (m, optional)},
+## "day" is the day preset (src/world/presets/day.tres): its sky colour as background and ambient, its sun, no fog.
+## "cut_y" is a section cut: everything above that height (scene Y) is clipped away, by moving the camera's near plane to it
+## (use it with a camera above the scene looking down), and the key light's shadows are off so the cut roof casts none. Neither is on unless asked for.
 ## in the scene's own frame (metres), plus optional "on": true, which drives a switch scene to its on end before the shot (put these last), and "cap_open": true, which lifts a guarded switch's cap first (after "on", so "on" with the cap open is a switch thrown). Lighting is neutral and dim, close to the sub's interior; red is the sub's red light. "sea" is the game outside: dark teal ambient and fog with about 100 m reach (`reach` overrides it), a white work light from the sub's side, and glow so infrastructure neon shows.
 ## Facilities: the flag `--seabed` (cadkit passes it for `facilities` scenes only; optionally `--pad=x0,x1,z0,z1`, the site pad in metres) turns every "sea" camera into "sea_key": the sea preset with a soft, slightly warm
 ## overhead key light, over a flat seabed patch at Y = 0 in the `floor_silt` palette role (the pad, else the scene's footprint, plus a margin; added at render time only, never to the scene).
@@ -26,6 +29,11 @@ const KEY_WARM: Color = Color(1.0, 0.94, 0.84)
 
 var _seabed: MeshInstance3D
 var _samples: SampleSource
+var _day_active: bool = false
+const DEFAULT_KEY_ROTATION: Vector3 = Vector3(-50, -35, 0)
+## The preset's ambient is for the game's tone mapping; a closed hall under a sky needs more fill to read in a review render.
+const DAY_AMBIENT_BOOST: float = 2.0
+const DAY_PRESET: String = "res://src/world/presets/day.tres"
 
 
 func _ready() -> void:
@@ -83,10 +91,17 @@ func _ready() -> void:
 			cam.projection = Camera3D.PROJECTION_PERSPECTIVE
 			cam.fov = float(spec.get("fov", 50.0))
 		cam.near = 0.01
+		var cut: bool = spec.has("cut_y")
+		var shadow_before: bool = _key.shadow_enabled
+		if cut:
+			cam.near = maxf(0.01, cam.position.y - float(spec["cut_y"]))
+			_key.shadow_enabled = false
 		for i: int in range(4):
 			await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()
 		img.save_png(args[1].path_join(String(spec["name"]) + ".png"))
+		if cut:
+			_key.shadow_enabled = shadow_before
 		print("SHOT ", spec["name"])
 	get_tree().quit(0)
 
@@ -117,6 +132,14 @@ func _lights() -> void:
 
 func _set_light(kind: String, reach: float = SEA_REACH) -> void:
 	var env: Environment = _env.environment
+	if kind == "day":
+		_day_light(env)
+		return
+	if _day_active:       # back from a day camera: the neutral rig as it was
+		_day_active = false
+		_key.rotation_degrees = DEFAULT_KEY_ROTATION
+		_key.shadow_enabled = true
+		env.background_mode = Environment.BG_COLOR
 	var sea: bool = kind == "sea" or kind == "sea_key"
 	_work.visible = sea
 	env.fog_enabled = sea
@@ -135,6 +158,25 @@ func _set_light(kind: String, reach: float = SEA_REACH) -> void:
 	_fill.light_energy = 0.8 if red else 0.6
 	env.ambient_light_energy = 0.45
 	env.ambient_light_color = Color(0.35, 0.05, 0.04) if red else Color(0.55, 0.6, 0.62)
+
+
+## The day preset's surface light: the sky swatch as background and ambient, the sun's light, direction and energy.
+func _day_light(env: Environment) -> void:
+	var preset: LightPreset = load(DAY_PRESET) as LightPreset
+	_day_active = true
+	_work.visible = false
+	env.fog_enabled = false
+	env.glow_enabled = false
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = preset.sky_color
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = preset.sky_color.lerp(Color.WHITE, 0.6)
+	env.ambient_light_energy = preset.ambient_energy * DAY_AMBIENT_BOOST
+	_key.transform = Transform3D(Basis.looking_at(-preset.sun_direction.normalized(), Vector3.UP), Vector3.ZERO)
+	_key.light_color = preset.light_color
+	_key.light_energy = preset.sun_energy
+	_key.shadow_enabled = true
+	_fill.light_energy = 0.0
 
 
 ## The game outside at depth. Colours are palette swatches, as SurfaceLighting uses them below its ramp:

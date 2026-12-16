@@ -12,7 +12,7 @@
    -10.8
   ],
   "fov": 70.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -28,7 +28,7 @@
    -12.8
   ],
   "fov": 75.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -44,7 +44,7 @@
    -10.8
   ],
   "fov": 60.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -60,7 +60,7 @@
    14.0
   ],
   "fov": 80.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -76,7 +76,7 @@
    -9.0
   ],
   "fov": 75.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -92,7 +92,7 @@
    17.0
   ],
   "fov": 75.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -108,7 +108,7 @@
    0.0
   ],
   "fov": 45.0,
-  "light": "white",
+  "light": "day",
   "reach": 80
  },
  {
@@ -124,7 +124,7 @@
    0.0
   ],
   "fov": 75.0,
-  "light": "white",
+  "light": "day",
   "reach": 80
  },
  {
@@ -140,7 +140,7 @@
    4.0
   ],
   "fov": 85.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
@@ -156,14 +156,14 @@
    -10.8
   ],
   "fov": 75.0,
-  "light": "white",
+  "light": "day",
   "reach": 60
  },
  {
   "name": "plan_deck",
   "pos": [
    0.0,
-   2.0,
+   40.0,
    0.0
   ],
   "look_at": [
@@ -172,14 +172,15 @@
    0.0
   ],
   "ortho": 40.0,
-  "light": "white",
-  "reach": 80
+  "light": "day",
+  "reach": 80,
+  "cut_y": 1.0
  },
  {
   "name": "plan_lower",
   "pos": [
    0.0,
-   4.0,
+   40.0,
    0.0
   ],
   "look_at": [
@@ -188,14 +189,15 @@
    0.0
   ],
   "ortho": 40.0,
-  "light": "white",
-  "reach": 80
+  "light": "day",
+  "reach": 80,
+  "cut_y": 2.2
  },
  {
   "name": "plan_mid",
   "pos": [
    0.0,
-   5.8,
+   40.0,
    0.0
   ],
   "look_at": [
@@ -204,14 +206,15 @@
    0.0
   ],
   "ortho": 40.0,
-  "light": "white",
-  "reach": 80
+  "light": "day",
+  "reach": 80,
+  "cut_y": 4.0
  },
  {
   "name": "plan_top",
   "pos": [
    0.0,
-   6.9,
+   40.0,
    0.0
   ],
   "look_at": [
@@ -220,7 +223,8 @@
    0.0
   ],
   "ortho": 40.0,
-  "light": "white",
-  "reach": 80
+  "light": "day",
+  "reach": 80,
+  "cut_y": 5.8
  }
 ]
