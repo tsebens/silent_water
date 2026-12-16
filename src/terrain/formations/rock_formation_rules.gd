@@ -10,7 +10,10 @@ extends Resource
 @export_range(5.0, 80.0, 0.5) var steep_deg: float = 24.0
 ## A steep patch of fewer cells than this is left bare.
 @export_range(1, 400) var min_cells: int = 6
-## Steep ground nearer a chasm or tributary footprint than this is a chasm wall, dressed later (M36.7), not here.
+## Off: steep ground near a chasm or tributary is left bare (as before M36.7).
+@export var chasm_walls: bool = true
+## A guide most of whose samples lie nearer a chasm or tributary footprint than this is a chasm wall (kind &"chasm":
+## it takes the rim cap, [member rim]). Without [member chasm_walls], steep ground this near is left bare.
 @export_range(0.0, 400.0, 5.0) var chasm_clear_m: float = 60.0
 ## Steep ground within this share of a seamount's radius beyond the radius is its flank, not dressed yet.
 @export_range(0.0, 2.0, 0.05) var seamount_clear_frac: float = 0.3
@@ -23,6 +26,9 @@ extends Resource
 @export_range(10.0, 300.0, 5.0) var level_radius_m: float = 40.0
 ## A guide shorter than this is not dressed (the prototype's 60 m).
 @export_range(10.0, 1000.0, 5.0) var min_length_m: float = 60.0
+## A ring (a knob or a pit) smaller than this radius is not dressed: the carve runs deeper than the ring is wide and
+## its blocks fan into the middle.
+@export_range(0.0, 200.0, 5.0) var min_ring_radius_m: float = 40.0
 ## Spacing of the guide's samples.
 @export_range(0.25, 5.0, 0.25) var guide_step_m: float = 1.0
 ## Gaussian smoothing of the guide, metres (the prototype's `guide_smooth`).
@@ -46,6 +52,16 @@ extends Resource
 @export_range(0.0, 200.0, 0.5) var min_drop_m: float = 8.0
 
 
+@export_group("Rim")
+## The rim cap of a chasm wall (and of every cliff, with [member rim_cliffs]): a few very large plates over its top,
+## each about this share of the wall's median height across (the prototype's `RIM`); 0 for none.
+@export_range(0.0, 1.5, 0.05) var rim_share: float = 0.5
+## The bedding planes the cap's slab tops step by, metres.
+@export_range(0.5, 12.0, 0.1) var rim_bed_m: float = 4.2
+## Every cliff takes the rim cap, not only chasm walls (#2470).
+@export var rim_cliffs: bool = true
+
+
 @export_group("Cut")
 ## Off: the seabed is left as it was (the rock would stand on the old slope).
 @export var cut: bool = true
@@ -53,6 +69,17 @@ extends Resource
 @export var carve: RockCarveStyle = null
 
 
+## Debug (spike #2484): drape the carve onto the land ([member RockCarveStyle.drape]) and draw each formation as its
+## pieces' draped boxes ([RockBoxes]) instead of carved rock, to see how the boxes fit the terrain. The Terrain Lab
+## shows it in the full build and the preview.
+@export var drape_boxes: bool = false
+
+
 ## The carve style in use.
 func carve_style() -> RockCarveStyle:
-	return carve if carve != null else RockCarveStyle.preset(&"blend")
+	var st: RockCarveStyle = carve if carve != null else RockCarveStyle.preset(&"blend")
+	if drape_boxes:
+		st = st.duplicate() as RockCarveStyle
+		st.drape = true
+		st.boxes = true
+	return st
