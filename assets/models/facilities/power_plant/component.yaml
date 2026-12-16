@@ -41,7 +41,7 @@ uses:
 - marker_mast
 - readout_housing
 - dry_cube
-triangles: 4055
+triangles: 4067
 built_by: tools/cadkit/scenes/power_plant.py
 files:
 - component.yaml
