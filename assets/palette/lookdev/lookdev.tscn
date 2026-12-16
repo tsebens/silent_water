@@ -403,6 +403,10 @@ glow = &"gauge_mark_orange"
 script = ExtResource("e2")
 glow = &"gauge_mark_red"
 
+[sub_resource type="StandardMaterial3D" id="s88e"]
+script = ExtResource("e2")
+swatch = &"signal_yellow"
+
 [sub_resource type="BoxMesh" id="s89"]
 size = Vector3(10, 0.5, 8)
 
@@ -878,6 +882,11 @@ surface_material_override/0 = SubResource("s88c")
 transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.5, 0.75, 0)
 mesh = SubResource("s8")
 surface_material_override/0 = SubResource("s88d")
+
+[node name="Tile_signal_yellow" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, 2.7, 0.75, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s88e")
 
 [node name="CamBench" type="Camera3D" parent="Bench"]
 transform = Transform3D(1, 0, 0, 0, 0.96, 0.28, 0, -0.28, 0.96, 0, 1.8, 5)

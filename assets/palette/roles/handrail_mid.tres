@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" script_class="WorldRoleMaterial" format=3]
+
+[ext_resource type="Script" path="res://src/palette/world_role_material.gd" id="1_a3yjq"]
+
+[resource]
+resource_name = "handrail_mid"
+script = ExtResource("1_a3yjq")
+metallic = 0.6
+roughness = 0.45
+swatch = &"signal_yellow"

@@ -74,7 +74,8 @@ paint = Dictionary[StringName, Color]({
 &"sub_orange": Color(1, 0.5647059, 0.2509804, 1),
 &"sub_red": Color(0.8, 0.23921569, 0.23921569, 1),
 &"sub_screen_off": Color(0.03137255, 0.03529412, 0.039215688, 1),
-&"sub_yellow": Color(1, 0.76862746, 0.3019608, 1)
+&"sub_yellow": Color(1, 0.76862746, 0.3019608, 1),
+&"signal_yellow": Color(0.9608, 0.7373, 0.0706, 1)
 })
 light = Dictionary[StringName, Color]({
 &"light_alarm": Color(1, 0.16470589, 0.16470589, 1),
