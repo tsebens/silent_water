@@ -257,3 +257,38 @@ func _meshes(s: RockFormationStream) -> Dictionary:
 		if mi != null:
 			d[st.index] = (mi.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	return d
+
+
+func test_the_drape_box_view_draws_each_piece_as_a_coloured_box() -> void:
+	# Spike #2484: with the rules' drape_boxes on, the stretches carry the pieces' boxes, not carved rock.
+	var rules: RockFormationRules = RockFormationRules.new()
+	rules.drape_boxes = true
+	var st: RockCarveStyle = rules.carve_style()
+	expect(st.drape and st.boxes, "the rules turn on the drape and the box view")
+	expect(not RockFormationRules.new().carve_style().boxes, "off by default")
+	var s: RockFormationStream = RockFormationStream.new()
+	s.radius = 60.0
+	s.rockfall = false
+	s.setup(_output(), st)
+	var f: Vector3 = Vector3(0.0, -150.0, 40.0)
+	s.update_focus([f] as Array[Vector3])
+	s.finish()
+	var meshes: int = 0
+	var swatches: Dictionary = {}
+	for k: int in RockBoxes.SWATCHES.size():
+		swatches[Palette.main().color(RockBoxes.SWATCHES[k])] = k
+	for stx: RockFormationStream.Stretch in s.stretches():
+		var mi: MeshInstance3D = s.node_of(stx)
+		if mi == null or mi.mesh == null:
+			continue
+		meshes += 1
+		expect(not (mi.material_override is RockFormationMaterial), "on the box material")
+		var cols: PackedColorArray = (mi.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+		for c: Color in cols:
+			expect(swatches.has(c), "every box is one of the three swatches")
+			if not swatches.has(c):
+				break
+	expect(meshes > 0, "boxes are built: %d" % meshes)
+	s.clear()
+	s.free()
+

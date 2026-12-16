@@ -69,6 +69,17 @@ extends Resource
 @export var carve: RockCarveStyle = null
 
 
+## Debug (spike #2484): drape the carve onto the land ([member RockCarveStyle.drape]) and draw each formation as its
+## pieces' draped boxes ([RockBoxes]) instead of carved rock, to see how the boxes fit the terrain. The Terrain Lab
+## shows it in the full build and the preview.
+@export var drape_boxes: bool = false
+
+
 ## The carve style in use.
 func carve_style() -> RockCarveStyle:
-	return carve if carve != null else RockCarveStyle.preset(&"blend")
+	var st: RockCarveStyle = carve if carve != null else RockCarveStyle.preset(&"blend")
+	if drape_boxes:
+		st = st.duplicate() as RockCarveStyle
+		st.drape = true
+		st.boxes = true
+	return st

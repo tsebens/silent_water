@@ -30,6 +30,9 @@ extends Resource
 ## depth per sample along the guide, and the mapping to the world drapes everything behind the brow down at the run
 ## slope until it passes under the ground ([method RockCarve.drape]).
 @export var drape: bool = false
+## A debug view of the drape (spike #2484): the formation is drawn as its pieces' draped boxes ([RockBoxes]) in place
+## of the carved blocks, with no fallen rock. Needs [member drape].
+@export var boxes: bool = false
 ## How much further than 8 m behind the wall's top the ground is looked for, to hold the wall up (the rock fades where
 ## it is not there): negative for the wall's own height (no more than [member deep]), which suits the generator's steep
 ## slopes; the prototype used 0, for near-upright faces.

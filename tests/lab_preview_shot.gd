@@ -6,8 +6,9 @@ extends Node
 ## junction, the power plant and the objective's sensor array, each from in front and above, and a chasm wall's rim
 ## cap from the game's chasm camera (M36.7). It uses the first seed from
 ## the default configuration's whose map passes the generator's gates, since a failed map has no network.
-##   godot --path . res://tests/lab_preview_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--full-water]
-## `--full-water` draws the game's full fog and darkening instead of the Lab's light defaults.
+##   godot --path . res://tests/lab_preview_shot.tscn -- [--out <png>] [--cell WxH] [--frames <n>] [--full-water] [--drape-boxes]
+## `--full-water` draws the game's full fog and darkening instead of the Lab's light defaults. `--drape-boxes` turns on
+## the Formation rules' drape boxes, so the formations show as their draped boxes (spike #2484).
 
 const HANDOFF: String = "user://lab_preview_shot.tres"
 ## Eye height (m) over the ground at the start, and how far ahead (m) it looks, per low view.
@@ -23,6 +24,7 @@ func _ready() -> void:
 	var out_path: String = "res://lab_preview_shot.png"
 	var cell: Vector2i = Vector2i(640, 360)
 	var full_water: bool = false
+	var drape_boxes: bool = false
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	var i: int = 0
 	while i < args.size():
@@ -39,17 +41,21 @@ func _ready() -> void:
 				_frames = int(args[i])
 			"--full-water":
 				full_water = true
+			"--drape-boxes":  # the formations as their draped boxes (spike #2484)
+				drape_boxes = true
 		i += 1
 	get_window().size = cell
 	print("[shot] renderer: %s on %s" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
-	await _run(out_path, cell, full_water)
+	await _run(out_path, cell, full_water, drape_boxes)
 
 
-func _run(out_path: String, cell: Vector2i, full_water: bool) -> void:
+func _run(out_path: String, cell: Vector2i, full_water: bool, drape_boxes: bool = false) -> void:
 	var m: TerrainLabConfigModel = TerrainLabConfigModel.new("user://lab_preview_shot_dir")
 	m.load_placeholder_stations()
 	var c: TerrainConfiguration = m.snapshot()
 	c.decorations = true
+	if drape_boxes:
+		c.rules.formation.drape_boxes = true
 	# The first seed from the configuration's whose map passes the gates: one that fails stops before the network.
 	for k: int in range(20):
 		var probe: TerrainOutput = TerrainGenerator.generate(c.preset, c.stations, c.rules, c.seed_value + k, c.network, false)

@@ -73,7 +73,7 @@ class Stretch:
 
 
 var _natural: TerrainGrid = null
-var _material: RockFormationMaterial = null
+var _material: Material = null
 ## The rock library: [boulders, cobbles] ([DecorationDef]), loaded at the first rock; and the decorator's part cache.
 var _rock_defs: Array[DecorationDef] = []
 var _rock_parts: Dictionary = {}
@@ -103,6 +103,7 @@ func setup(out: TerrainOutput, carve_style: RockCarveStyle = null) -> void:
 	clear()
 	output = out
 	style = carve_style
+	_material = null  # the box view's material differs from the rock's
 	if out == null or out.height == null:
 		return
 	if rockfall and not out.formations.is_empty():
@@ -307,7 +308,7 @@ static func _cells_job(fm: RockFormations.Formation, ground: TerrainGrid, cut: T
 	var cs: RockCarve.Cells = RockCarve.cells(plan)
 	RockCarve.cell_at(cs, Vector2.ZERO)
 	var rocks: Array[RockFall.Rock] = []
-	if cut != null:
+	if cut != null and not st.boxes:
 		rocks = RockFall.place(cs, func(x: float, z: float) -> float: return cut.sample(x, z))
 		if fm.cut != null and fm.cut.cap != null:  # and detritus on the rim cap's plates (#2470)
 			rocks.append_array(RockFall.place_top(cs, fm.cut))
@@ -318,13 +319,17 @@ static func _cells_job(fm: RockFormations.Formation, ground: TerrainGrid, cut: T
 ## On a worker: one stretch's blocks and mesh arrays, about the stretch's own origin.
 func _stretch_job(s: Stretch, holder: Array, result: Array) -> void:
 	var cs: RockCarve.Cells = holder[0] as RockCarve.Cells
-	var blocks: Array[RockCarve.Block] = RockCarve.blocks(cs, s.u0, s.u1)
+	var origin: Vector3 = _origin(s)
+	var a: RockMesh.Arrays = null
+	var prof: RockCut.Profile = output.formations[s.formation].cut
 	var g: TerrainGrid = output.height
 	var ground: Callable = func(x: float, z: float) -> float: return g.sample(x, z)
-	var origin: Vector3 = _origin(s)
-	var a: RockMesh.Arrays = RockMesh.build(cs, blocks, ground, origin)
-	var prof: RockCut.Profile = output.formations[s.formation].cut
-	if prof != null and prof.cap != null:  # a chasm wall's rim cap (M36.7)
+	if cs.plan.style.boxes:  # the drape's debug view: the boxes alone (#2484)
+		a = RockBoxes.mesh(cs, s.u0, s.u1, origin)
+	else:
+		var blocks: Array[RockCarve.Block] = RockCarve.blocks(cs, s.u0, s.u1)
+		a = RockMesh.build(cs, blocks, ground, origin)
+	if prof != null and prof.cap != null and not cs.plan.style.boxes:  # a chasm wall's rim cap (M36.7)
 		RockRim.mesh(prof, prof.cap, cs.plan.style, s.u0, s.u1, ground, origin, a)
 	var faces: PackedVector3Array = PackedVector3Array()
 	faces.resize(a.index.size())
@@ -351,7 +356,7 @@ func _apply(s: Stretch) -> void:
 		if s.rocks.is_empty():
 			return
 	if _material == null:
-		_material = RockFormationMaterial.for_role(&"floor_rock")
+		_material = RockBoxes.material() if style != null and style.boxes else RockFormationMaterial.for_role(&"floor_rock")
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.name = "Formation_%d_%d" % [s.formation, s.index]
 	if not empty:
