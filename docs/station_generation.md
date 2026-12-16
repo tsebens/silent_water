@@ -4,6 +4,8 @@ How a manned station (outpost, research station, hub) is made for a dive from th
 
 Unmanned infrastructure keeps its static models and exterior-site programs ([`asset_process.md`](asset_process.md), 10.6).
 
+> **Revised 2026-12-16** (Tristan, #2501). The process is moving to **room graph first**: the generator makes the rooms and doors, groups them into buildings (the grouping varies by seed), lays out each building's floor plan, then fits a building around it and sites the buildings. The brief becomes a set of station parameters given to a station builder, which validates them before building. The sections below describe the earlier plan (fixed shells with hand-written templates). What carries over is siting, tunnels, sockets, the play gates and the room arranger. The spike is #2502.
+
 ## In one line
 
 **Structures and room layouts are made and reviewed offline; at load the game picks them, places them on the terrain, joins them with tunnels and dresses the rooms.**
