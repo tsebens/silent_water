@@ -96,6 +96,24 @@ node tools/structure_kit/sweep.mjs tools/structure_kit/shell_lab.kiln.js tools/s
 
 `review/shell_lab_sheet.jpg` is that sheet. It needs python3 with Pillow.
 
+## Station shells
+
+The station generator's structure shells (M32.7, [`docs/station_generation.md`](../../docs/station_generation.md),
+"Offline work") are programs in `shells/`, one per kind, each with a `<kind>_variants.json` sweep. `shells.py`
+drives them:
+
+```bash
+python3 tools/structure_kit/shells.py sweep [kind ...]   # contact sheets, into .asset_work/shells/sweeps/<kind>/
+python3 tools/structure_kit/shells.py build [shell ...]  # the kept shells (shells/shells.yaml): GLB, record, library
+python3 tools/structure_kit/shells.py check              # every kept shell built from its current program
+```
+
+A shell program sets `root.userData.station` (kind, support, footprint centred on the origin, levels, overhang,
+site tags), which kiln carries into the GLB's extras next to the kit's report. It stops at its floor. `build` writes
+`assets/models/facilities/station_shells/<id>/<id>.glb` and `<id>.station.json`, then runs `tools/station_shells.gd`
+(the records into `assets/station_gen/library.tres`) and `tools/station_fit.gd --write`. The shells are not baked
+yet: their models carry plain palette roles.
+
 ## Limits
 
 - Walls are upright: no battered walls. A drum takes ribs, bands and lamps, but no openings, glands or grilles.

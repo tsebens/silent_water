@@ -1,0 +1,4 @@
+# The kept station shells (M32.7, #2324): id -> the program (a kind in this folder) and its numbers.
+# `python3 tools/structure_kit/shells.py build` builds them; an id that matches a footprint-only entry in
+# assets/station_gen/library.tres replaces it. stilt_max_m and site_tags are siting's (docs/station_generation.md).
+shells: {}

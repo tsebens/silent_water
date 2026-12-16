@@ -164,7 +164,11 @@ Assembled at load from the wall, floor and door panels in `facility_parts`, on t
 
 ## Offline work
 
-- **Shell library.** One parametric cadkit script per structure kind, run over a range of numbers (wall thickness, plinth, tier, struts, fins, window rows: the vocabulary of the research station's `program.yaml`). Each result is rendered to a contact sheet; Tristan keeps the good ones ([`asset_process.md`](asset_process.md), 6.8). Rejected shells never ship.
+- **Shell library** (M32.7). One kiln program per structure kind in `tools/structure_kit/shells/` (habitat, lab, maintenance, dock, reactor, compact), written with the structure kit and run over a range of numbers (width, depth, storey height, tier reach, ribs, window rows, mast). Their look is the research hub concept and the infrastructure kit's vocabulary. Each kind's variants go on a contact sheet; Tristan keeps two or three per kind ([`asset_process.md`](asset_process.md), 6.8). Rejected shells never ship.
+  - **What a shell is.** A shell stops at its floor: stilts, struts and slabs depend on the site and are built at assembly (M32.8). Its footprint is centred on the origin, on the 0.5 m grid, front toward -Z. Its tunnel ports sit mid-wall, where the templates' halls and lobbies meet them.
+  - **From model to definition.** A program records what the generator needs in `root.userData.station` (kind, support, footprint, levels, overhang); the kit records the sockets and the interior envelope (`kit.envelope`). `tools/structure_kit/shells.py build` builds the kept shells listed in `shells/shells.yaml` into `assets/models/facilities/station_shells/<id>/` (the GLB, and `<id>.station.json`: the definition and a stamp). `tools/station_shells.gd` makes each a `StructureDef` in `library.tres`, replacing the entry of the same id, and `tools/station_fit.gd --write` refreshes the fit table. `shells.py check` (in `tools/check.sh`, small) fails when a kept shell's program, kit or numbers changed since its build.
+  - **Interior.** A shell's `StructureDef.interior` is the envelope measured from the model, in cells of the footprint frame. A footprint-only definition has none and takes the footprint less `wall_cells`. `LayoutFit` counts port positions from the interior's corner.
+  - **Not yet.** The kept shells are kiln models with plain palette roles; baking them (UVs, maps, wear) is a follow-up.
 - **Layout templates.** Authored, a few per structure kind. The play gates run on the graph: a door on every room, a loop on every level, watertight doors between zones, a dark-start route with no powered door, the rescue carry route (the checks of `cadkit plan`, 10.3).
   - **Where they run** (M32.6). The gates are ported to GDScript (`LayoutGates`, `src/station_gen/layout_gates.gd`) and run in `LayoutTemplate.problems()`. `cadkit plan` stays for the hand-authored research station program. The gates:
     - every door takes a suited diver (1.0 m);
@@ -215,7 +219,7 @@ Built in M32.3 (`addons/station_lab/`, usage in its README):
 | M32.4 (#2319) | Terrain interface: feature requirements and late pads (built) |
 | M32.5 (#2320) | Tunnel routing, with the segment kit's sizes and limits (built) |
 | M32.6 (#2321) | Layout templates as slicing trees, play gates proved by composition, the fit table (built) |
-| M32.7 (#2324) | Structure shell library |
+| M32.7 (#2324) | Structure shell library: shell programs, sweeps, the converter to `StructureDef` (built) |
 | M32.8 (#2322) | Assembly at load |
 | M32.9 (#2323) | Station program sync and mission state |
 | M32.10 (#2346) | Saved terrain slices as fixed siting test sites (built) |
