@@ -319,6 +319,10 @@ swatch = &"sub_control_grey"
 script = ExtResource("e2")
 swatch = &"sub_glass"
 
+[sub_resource type="StandardMaterial3D" id="s71g"]
+script = ExtResource("e2")
+swatch = &"coat_green"
+
 [sub_resource type="StandardMaterial3D" id="s72"]
 script = ExtResource("e2")
 swatch = &"sub_grey"
@@ -769,6 +773,11 @@ surface_material_override/0 = SubResource("s70")
 transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.5, 0.75, 0)
 mesh = SubResource("s8")
 surface_material_override/0 = SubResource("s71")
+
+[node name="Tile_coat_green" type="MeshInstance3D" parent="Bench/Tiles"]
+transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.9, 0.95, 0)
+mesh = SubResource("s8")
+surface_material_override/0 = SubResource("s71g")
 
 [node name="Tile_sub_grey" type="MeshInstance3D" parent="Bench/Tiles"]
 transform = Transform3D(1.0, 0, 0, 0, 1.0, 0, 0, 0, 1.0, -1.3, 0.75, 0)

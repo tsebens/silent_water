@@ -125,6 +125,93 @@ def hall_shell(p: dict, d: dict) -> bd.Shape:
     return shell
 
 
+def rib_positions(p: dict) -> list[float]:
+    """The z of each bulkhead rib's centre: every `pitch_m` from `z_from_m` to `z_to_m`."""
+    r = p["ribs"]
+    n = int(math.floor((r["z_to_m"] - r["z_from_m"]) / r["pitch_m"] + 1e-9))
+    return [r["z_from_m"] + i * r["pitch_m"] for i in range(n + 1)]
+
+
+def rib_drop(p: dict, d: dict) -> float:
+    """How far a rib hangs below the roof's inner surface, measured straight down (its depth along the slope's normal)."""
+    return p["ribs"]["depth_m"] * math.sqrt(1.0 + d["slope"] ** 2)
+
+
+def skylight_boxes(p: dict, margin: float = 0.0) -> list[bd.Shape]:
+    """The skylight openings as boxes, each grown by `margin` metres in x and z."""
+    h, sk = p["hall"], p["skylights"]
+    out = []
+    for side in (-1, 1):
+        xa, xb = sorted((side * sk["x_from_m"], side * sk["x_to_m"]))
+        for za, zb in sk["z_spans_m"]:
+            out.append(bx(xa - margin, xb + margin, h["wall_height_m"] - 1.0, h["ridge_height_m"] + 2.0, za - margin, zb + margin))
+    return out
+
+
+def door_boxes(p: dict, margin: float) -> list[bd.Shape]:
+    """Each doorway's opening as a box cut through the wall and the inside face's rib depth, grown by `margin` along the wall."""
+    h = p["hall"]
+    hw, L, t, dp = h["width_m"] / 2, h["length_m"], h["wall_m"], p["ribs"]["depth_m"]
+    out = []
+    for dw in p["doorways"].values():
+        y0 = level_y(p, dw["level"])
+        y1, a0, a1 = y0 + dw["height_m"], dw["at_m"] - dw["width_m"] / 2 - margin, dw["at_m"] + dw["width_m"] / 2 + margin
+        if dw["wall"] == "port":
+            out.append(bx(-hw - 0.1, -hw + dp + 0.1, y0, y1, a0, a1))
+        elif dw["wall"] == "starboard":
+            out.append(bx(hw - dp - 0.1, hw + 0.1, y0, y1, a0, a1))
+        else:
+            out.append(bx(a0, a1, y0, y1, L / 2 - dp - 0.1, L / 2 + 0.1))
+    return out
+
+
+def overlaps(a: bd.Shape, b: bd.Shape) -> bool:
+    la, ha = bbox_mm(a)
+    lb, hb = bbox_mm(b)
+    return all(la[i] < hb[i] and lb[i] < ha[i] for i in range(3))
+
+
+def ribs_solid(p: dict, d: dict) -> bd.Shape:
+    """The bulkhead ribs: a ring of `width_m` x `depth_m` on the hall's inside face, up each wall and over the roof, one at each
+    pitch step. Each is cut where it would meet a skylight opening (grown by `skylight_margin_m`), a doorway, anything on the
+    terraces, or the roof's ridge strip over the gantry (`ridge_gap_m` each side of the centreline)."""
+    h, r = p["hall"], p["ribs"]
+    hw, wh, rh, s, dp = h["width_m"] / 2, h["wall_height_m"], h["ridge_height_m"], d["slope"], r["depth_m"]
+    dv = rib_drop(p, d)
+    inner = [(-hw, 0.0), (hw, 0.0), (hw, wh), (0.0, rh), (-hw, wh)]
+    yw = wh + s * dp - dv
+    core = [(-hw + dp, -1.0), (hw - dp, -1.0), (hw - dp, yw), (0.0, rh - dv), (-hw + dp, yw)]
+    cutters = skylight_boxes(p, r["skylight_margin_m"]) + door_boxes(p, 0.1)
+    cutters.append(bx(-r["ridge_gap_m"], r["ridge_gap_m"], wh - 1.0, rh + 1.0, -h["length_m"] / 2, h["length_m"] / 2))
+    cutters += [sh for shapes in terrace_solids(p, d["lay"]).values() for sh in shapes]
+    pieces = []
+    for z in rib_positions(p):
+        rib = prism_z(inner, z - r["width_m"] / 2, z + r["width_m"] / 2) - prism_z(core, z - r["width_m"] / 2 - 0.1, z + r["width_m"] / 2 + 0.1)
+        for c in cutters:
+            if overlaps(rib, c):
+                rib = rib - c
+        pieces.append(rib)
+    out = pieces[0]
+    for pc in pieces[1:]:
+        out = out + pc
+    return out
+
+
+def skylight_panes(p: dict) -> bd.Shape:
+    """One thin sloped pane per skylight, laid in the opening at the roof's mid-thickness (a sloped slab, `thickness_m` thick)."""
+    h, sk, t = p["hall"], p["skylights"], p["panes"]["thickness_m"]
+    mid = h["roof_m"] / 2
+    m = p["panes"]["inset_m"]
+    pane = None
+    for side in (-1, 1):
+        xa, xb = sorted((side * sk["x_from_m"], side * sk["x_to_m"]))
+        pts = [(xa, roof_y(p, xa) + mid - t / 2), (xb, roof_y(p, xb) + mid - t / 2), (xb, roof_y(p, xb) + mid + t / 2), (xa, roof_y(p, xa) + mid + t / 2)]
+        for za, zb in sk["z_spans_m"]:
+            pc = prism_z(pts, za + m, zb - m)
+            pane = pc if pane is None else pane + pc
+    return pane
+
+
 def floor_and_pool(p: dict, d: dict) -> tuple[bd.Shape, bd.Shape]:
     """(the floor slab with the pool cut and the shaft walls under it, the iris leaves)."""
     h, mp = p["hall"], p["moon_pool"]
@@ -479,8 +566,8 @@ def check_far_end(p: dict, d: dict, lay: dict) -> dict:
     # head clearance wherever players walk: sampled over every walkable surface
     clear_min, where = 1e9, ""
     for x, z, y, level in walkable_samples(p, d, lay):
-        roof = min(roof_y(p, x - PLAYER_RADIUS_M), roof_y(p, x + PLAYER_RADIUS_M), roof_y(p, x))
-        best, who = roof - y, "roof"
+        roof = min(roof_y(p, x - PLAYER_RADIUS_M), roof_y(p, x + PLAYER_RADIUS_M), roof_y(p, x)) - rib_drop(p, d)
+        best, who = roof - y, "roof ribs"
         for oname, ov, uy in overheads(p, d, lay):
             if ov[0] - PLAYER_RADIUS_M < x < ov[1] + PLAYER_RADIUS_M and ov[2] - PLAYER_RADIUS_M < z < ov[3] + PLAYER_RADIUS_M and uy > y - 0.01:
                 if uy - y < best:
@@ -510,7 +597,7 @@ def check_far_end(p: dict, d: dict, lay: dict) -> dict:
     return report
 
 
-def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, rails: bd.Shape) -> dict:
+def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape) -> dict:
     h, mp, g, sk = p["hall"], p["moon_pool"], p["gantry"], p["skylights"]
     x0, x1, z0, z1 = d["pool"]
     pw, pl = x1 - x0, z1 - z0
@@ -565,7 +652,27 @@ def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, 
     hl, hh = bbox_mm(shell)
     expect(abs((hh[0] - hl[0]) - mm(h["width_m"] + 2 * h["wall_m"])) < 1.0, "the hall's width is not the program's")
     report["far_end"] = check_far_end(p, d, d["lay"])
+    report["ribs"] = check_ribs(p, d, shell, rails, ribs, panes)
     return report
+
+
+def check_ribs(p: dict, d: dict, shell: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape) -> dict:
+    """No rib meets a skylight opening, a doorway, a terrace, a stair, a station, the gantry or the shell, and the head clearance
+    (checked in `check_far_end` with the ribs' drop taken off the roof) holds."""
+    for i, c in enumerate(skylight_boxes(p)):
+        expect(vol(ribs, c) < 1.0, f"a rib runs through skylight opening {i}")
+        expect(vol(panes, c) > 1.0, f"skylight opening {i} has no pane")
+    for i, c in enumerate(door_boxes(p, 0.0)):
+        expect(vol(ribs, c) < 1.0, f"a rib runs through doorway {i}")
+    for role, shapes in terrace_solids(p, d["lay"]).items():
+        for sh in shapes:
+            if overlaps(ribs, sh):
+                expect(vol(ribs, sh) < 1.0, f"a rib runs through a terrace, stair or station part ({role})")
+    expect(vol(ribs, rails) < 1.0, "a rib runs through the gantry")
+    expect(vol(ribs, shell) < 1.0, "the ribs sink into the hall shell")
+    expect(vol(panes, shell) < 1.0, "a skylight pane overlaps the roof")
+    n = len(rib_positions(p))
+    return {"count": n, "pitch_m": p["ribs"]["pitch_m"], "drop_m": round(rib_drop(p, d), 3)}
 
 
 def anchors(p: dict, d: dict) -> dict[str, tuple[float, float, float]]:
@@ -621,15 +728,21 @@ def build() -> dict:
     shell = hall_shell(p, d)
     floor, leaves = floor_and_pool(p, d)
     rails, trolley, hook, arm = gantry(p, d)
-    report = check(p, d, shell, floor, leaves, rails)
+    ribs = ribs_solid(p, d)
+    panes = skylight_panes(p)
+    report = check(p, d, shell, floor, leaves, rails, ribs, panes)
     out = out_dir(GROUP, SLUG)
-    hall = export_solids_glb([Solid(shell, "interior_panel"), Solid(floor, "deck")], out / f"{SLUG}.glb", "ExpeditionDeckGreyBox")
+    hall = export_solids_glb([Solid(shell, "hull_metal"), Solid(floor, "interior_panel")], out / f"{SLUG}.glb", "ExpeditionDeckGreyBox")
     fit = export_solids_glb([Solid(leaves, "hull_metal"), Solid(rails, "interior_dark"), Solid(trolley, "trim_black"), Solid(hook, "control_interface"),
                              Solid(arm["base"] + arm["boom"] + arm["fore"], "control_interface")], out / f"{SLUG}_fittings.glb", "Fittings")
     ter_solids = [Solid(sh, role) for role, v in terrace_solids(p, d["lay"]).items() for sh in v]
     ter = export_solids_glb(ter_solids, out / f"{SLUG}_terraces.glb", "Terraces")
+    rib_part = export_solids_glb([Solid(ribs, "coat_green")], out / f"{SLUG}_ribs.glb", "Ribs")
+    pane_part = export_solids_glb([Solid(panes, "glass")], out / f"{SLUG}_panes.glb", "Panes")
     s = Scene("ExpeditionDeckGreyBox")
     s.node("Hall", instance=hall["glb"])
+    s.node("Ribs", instance=rib_part["glb"])
+    s.node("Panes", instance=pane_part["glb"])
     s.node("Terraces", instance=ter["glb"])
     s.node("Fittings", instance=fit["glb"])
     for name, pos in anchors(p, d).items():
@@ -641,7 +754,7 @@ def build() -> dict:
     (review / "cameras.json").write_text(json.dumps(cameras(p, d), indent=1) + "\n")
     note(review / ".gdignore")
     note(review / "cameras.json")
-    tris = hall["triangles"] + fit["triangles"] + ter["triangles"]
+    tris = hall["triangles"] + fit["triangles"] + ter["triangles"] + rib_part["triangles"] + pane_part["triangles"]
     h = p["hall"]
     write_entry(GROUP, SLUG, {
         "kind": "hull",
@@ -662,5 +775,7 @@ def build() -> dict:
         "triangles": tris,
         "triangle_budget": TRIANGLE_BUDGET,
         "fit_report": report,
+        "roles": {"walls_and_roof": "hull_metal (grey coat, coat_grey, once baked)", "deck": "interior_panel (worn paint, painted_steel)",
+                  "ribs": "coat_green (green coat, look coat_green)", "skylight_panes": "glass", "lab_glass": "glass"},
     })
     return {"slug": SLUG, "triangles": tris, "report": report}

@@ -1,16 +1,22 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box.glb" id="1"]
-[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_terraces.glb" id="2"]
-[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_fittings.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_ribs.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_panes.glb" id="3"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_terraces.glb" id="4"]
+[ext_resource type="PackedScene" path="res://assets/models/vehicles/expedition_deck_grey_box/expedition_deck_grey_box_fittings.glb" id="5"]
 
 [node name="ExpeditionDeckGreyBox" type="Node3D"]
 
 [node name="Hall" parent="." instance=ExtResource("1")]
 
-[node name="Terraces" parent="." instance=ExtResource("2")]
+[node name="Ribs" parent="." instance=ExtResource("2")]
 
-[node name="Fittings" parent="." instance=ExtResource("3")]
+[node name="Panes" parent="." instance=ExtResource("3")]
+
+[node name="Terraces" parent="." instance=ExtResource("4")]
+
+[node name="Fittings" parent="." instance=ExtResource("5")]
 
 [node name="pool" type="Marker3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -10.8)
