@@ -4,10 +4,11 @@ kind: hull
 summary: 'Expedition ship operational deck grey box: a 22 x 38 m hall with a sloped roof (skylight openings either
   side of the gantry, none over it), the moon pool sunk at the bow end (one size parameter) closed by a four-leaf
   iris, the overhead gantry rail with its trolley, hook and module arm, and at the stern end three terraces (lower
-  with lockers, gear wall, workbench; mid with the map table, display and railing; a glass-walled science lab over
-  the lower one) linked by stairs, a maintenance terminal facing the sub, the launch gathering point, and opening-only
-  doorways (galley, berths, toilets, bridge stairs). Plain blocks; anchors for the pool, the iris, the rail ends,
-  the arm mount, the arm''s targets, each station, each doorway, each level and the gathering point.'
+  with lockers, gear wall, workbench; mid with the map table and display; a glass-walled science lab over the lower
+  one) linked by stairs, a maintenance terminal facing the sub, the launch gathering point, and opening-only doorways
+  (galley, berths, toilets, bridge stairs). Handrails (cadkit.handrail) on the mid and lower terrace edges and both
+  sides of every stair, with collision boxes. Plain blocks; anchors for the pool, the iris, the rail ends, the arm
+  mount, the arm''s targets, each station, each doorway, each level and the gathering point.'
 tags:
 - expedition ship
 - deck
@@ -62,7 +63,7 @@ size_m:
 - 22.8
 - 11.3
 - 38.8
-triangles: 2676
+triangles: 13020
 triangle_budget: 10000000
 fit_report:
   pool_m:
@@ -133,6 +134,7 @@ files:
 - expedition_deck_grey_box.glb
 - expedition_deck_grey_box.tscn
 - expedition_deck_grey_box_fittings.glb
+- expedition_deck_grey_box_handrails.glb
 - expedition_deck_grey_box_panes.glb
 - expedition_deck_grey_box_ribs.glb
 - expedition_deck_grey_box_terraces.glb

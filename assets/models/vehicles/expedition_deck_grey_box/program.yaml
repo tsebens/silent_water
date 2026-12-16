@@ -104,9 +104,17 @@ terraces:
     glass_height_m: 2.4
     glass_m: 0.06
     post_m: 0.3
-  rail_height_m: 1.0
-  rail_post_m: 0.06
-  rail_post_pitch_m: 1.5
+  rail_height_m: 1.0         # the handrail's top-rail top above its floor line, normal to the run (flat or sloped)
+  rail_post_pitch_m: 1.5     # the most between neighbouring posts
+
+# M38.8 (#2497): the handrail (cadkit.handrail) on the mid and lower terrace edges (gaps where stairs reach them) and both sides
+# of every stair run. The lab's open edges are glass.
+rails:
+  edge_inset_m: 0.06         # a terrace rail's floor line, in from the edge
+  stair_inset_m: 0.1         # a stair rail's floor line, in from the run's side
+  intermediate_rails: 2
+  kick_plate: true
+  sides: 8                   # sides of each tube
 
 # Stairs: `from` and `to` are level names (deck is L0). `edge` is the coordinate along `dir` where the run meets the upper level
 # (`meets: top`, the run ends there) or leaves the lower one (`meets: bottom`, the run starts there). `across` is the run's low

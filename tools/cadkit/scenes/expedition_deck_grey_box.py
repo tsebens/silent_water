@@ -20,14 +20,18 @@ import json
 import math
 
 import build123d as bd
+import numpy as np
 import yaml
 
 from cadkit.library import note, out_dir, res, write_entry, REPO
-from cadkit.solids import Solid, bbox_mm, expect, export_solids_glb
-from cadkit.tscn import Scene, Xform
+from cadkit.handrail import build_handrail
+from cadkit.solids import Solid, at, bbox_mm, expect, export_solids_glb
+from cadkit.tscn import Raw, Scene, Xform
 
 SLUG, GROUP = "expedition_deck_grey_box", "vehicles"
 USES: list[str] = []
+HANDRAIL_ROLES = {"top_rail": "handrail_top", "posts": "handrail_post", "intermediate_rails": "handrail_mid", "kick_plate": "handrail_kick"}
+HANDRAIL_NODE = "Handrails"
 PROGRAM = REPO / "assets" / "models" / "vehicles" / SLUG / "program.yaml"
 TRIANGLE_BUDGET = 10_000_000        # Tristan's ruling (#2467): no effective triangle limit on this scene
 FIT_MARGIN_M = 0.2                  # least gap between a vehicle's hull and the pool's edge
@@ -360,30 +364,68 @@ def dish_rects(p: dict) -> tuple[list, list]:
     return dish, [dish[0] - r, dish[1] + r, dish[2] - r, dish[3] + r]
 
 
-def rail_solids(p: dict, lay: dict) -> list[bd.Shape]:
-    """The mid terrace's railing toward the hall, round its east edge, with gaps where the stairs reach it."""
-    tr = p["terraces"]
+def rail_paths(p: dict, lay: dict) -> dict[str, list[tuple[float, float, float]]]:
+    """The handrail paths in metres (scene frame, Y up): the floor line each rail follows, by run name.
+
+    Terrace edges (mid: toward the hall and round its east edge; lower: toward the hall and its west end, the open edges of the
+    two galleries), with gaps where the stairs reach them, and both sides of every stair run along its nosing line. The lab
+    (top level) is walled in glass on its open edges and has none.
+    """
+    tr, rl = p["terraces"], p["rails"]
+    ins, sins = rl["edge_inset_m"], rl["stair_inset_m"]
+    out: dict[str, list[tuple[float, float, float]]] = {}
     x0, x1, z0, z1 = lay["rects"]["mid"]
     y = tr["mid"]["y_m"]
-    pw, hgt, pitch = tr["rail_post_m"], tr["rail_height_m"], tr["rail_post_pitch_m"]
     a, b = lay["stairs"]["deck_to_mid"]["across"]
     c, e = lay["stairs"]["mid_to_top"]["across"]
-    segs = [("x", z0 + pw / 2, x0 + pw, a), ("x", z0 + pw / 2, b, x1 - pw), ("z", x1 - pw / 2, z0 + pw, c), ("z", x1 - pw / 2, e, z1 - pw)]
-    out: list[bd.Shape] = []
-    for axis, fixed, lo, hi in segs:
-        n = max(1, math.ceil((hi - lo) / pitch))
-        for i in range(n + 1):
-            t = lo + (hi - lo) * i / n
-            out.append(bx(t - pw / 2, t + pw / 2, y, y + hgt, fixed - pw / 2, fixed + pw / 2) if axis == "x"
-                       else bx(fixed - pw / 2, fixed + pw / 2, y, y + hgt, t - pw / 2, t + pw / 2))
-        for frac in (1.0, 0.5):
-            yb = y + hgt * frac
-            out.append(bx(lo, hi, yb - pw, yb, fixed - pw / 2, fixed + pw / 2) if axis == "x" else bx(fixed - pw / 2, fixed + pw / 2, yb - pw, yb, lo, hi))
+    zb, xe = z0 + ins, x1 - ins
+    out["mid_bow_west"] = [(x0 + ins, y, zb), (a, y, zb)]
+    out["mid_bow_east"] = [(b, y, zb), (xe, y, zb), (xe, y, c)]
+    out["mid_east_stern"] = [(xe, y, e), (xe, y, z1 - ins)]
+    x0, x1, z0, z1 = lay["rects"]["lower"]
+    y = tr["lower"]["y_m"]
+    a, b = lay["stairs"]["deck_to_lower"]["across"]
+    zb, xw = z0 + ins, x0 + ins
+    out["lower_bow_west"] = [(xw, y, lay["rects"]["mid"][2] - ins), (xw, y, zb), (a, y, zb)]
+    out["lower_bow_east"] = [(b, y, zb), (x1 - ins, y, zb)]
+    for name, sd in lay["stairs"].items():
+        t, r = tr["tread_m"], sd["riser"]
+        for side in ("a", "b"):
+            line = sd["across"][0] + sins if side == "a" else sd["across"][1] - sins
+            prof = [(sd["start"], sd["y0"] + r), (sd["end"] - t, sd["y1"]), (sd["end"], sd["y1"])]
+            out[f"stair_{name}_{side}"] = [(line, y_, s_) if sd["dir"][1] == "z" else (s_, y_, line) for s_, y_ in prof]
+    return out
+
+
+def to_builder(v: tuple[float, float, float]) -> tuple[float, float, float]:
+    """A scene point in metres (Y up) as the handrail builder's frame in mm (Z up; the scene's +Z is the builder's -Y)."""
+    return (mm(v[0]), -mm(v[2]), mm(v[1]))
+
+
+def from_builder(v) -> tuple[float, float, float]:
+    """A builder vector (mm, Z up) as scene mm (Y up)."""
+    return (float(v[0]), float(v[2]), -float(v[1]))
+
+
+def handrails(p: dict, lay: dict) -> dict:
+    """The built handrail of every run, by name (cadkit.handrail, M38.6): parts, collision boxes and post bases."""
+    rl, tr = p["rails"], p["terraces"]
+    return {n: build_handrail([to_builder(v) for v in path], height_mm=mm(tr["rail_height_m"]), post_pitch_mm=mm(tr["rail_post_pitch_m"]),
+                              intermediate_rails=rl["intermediate_rails"], kick_plate=rl["kick_plate"], sides=rl["sides"])
+            for n, path in rail_paths(p, lay).items()}
+
+
+def rail_parts(rails: dict) -> list[Solid]:
+    """One solid per named part (top rail, posts, intermediate rails, kick plate) over every run, in the scene frame, by role."""
+    out = []
+    for part, role in HANDRAIL_ROLES.items():
+        shapes = [at(h.parts[part].shape, rx=-90.0) for h in rails.values() if part in h.parts]
+        out.append(Solid(bd.Compound(shapes), role))
     return out
 
 
 def terrace_solids(p: dict, lay: dict) -> dict[str, list[bd.Shape]]:
-    """Terraces, stairs, lab (slab, posts, glass), railing, stations and the gathering ring, by palette role."""
+    """Terraces, stairs, lab (slab, posts, glass), stations and the gathering ring, by palette role."""
     tr = p["terraces"]
     by: dict[str, list[bd.Shape]] = {}
     def add(role: str, shape: bd.Shape) -> None:
@@ -410,8 +452,6 @@ def terrace_solids(p: dict, lay: dict) -> dict[str, list[bd.Shape]]:
     st = lay["stairs"]["mid_to_top"]
     add("glass", bx(tp[0], tp[1], y3, y3 + gh, tp[2], tp[2] + gm))                          # toward the hall (bow side)
     add("glass", bx(tp[0], tp[0] + gm, y3, y3 + gh, st["across"][1], tp[3]))               # toward the mid terrace, open at the stairs
-    for shape in rail_solids(p, lay):
-        add("hazard_stripe", shape)
     for name, s in p["stations"].items():
         x0, x1, y0, y1, z0, z1 = station_box(p, name)
         add(s["role"], bx(x0, x1, y0, y1, z0, z1))
@@ -597,7 +637,7 @@ def check_far_end(p: dict, d: dict, lay: dict) -> dict:
     return report
 
 
-def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape) -> dict:
+def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape, hand: dict) -> dict:
     h, mp, g, sk = p["hall"], p["moon_pool"], p["gantry"], p["skylights"]
     x0, x1, z0, z1 = d["pool"]
     pw, pl = x1 - x0, z1 - z0
@@ -652,11 +692,11 @@ def check(p: dict, d: dict, shell: bd.Shape, floor: bd.Shape, leaves: bd.Shape, 
     hl, hh = bbox_mm(shell)
     expect(abs((hh[0] - hl[0]) - mm(h["width_m"] + 2 * h["wall_m"])) < 1.0, "the hall's width is not the program's")
     report["far_end"] = check_far_end(p, d, d["lay"])
-    report["ribs"] = check_ribs(p, d, shell, rails, ribs, panes)
+    report["ribs"] = check_ribs(p, d, shell, rails, ribs, panes, hand)
     return report
 
 
-def check_ribs(p: dict, d: dict, shell: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape) -> dict:
+def check_ribs(p: dict, d: dict, shell: bd.Shape, rails: bd.Shape, ribs: bd.Shape, panes: bd.Shape, hand: dict) -> dict:
     """No rib meets a skylight opening, a doorway, a terrace, a stair, a station, the gantry or the shell, and the head clearance
     (checked in `check_far_end` with the ribs' drop taken off the roof) holds."""
     for i, c in enumerate(skylight_boxes(p)):
@@ -669,6 +709,8 @@ def check_ribs(p: dict, d: dict, shell: bd.Shape, rails: bd.Shape, ribs: bd.Shap
             if overlaps(ribs, sh):
                 expect(vol(ribs, sh) < 1.0, f"a rib runs through a terrace, stair or station part ({role})")
     expect(vol(ribs, rails) < 1.0, "a rib runs through the gantry")
+    for solid in rail_parts(hand):
+        expect(vol(ribs, solid.shape) < 1.0, f"a rib runs through a handrail ({solid.role})")
     expect(vol(ribs, shell) < 1.0, "the ribs sink into the hall shell")
     expect(vol(panes, shell) < 1.0, "a skylight pane overlaps the roof")
     n = len(rib_positions(p))
@@ -733,21 +775,34 @@ def build() -> dict:
     rails, trolley, hook, arm = gantry(p, d)
     ribs = ribs_solid(p, d)
     panes = skylight_panes(p)
-    report = check(p, d, shell, floor, leaves, rails, ribs, panes)
+    hand = handrails(p, d["lay"])
+    report = check(p, d, shell, floor, leaves, rails, ribs, panes, hand)
     out = out_dir(GROUP, SLUG)
     hall = export_solids_glb([Solid(shell, "hull_metal"), Solid(floor, "interior_panel")], out / f"{SLUG}.glb", "ExpeditionDeckGreyBox")
     fit = export_solids_glb([Solid(leaves, "hull_metal"), Solid(rails, "interior_dark"), Solid(trolley, "trim_black"), Solid(hook, "control_interface"),
                              Solid(arm["base"] + arm["boom"] + arm["fore"], "control_interface")], out / f"{SLUG}_fittings.glb", "Fittings")
     ter_solids = [Solid(sh, role) for role, v in terrace_solids(p, d["lay"]).items() for sh in v]
     ter = export_solids_glb(ter_solids, out / f"{SLUG}_terraces.glb", "Terraces")
+    hand_part = export_solids_glb(rail_parts(hand), out / f"{SLUG}_handrails.glb", "Handrails")
     rib_part = export_solids_glb([Solid(ribs, "coat_green")], out / f"{SLUG}_ribs.glb", "Ribs")
     pane_part = export_solids_glb([Solid(panes, "glass")], out / f"{SLUG}_panes.glb", "Panes")
-    s = Scene("ExpeditionDeckGreyBox")
+    posts = {n: Raw("PackedVector3Array(" + ", ".join(", ".join(f"{c / 1000:.5g}" for c in from_builder(b)) for b in h.post_bases) + ")") for n, h in hand.items()}
+    meta = {"metadata/rail_height_m": p["terraces"]["rail_height_m"], "metadata/rail_post_pitch_m": p["terraces"]["rail_post_pitch_m"],
+            **{f"metadata/posts_{n}": v for n, v in posts.items()}}
+    s = Scene("ExpeditionDeckGreyBox", props=meta)
     s.node("Hall", instance=hall["glb"])
     s.node("Ribs", instance=rib_part["glb"])
     s.node("Panes", instance=pane_part["glb"])
     s.node("Terraces", instance=ter["glb"])
     s.node("Fittings", instance=fit["glb"])
+    s.node(HANDRAIL_NODE, instance=hand_part["glb"])
+    s.node("HandrailCollision", type_="StaticBody3D")
+    for n, h in hand.items():
+        for i, bx_ in enumerate(h.collision):
+            run, up = np.array(from_builder(bx_.axes[0])), np.array(from_builder(bx_.axes[2]))
+            sub = s.sub("BoxShape3D", f"{n}_{i}", {"size": (bx_.size[0] / 1000, bx_.size[2] / 1000, bx_.size[1] / 1000)})
+            s.node(f"{n}_{i}", parent="HandrailCollision", type_="CollisionShape3D", props={"shape": sub})
+            s.set(f"HandrailCollision/{n}_{i}", transform=Xform.frame(run, up, np.cross(run, up), tuple(v / 1000 for v in from_builder(bx_.center))))
     for name, pos in anchors(p, d).items():
         s.node(name, type_="Marker3D", props={"transform": Xform(origin=pos)})
     s.write(out / f"{SLUG}.tscn")
@@ -757,15 +812,15 @@ def build() -> dict:
     (review / "cameras.json").write_text(json.dumps(cameras(p, d), indent=1) + "\n")
     note(review / ".gdignore")
     note(review / "cameras.json")
-    tris = hall["triangles"] + fit["triangles"] + ter["triangles"] + rib_part["triangles"] + pane_part["triangles"]
+    tris = hall["triangles"] + fit["triangles"] + ter["triangles"] + hand_part["triangles"] + rib_part["triangles"] + pane_part["triangles"]
     h = p["hall"]
     write_entry(GROUP, SLUG, {
         "kind": "hull",
         "summary": "Expedition ship operational deck grey box: a 22 x 38 m hall with a sloped roof (skylight openings either side of the gantry, none over it), "
                    "the moon pool sunk at the bow end (one size parameter) closed by a four-leaf iris, the overhead gantry rail with its trolley, hook "
-                   "and module arm, and at the stern end three terraces (lower with lockers, gear wall, workbench; mid with the map table, display and railing; "
+                   "and module arm, and at the stern end three terraces (lower with lockers, gear wall, workbench; mid with the map table and display; "
                    "a glass-walled science lab over the lower one) linked by stairs, a maintenance terminal facing the sub, the launch gathering point, "
-                   "and opening-only doorways (galley, berths, toilets, bridge stairs). Plain blocks; anchors for the pool, the iris, the rail ends, the arm mount, "
+                   "and opening-only doorways (galley, berths, toilets, bridge stairs). Handrails (cadkit.handrail) on the mid and lower terrace edges and both sides of every stair, with collision boxes. Plain blocks; anchors for the pool, the iris, the rail ends, the arm mount, "
                    "the arm's targets, each station, each doorway, each level and the gathering point.",
         "tags": ["expedition ship", "deck", "hall", "moon pool", "iris", "gantry", "arm", "skylight", "terrace", "stairs", "lab", "map table", "doorway", "grey box"],
         "uses": USES,
