@@ -404,6 +404,8 @@ static func cells(plan: RockCarvePlan) -> Cells:
 					c.d += dep
 			u += wr + r.randf_range(1.5, 4.5)
 
+	if not plan.seg_lo.is_empty():
+		_step_ends(plan, work)
 	# Each cell's face: counter-clockwise, and a small tilt.
 	for c: Cell in work.all():
 		c.p = ConvexSolid.ccw(c.p)
@@ -521,6 +523,35 @@ static func drape(cs: Cells) -> void:
 			var j: int = posmod(i + k, n) if plan.closed else clampi(i + k, 0, n - 1)
 			m = minf(m, edge[j])
 		plan.edge_v[i] = minf(m, plan.brow_v[i])
+
+
+## Where a taller piece of the face stands over a lower one (#2484), its end recedes as it rises: a cell standing
+## higher over the lower piece's top than its distance from the step over a per-step share (0.3 to 0.9, jittered per
+## cell) is taken out, so the end steps back bed by bed instead of standing as one flat joint face.
+static func _step_ends(plan: RockCarvePlan, work: _Work) -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = hash([plan.seed_value, &"step_ends"])
+	var ns: int = plan.seg_lo.size()
+	var share: PackedFloat32Array = PackedFloat32Array()
+	share.resize(ns)
+	for b: int in ns:
+		share[b] = rng.randf_range(0.3, 0.9)
+	plan.step_share = share
+	for c: Cell in work.all():
+		var bx: Vector4 = ConvexSolid.box(c.p)
+		var sid: int = plan.seg_at(ConvexSolid.centroid(c.p).x)
+		for side: int in [-1, 1]:
+			var nb: int = sid + side
+			if nb < 0 or nb >= ns:
+				continue
+			var b: int = sid if side < 0 else nb  # the step's index: the piece that starts there
+			var ub: float = plan.seg_lo[b]
+			var d: float = bx.x - ub if side < 0 else ub - bx.y
+			var t_nb: float = plan.seg_top[nb].x + plan.seg_top[nb].y * (ub - plan.seg_lo[nb])
+			var h: float = bx.z + plan.base_line(sid, ub) - t_nb
+			if h > 0.0 and d < share[b] * h * rng.randf_range(0.7, 1.3):
+				work.remove(c)
+				break
 
 
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].
@@ -705,11 +736,15 @@ static func proud(cs: Cells, ci: int) -> Array:
 	pr.resize(m)
 	pr.fill(INF)
 	var reach: float = 3.0
+	var sid: int = plan.seg_at(c.m.x)
 	for i: int in m:
 		var e: Vector2 = p[(i + 1) % m] - p[i]
 		var nrm: Vector2 = Vector2(e.y, -e.x) / (e.length() + 1.0e-12)
 		for f: float in [0.2, 0.5, 0.8]:
 			var x: Vector2 = p[i] + e * f + nrm * 0.15
+			var sx: int = plan.seg_at(x.x)
+			if sx != sid:  # across a step between pieces (#2484): what lies there at the same world height
+				x.y += plan.base_line(sid, x.x) - plan.base_line(sx, x.x)
 			var k: int = cell_at(cs, x)
 			if k < 0:
 				pr[i] = minf(pr[i], 1.0e9)

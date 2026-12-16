@@ -134,6 +134,23 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 		var sid: int = plan.seg_at(pl.u)
 		var t0: float = plan.top_line(sid, pl.u) if sid >= 0 else plan.ip(pl.u, plan.top_slab)
 		pl.top = t0 + RockRim.RIM_OVER_M + pl.level * BED_M - c.d
+		if sid >= 0 and not plan.step_share.is_empty():  # back from a step's receding end, as the cells under it are
+			for side: int in [-1, 1]:
+				var nb: int = sid + side
+				if nb < 0 or nb >= plan.seg_lo.size():
+					continue
+				var b: int = sid if side < 0 else nb
+				var ub: float = plan.seg_lo[b]
+				var t_nb: float = plan.seg_top[nb].x + plan.seg_top[nb].y * (ub - plan.seg_lo[nb])
+				var h: float = pl.top + plan.base_line(sid, ub) - t_nb
+				if h > 0.0:
+					var lim: float = ub - side * plan.step_share[b] * h * 1.3
+					q = ConvexSolid.split(q, Vector2(float(side), 0.0), side * lim)[0] if q.size() >= 3 else q
+			if q.size() < 3 or ConvexSolid.area(q) < MIN_AREA_M2:
+				continue
+			q = ConvexSolid.ccw(q)
+			pl.u = ConvexSolid.centroid(q).x
+		pl.uw = q
 		pl.bev = c.bev
 		pl.id = out.size()
 		out.append(pl)

@@ -95,6 +95,9 @@ var seg_lo: PackedFloat32Array = PackedFloat32Array()
 var seg_i: PackedInt32Array = PackedInt32Array()
 var seg_base: PackedVector2Array = PackedVector2Array()
 var seg_top: PackedVector2Array = PackedVector2Array()
+## Per step (indexed by the piece that starts there), how far the taller side's end recedes per metre it stands over the
+## lower side's top ([method RockCarve._step_ends]).
+var step_share: PackedFloat32Array = PackedFloat32Array()
 
 
 ## `lite`: only what the seabed cut needs ([RockCut]): no list of the opposing stretches (so no trimming at them).
