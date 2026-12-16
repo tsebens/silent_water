@@ -146,6 +146,10 @@ static func layout(cs: RockCarve.Cells) -> Array[Plate]:
 				if h > 0.0:
 					var lim: float = ub - side * plan.step_share[b] * h * 1.3
 					q = ConvexSolid.split(q, Vector2(float(side), 0.0), side * lim)[0] if q.size() >= 3 else q
+				# And as the top bed's side recedes going back ([method RockCarve.step_side]); w is about the depth.
+				var ss: Vector4 = RockCarve.step_side(plan, sid, side, plan.top_line(sid, pl.u) - 1.0)
+				if ss.w > 0.5 and q.size() >= 3:
+					q = ConvexSolid.split(q, Vector2(float(side), ss.y), side * (ss.x - side * 1.0) + ss.y * ss.z)[0]
 			if q.size() < 3 or ConvexSolid.area(q) < MIN_AREA_M2:
 				continue
 			q = ConvexSolid.ccw(q)

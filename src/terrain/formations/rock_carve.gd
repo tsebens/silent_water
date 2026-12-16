@@ -27,6 +27,11 @@ const HILL_REACH_M: float = 150.0
 const HILL_DIP_M: float = 3.0
 ## How far behind its brow a draped box stops where its fallen top never meets the ground (#2484).
 const DRAPE_FIN_M: float = 6.0
+## A step's exposed side (#2484, [method step_side]): bands of height its beds' values vary over, how far a side
+## recedes per metre back (least, most), and the furthest back the recession starts.
+const STEP_BAND_M: float = 2.5
+const STEP_RECEDE: Vector2 = Vector2(0.25, 1.4)
+const STEP_START_M: float = 18.0
 
 
 ## One cell of the face in the (u, y) plane.
@@ -554,6 +559,36 @@ static func _step_ends(plan: RockCarvePlan, work: _Work) -> void:
 				break
 
 
+## A step's exposed side (#2484): where a bed of piece `sid` at height `y` (over its base) ends at the face beside the
+## step on `side` (-1 its start, 1 its end), and how its side recedes going back, so the side behind the face is not
+## one flat wall but ledges at their own angles: (u where it ends at the face, how far it recedes per metre back, how
+## far back the recession starts, 1 where the bed stands over the next piece's top, else 0).
+static func step_side(plan: RockCarvePlan, sid: int, side: int, y: float) -> Vector4:
+	var ns: int = plan.seg_lo.size()
+	var nb: int = sid + side
+	if sid < 0 or nb < 0 or nb >= ns or plan.step_share.is_empty():
+		return Vector4.ZERO
+	var b: int = sid if side < 0 else nb  # the step's index: the piece that starts there
+	var ub: float = plan.seg_lo[b]
+	var t_nb: float = plan.seg_top[nb].x + plan.seg_top[nb].y * (ub - plan.seg_lo[nb])
+	var yw: float = y + plan.base_line(sid, ub)
+	var h: float = yw - t_nb
+	if h <= 0.0:
+		return Vector4.ZERO
+	# The angle and the start vary bed by bed: values on bands of STEP_BAND_M, eased between, so the cells of one bed
+	# (and the plates on the top one) share nearly one line.
+	var f: float = yw / STEP_BAND_M
+	var k0: int = floori(f)
+	var t: float = smoothstep(0.0, 1.0, f - k0)
+	var vals: Array[Vector2] = []
+	for k: int in [k0, k0 + 1]:
+		var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+		rng.seed = hash([plan.seed_value, &"step_side", b, k])
+		vals.append(Vector2(rng.randf_range(STEP_RECEDE.x, STEP_RECEDE.y), rng.randf_range(0.0, STEP_START_M)))
+	var kd: Vector2 = vals[0].lerp(vals[1], t)
+	return Vector4(ub - side * plan.step_share[b] * h, kd.x * minf(1.0, 0.4 + h / 8.0), kd.y, 1.0)
+
+
 ## The slab between the foot's and the top's profiles, in convex pieces no wider than [constant PIECE_MAX_M].
 static func _slab(plan: RockCarvePlan) -> Array[Cell]:
 	if not plan.seg_lo.is_empty():  # draped (#2484): each piece on its own, its top its straight line
@@ -1010,6 +1045,18 @@ static func block(cs: Cells, ci: int) -> Block:
 			ytop = maxf(ytop, x.y)
 		var sn: Vector3 = Vector3(0.0, 1.0, -tn).normalized()
 		slope_cut = Vector4(sn.x, sn.y, sn.z, sn.dot(Vector3(0.0, ytop - m.y, run.w - vface)))
+	# Beside a step, its side recedes going back (#2484): a vertical cut leaning back from where its bed ends.
+	var side_cuts: Array[Vector4] = []
+	if sid >= 0 and not plan.step_share.is_empty():
+		var bxc: Vector4 = ConvexSolid.box(p)
+		for side: int in [-1, 1]:
+			var ss: Vector4 = step_side(plan, sid, side, m.y)
+			if ss.w < 0.5 or side * (ss.x - (bxc.y if side > 0 else bxc.x)) > ss.y * maxf(l_back - ss.z, 0.0):
+				continue
+			# Keep side·(u − end) ≤ −k·(depth − start), depth = −z.
+			var cn: Vector3 = Vector3(float(side), 0.0, -ss.y)
+			var cl: float = cn.length()
+			side_cuts.append(Vector4(cn.x / cl, 0.0, cn.z / cl, (side * (ss.x - m.x) + ss.y * ss.z) / cl))
 	var blk: Block = Block.new()
 	blk.cell = ci
 	blk.u = m.x
@@ -1051,6 +1098,15 @@ static func block(cs: Cells, ci: int) -> Block:
 			if gs.size() < 4:
 				continue
 			f = gs
+		var gone: bool = false
+		for sc: Vector4 in side_cuts:
+			var gs: Array[ConvexSolid.Face] = ConvexSolid.clip(f, Vector3(sc.x, sc.y, sc.z), sc.w)
+			if gs.size() < 4:
+				gone = true
+				break
+			f = gs
+		if gone:
+			continue
 		for ch: Vector4 in chips:
 			var g: Array[ConvexSolid.Face] = ConvexSolid.clip(f, Vector3(ch.x, ch.y, ch.z), ch.w)
 			if g.size() >= 4:
