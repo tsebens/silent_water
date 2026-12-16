@@ -1,3 +1,4 @@
+@tool
 class_name SpawnerDef
 extends DecorationDef
 ## A [DecorationDef] whose entry places a spawner node instead of drawn props. The spawner owns its creatures:

@@ -1,3 +1,4 @@
+@tool
 class_name CableTuning
 extends Resource
 ## Tunables of the seabed cables built by [NetworkSite]: gauge sizes come from [CableGauges]; sampling, how far a cable sinks into the ground, and how far its armour bands are drawn. Biomes may supply their own embedding values through another instance of this Resource later.

@@ -1,3 +1,4 @@
+@tool
 class_name DepthBands
 extends Resource
 ## The four named depth bands for life and later missions. Boundaries widen with depth (about 3.3x the previous one);
