@@ -9,8 +9,8 @@ the game lays both (`cadkit.site_cables`, `src/network/site_cables.gd`). The sha
 The hangar itself (plinth, walls, fins, back wall, spine plinth, roof and soffit beams) is the baked model
 `hangar/drone_bay_hangar.tscn` (#2426): a kiln program built and baked by `tools/structure_kit/structure.py`
 (`drone_bay_hangar` in its manifest). Its solids here are the massing the checks measure; the baked hangar must stay
-within `HANGAR_FIT` of them. `Exterior` holds it as `Building`, beside `Site` (the cube's plinth, mast, pinger, work
-lights). The interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
+within `HANGAR_FIT` of them. `Exterior` holds it as `Building`, beside `CubePlinth` (the access cube's baked plinth,
+`cadkit.access_cube`, #2452) and `Site` (mast, pinger, work lights). The interior (hangar inside) and the lost drone are separate GLBs. No script; the Marker3D anchors are named for
 the program. Frame: the program's site frame (metres in the scene, millimetres in CAD): y up from the seabed (0), the
 front toward -Z. The layout is `cadkit.site.load(program.yaml)`: every element is read from it, none is retyped here.
 """
@@ -19,7 +19,7 @@ import math
 
 import build123d as bd
 
-from cadkit import library, site as cadsite, site_cables
+from cadkit import access_cube, library, site as cadsite, site_cables
 from cadkit.facility_checks import (_envelope, _hits, _march, expect_clear_approach, expect_grounded, expect_interior_inside, expect_opening,
                                     expect_overhang_supported)
 from cadkit.library import note, out_dir, res, scene_path, write_entry
@@ -142,8 +142,7 @@ def exterior(s) -> tuple[list[Solid], dict[str, bd.Shape], bd.Shape]:
     floor = element_box(s.els["plinth"])[3]
     w, h = expect_opening(exterior_shape, "open front", (0.0, floor + 1500.0, fz), "x", 6000.0, 3500.0, sill_y=floor)
     hangar = union([plinth, *walls.values(), *ribs, roof, spine, header, *beams])
-    solids = [Solid(cube_plinth, "concrete"),
-              Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
+    solids = [Solid(mast, "infra_metal"), Solid(pinger, "infra_metal_light"), Solid(band, "infra_lamp_yellow"),
               Solid(beacon, "infra_lamp_red"), Solid(union(lights), "infra_metal"), Solid(union(heads), "lamp_work")]
     obstacles = {"plinth": plinth, "wall_w": walls["wall_w"], "wall_e": walls["wall_e"], "roof": roof, "spine": spine,
                  **{f"rib {i}": r for i, r in enumerate(ribs)}, "work_light_w": union([lights[0], heads[0]]),
@@ -303,12 +302,13 @@ def build() -> dict:
     lst = export_solids_glb(lost, d / f"{SLUG}_lost_drone.glb", "DroneBayLostDrone")
     gland = library.entry("cable_gland")["sizes"]["field"]
     triangles = sum(built["surfaces"].values()) + ext["triangles"] + inn["triangles"] + lst["triangles"] + gland["triangles"]
-    expect(triangles <= 60000, f"{triangles} triangles; the facilities budget is 60000")
 
     sc = Scene("DroneBay")
     sc.node("Exterior")
     sc.node("Building", parent="Exterior", instance=HANGAR_SCENE)
     sc.node("Site", parent="Exterior", instance=ext["glb"])
+    triangles += access_cube.plinth(sc, prog_box(s, "cube_plinth"), cx, cz)
+    expect(triangles <= 60000, f"{triangles} triangles; the facilities budget is 60000")
     sc.node("Interior", instance=inn["glb"])
     sc.node("LostDrone", instance=lst["glb"], props={"metadata/offpad": True})
     floor = cube_y / M
