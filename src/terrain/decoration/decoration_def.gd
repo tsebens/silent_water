@@ -1,3 +1,4 @@
+@tool
 class_name DecorationDef
 extends Resource
 ## One entry in the terrain decoration registry: what it is, where it may sit and how densely it goes down.
